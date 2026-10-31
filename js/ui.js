@@ -2224,6 +2224,7 @@ export function createRenderer(container, engine) {
       "powerCell",
       "hardDisk",
       "backpropagator",
+      "statisticsDisplay",
     ];
 
     let counts = {

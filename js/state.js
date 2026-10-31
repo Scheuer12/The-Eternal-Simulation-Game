@@ -350,7 +350,17 @@ export function normalizeState(raw = {}, config = {}) {
         owned: Math.max(0, Number(raw.devices?.backpropagator?.owned ?? raw.devices?.backpropagator ?? 0)),
       },
       statisticsDisplay: {
-        owned: Math.max(0, Number(raw.devices?.statisticsDisplay?.owned ?? 0)),
+        owned: Math.max(
+          0,
+          Number(
+            raw.devices?.statisticsDisplay?.owned ??
+              (typeof raw.devices?.statisticsDisplay === "number"
+                ? raw.devices.statisticsDisplay
+                : raw.devices?.statisticsDisplay === true
+                  ? 1
+                  : 0)
+          )
+        ),
       },
     },
 
