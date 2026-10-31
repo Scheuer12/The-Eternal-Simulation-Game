@@ -121,7 +121,8 @@ function bindActions(app, engine, saveActions, config, renderer) {
       case "open-drawer": {
         const drawer = target.dataset.drawer;
         if (drawer === "stats") {
-          const hasStats = Boolean(engine.state.devices?.statisticsDisplay?.owned || engine.state.devMode);
+          const isOwned = (((engine.state.devices?.statisticsDisplay?.owned ?? engine.state.devices?.statisticsDisplay) ?? 0) >= 1);
+          const hasStats = Boolean(isOwned || engine.state.devMode);
           if (!hasStats) {
             return;
           }

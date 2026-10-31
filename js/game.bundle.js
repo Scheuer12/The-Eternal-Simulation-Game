@@ -14072,7 +14072,8 @@ function createRenderer(container, engine) {
 
     // Statistics Utility Button Availability (Part 3.1)
     if (dom.btnStats) {
-      const statsUnlocked = Boolean(state.devices?.statisticsDisplay?.owned || state.devMode);
+      const isOwned = (((state.devices?.statisticsDisplay?.owned ?? state.devices?.statisticsDisplay) ?? 0) >= 1);
+      const statsUnlocked = Boolean(isOwned || state.devMode);
       if (statsUnlocked) {
         dom.btnStats.disabled = false;
         dom.btnStats.title = "Simulation Statistics";
@@ -15344,7 +15345,9 @@ function createRenderer(container, engine) {
         const btn =
           controls?.actionBtn ||
           row.querySelector('[data-field="statistics-display-action-btn"]');
-        const isOwned = (state.devices?.statisticsDisplay?.owned ?? 0) >= 1;
+        const isOwned =
+          (owned ?? 0) >= 1 ||
+          (((state.devices?.statisticsDisplay?.owned ?? state.devices?.statisticsDisplay) ?? 0) >= 1);
 
         if (isOwned) {
           if (badge) {
@@ -15353,8 +15356,11 @@ function createRenderer(container, engine) {
             setElText(badge, "Installed");
           }
           if (btn) {
-            setElText(btn, "Installed");
-            btn.disabled = true;
+            setElText(btn, "View Stats");
+            btn.disabled = false;
+            btn.dataset.action = "open-drawer";
+            btn.dataset.drawer = "stats";
+            if (btn.dataset.elementId) delete btn.dataset.elementId;
             if (btn.className !== "btn-secondary") btn.className = "btn-secondary";
           }
         } else {
@@ -15364,8 +15370,11 @@ function createRenderer(container, engine) {
             setElText(badge, cost ? formatEnergy(cost) : formatEnergy(1e-7));
           }
           if (btn) {
-            setElText(btn, cost ? `Add (${formatEnergy(cost)})` : "Add");
+            setElText(btn, cost ? `Add (${formatEnergy(cost)})` : `Add (${formatEnergy(1e-7)})`);
             btn.disabled = !canClick;
+            btn.dataset.action = "buy-element";
+            btn.dataset.elementId = "statisticsDisplay";
+            if (btn.dataset.drawer) delete btn.dataset.drawer;
             const btnCls = canClick ? "btn-primary" : "btn-secondary";
             if (btn.className !== btnCls) btn.className = btnCls;
           }
@@ -17116,7 +17125,8 @@ function bindActions(app, engine, saveActions, config, renderer) {
       case "open-drawer": {
         const drawer = target.dataset.drawer;
         if (drawer === "stats") {
-          const hasStats = Boolean(engine.state.devices?.statisticsDisplay?.owned || engine.state.devMode);
+          const isOwned = (((engine.state.devices?.statisticsDisplay?.owned ?? engine.state.devices?.statisticsDisplay) ?? 0) >= 1);
+          const hasStats = Boolean(isOwned || engine.state.devMode);
           if (!hasStats) {
             return;
           }
