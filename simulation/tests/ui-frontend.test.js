@@ -31,7 +31,7 @@ test("§UI.1: All 10 active devices exist with correct categories, lanes, and ic
     { id: "overclocker", cat: "computation", lane: "efficiency", icon: "overclocker", unique: true },
     { id: "crcGadget", cat: "energy", lane: "resources", icon: "crc-gadget", unique: true },
     { id: "capacitor", cat: "energy", lane: "resources", icon: "capacitor", unique: false },
-    { id: "hardDisk", cat: "learning", lane: "resources", icon: "hard-disk", unique: false },
+    { id: "ram", cat: "learning", lane: "resources", icon: "ram", unique: false },
   ];
 
   assert.equal(getElement("powerCell"), null, "powerCell must be removed in Science Era v1");
@@ -53,8 +53,8 @@ test("§UI.2: Revealed vs Hidden states for prestige-locked devices", () => {
   const procEval1 = evaluateElement(getElement("processor"), state, config);
   assert.equal(procEval1.isRevealed, false, "Processor must be hidden initially");
 
-  const hdEval1 = evaluateElement(getElement("hardDisk"), state, config);
-  assert.equal(hdEval1.isRevealed, false, "Hard Disk must be hidden initially");
+  const ramEval1 = evaluateElement(getElement("ram"), state, config);
+  assert.equal(ramEval1.isRevealed, false, "RAM must be hidden initially");
 
   const arecAutoEval1 = evaluateElement(getElement("autoCalculator_ARec"), state, config);
   assert.equal(arecAutoEval1.isRevealed, false, "ARec AutoCalculator must be hidden initially");
@@ -65,15 +65,15 @@ test("§UI.2: Revealed vs Hidden states for prestige-locked devices", () => {
   // Perform 1st Facility Optimization (SO1)
   state.facilityOptimizations = 1;
   state.unlocks.processor = true;
-  state.unlocks.hardDisk = true;
+  state.unlocks.ram = true;
   state.unlocks.ARec = true;
 
   // After 1st Facility Optimization: SO1 devices revealed, but ARed AutoCalculator must remain hidden!
   const procEval2 = evaluateElement(getElement("processor"), state, config);
   assert.equal(procEval2.isRevealed, true, "Processor must be revealed after Facility Optimization 1");
 
-  const hdEval2 = evaluateElement(getElement("hardDisk"), state, config);
-  assert.equal(hdEval2.isRevealed, true, "Hard Disk must be revealed after Facility Optimization 1");
+  const ramEval2 = evaluateElement(getElement("ram"), state, config);
+  assert.equal(ramEval2.isRevealed, true, "RAM must be revealed after Facility Optimization 1");
 
   const arecAutoEval2 = evaluateElement(getElement("autoCalculator_ARec"), state, config);
   assert.equal(arecAutoEval2.isRevealed, true, "ARec AutoCalculator must be revealed after Facility Optimization 1");

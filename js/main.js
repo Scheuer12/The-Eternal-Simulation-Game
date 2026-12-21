@@ -297,10 +297,34 @@ function bindActions(app, engine, saveActions, config, renderer) {
         break;
       }
 
-      // 13. Hard Disk State
-      case "set-harddisk-state": {
-        const state = target.dataset.state;
-        engine.setHardDiskState(state);
+      // 13. Power Cells & Migration Actions
+      case "buy-power-cells": {
+        const count = Number(target.dataset.count || 1);
+        engine.purchasePowerCells(count);
+        renderer?.render?.();
+        break;
+      }
+      case "buy-max-power-cells": {
+        engine.purchaseMaxPowerCells();
+        renderer?.render?.();
+        break;
+      }
+      case "dismiss-migration-notice": {
+        engine.dismissMigrationNotice();
+        renderer?.render?.();
+        break;
+      }
+      case "export-pre-migration-save": {
+        const raw = engine.getPreMigrationBackupRaw();
+        if (raw && typeof Blob !== "undefined" && typeof URL !== "undefined") {
+          const blob = new Blob([raw], { type: "application/json" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "tes-pre-migration-backup.json";
+          a.click();
+          URL.revokeObjectURL(url);
+        }
         break;
       }
 
@@ -472,8 +496,8 @@ async function start() {
         state.energy = big("0");
       } else if (scenario === "data-cap") {
         state.algorithms.AImp = { owned: 10000, produced: 10000 };
-        state.devices.hardDisks = { owned: 1, state: "active", buffer: 25, dataPaused: true, activeSeconds: 0 };
-        state.unlocks.hardDisk = true;
+        state.devices.ram = { owned: 5 };
+        state.unlocks.ram = true;
       } else if (scenario === "energy-advanced") {
         state.energy = big("50e9");
         state.peakEnergy = big("50e9");

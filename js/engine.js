@@ -11,13 +11,13 @@
  */
 
 import { big, bigMax, bigMin, toFiniteNumber, setGlobalNotation } from "./numeric.js";
-import { createInitialState, normalizeState, serializeState } from "./state.js";
+import { createInitialState, normalizeState, serializeState, serializeSnapshot } from "./state.js";
 import { getElement, evaluateElement } from "./component-registry.js";
 import { defaultStatResolver } from "./stat-resolver.js";
 import { defaultEffectRegistry } from "./effect-registry.js";
 import { registerStandardEffects } from "./effect-system.js";
 import { recordPurchaseAudit, exportAuditLogsAsJSON, exportAuditLogsAsCSV } from "./audit-logger.js";
-import { quicksaveState, loadQuicksaveState, hasQuicksaveState, saveState } from "./save-system.js";
+import { quicksaveState, loadQuicksaveState, hasQuicksaveState, saveState, getPreMigrationSaveRaw } from "./save-system.js";
 import {
   calculateEnergyProduction,
   calculateEffectiveStudyDuration,
@@ -30,8 +30,6 @@ import {
   calculateOverclockDuration,
   calculateOverclockBonusMultiplier,
   calculateOverclockPreview,
-  calculateHardDiskEnergyDrain,
-  calculateHardDiskXpRate,
   calculateStudyImproveMilestone,
   calculateStudyImproveMultiplier,
   calculateBulkDeviceCost,
@@ -47,6 +45,11 @@ import {
   calculateSynthesisPreview,
   calculateSpGainFromEnergy,
   calculateQuarksGain,
+  calculatePowerCellCapacity,
+  calculatePowerCellCost,
+  calculateBulkPowerCellCost,
+  calculateMaxAffordablePowerCells,
+  advanceEnergyWithDecay,
 } from "./science-economy.js";
 import {
   AUTOMATION_DEVICE_ORDER,
@@ -185,26 +188,36 @@ export class GameEngine {
     const eraTimeBefore = this.state.stats?.timeInCurrentEra ?? 0;
     const energyBefore = big(this.state.energy ?? 0);
 
-    // 1. Energy Production (NO Power Cells, NO Overflow Decay in Science Era v1)
+    // 1. Energy Production + exact analytical Overflow Decay (active ONLY after 1st Particle Synthesis)
     const production = calculateEnergyProduction(this.state, this.config, this.statResolver);
-    const gained = production.gt(0) ? production.mul(delta) : big(0);
-    const energyAfter = energyBefore.add(gained);
+    const decayActive = Boolean(this.state.science?.decayActive);
+    const capacity = calculatePowerCellCapacity(this.state.science?.powerCells ?? 0, this.config);
+    const stepRes = advanceEnergyWithDecay(energyBefore, production, capacity, delta, decayActive, this.config);
+    const gained = stepRes.grossGained;
+    const decayLoss = stepRes.decayLoss;
+    const energyAfter = stepRes.energyAfter;
     this.state.energy = energyAfter;
 
-    if (production.gt(0)) {
+    if (gained.gt(0)) {
       this.state.stats.totalEnergyProduced = big(this.state.stats.totalEnergyProduced ?? 0).add(gained);
       this.state.stats.totalEnergyProducedEra = big(this.state.stats.totalEnergyProducedEra ?? 0).add(gained);
     }
+    if (decayLoss.gt(0)) {
+      this.state.stats.totalDecayLoss = big(this.state.stats.totalDecayLoss ?? 0).add(decayLoss);
+      this.state.stats.decayLossEra = big(this.state.stats.decayLossEra ?? 0).add(decayLoss);
+    }
 
+    // Net balance after decay drives peaks, milestones, purchases, and syntheses
     if (energyAfter.gt(this.state.peakEnergy ?? 0)) {
       this.state.peakEnergy = energyAfter;
     }
 
-    // Advance clocks ONCE per simulated step (fixes previous duplicate gameTime increment)
+    // Advance clocks ONCE per simulated step
     if (this.state.stats) {
       this.state.stats.gameTime = (this.state.stats.gameTime ?? 0) + delta;
       this.state.stats.timeInCurrentEra = eraTimeBefore + delta;
       this.state.stats.timeSinceLastSO = (this.state.stats.timeSinceLastSO ?? 0) + delta;
+      this.state.stats.timeSinceLastML = (this.state.stats.timeSinceLastML ?? 0) + delta;
 
       const compLevel = this.state.computerLevel ?? 1;
       if (compLevel > (this.state.stats.highestComputerLevel ?? 1)) {
@@ -217,14 +230,26 @@ export class GameEngine {
         this.state.stats.highestGrossEnergyRate = production;
       }
 
-      // First crossing of 100e9 J in this Energy Era (interpolated cleanly inside step)
+      // First crossing of 100e9 J in this Energy Era (interpolated / bisected accurately inside step)
       const synthThresh = big(this.config.science?.synthesisEnergyThreshold ?? 1e11);
       if (this.state.stats.run100e9Time == null && energyAfter.gte(synthThresh)) {
         let crossTime = this.state.stats.timeInCurrentEra;
         if (energyBefore.lt(synthThresh) && gained.gt(0)) {
-          const frac = synthThresh.sub(energyBefore).div(gained).toNumber();
-          if (Number.isFinite(frac) && frac >= 0 && frac <= 1) {
-            crossTime = eraTimeBefore + delta * frac;
+          if (!decayActive || decayLoss.lte(0)) {
+            const frac = synthThresh.sub(energyBefore).div(gained).toNumber();
+            if (Number.isFinite(frac) && frac >= 0 && frac <= 1) {
+              crossTime = eraTimeBefore + delta * frac;
+            }
+          } else {
+            let lo = 0;
+            let hi = delta;
+            for (let iter = 0; iter < 40; iter += 1) {
+              const mid = (lo + hi) * 0.5;
+              const probe = advanceEnergyWithDecay(energyBefore, production, capacity, mid, true, this.config);
+              if (probe.energyAfter.gte(synthThresh)) hi = mid;
+              else lo = mid;
+            }
+            crossTime = eraTimeBefore + hi;
           }
         }
         this.state.stats.run100e9Time = crossTime;
@@ -252,51 +277,6 @@ export class GameEngine {
       if (this.state.science && !this.state.science.milestone1e62Reached && energyAfter.gte(genThresh)) {
         this.state.science.milestone1e62Reached = true;
         this.state.science.milestone1e62Time = this.state.stats.gameTime;
-      }
-    }
-
-    // 2. Hard Disk Operation
-    const hardDisks = this.state.devices?.hardDisks;
-    if (hardDisks && hardDisks.owned > 0) {
-      if (hardDisks.state === "active") {
-        const xpRequired = calculateRequiredDataForNextComputerLevel(this.state.computerLevel ?? 1, this.config, this.state);
-        const dataFromAlgorithms = calculateDataFromAlgorithms(this.state, this.config);
-        const currentBuffer = hardDisks.buffer ?? 0;
-        const usefulCapacity = Math.max(0, xpRequired - dataFromAlgorithms - currentBuffer);
-
-        if (usefulCapacity <= 0) {
-          hardDisks.dataPaused = true;
-        } else {
-          hardDisks.dataPaused = false;
-          const xpRate = calculateHardDiskXpRate(hardDisks.owned, this.state, this.config, this.statResolver);
-          const potentialData = xpRate * delta;
-          const actualData = Math.min(potentialData, usefulCapacity);
-          const effectiveFraction = potentialData > 0 ? (actualData / potentialData) : 1.0;
-          const activeDelta = delta * effectiveFraction;
-
-          const drainPerSec = calculateHardDiskEnergyDrain(hardDisks.owned, hardDisks.activeSeconds, this.config, this.state);
-          const energyRequired = drainPerSec.mul(activeDelta);
-
-          if (this.state.energy.gte(energyRequired)) {
-            this.state.energy = this.state.energy.sub(energyRequired);
-            hardDisks.activeSeconds += activeDelta;
-            hardDisks.buffer = currentBuffer + actualData;
-            if (actualData >= usefulCapacity) {
-              hardDisks.dataPaused = true;
-            }
-          } else {
-            hardDisks.state = "standby";
-            hardDisks.dataPaused = false;
-          }
-        }
-      } else if (hardDisks.state === "standby") {
-        hardDisks.dataPaused = false;
-        const drainPerSec = calculateHardDiskEnergyDrain(hardDisks.owned, hardDisks.activeSeconds, this.config, this.state);
-        if (this.state.energy.gte(drainPerSec.mul(delta))) {
-          hardDisks.state = "active";
-        }
-      } else {
-        hardDisks.dataPaused = false;
       }
     }
 
@@ -574,8 +554,8 @@ export class GameEngine {
     if (!u.processor && (big(this.state.energy).gte(1e-6) || big(this.state.peakEnergy ?? 0).gte(1e-6))) {
       u.processor = true;
     }
-    if (!u.hardDisk && (this.state.facilityOptimizations ?? 0) >= 1) {
-      u.hardDisk = true;
+    if (!u.ram && (this.state.facilityOptimizations ?? 0) >= 1) {
+      u.ram = true;
     }
     if (!u.ARec && (this.state.facilityOptimizations ?? 0) >= 1) {
       u.ARec = true;
@@ -898,21 +878,67 @@ export class GameEngine {
     return true;
   }
 
-  setHardDiskState(newState) {
-    if (!["active", "standby", "off"].includes(newState)) return false;
-    const hd = this.state.devices?.hardDisks;
-    if (!hd || hd.owned <= 0) return false;
+  // Power Cells (permanent Quark-paid capacity during Science Era)
+  purchasePowerCells(count = 1) {
+    const sc = this.state.science;
+    if (!sc || !sc.unlocked) {
+      return { ok: false, reason: "Power Cells unlock after your first Particle Synthesis." };
+    }
+    const maxCells = Math.max(0, Math.floor(Number(this.config.science?.powerCells?.maxCells ?? 48) || 48));
+    const currentOwned = Math.max(0, Math.floor(sc.powerCells ?? 0));
+    const remaining = Math.max(0, maxCells - currentOwned);
+    if (remaining <= 0) {
+      return { ok: false, reason: `Maximum Power Cells reached (${maxCells}/${maxCells}).` };
+    }
 
-    if (newState === "off") {
-      hd.state = "off";
-      hd.buffer = 0;
-      hd.activeSeconds = 0;
-    } else {
-      hd.state = newState;
+    const reqCount = Math.min(remaining, Math.max(1, Math.floor(Number(count) || 1)));
+    const cost = calculateBulkPowerCellCost(currentOwned, reqCount, this.config);
+    const currentQ = big(sc.quarks ?? 0);
+    if (currentQ.lt(cost)) {
+      return { ok: false, reason: "Insufficient Quarks." };
+    }
+
+    // Apply atomically with persistence check
+    const prevQ = sc.quarks;
+    const prevOwned = sc.powerCells;
+    const prevSpent = sc.totalQuarksSpentOnCells;
+
+    sc.quarks = currentQ.sub(cost);
+    sc.powerCells = currentOwned + reqCount;
+    sc.totalQuarksSpentOnCells = big(sc.totalQuarksSpentOnCells ?? 0).add(cost);
+    // Lifetime Quarks NEVER decreases!
+
+    this.statResolver.invalidateCache();
+    const saveRes = this.save();
+    if (!saveRes.ok) {
+      sc.quarks = prevQ;
+      sc.powerCells = prevOwned;
+      sc.totalQuarksSpentOnCells = prevSpent;
+      this.statResolver.invalidateCache();
+      return { ok: false, reason: `Persistence failed: ${saveRes.error || "Storage error"}` };
     }
 
     this.notify();
-    return true;
+    return {
+      ok: true,
+      bought: reqCount,
+      cost,
+      newOwned: sc.powerCells,
+      newQuarks: sc.quarks,
+      newCapacity: calculatePowerCellCapacity(sc.powerCells, this.config),
+    };
+  }
+
+  purchaseMaxPowerCells() {
+    const sc = this.state.science;
+    if (!sc || !sc.unlocked) {
+      return { ok: false, reason: "Power Cells unlock after your first Particle Synthesis." };
+    }
+    const maxBuy = calculateMaxAffordablePowerCells(sc.powerCells ?? 0, sc.quarks ?? 0, this.config);
+    if (maxBuy <= 0) {
+      return { ok: false, reason: "Cannot afford another Power Cell." };
+    }
+    return this.purchasePowerCells(maxBuy);
   }
 
   evaluateElement(elementId, count = 1) {
@@ -962,9 +988,10 @@ export class GameEngine {
       return false;
     }
 
+    const purchasedQty = result?.count !== undefined ? Math.max(0, Number(result.count)) : k;
     const energyAfter = big(this.state.energy);
     const debited = energyBefore.sub(energyAfter);
-    this.state.stats.totalPurchases = (this.state.stats.totalPurchases ?? 0) + k;
+    this.state.stats.totalPurchases = (this.state.stats.totalPurchases ?? 0) + purchasedQty;
 
     if (!options.automated) {
       recordPurchaseAudit(this.state, this.config, {
@@ -972,7 +999,7 @@ export class GameEngine {
         itemKey: element.id,
         itemName: element.name,
         requestedQuantity: k,
-        purchasedQuantity: k,
+        purchasedQuantity: purchasedQty,
         nominalCost,
         currencyDebited: debited,
         isForced: forceApply,
@@ -1053,8 +1080,8 @@ export class GameEngine {
   // PARTICLE SYNTHESIZER & SCIENCE TREE TRANSACTIONS
   // ==========================================================================
 
-  getSynthesisPreview() {
-    return calculateSynthesisPreview(this.state, this.config);
+  getSynthesisPreview(options = {}) {
+    return calculateSynthesisPreview(this.state, this.config, options);
   }
 
   openSynthesisPlanning() {
@@ -1071,10 +1098,11 @@ export class GameEngine {
 
   /**
    * Atomic Particle Synthesis confirmation transaction.
-   * Revalidates energy threshold, dependencies, budget, and reentrancy inside the engine.
-   * Editing Science perks outside this transaction is forbidden.
+   * Revalidates energy threshold, planned Cell purchases, Quantum Q-minimums,
+   * dependencies, budget, persistence, and reentrancy inside the engine.
+   * Uses strictly single-depth pre-synthesis snapshots (never nested!).
    */
-  confirmParticleSynthesis(draftPerkIds = null) {
+  confirmParticleSynthesis(draftPerkIds = null, options = {}) {
     if (this._synthesizing) {
       return { ok: false, reason: "Synthesis already in progress." };
     }
@@ -1093,6 +1121,23 @@ export class GameEngine {
       const newTotalSp = oldTotalSp + spGain;
       const quarksGain = calculateQuarksGain(E, this.config);
 
+      const oldQuarks = big(oldSc.quarks ?? 0);
+      const oldCells = Math.max(0, Math.floor(oldSc.powerCells ?? 0));
+      const maxCells = Math.max(0, Math.floor(Number(this.config.science?.powerCells?.maxCells ?? 48) || 48));
+      const requestedCells = Math.max(0, Math.floor(Number(options?.plannedCellsToBuy ?? 0) || 0));
+      if (oldCells + requestedCells > maxCells) {
+        return { ok: false, reason: `Planned Power Cells exceed the cap (${maxCells}).` };
+      }
+
+      const plannedCellsCost = requestedCells > 0
+        ? calculateBulkPowerCellCost(oldCells, requestedCells, this.config)
+        : big(0);
+      const projectedQuarksBeforeCells = oldQuarks.add(quarksGain);
+      const newQuarks = projectedQuarksBeforeCells.sub(plannedCellsCost);
+      if (newQuarks.lt(0)) {
+        return { ok: false, reason: "Insufficient Quarks (including synthesis gain) for planned Power Cells." };
+      }
+
       // Update permanent 1e62 J milestone if reached at confirmation
       const genThresh = big(this.config.science?.generatorEnergyThreshold ?? 1e62);
       const milestone1e62 = Boolean(oldSc.milestone1e62Reached || E.gte(genThresh) || big(this.state.peakEnergy ?? 0).gte(genThresh));
@@ -1104,17 +1149,25 @@ export class GameEngine {
           ? previousBuild
           : ["root"];
 
+      // Enforce SP, parents, milestone, AND Quantum min Q balance (retained perks exempt!)
       const validation = validateScienceBuild(requestedBuild, newTotalSp, {
         milestone1e62,
         requireRoot: true,
         config: this.config,
+        currentQuarks: newQuarks,
+        retainedPerks: previousBuild,
       });
       if (!validation.valid) {
         return { ok: false, reason: validation.errors.join(" "), errors: validation.errors };
       }
 
-      // Backup current state before applying reset
-      const backupRaw = serializeState(this.state);
+      // Single-depth pre-synthesis snapshot (NEVER embeds previous quicksaveSnapshot!)
+      const backupRaw = serializeSnapshot(this.state);
+      const prevStateRef = this.state;
+      const prevTimers = { ...this.chipTimers };
+      const prevContinuous = new Set(this.continuousStudyTargets);
+      const prevHotkeys = new Set(this.heldHotkeys);
+      const prevSynthSnap = this._synthesisSnapshot;
 
       // Record completed run BEFORE wiping run counters
       const runDuration = Math.max(0, Number(this.state.stats?.timeInCurrentEra ?? 0));
@@ -1123,6 +1176,10 @@ export class GameEngine {
       const runMl = this.state.stats?.totalMachineLearningsEra ?? 0;
       const runSo = this.state.facilityOptimizations ?? 0;
       const historyLimit = this.config.science?.historyLimit ?? 20;
+
+      const newCellsOwned = oldCells + requestedCells;
+      const newLifetimeQuarks = big(oldSc.lifetimeQuarks ?? 0).add(quarksGain);
+      const newSpentOnCells = big(oldSc.totalQuarksSpentOnCells ?? 0).add(plannedCellsCost);
 
       const historyEntry = {
         id: `syn-${Date.now()}-${oldSc.synthesisCount + 1}`,
@@ -1135,13 +1192,13 @@ export class GameEngine {
         soCount: runSo,
         spGained: spGain,
         quarksGained: quarksGain.toString(),
+        cellsOwned: newCellsOwned,
+        quarksSpentOnCells: plannedCellsCost.toString(),
         previousBuild,
         newBuild: validation.perks,
-        rulesetVersion: this.config.science?.rulesetVersion ?? "science-era-v1",
+        rulesetVersion: this.config.science?.rulesetVersion ?? "playtest-ram-cells-quarks-v1",
       };
 
-      const newQuarks = big(oldSc.quarks ?? 0).add(quarksGain);
-      const newLifetimeQuarks = big(oldSc.lifetimeQuarks ?? 0).add(quarksGain);
       const durationMinutes = runDuration > 0 ? runDuration / 60 : 0;
       const qPerMin = durationMinutes > 0 ? quarksGain.div(durationMinutes) : big(0);
       const spPerMin = durationMinutes > 0 ? spGain / durationMinutes : 0;
@@ -1151,14 +1208,17 @@ export class GameEngine {
       // Build fresh Energy Era state with explicit persistence policy
       const fresh = createInitialState(this.config);
 
-      // Persistent Science state
+      // Persistent Science state (Power Cells & decayActive persist permanently!)
       fresh.science = {
         unlocked: true,
+        decayActive: true,
         totalSp: newTotalSp,
         activePerks: validation.perks,
         synthesisCount: (oldSc.synthesisCount ?? 0) + 1,
         quarks: newQuarks,
         lifetimeQuarks: newLifetimeQuarks,
+        powerCells: newCellsOwned,
+        totalQuarksSpentOnCells: newSpentOnCells,
         milestone1e62Reached: milestone1e62,
         milestone1e62Time: oldSc.milestone1e62Time ?? (milestone1e62 ? Number(this.state.stats?.gameTime ?? 0) : null),
         particlesUnlocked: Boolean(oldSc.particlesUnlocked || validation.perks.includes("gen")),
@@ -1178,12 +1238,10 @@ export class GameEngine {
           iAmSpeedTime: oldSc.records.iAmSpeedTime,
           iAmSpeedUnlockedAt: oldSc.records.iAmSpeedUnlockedAt,
           iAmSpeedDisqualified: false,
-          devTaintedRun: Boolean(this.state.devMode), // fresh run tainted only if dev cheats used during run
+          devTaintedRun: false,
         },
-        rulesetVersion: this.config.science?.rulesetVersion ?? "science-era-v1",
+        rulesetVersion: this.config.science?.rulesetVersion ?? "playtest-ram-cells-quarks-v1",
       };
-      // Note: Do not disqualify players merely for having devMode visible; clear devTaintedRun on clean start
-      fresh.science.records.devTaintedRun = false;
 
       // Preserve Automation rules & presets (but reset cycleAccumulator cleanly)
       fresh.scienceAutomation = {
@@ -1201,8 +1259,15 @@ export class GameEngine {
       fresh.stats.gameTime = this.state.stats?.gameTime ?? 0;
       fresh.stats.totalEnergyProduced = big(this.state.stats?.totalEnergyProduced ?? 0);
       fresh.stats.totalEnergyProducedEra = big(0);
+      fresh.stats.totalDecayLoss = big(this.state.stats?.totalDecayLoss ?? 0);
+      fresh.stats.decayLossEra = big(0);
       fresh.stats.timeInCurrentEra = 0;
       fresh.stats.timeSinceLastSO = 0;
+      fresh.stats.timeSinceLastML = 0;
+      fresh.stats.lastMlDuration = this.state.stats?.lastMlDuration ?? null;
+      fresh.stats.lastSoDuration = this.state.stats?.lastSoDuration ?? null;
+      fresh.stats.mlTimesHistory = Array.isArray(this.state.stats?.mlTimesHistory) ? this.state.stats.mlTimesHistory.slice(0, 20) : [];
+      fresh.stats.soTimesHistory = Array.isArray(this.state.stats?.soTimesHistory) ? this.state.stats.soTimesHistory.slice(0, 20) : [];
       fresh.stats.run100e9Time = null;
       fresh.stats.highestComputerLevel = Math.max(this.state.stats?.highestComputerLevel ?? 1, this.state.computerLevel ?? 1);
       fresh.stats.highestStoredEnergy = big(this.state.stats?.highestStoredEnergy ?? 0).gt(E)
@@ -1231,10 +1296,12 @@ export class GameEngine {
       };
       fresh.devMode = Boolean(this.state.devMode);
       fresh.gameSpeed = this.state.gameSpeed ?? 1.0;
+      fresh.migrationNotice = this.state.migrationNotice ?? null;
+      const cellMsg = requestedCells > 0 ? `, +${requestedCells} Power Cell${requestedCells === 1 ? "" : "s"}` : "";
       fresh.log = [
         {
           id: historyEntry.id,
-          message: `Particle Synthesis #${fresh.science.synthesisCount}: +${spGain} SP, +${quarksGain.toString()} Quarks.`,
+          message: `Particle Synthesis #${fresh.science.synthesisCount}: +${spGain} SP, +${quarksGain.toString()} Quarks${cellMsg}.`,
           tone: "discovery",
           at: fresh.stats.gameTime,
         },
@@ -1242,7 +1309,7 @@ export class GameEngine {
       ].slice(0, 60);
       fresh.quicksaveSnapshot = backupRaw;
 
-      // Reset runtime timers & continuous study state
+      // Commit state & confirm persistence — roll back in-memory if write fails!
       this.chipTimers = { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 };
       this.continuousStudyTargets.clear();
       this.heldHotkeys.clear();
@@ -1250,17 +1317,35 @@ export class GameEngine {
 
       this.state = fresh;
       this.statResolver.invalidateCache();
-      this.save();
+      const saveRes = this.save();
+      if (!saveRes.ok) {
+        this.state = prevStateRef;
+        this.chipTimers = prevTimers;
+        this.continuousStudyTargets = prevContinuous;
+        this.heldHotkeys = prevHotkeys;
+        this._synthesisSnapshot = prevSynthSnap;
+        this.statResolver.invalidateCache();
+        return {
+          ok: false,
+          reason: `Synthesis rolled back: could not persist save (${saveRes.error || "Storage quota exceeded"}).`,
+        };
+      }
+
       this.notify();
 
       return {
         ok: true,
         spGain,
         quarksGain,
+        cellsBought: requestedCells,
+        cellsCost: plannedCellsCost,
         newTotalSp,
+        newQuarks,
+        newCellsOwned,
         activePerks: validation.perks,
         unlockedGeneratorNow: unlockedGenNow,
         historyEntry,
+        saveBytes: saveRes.bytes ?? 0,
       };
     } finally {
       this._synthesizing = false;
@@ -1449,6 +1534,18 @@ export class GameEngine {
     this.notify();
   }
 
+  dismissMigrationNotice() {
+    if (this.state.migrationNotice) {
+      this.state.migrationNotice.dismissed = true;
+      this.save();
+      this.notify();
+    }
+  }
+
+  getPreMigrationBackupRaw() {
+    return getPreMigrationSaveRaw(this.developmentMode);
+  }
+
   save() {
     if (this.state.devices?.chips) {
       if (!this.state.devices.chips.timers) this.state.devices.chips.timers = {};
@@ -1457,7 +1554,7 @@ export class GameEngine {
       this.state.devices.chips.timers.ARec = this.chipTimers.ARec;
       this.state.devices.chips.timers.ARed = this.chipTimers.ARed;
     }
-    saveState(this.state, this.developmentMode);
+    return saveState(this.state, this.developmentMode);
   }
 
   exportAuditLogsJSON() {

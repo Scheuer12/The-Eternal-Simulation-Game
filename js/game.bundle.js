@@ -5671,7 +5671,7 @@
   const Decimal = globalThis.Decimal || (typeof window !== "undefined" ? window.Decimal : null) || (typeof module !== "undefined" && module.exports ? module.exports : null);
   globalThis.Decimal = Decimal;
   globalThis.__TES_GAME_CONFIG__ = {
-  "version": "science-era-v1",
+  "version": "playtest-ram-cells-quarks-v1",
   "timing": {
     "baseTickSeconds": 0.05,
     "simulationStepMs": 50,
@@ -5718,7 +5718,10 @@
       "powerExponent": 1.6643485138,
       "xpExponentialStartLevel": 6,
       "xpGrowthFactor": 2.1,
+      "earlyPressureStartLevel": 7,
+      "earlyPressureCoeff": 0.88,
       "latePressureStartLevel": 9,
+      "latePressureRampLevels": 3,
       "latePressureFactor": 99
     },
     "aRedData": 729
@@ -5777,12 +5780,12 @@
       "costMultiplier": 30,
       "bonusPerUnit": 0.05
     },
-    "hardDisk": {
+    "ram": {
       "initialCost": 0.00001,
-      "costMultiplier": 9,
-      "dataRatePerDisk": 3,
-      "baseEnergyDrainPerSecond": 1e-10,
-      "drainTimeConstant": 60
+      "costMultiplier": 1.6,
+      "bonusPerUnit": 0.09,
+      "defaultBonusCap": 3,
+      "s7BonusCap": 5
     },
     "backpropagator": {
       "energytoUnlock": 0.1,
@@ -5804,11 +5807,26 @@
     "postSoftcapScale": 1
   },
   "science": {
-    "rulesetVersion": "science-era-v1",
+    "rulesetVersion": "playtest-ram-cells-quarks-v1",
     "synthesisEnergyThreshold": 100000000000,
     "quarkEnergyUnit": 100000000000,
     "generatorEnergyThreshold": 1e+62,
     "quantumRevealSp": 5,
+    "quantumMinQuarks": {
+      "q1": 100,
+      "q2": 100,
+      "q3": 100000000,
+      "q4": 1000000,
+      "q5": 1000000000000000000
+    },
+    "powerCells": {
+      "baseCapacity": 100000000000000,
+      "capacityMultiplier": 10,
+      "initialQuarkCost": 100,
+      "costMultiplier": 9,
+      "maxCells": 48,
+      "decayRate": 0.01
+    },
     "spExponentBaseMilli": 11000,
     "spExponentLinearMilli": 600,
     "spExponentQuadMilli": 12,
@@ -5823,9 +5841,9 @@
       "s5MlRequirementMult": 0.75,
       "s6OverdriveDurationMult": 2,
       "s6OverdriveBonusMult": 1.5,
-      "s7HardDiskDataMult": 5,
-      "s7HardDiskDrainMult": 0.5,
-      "s8NeuralBasePer10Transistors": 0.005,
+      "s7RamBonusCap": 5,
+      "s8NeuralBasePer10Transistors": 0.012,
+      "s8NeuralBasePer10TransistorsControl": 0.005,
       "s9LateXpExponentMult": 0.8,
       "s10ConversionDiscount": 2,
       "s11RecursiveAiBase": 1.15,
@@ -7793,9 +7811,9 @@ const SCIENCE_NODES = Object.freeze([
     requiresMode: "AND",
     row: 4,
     col: 3,
-    effectSummary: "Hard Disks generate 5x Data at half the Energy drain.",
-    formulaText: "HD_DataRate × 5, HD_EnergyDrain × 0.5",
-    target: "Hard Disk",
+    effectSummary: "Raises the RAM AImp Data bonus cap from +300% (×4) to +500% (×6).",
+    formulaText: "RAM bonus cap: 3.0 -> 5.0 (+500%, ×6 total)",
+    target: "RAM",
   },
   {
     id: "s8",
@@ -7806,8 +7824,8 @@ const SCIENCE_NODES = Object.freeze([
     requiresMode: "OR",
     row: 5,
     col: 2,
-    effectSummary: "Every 10 allocated Transistors on the target add +0.005 to Microprocessor's base.",
-    formulaText: "EffectiveBase += floor(T / 10) × 0.005",
+    effectSummary: "Every 10 allocated Transistors on the target add +0.012 to Microprocessor's base (playtest; control +0.005).",
+    formulaText: "EffectiveBase += floor(T_target / 10) × s8Coeff",
     target: "Microprocessor / Overclocker",
   },
   {
@@ -7819,8 +7837,8 @@ const SCIENCE_NODES = Object.freeze([
     requiresMode: "OR",
     row: 5,
     col: 3,
-    effectSummary: "Softens Machine Learning late-XP pressure exponent by 20% beyond the start level.",
-    formulaText: "LateFactor^((L − L0) × 0.8) [tunable]",
+    effectSummary: "Multiplies the ML pressure exponent max(early, late) by 0.8 (applied once).",
+    formulaText: "99^(max(early, late) × 0.8)",
     target: "Machine Learning",
   },
   {
@@ -8021,18 +8039,19 @@ const SCIENCE_NODES = Object.freeze([
     target: "CRC Production (Final)",
   },
 
-  // Quantum (5 nodes, 11 SP)
+  // Quantum (5 nodes, 11 SP) — minQuarks is a balance requirement, NOT a cost!
   {
     id: "q1",
     name: "Quantum Calculation",
     branch: "quantum",
     cost: 1,
+    minQuarks: 100,
     requires: ["root"],
     requiresMode: "AND",
     revealSp: 5,
     row: 1,
     col: 6,
-    effectSummary: "+3% Study speed per order of magnitude of current Quarks (continuous).",
+    effectSummary: "+3% Study speed per order of magnitude of current Quarks (continuous). Requires 100 Q held (not spent).",
     formulaText: "Speed × (1 + 0.03 × log10(max(1, Q)))",
     target: "All Studies",
     revealCondition: "Reach 5 historical Science Points",
@@ -8042,12 +8061,13 @@ const SCIENCE_NODES = Object.freeze([
     name: "Quantum Superposition",
     branch: "quantum",
     cost: 1,
+    minQuarks: 100,
     requires: ["root"],
     requiresMode: "AND",
     revealSp: 5,
     row: 1,
     col: 7,
-    effectSummary: "+5% Energy production per order of magnitude of current Quarks (continuous).",
+    effectSummary: "+5% Energy production per order of magnitude of current Quarks (continuous). Requires 100 Q held (not spent).",
     formulaText: "Prod × (1 + 0.05 × log10(max(1, Q)))",
     target: "CRC Production",
     revealCondition: "Reach 5 historical Science Points",
@@ -8057,12 +8077,13 @@ const SCIENCE_NODES = Object.freeze([
     name: "Quantum Annealing",
     branch: "quantum",
     cost: 2,
+    minQuarks: 1e8,
     requires: ["q1"],
     requiresMode: "AND",
     revealSp: 5,
     row: 2,
     col: 6,
-    effectSummary: "Every 8 orders of magnitude of current Quarks reduces conversion cost by 1 (max 2).",
+    effectSummary: "Every 8 orders of magnitude of current Quarks reduces conversion cost by 1 (max 2, floor 8). Requires 1e8 Q held (not spent).",
     formulaText: "Discount = min(2, floor(log10(max(1, Q)) / 8))",
     target: "Study Conversions",
     revealCondition: "Reach 5 historical Science Points",
@@ -8072,12 +8093,13 @@ const SCIENCE_NODES = Object.freeze([
     name: "Entanglement",
     branch: "quantum",
     cost: 3,
+    minQuarks: 1e6,
     requires: ["q2"],
     requiresMode: "AND",
     revealSp: 5,
     row: 2,
     col: 7,
-    effectSummary: "Multiplies Study speed by Backpropagator multiplier raised to 0.15.",
+    effectSummary: "Multiplies Study speed by Backpropagator multiplier raised to 0.15. Requires 1e6 Q held (not spent).",
     formulaText: "Speed × BackpropagatorMult^0.15",
     target: "All Studies",
     revealCondition: "Reach 5 historical Science Points",
@@ -8087,12 +8109,13 @@ const SCIENCE_NODES = Object.freeze([
     name: "Quantum Tunneling",
     branch: "quantum",
     cost: 4,
+    minQuarks: 1e18,
     requires: ["q3", "q4"],
     requiresMode: "AND",
     revealSp: 5,
     row: 3,
     col: 6.5,
-    effectSummary: "Reduces Device prices by 2% compounded per order of magnitude of current Quarks.",
+    effectSummary: "Reduces Device prices by 2% compounded per order of magnitude of current Quarks. Requires 1e18 Q held (not spent).",
     formulaText: "DeviceCost × 0.98^log10(max(1, Q))",
     target: "All Device Prices",
     revealCondition: "Reach 5 historical Science Points",
@@ -8174,24 +8197,113 @@ function computeBranchCosts(perkIds) {
   return result;
 }
 
-function canAddNode(nodeId, draftSet, totalBudgetSp, { milestone1e62 = false, config = {} } = {}) {
+function getNodeMinQuarks(nodeOrId, config = {}) {
+  const node = typeof nodeOrId === "string" ? SCIENCE_NODE_MAP.get(nodeOrId) : nodeOrId;
+  if (!node) return 0;
+  const cfgMin = config.science?.quantumMinQuarks?.[node.id];
+  if (cfgMin !== undefined && Number.isFinite(Number(cfgMin))) {
+    return Math.max(0, Number(cfgMin));
+  }
+  return Math.max(0, Number(node.minQuarks ?? 0));
+}
+
+function getNodeDisplayInfo(nodeOrId, config = {}) {
+  const node = typeof nodeOrId === "string" ? SCIENCE_NODE_MAP.get(nodeOrId) : nodeOrId;
+  if (!node) return { effectSummary: "", formulaText: "" };
+  if (node.id === "s8") {
+    const coeff = config.science?.perks?.s8NeuralBasePer10Transistors ?? 0.012;
+    return {
+      effectSummary: `Every 10 allocated Transistors on the target add +${coeff} to Microprocessor's base (applies to target allocation only).`,
+      formulaText: `EffectiveBase += floor(T_target / 10) × ${coeff}`,
+    };
+  }
+  if (node.id === "s7") {
+    const cap = config.science?.perks?.s7RamBonusCap ?? config.devices?.ram?.s7BonusCap ?? 5.0;
+    const pct = Math.round(cap * 100);
+    const totalMult = Math.round((1 + cap) * 10) / 10;
+    return {
+      effectSummary: `Raises the RAM AImp Data bonus cap from +300% (×4) to +${pct}% (×${totalMult}).`,
+      formulaText: `RAM bonus cap: 3.0 -> ${cap} (+${pct}%, ×${totalMult} total)`,
+    };
+  }
+  return { effectSummary: node.effectSummary, formulaText: node.formulaText };
+}
+
+function isQuarksRequirementMet(currentQuarks, minQuarks) {
+  if (!minQuarks || minQuarks <= 0) return true;
+  if (currentQuarks === null || currentQuarks === undefined) return true; // Back-compat when caller omits Q
+  if (typeof currentQuarks === "object" && typeof currentQuarks.gte === "function") {
+    return currentQuarks.gte(minQuarks);
+  }
+  const qNum = Number(currentQuarks);
+  if (Number.isFinite(qNum)) return qNum >= minQuarks;
+  const parsed = Number(String(currentQuarks));
+  return Number.isFinite(parsed) ? parsed >= minQuarks : false;
+}
+
+function canAddNode(
+  nodeId,
+  draftSet,
+  totalBudgetSp,
+  { milestone1e62 = false, config = {}, currentQuarks = null, retainedPerks = null } = {},
+) {
   const node = SCIENCE_NODE_MAP.get(nodeId);
-  if (!node) return { ok: false, reason: "Unknown technology" };
-  if (draftSet.has(nodeId)) return { ok: false, reason: "Already selected" };
+  if (!node) return { ok: false, reason: "Unknown technology", blockType: "unknown" };
+  if (draftSet.has(nodeId)) return { ok: false, reason: "Already selected", blockType: "owned" };
   if (!isNodeRevealed(node, { totalSp: totalBudgetSp, milestone1e62, config })) {
-    return { ok: false, reason: node.revealCondition || "Locked" };
+    return {
+      ok: false,
+      reason: node.revealCondition || "Locked",
+      blockType: node.requiresMilestone === "energy1e62" ? "milestone" : "hidden",
+    };
   }
   if (!areNodePrerequisitesMet(node, draftSet)) {
     const reqNames = node.requires.map((r) => SCIENCE_NODE_MAP.get(r)?.name ?? r);
     const sep = node.requiresMode === "OR" ? " OR " : " AND ";
-    return { ok: false, reason: `Requires ${reqNames.join(sep)}` };
+    return { ok: false, reason: `Requires ${reqNames.join(sep)}`, blockType: "prereq" };
   }
+
+  const minQ = getNodeMinQuarks(node, config);
+  const isRetained = retainedPerks
+    ? (retainedPerks instanceof Set ? retainedPerks.has(nodeId) : Boolean(retainedPerks.includes?.(nodeId)))
+    : false;
+  const quarksMet = isRetained || isQuarksRequirementMet(currentQuarks, minQ);
+
   const used = computeBuildCost(draftSet);
   const free = totalBudgetSp - used;
-  if (free < node.cost) {
-    return { ok: false, reason: `Needs ${node.cost} SP (${free} available)` };
+  const spMet = free >= node.cost;
+
+  if (!quarksMet && !spMet) {
+    return {
+      ok: false,
+      reason: `Needs ${node.cost} SP (${free} free) & ${minQ.toExponential(0)} Q held`,
+      blockType: "sp_and_quarks",
+      missingSp: true,
+      missingQuarks: true,
+      minQuarks: minQ,
+    };
   }
-  return { ok: true, reason: "" };
+  if (!quarksMet) {
+    return {
+      ok: false,
+      reason: `Requires ${minQ >= 1e6 ? minQ.toExponential(0).replace("+", "") : minQ} Q held (not spent)`,
+      blockType: "quarks",
+      missingSp: false,
+      missingQuarks: true,
+      minQuarks: minQ,
+    };
+  }
+  if (!spMet) {
+    return {
+      ok: false,
+      reason: `Needs ${node.cost} SP (${free} available)`,
+      blockType: "sp",
+      missingSp: true,
+      missingQuarks: false,
+      minQuarks: minQ,
+    };
+  }
+  return { ok: true, reason: "", blockType: "", missingSp: false, missingQuarks: false, minQuarks: minQ };
 }
 
 /**
@@ -8224,10 +8336,17 @@ function computeCascadeRemoval(nodeId, draftSet) {
   return { removed, refund: computeBuildCost(removed), nextSet };
 }
 
-function validateScienceBuild(perkIds, totalBudgetSp, { milestone1e62 = false, requireRoot = true, config = {} } = {}) {
+function validateScienceBuild(
+  perkIds,
+  totalBudgetSp,
+  { milestone1e62 = false, requireRoot = true, config = {}, currentQuarks = null, retainedPerks = null } = {},
+) {
   const errors = [];
   const rawList = Array.isArray(perkIds) ? perkIds : Array.from(perkIds || []);
   const set = new Set();
+  const retainedSet = retainedPerks
+    ? (retainedPerks instanceof Set ? retainedPerks : new Set(retainedPerks))
+    : new Set();
 
   for (const id of rawList) {
     if (!SCIENCE_NODE_MAP.has(id)) {
@@ -8248,6 +8367,12 @@ function validateScienceBuild(perkIds, totalBudgetSp, { milestone1e62 = false, r
     }
     if (!areNodePrerequisitesMet(node, set)) {
       errors.push(`Missing prerequisites for ${node.name}.`);
+    }
+    const minQ = getNodeMinQuarks(node, config);
+    if (minQ > 0 && currentQuarks !== null && currentQuarks !== undefined && !retainedSet.has(id)) {
+      if (!isQuarksRequirementMet(currentQuarks, minQ)) {
+        errors.push(`${node.name} requires holding at least ${minQ >= 1e6 ? minQ.toExponential(0).replace("+", "") : minQ} Quarks (not spent).`);
+      }
     }
   }
 
@@ -8514,9 +8639,168 @@ function calculateFlybackCapacitorNthCost(n = 1, config = {}, costMultiplier = 1
 }
 
 /**
+ * Power Cells & Energy Overflow Decay (active only after first confirmed Particle Synthesis).
+ *  - Free base protected capacity: 1e14 J (0 paid Cells)
+ *  - n paid Cells protect C(n) = 10^(14 + n) J
+ *  - Cost of next Cell when n owned: 100 * 9^n current Quarks (no energy discounts)
+ *  - Max purchasable Cells cap: config.science.powerCells.maxCells (default 48 => 1e62 J)
+ */
+function calculatePowerCellCapacity(cellsOwned = 0, config = {}) {
+  const pc = config.science?.powerCells ?? {};
+  const baseCap = big(pc.baseCapacity ?? 1e14);
+  const mult = big(pc.capacityMultiplier ?? 10);
+  const n = Math.max(0, Math.floor(Number(cellsOwned) || 0));
+  if (n === 0) return baseCap;
+  return baseCap.mul(mult.pow(n));
+}
+
+function calculatePowerCellCost(cellsOwned = 0, config = {}) {
+  const pc = config.science?.powerCells ?? {};
+  const initCost = big(pc.initialQuarkCost ?? 100);
+  const ratio = big(pc.costMultiplier ?? 9);
+  const n = Math.max(0, Math.floor(Number(cellsOwned) || 0));
+  return initCost.mul(ratio.pow(n));
+}
+
+function calculateBulkPowerCellCost(cellsOwned = 0, count = 1, config = {}) {
+  const k = Math.max(0, Math.floor(Number(count) || 0));
+  if (k <= 0) return big(0);
+  const pc = config.science?.powerCells ?? {};
+  const initCost = big(pc.initialQuarkCost ?? 100);
+  const ratio = big(pc.costMultiplier ?? 9);
+  const n = Math.max(0, Math.floor(Number(cellsOwned) || 0));
+  if (k === 1) return initCost.mul(ratio.pow(n));
+  if (ratio.eq(1)) return initCost.mul(k);
+  return initCost.mul(ratio.pow(n)).mul(ratio.pow(k).sub(1)).div(ratio.sub(1));
+}
+
+function calculateMaxAffordablePowerCells(cellsOwned = 0, availableQuarks = 0, config = {}) {
+  const pc = config.science?.powerCells ?? {};
+  const maxCells = Math.max(0, Math.floor(Number(pc.maxCells ?? 48) || 48));
+  const n = Math.max(0, Math.floor(Number(cellsOwned) || 0));
+  const remaining = Math.max(0, maxCells - n);
+  if (remaining <= 0) return 0;
+
+  const Q = big(availableQuarks ?? 0);
+  const firstCost = calculatePowerCellCost(n, config);
+  if (Q.lt(firstCost)) return 0;
+
+  // Binary search in [1, remaining] using exact BigNum bulk cost
+  let low = 1;
+  let high = remaining;
+  while (low < high) {
+    const mid = Math.floor((low + high + 1) / 2);
+    if (Q.gte(calculateBulkPowerCellCost(n, mid, config))) {
+      low = mid;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return low;
+}
+
+function calculateOverflowDecayRate(energy = 0, capacity = 1e14, config = {}) {
+  const lambda = Number(config.science?.powerCells?.decayRate ?? 0.01);
+  if (lambda <= 0) return big(0);
+  const E = big(energy ?? 0);
+  const C = big(capacity ?? 1e14);
+  if (E.lte(C)) return big(0);
+  return E.sub(C).mul(lambda);
+}
+
+function calculateOverflowEquilibrium(production = 0, capacity = 1e14, config = {}) {
+  const lambda = Number(config.science?.powerCells?.decayRate ?? 0.01);
+  const C = big(capacity ?? 1e14);
+  const P = big(production ?? 0);
+  if (lambda <= 0 || P.lte(0)) return C;
+  return C.add(P.div(lambda));
+}
+
+/**
+ * Exact analytical solution of dE/dt = P - lambda * max(0, E - C) over constant-P step dt.
+ * Uses expm1 / Taylor series to avoid catastrophic cancellation and guarantee decayLoss >= 0.
+ */
+function advanceEnergyWithDecay(energyBefore = 0, production = 0, capacity = 1e14, dt = 0, decayActive = false, config = {}) {
+  const E0 = big(energyBefore ?? 0);
+  const P = big(production ?? 0);
+  const safeDt = Math.max(0, Number(dt) || 0);
+  const gained = P.gt(0) ? P.mul(safeDt) : big(0);
+
+  if (!decayActive || safeDt <= 0) {
+    return { energyAfter: E0.add(gained), decayLoss: big(0), grossGained: gained };
+  }
+
+  const lambda = Number(config.science?.powerCells?.decayRate ?? 0.01);
+  const C = big(capacity ?? 1e14);
+  if (lambda <= 0) {
+    return { energyAfter: E0.add(gained), decayLoss: big(0), grossGained: gained };
+  }
+
+  let h = safeDt;
+  let y0 = big(0);
+
+  if (E0.lt(C)) {
+    if (P.lte(0)) {
+      return { energyAfter: E0, decayLoss: big(0), grossGained: gained };
+    }
+    const gap = C.sub(E0);
+    const tCapBig = gap.div(P);
+    if (tCapBig.gte(safeDt)) {
+      return { energyAfter: E0.add(gained), decayLoss: big(0), grossGained: gained };
+    }
+    const tCap = Math.max(0, tCapBig.toNumber());
+    h = Math.max(0, safeDt - tCap);
+    y0 = big(0);
+  } else {
+    y0 = E0.sub(C);
+  }
+
+  if (h <= 0) {
+    return { energyAfter: C, decayLoss: big(0), grossGained: gained };
+  }
+
+  const u = lambda * h;
+  const oneMinusExp = u > 700 ? 1 : -Math.expm1(-u); // 1 - e^(-u) in [0, 1]
+  const expFactor = u > 700 ? 0 : Math.exp(-u);       // e^(-u) in [0, 1]
+
+  if (P.lte(0)) {
+    const y1 = y0.mul(expFactor);
+    const loss = y0.mul(oneMinusExp);
+    return {
+      energyAfter: C.add(y1),
+      decayLoss: loss.gt(0) ? loss : big(0),
+      grossGained: big(0),
+    };
+  }
+
+  const eqExcess = P.div(lambda);
+  const y1 = y0.mul(expFactor).add(eqExcess.mul(oneMinusExp));
+
+  // Algebraically exact non-negative loss: (u + expm1(-u)) * (P / lambda) + y0 * (1 - exp(-u))
+  let prodLossCoeff;
+  if (u < 1e-4) {
+    // Taylor series of u + expm1(-u) = u^2/2 - u^3/6 + u^4/24 - u^5/120
+    const u2 = u * u;
+    prodLossCoeff = u2 * 0.5 - u2 * u / 6 + (u2 * u2) / 24;
+  } else if (u > 700) {
+    prodLossCoeff = u - 1;
+  } else {
+    prodLossCoeff = u + Math.expm1(-u);
+  }
+  const decayLoss = eqExcess.mul(Math.max(0, prodLossCoeff)).add(y0.mul(oneMinusExp));
+  const energyAfter = bigMax(C, C.add(y1));
+
+  return {
+    energyAfter,
+    decayLoss: decayLoss.gt(0) ? decayLoss : big(0),
+    grossGained: gained,
+  };
+}
+
+/**
  * Full read-only Particle Synthesizer preview snapshot (does not mutate state).
  */
-function calculateSynthesisPreview(state = {}, config = {}) {
+function calculateSynthesisPreview(state = {}, config = {}, { plannedCellsToBuy = 0 } = {}) {
   const E = big(state.energy ?? 0);
   const threshold = big(config.science?.synthesisEnergyThreshold ?? 1e11);
   const canSynthesize = E.gte(threshold);
@@ -8526,8 +8810,23 @@ function calculateSynthesisPreview(state = {}, config = {}) {
   const quarksGain = canSynthesize ? calculateQuarksGain(E, config) : big(0);
   const currentQuarks = big(state.science?.quarks ?? 0);
   const projectedQuarks = currentQuarks.add(quarksGain);
+
+  const currentCells = Math.max(0, Math.floor(state.science?.powerCells ?? 0));
+  const maxCells = Math.max(0, Math.floor(Number(config.science?.powerCells?.maxCells ?? 48) || 48));
+  const safePlannedCells = Math.max(0, Math.min(maxCells - currentCells, Math.floor(Number(plannedCellsToBuy) || 0)));
+  const plannedCellsCost = safePlannedCells > 0 ? calculateBulkPowerCellCost(currentCells, safePlannedCells, config) : big(0);
+  const projectedQuarksAfterCells = projectedQuarks.sub(plannedCellsCost);
+  const projectedCells = currentCells + safePlannedCells;
+  const projectedCapacity = calculatePowerCellCapacity(projectedCells, config);
+
   const nextSpReq = calculateNextSpRequirement(currentSp, config);
   const nextAfterGainReq = calculateNextSpRequirement(projectedTotalSp, config);
+  const genThresh = big(config.science?.generatorEnergyThreshold ?? 1e62);
+  const milestone1e62 = Boolean(
+    state.science?.milestone1e62Reached ||
+      E.gte(genThresh) ||
+      big(state.peakEnergy ?? 0).gte(genThresh),
+  );
 
   return {
     canSynthesize,
@@ -8539,15 +8838,23 @@ function calculateSynthesisPreview(state = {}, config = {}) {
     currentQuarks,
     quarksGain,
     projectedQuarks,
+    currentCells,
+    maxCells,
+    plannedCellsToBuy: safePlannedCells,
+    plannedCellsCost,
+    projectedCells,
+    projectedCapacity,
+    projectedQuarksAfterCells,
+    cellsAffordable: projectedQuarksAfterCells.gte(0),
     nextSpReq,
     nextAfterGainReq,
     runDuration: Number(state.stats?.timeInCurrentEra ?? 0),
     timeTo100e9: state.stats?.fastest100e9Time ?? null,
     peakEnergy: big(state.peakEnergy ?? 0),
-    mlCount: state.stats?.totalMachineLearnings ?? 0,
+    mlCount: state.stats?.totalMachineLearningsEra ?? state.stats?.totalMachineLearnings ?? 0,
     soCount: state.facilityOptimizations ?? 0,
     activeBuild: Array.from(getActivePerkSet(state)),
-    milestone1e62: Boolean(state.science?.milestone1e62Reached),
+    milestone1e62,
     particlesUnlocked: Boolean(state.science?.particlesUnlocked),
   };
 }
@@ -8839,10 +9146,45 @@ function calculateEnergyEraPercent(storedEnergy = 0, config = {}) {
 }
 
 // ============================================================================
-// 2. DATA (XP) & COMPUTER LEVEL PROGRESSION
+// 2. DATA (XP), RAM & COMPUTER LEVEL PROGRESSION
 // ============================================================================
 
-function calculateDataFromAlgorithms(state = {}, config = {}) {
+function calculateRamBonusCap(state = {}, config = {}) {
+  const ramCfg = config.devices?.ram ?? {};
+  if (state && hasSciencePerk(state, "s7")) {
+    return Number(config.science?.perks?.s7RamBonusCap ?? ramCfg.s7BonusCap ?? 5.0);
+  }
+  return Number(ramCfg.defaultBonusCap ?? 3.0);
+}
+
+function calculateRamMaxUsefulUnits(state = {}, config = {}) {
+  const ramCfg = config.devices?.ram ?? {};
+  const bonusPerUnit = Number(ramCfg.bonusPerUnit ?? 0.09);
+  const D = calculateFacilityDeviceMultiplier(state?.facilityOptimizations ?? 0, config);
+  const perUnit = bonusPerUnit * D;
+  const cap = calculateRamBonusCap(state, config);
+  if (perUnit <= 0 || !Number.isFinite(perUnit)) return 0;
+  return Math.ceil(cap / perUnit - 1e-12);
+}
+
+function calculateRamAImpBonus(state = {}, config = {}) {
+  const n = Math.max(0, Math.floor(state?.devices?.ram?.owned ?? 0));
+  if (n <= 0) return 0;
+  const ramCfg = config.devices?.ram ?? {};
+  const bonusPerUnit = Number(ramCfg.bonusPerUnit ?? 0.09);
+  const D = calculateFacilityDeviceMultiplier(state?.facilityOptimizations ?? 0, config);
+  const cap = calculateRamBonusCap(state, config);
+  return Math.min(cap, bonusPerUnit * n * D);
+}
+
+function calculateRamExtraData(state = {}, config = {}) {
+  const aImpVal = config.dataXP?.aImpData ?? 1;
+  const aImpOwned = state?.algorithms?.AImp?.owned ?? 0;
+  const bonus = calculateRamAImpBonus(state, config);
+  return aImpOwned * aImpVal * bonus;
+}
+
+function calculateDataFromAlgorithms(state = {}, config = {}, { includeRam = true } = {}) {
   const aImpVal = config.dataXP?.aImpData ?? 1;
   const aUpgVal = config.dataXP?.aUpgData ?? 9;
   const aRecVal = config.dataXP?.aRecData ?? 81;
@@ -8853,9 +9195,13 @@ function calculateDataFromAlgorithms(state = {}, config = {}) {
   const aRecOwned = state.algorithms?.ARec?.owned ?? 0;
   const aRedOwned = state.algorithms?.ARed?.owned ?? 0;
 
-  let total = aImpOwned * aImpVal + aUpgOwned * aUpgVal + aRecOwned * aRecVal + aRedOwned * aRedVal;
+  const ramBonus = includeRam ? calculateRamAImpBonus(state, config) : 0;
+  let total = aImpOwned * aImpVal * (1 + ramBonus)
+    + aUpgOwned * aUpgVal
+    + aRecOwned * aRecVal
+    + aRedOwned * aRedVal;
 
-  // s3: Data Compression (1.5x data generated by algorithms; Hard Disk is NOT multiplied)
+  // s3: Data Compression (1.5x total data once)
   if (hasSciencePerk(state, "s3")) {
     total *= (config.science?.perks?.s3ConversionDataMult ?? 1.5);
   }
@@ -8863,9 +9209,7 @@ function calculateDataFromAlgorithms(state = {}, config = {}) {
 }
 
 function calculateAvailableData(state = {}, config = {}) {
-  const fromAlgorithms = calculateDataFromAlgorithms(state, config);
-  const fromHardDisk = state.devices?.hardDisks?.buffer ?? state.hardDiskBuffer ?? 0;
-  return fromAlgorithms + fromHardDisk;
+  return calculateDataFromAlgorithms(state, config, { includeRam: true });
 }
 
 function calculateEffectiveAvailableData(state = {}, config = {}) {
@@ -8874,11 +9218,8 @@ function calculateEffectiveAvailableData(state = {}, config = {}) {
   return Math.min(Math.max(0, raw), required);
 }
 
-function calculateUsefulHardDiskCapacity(state = {}, config = {}) {
-  const required = calculateRequiredDataForNextComputerLevel(state.computerLevel ?? 1, config, state);
-  const fromAlgorithms = calculateDataFromAlgorithms(state, config);
-  const fromHardDisk = state.devices?.hardDisks?.buffer ?? state.hardDiskBuffer ?? 0;
-  return Math.max(0, required - fromAlgorithms - fromHardDisk);
+function calculateUsefulHardDiskCapacity() {
+  return 0;
 }
 
 function calculatePolynomialDataRequirement(level = 1, config = {}) {
@@ -8923,19 +9264,34 @@ function calculateRequiredDataForNextComputerLevel(currentLevel = 1, config = {}
     }
   }
 
-  const lateStart = config.dataXP?.machineLearning?.latePressureStartLevel ?? 12;
-  const lateFactor = config.dataXP?.machineLearning?.latePressureFactor ?? 1;
+  const mlCfg = config.dataXP?.machineLearning ?? {};
+  const earlyStart = Number(mlCfg.earlyPressureStartLevel ?? 7);
+  const earlyCoeff = Number(mlCfg.earlyPressureCoeff ?? 0.88);
+  const lateStart = Number(mlCfg.latePressureStartLevel ?? 9);
+  const lateRamp = Number(mlCfg.latePressureRampLevels ?? 3);
+  const lateFactor = Number(mlCfg.latePressureFactor ?? 99);
   const hasS9 = state && hasSciencePerk(state, "s9");
   const hasS5 = state && hasSciencePerk(state, "s5");
   const perks = config.science?.perks ?? {};
 
+  // New unified pressure curve (always active, no old guard before ML10):
+  //   early = 0.88 * sqrt(max(0, L - 7))
+  //   x = max(0, L - 9)
+  //   late = x * min(1, x / 3)
+  //   pressure = max(early, late)
+  //   exponent = pressure * (hasS9 ? 0.8 : 1)
+  //   required = ceil(baseXP(L) * pow(99, exponent))
+  const early = earlyCoeff * Math.sqrt(Math.max(0, L - earlyStart));
+  const x = Math.max(0, L - lateStart);
+  const late = x * (lateRamp > 0 ? Math.min(1, x / lateRamp) : 1);
+  const pressure = Math.max(early, late);
+  const expScale = hasS9 ? (perks.s9LateXpExponentMult ?? 0.8) : 1.0;
+  const exponent = pressure * expScale;
+
   let finalXp;
-  if (L > lateStart && lateFactor > 1) {
-    // s9: Reinforcement multiplies late-XP exponent beyond lateStart by 0.8 (tunable)
-    const expScale = hasS9 ? (perks.s9LateXpExponentMult ?? 0.8) : 1.0;
-    const latePower = (L - lateStart) * expScale;
+  if (exponent > 0 && lateFactor > 1) {
     try {
-      finalXp = big(baseXp).mul(big(lateFactor).pow(latePower)).ceil();
+      finalXp = big(baseXp).mul(big(lateFactor).pow(exponent)).ceil();
     } catch {
       finalXp = big(1e300);
     }
@@ -9015,7 +9371,7 @@ function calculateEffectiveMicroBase(transistorsAllocated = 0, state = {}, confi
     : (config.devices?.microprocessor?.multiplierBase ?? 1.12);
   if (hasSciencePerk(state, "s8")) {
     const T = Math.max(0, Math.floor(transistorsAllocated ?? 0));
-    base += Math.floor(T / 10) * (perks.s8NeuralBasePer10Transistors ?? 0.005);
+    base += Math.floor(T / 10) * (perks.s8NeuralBasePer10Transistors ?? 0.012);
   }
   return base;
 }
@@ -9226,33 +9582,15 @@ function calculateEffectiveStudyDuration(featureId = "AImp", state = {}, config 
 }
 
 // ============================================================================
-// 5. HARD DISK DRAIN & DATA GENERATION
+// 5. LEGACY HARD DISK STUBS (Replaced by RAM in playtest-ram-cells-quarks-v1)
 // ============================================================================
 
-function calculateHardDiskXpRate(activeDisks = 0, state = {}, config = {}, statResolver = null) {
-  const disks = Math.max(0, Math.floor(activeDisks ?? 0));
-  const baseRate = config.devices?.hardDisk?.dataRatePerDisk ?? 3.0;
-  const deviceMultiplier = statResolver
-    ? statResolver.resolve("devices.globalMultiplier", { state, config })
-    : calculateTotalDeviceMultiplier(state, config);
-  let rate = disks * baseRate * deviceMultiplier;
-  if (hasSciencePerk(state, "s7")) {
-    rate *= (config.science?.perks?.s7HardDiskDataMult ?? 5.0);
-  }
-  return rate;
+function calculateHardDiskXpRate() {
+  return 0;
 }
 
-function calculateHardDiskEnergyDrain(activeDisks = 0, activeSeconds = 0, config = {}, state = null) {
-  const disks = Math.max(0, Math.floor(activeDisks ?? 0));
-  if (disks <= 0) return big(0);
-  const baseDrain = config.devices?.hardDisk?.baseEnergyDrainPerSecond ?? 1e-10;
-  const timeConstant = config.devices?.hardDisk?.drainTimeConstant ?? 60.0;
-  const growth = 1 + activeSeconds / timeConstant;
-  let drain = big(baseDrain).mul(disks).mul(growth);
-  if (state && hasSciencePerk(state, "s7")) {
-    drain = drain.mul(config.science?.perks?.s7HardDiskDrainMult ?? 0.5);
-  }
-  return drain;
+function calculateHardDiskEnergyDrain() {
+  return big(0);
 }
 
 // ============================================================================
@@ -9348,9 +9686,10 @@ function calculateDeviceCost(type, owned = 0, config = {}, state = null) {
       const mult = config.devices?.processor?.costMultiplier ?? 30.0;
       return calculateGeometricCost(init, mult, owned).mul(discount);
     }
+    case "ram":
     case "hardDisk": {
-      const init = config.devices?.hardDisk?.initialCost ?? 1e-5;
-      const mult = config.devices?.hardDisk?.costMultiplier ?? 9.0;
+      const init = config.devices?.ram?.initialCost ?? 1e-5;
+      const mult = config.devices?.ram?.costMultiplier ?? 1.6;
       return calculateGeometricCost(init, mult, owned).mul(discount);
     }
     case "backpropagator": {
@@ -9422,9 +9761,10 @@ function calculateBulkDeviceCost(type, currentOwned = 0, count = 1, config = {},
       const mult = config.devices?.processor?.costMultiplier ?? 30.0;
       return calculateBulkGeometricCost(init, mult, currentOwned, kCount).mul(discount);
     }
+    case "ram":
     case "hardDisk": {
-      const init = config.devices?.hardDisk?.initialCost ?? 1e-5;
-      const mult = config.devices?.hardDisk?.costMultiplier ?? 9.0;
+      const init = config.devices?.ram?.initialCost ?? 1e-5;
+      const mult = config.devices?.ram?.costMultiplier ?? 1.6;
       return calculateBulkGeometricCost(init, mult, currentOwned, kCount).mul(discount);
     }
     default:
@@ -9449,6 +9789,10 @@ defaultFormulaRegistry.register("backpropagatorMultiplier", calculateBackpropaga
 defaultFormulaRegistry.register("energyProduction", calculateEnergyProduction);
 defaultFormulaRegistry.register("energyEraProgress", calculateEnergyEraProgress);
 defaultFormulaRegistry.register("energyEraPercent", calculateEnergyEraPercent);
+defaultFormulaRegistry.register("ramBonusCap", calculateRamBonusCap);
+defaultFormulaRegistry.register("ramMaxUsefulUnits", calculateRamMaxUsefulUnits);
+defaultFormulaRegistry.register("ramAImpBonus", calculateRamAImpBonus);
+defaultFormulaRegistry.register("ramExtraData", calculateRamExtraData);
 defaultFormulaRegistry.register("dataFromAlgorithms", calculateDataFromAlgorithms);
 defaultFormulaRegistry.register("availableData", calculateAvailableData);
 defaultFormulaRegistry.register("effectiveAvailableData", calculateEffectiveAvailableData);
@@ -10800,56 +11144,68 @@ registerElement({
 });
 
 // ----------------------------------------------------------------------------
-// 9. Hard Disk
+// 9. RAM (replaces Hard Disk — passive AImp Data multiplier, capped by SO / s7)
 // ----------------------------------------------------------------------------
 registerElement({
-  id: "hardDisk",
-  name: "Hard Disk",
+  id: "ram",
+  name: "RAM",
   category: "learning",
   lane: "resources",
-  icon: "hard-disk",
-  description: "Consumes Energy to generate temporary Data.",
+  icon: "ram",
+  description: "Passively multiplies AImp Data contribution up to a cap scaled by Setup Optimizations (no energy drain).",
   unique: false,
   getCost: (state, config, count = 1) =>
-    calculateBulkDeviceCost("hardDisk", state.devices?.hardDisks?.owned ?? 0, count, config, state),
-  getOwned: (state) => state.devices?.hardDisks?.owned ?? 0,
-  isRevealed: (state) => Boolean(state.unlocks?.hardDisk),
-  isUnlocked: (state, config) => {
-    if (state.unlocks?.hardDisk) return true;
+    calculateBulkDeviceCost("ram", state.devices?.ram?.owned ?? 0, count, config, state),
+  getOwned: (state) => state.devices?.ram?.owned ?? 0,
+  isRevealed: (state) => Boolean(state.unlocks?.ram) || (state.facilityOptimizations ?? 0) >= 1,
+  isUnlocked: (state) => {
+    if (state.unlocks?.ram) return true;
     return (state.facilityOptimizations ?? 0) >= 1;
   },
   isEligible: (state, config, count = 1) => {
-    const strictUnlocked = (state.unlocks?.hardDisk) || (state.facilityOptimizations ?? 0) >= 1;
+    const strictUnlocked = Boolean(state.unlocks?.ram) || (state.facilityOptimizations ?? 0) >= 1;
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateBulkDeviceCost("hardDisk", state.devices?.hardDisks?.owned ?? 0, count, config, state);
-    const canAfford = big(state.energy).gte(cost);
+    const owned = Math.max(0, Math.floor(state.devices?.ram?.owned ?? 0));
+    const maxUseful = calculateRamMaxUsefulUnits(state, config);
+    const remaining = Math.max(0, maxUseful - owned);
+    const isMaxed = maxUseful > 0 && remaining <= 0;
+    const effectiveCount = Math.max(1, Math.min(Math.floor(count ?? 1), Math.max(1, remaining)));
+    const cost = calculateBulkDeviceCost("ram", owned, effectiveCount, config, state);
+    const canAfford = !isMaxed && big(state.energy).gte(cost);
+    const bonus = calculateRamAImpBonus(state, config);
     const reasons = [];
-    if (!strictUnlocked) reasons.push("Unlocked only after the first Facility Optimization");
-    if (!canAfford) reasons.push("Insufficient energy");
+    if (!strictUnlocked) reasons.push("Unlocked after the first Setup Optimization (SO1)");
+    if (isMaxed) reasons.push(`MAX (${owned}/${maxUseful} useful units)`);
+    else if (!canAfford) reasons.push("Insufficient energy");
     return {
-      eligible: unlocked && canAfford,
+      eligible: unlocked && !isMaxed && canAfford,
       isUnlocked: unlocked,
       strictUnlocked,
       canAfford,
       cost,
       reasons,
+      meta: { owned, maxUseful, remaining, isMaxed, bonus, effectiveCount },
     };
   },
   applyPurchase: (state, config, { count = 1, isForced = false } = {}) => {
-    const k = Math.max(1, Math.floor(count ?? 1));
-    const cost = calculateBulkDeviceCost("hardDisk", state.devices?.hardDisks?.owned ?? 0, k, config, state);
+    const owned = Math.max(0, Math.floor(state.devices?.ram?.owned ?? 0));
+    const maxUseful = calculateRamMaxUsefulUnits(state, config);
+    const remaining = Math.max(0, maxUseful - owned);
+    if (remaining <= 0) {
+      return { success: false, newCount: owned, cost: big(0), count: 0, maxed: true };
+    }
+    const k = Math.min(remaining, Math.max(1, Math.floor(count ?? 1)));
+    const cost = calculateBulkDeviceCost("ram", owned, k, config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
-      return { success: false, newCount: (state.devices?.hardDisks?.owned ?? 0), cost: big(0), count: 0 };
+      return { success: false, newCount: owned, cost: big(0), count: 0 };
     }
     if (big(state.energy).gte(cost)) {
       state.energy = big(state.energy).sub(cost);
     }
-    state.devices.hardDisks.owned = (state.devices.hardDisks.owned ?? 0) + k;
-    if (state.devices.hardDisks.state === "off") {
-      state.devices.hardDisks.state = "active";
-    }
-    state.unlocks.hardDisk = true;
-    return { success: true, newCount: state.devices.hardDisks.owned, cost, count: k };
+    if (!state.devices.ram) state.devices.ram = { owned: 0 };
+    state.devices.ram.owned = owned + k;
+    state.unlocks.ram = true;
+    return { success: true, newCount: state.devices.ram.owned, cost, count: k };
   },
 });
 
@@ -11068,8 +11424,18 @@ registerElement({
       }
     }
 
-    // Clear accumulated Hard Disk data buffer
-    state.devices.hardDisks.buffer = 0;
+    // RAM persists across Machine Learning!
+    // Record ML duration telemetry cleanly
+    if (state.stats) {
+      const mlDur = Math.max(0, Number(state.stats.timeSinceLastML ?? 0));
+      state.stats.lastMlDuration = mlDur;
+      if (!Array.isArray(state.stats.mlTimesHistory)) state.stats.mlTimesHistory = [];
+      state.stats.mlTimesHistory = [
+        { level: state.computerLevel, duration: mlDur, at: state.stats.gameTime ?? 0 },
+        ...state.stats.mlTimesHistory,
+      ].slice(0, 20);
+      state.stats.timeSinceLastML = 0;
+    }
 
     // Preserve active Overclocker and its transistor reservation coherently across ML
     state.stats.totalMachineLearningsEra = (state.stats.totalMachineLearningsEra ?? 0) + 1;
@@ -11164,8 +11530,9 @@ registerElement({
     state.energy = big(0);
     state.peakEnergy = big(0);
 
-    // 4. Reset Hard Disk buffer
-    state.devices.hardDisks.buffer = 0;
+    // 4. Reset RAM on Setup Optimization
+    if (!state.devices.ram) state.devices.ram = { owned: 0 };
+    state.devices.ram.owned = 0;
 
     // 5. Remove conventional purchased hardware
     state.devices.chips.owned = 0;
@@ -11190,17 +11557,14 @@ registerElement({
     state.devices.crcGadget.owned = 0;
     state.devices.capacitors = 0;
     state.devices.processors = 0;
-    state.devices.hardDisks.owned = 0;
-    state.devices.hardDisks.state = "off";
-    state.devices.hardDisks.activeSeconds = 0;
     state.devices.backpropagator = { owned: 0 };
 
-    // 6. Power Cells removed temporarily in Science Era v1
+    // 6. Quark-paid Science Era Power Cells persist across Setup Optimization!
 
     // 7. Tech unlocks:
-    // ARec is unlocked permanently across facility optimizations!
+    // ARec and RAM are unlocked permanently across facility optimizations!
     state.unlocks.ARec = true;
-    state.unlocks.hardDisk = true;
+    state.unlocks.ram = true;
     if (state.facilityOptimizations >= 2) {
       state.unlocks.ARed = true;
     }
@@ -11214,6 +11578,13 @@ registerElement({
 
     state.stats.totalFacilityOptimizations = (state.stats.totalFacilityOptimizations ?? 0) + 1;
     if (state.stats) {
+      const soDur = Math.max(0, Number(state.stats.timeSinceLastSO ?? 0));
+      state.stats.lastSoDuration = soDur;
+      if (!Array.isArray(state.stats.soTimesHistory)) state.stats.soTimesHistory = [];
+      state.stats.soTimesHistory = [
+        { stage: state.facilityOptimizations, duration: soDur, at: state.stats.gameTime ?? 0 },
+        ...state.stats.soTimesHistory,
+      ].slice(0, 20);
       state.stats.timeSinceLastSO = 0;
     }
     if (((state.devices?.statisticsDisplay?.owned ?? state.devices?.statisticsDisplay) ?? 0) > 0) {
@@ -11303,7 +11674,7 @@ const AUTOMATION_DEVICE_ORDER = Object.freeze([
   "overclocker",
   "capacitor",
   "processor",
-  "hardDisk",
+  "ram",
   "backpropagator",
   "statisticsDisplay",
 ]);
@@ -11562,14 +11933,18 @@ function computePresetAllocation(presetWeights = {}, state = {}) {
   };
 }
 
-function getBuyLimitForDevice(autoState, deviceId) {
+function getBuyLimitForDevice(autoState, deviceId, state = null, config = null) {
   const el = getElement(deviceId);
   const userLimit = autoState.buyLimits?.[deviceId];
   if (el?.unique) {
     if (userLimit === 0) return 0;
     return 1;
   }
-  return userLimit === null || userLimit === undefined ? Infinity : userLimit;
+  const baseLimit = userLimit === null || userLimit === undefined ? Infinity : userLimit;
+  if (deviceId === "ram" && state && config) {
+    return Math.min(baseLimit, calculateRamMaxUsefulUnits(state, config));
+  }
+  return baseLimit;
 }
 
 function computeMaxAffordableCount(element, state, config, budgetEnergy, remainingCap) {
@@ -11704,7 +12079,7 @@ function executeAutomationCycle(engine) {
       const rEl = getElement(auto.energyReserveDeviceId);
       if (rEl && auto.buyEnabled[rEl.id] !== false) {
         const rOwned = rEl.getOwned(state);
-        const rLimit = getBuyLimitForDevice(auto, rEl.id);
+        const rLimit = getBuyLimitForDevice(auto, rEl.id, state, config);
         const rEval = evaluateElement(rEl, state, config, 1);
         if (rOwned < rLimit && rEval.strictUnlocked && (!rEl.unique || rOwned === 0)) {
           reserveCost = big(rEval.cost ?? 0);
@@ -11731,7 +12106,7 @@ function executeAutomationCycle(engine) {
       if (!el) continue;
 
       const owned = el.getOwned(state);
-      const limit = getBuyLimitForDevice(auto, deviceId);
+      const limit = getBuyLimitForDevice(auto, deviceId, state, config);
       if (owned >= limit) continue;
 
       const eval1 = evaluateElement(el, state, config, 1);
@@ -11797,23 +12172,55 @@ function executeAutomationCycle(engine) {
 /**
  * state.js
  * GameState — Single Source of Truth (SSoT) for The Eternal Simulation.
- * Updated for Science Era v1:
- *  - Power Cells, Power Modules & Energy Overflow Decay removed (legacy fields dropped safely on migration)
- *  - Overclocker gradual reservation/consumption snapshot persisted
- *  - Science Tree (45 perks), Quarks, synthesis history, I Am Speed, automation & presets
+ * Updated for playtest-ram-cells-quarks-v1 (SAVE_VERSION = 6):
+ *  - Strictly single-depth quicksaveSnapshot serialization (prevents recursive blowup)
+ *  - Hard Disk replaced by RAM (1:1 migration capped at max useful units, obsolete buffer dropped)
+ *  - Quark-paid permanent Power Cells + Energy Overflow Decay (active only after first synthesis)
+ *  - Quantum perk Q-minimum requirements & parameterized s8 Neural Processor
+ *  - ML/SO timing & decay loss statistics
  */
 
 
-const SAVE_VERSION = 5;
+const SAVE_VERSION = 6;
+
+/**
+ * Guarantees a snapshot JSON string NEVER embeds nested quicksaveSnapshot data.
+ */
+function sanitizeQuicksaveSnapshot(rawSnap) {
+  if (!rawSnap) return null;
+  try {
+    const obj = typeof rawSnap === "string" ? JSON.parse(rawSnap) : rawSnap;
+    if (!obj || typeof obj !== "object") return null;
+    const flat = { ...obj, quicksaveSnapshot: null };
+    return JSON.stringify(flat, (_key, value) => {
+      if (value instanceof BigNum) return value.toString();
+      return value;
+    });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Serializes a single-depth snapshot of state (always excluding nested quicksaveSnapshot).
+ */
+function serializeSnapshot(state) {
+  if (!state || typeof state !== "object") return null;
+  const flat = { ...state, quicksaveSnapshot: null };
+  return serializeState(flat);
+}
 
 function createInitialScienceState(config = {}) {
   return {
     unlocked: false,          // True once first synthesis preview confirmed (tab remains accessible even at 0 free SP)
+    decayActive: false,       // False during entire 1st Energy Era; True after first confirmed synthesis
     totalSp: 0,               // Historical SP earned (includes invested)
     activePerks: [],          // Array of unique perk IDs
     synthesisCount: 0,        // Confirmed syntheses
     quarks: big(0),           // Current spendable Quarks balance Q
     lifetimeQuarks: big(0),   // Historical Quarks total (telemetry ONLY)
+    powerCells: 0,            // Permanent Quark-paid Power Cells in Science Era
+    totalQuarksSpentOnCells: big(0), // Telemetry: total Q spent on Power Cells
     milestone1e62Reached: false,
     milestone1e62Time: null,
     particlesUnlocked: false,
@@ -11830,7 +12237,7 @@ function createInitialScienceState(config = {}) {
       iAmSpeedDisqualified: false,
       devTaintedRun: false,
     },
-    rulesetVersion: config.science?.rulesetVersion ?? "science-era-v1",
+    rulesetVersion: config.science?.rulesetVersion ?? "playtest-ram-cells-quarks-v1",
   };
 }
 
@@ -11838,7 +12245,7 @@ function createInitialState(config = {}) {
   return {
     saveVersion: SAVE_VERSION,
 
-    // Core Currencies (Power Cells removed temporarily in Science Era v1)
+    // Core Currencies
     energy: big(config.economy?.initialEnergy ?? 0),
     peakEnergy: big(config.economy?.initialEnergy ?? 0),
 
@@ -11920,12 +12327,8 @@ function createInitialState(config = {}) {
       crcGadget: { owned: 0 },
       capacitors: 0,
       processors: 0,
-      hardDisks: {
+      ram: {
         owned: 0,
-        state: "off", // 'active' | 'standby' | 'off'
-        activeSeconds: 0,
-        buffer: 0,
-        dataPaused: false,
       },
       backpropagator: { owned: 0 },
       statisticsDisplay: { owned: 0 },
@@ -11945,7 +12348,7 @@ function createInitialState(config = {}) {
       capacitor: false,
       processor: false,
       backpropagator: false,
-      hardDisk: false,
+      ram: false,
       statisticsDisplay: true,
     },
 
@@ -11971,8 +12374,15 @@ function createInitialState(config = {}) {
       gameTime: 0,
       totalEnergyProduced: big(0),
       totalEnergyProducedEra: big(0),
+      totalDecayLoss: big(0),
+      decayLossEra: big(0),
       timeInCurrentEra: 0,
       timeSinceLastSO: 0,
+      timeSinceLastML: 0,
+      lastMlDuration: null,
+      lastSoDuration: null,
+      mlTimesHistory: [],
+      soTimesHistory: [],
       highestComputerLevel: 1,
       highestStoredEnergy: big(0),
       highestGrossEnergyRate: big(0),
@@ -12002,6 +12412,7 @@ function createInitialState(config = {}) {
     lastSavedAt: Date.now(),
     log: [],
     lastOfflineSummary: null,
+    migrationNotice: null,
 
     // UI View State
     ui: {
@@ -12035,6 +12446,13 @@ function normalizeScienceState(raw = {}, config = {}) {
       ? Object.keys(raw.activePerks).filter((k) => raw.activePerks[k])
       : [];
   const activePerks = Array.from(new Set(rawPerks.filter((id) => SCIENCE_NODE_MAP.has(id))));
+  const synthesisCount = Math.max(0, Math.floor(Number(raw.synthesisCount ?? 0) || 0));
+  const unlocked = Boolean(raw.unlocked || activePerks.length > 0 || synthesisCount > 0);
+  // Decay activates strictly after first confirmed synthesis (compatible migration for saves already in Science)
+  const decayActive = raw.decayActive !== undefined
+    ? Boolean(raw.decayActive)
+    : Boolean(synthesisCount > 0 || unlocked);
+  const maxCells = Math.max(0, Math.floor(Number(config.science?.powerCells?.maxCells ?? 48) || 48));
 
   const historyLimit = config.science?.historyLimit ?? 20;
   const history = Array.isArray(raw.history)
@@ -12049,6 +12467,8 @@ function normalizeScienceState(raw = {}, config = {}) {
         soCount: Number(h.soCount ?? 0),
         spGained: Number(h.spGained ?? 0),
         quarksGained: big(h.quarksGained ?? 0).toString(),
+        cellsOwned: Math.max(0, Math.floor(Number(h.cellsOwned ?? 0) || 0)),
+        quarksSpentOnCells: big(h.quarksSpentOnCells ?? 0).toString(),
         previousBuild: Array.isArray(h.previousBuild) ? h.previousBuild : [],
         newBuild: Array.isArray(h.newBuild) ? h.newBuild : [],
         rulesetVersion: String(h.rulesetVersion ?? base.rulesetVersion),
@@ -12056,12 +12476,15 @@ function normalizeScienceState(raw = {}, config = {}) {
     : [];
 
   return {
-    unlocked: Boolean(raw.unlocked || activePerks.length > 0 || (raw.synthesisCount ?? 0) > 0),
+    unlocked,
+    decayActive,
     totalSp: Math.max(0, Math.floor(Number(raw.totalSp ?? 0) || 0)),
     activePerks,
-    synthesisCount: Math.max(0, Math.floor(Number(raw.synthesisCount ?? 0) || 0)),
+    synthesisCount,
     quarks: big(raw.quarks ?? 0),
     lifetimeQuarks: big(raw.lifetimeQuarks ?? raw.quarks ?? 0),
+    powerCells: Math.min(maxCells, Math.max(0, Math.floor(Number(raw.powerCells ?? 0) || 0))),
+    totalQuarksSpentOnCells: big(raw.totalQuarksSpentOnCells ?? 0),
     milestone1e62Reached: Boolean(raw.milestone1e62Reached),
     milestone1e62Time: raw.milestone1e62Time != null ? Number(raw.milestone1e62Time) : null,
     particlesUnlocked: Boolean(raw.particlesUnlocked),
@@ -12082,7 +12505,25 @@ function normalizeScienceState(raw = {}, config = {}) {
   };
 }
 
-function normalizeState(raw = {}, config = {}) {
+function computeRamMaxUsefulUnitsForMigration(soCount, hasS7, config) {
+  const S = Math.max(0, Math.floor(Number(soCount) || 0));
+  const fo = config.facilityOptimization || config.setupOptimization || {};
+  const alpha = fo.deviceEffectCoefficient ?? 1.35;
+  const mode = fo.curveMode ?? "logarithmic";
+  const D = mode === "exponential"
+    ? (fo.deviceMultiplierBase ?? 1.09) ** S
+    : 1 + alpha * Math.log1p(S);
+  const ramCfg = config.devices?.ram ?? {};
+  const bonusPerUnit = ramCfg.bonusPerUnit ?? 0.09;
+  const cap = hasS7
+    ? (config.science?.perks?.s7RamBonusCap ?? ramCfg.s7BonusCap ?? 5.0)
+    : (ramCfg.defaultBonusCap ?? 3.0);
+  const perUnit = bonusPerUnit * D;
+  if (perUnit <= 0) return 0;
+  return Math.ceil(cap / perUnit - 1e-12);
+}
+
+function normalizeState(raw = {}, config = {}, { isLegacyMigration = false } = {}) {
   const initial = createInitialState(config);
   if (!raw || typeof raw !== "object") return initial;
 
@@ -12110,10 +12551,12 @@ function normalizeState(raw = {}, config = {}) {
     ? Number(rawOc.frozenOverclockBonus)
     : initialT > 0 ? 1 + initialT / bonusDiv : 1;
 
-  // Explicitly drop obsolete Power Cells / Power Modules / decay fields without refunding energy or granting SP
+  // Explicitly drop obsolete energy-paid Power Cells / Power Modules fields (never convert to Quark-paid Cells!)
   const rawUnlocks = { ...(raw.unlocks ?? {}) };
+  const hadLegacyHardDiskUnlock = Boolean(rawUnlocks.hardDisk);
   delete rawUnlocks.powerCell;
   delete rawUnlocks.powerModules;
+  delete rawUnlocks.hardDisk;
 
   const science = normalizeScienceState(raw.science, config);
   const energyBig = big(raw.energy ?? initial.energy);
@@ -12125,13 +12568,83 @@ function normalizeState(raw = {}, config = {}) {
     science.milestone1e62Time = Number(raw.stats?.gameTime ?? 0);
   }
 
+  // Migrate Hard Disk -> RAM (1:1 capped at max useful units; buffer & drain discarded explicitly)
+  const soCount = Math.max(0, Number(raw.facilityOptimizations ?? initial.facilityOptimizations));
+  const hasS7 = science.activePerks.includes("s7");
+  const rawHd = raw.devices?.hardDisks;
+  const hasLegacyHd = Boolean(rawHd && typeof rawHd === "object" && raw.devices?.ram === undefined);
+  let ramOwned = Math.max(0, Math.floor(Number(raw.devices?.ram?.owned ?? 0) || 0));
+  let migrationNotice = raw.migrationNotice ?? null;
+
+  if (hasLegacyHd) {
+    const oldOwned = Math.max(0, Math.floor(Number(rawHd.owned ?? 0) || 0));
+    const oldBuffer = Math.max(0, Number(rawHd.buffer ?? 0) || 0);
+    const maxUseful = computeRamMaxUsefulUnitsForMigration(soCount, hasS7, config);
+    ramOwned = Math.min(oldOwned, maxUseful);
+    if (isLegacyMigration || oldOwned > 0 || oldBuffer > 0 || Number(raw.saveVersion ?? 0) < SAVE_VERSION) {
+      migrationNotice = {
+        fromVersion: Number(raw.saveVersion ?? 0),
+        toVersion: SAVE_VERSION,
+        hardDisksFound: oldOwned,
+        ramGranted: ramOwned,
+        maxUsefulAtSo: maxUseful,
+        bufferDiscarded: oldBuffer,
+        at: Date.now(),
+        dismissed: false,
+      };
+    }
+  } else if (isLegacyMigration && Number(raw.saveVersion ?? 0) < SAVE_VERSION && !migrationNotice) {
+    migrationNotice = {
+      fromVersion: Number(raw.saveVersion ?? 0),
+      toVersion: SAVE_VERSION,
+      hardDisksFound: 0,
+      ramGranted: ramOwned,
+      maxUsefulAtSo: computeRamMaxUsefulUnitsForMigration(soCount, hasS7, config),
+      bufferDiscarded: 0,
+      at: Date.now(),
+      dismissed: false,
+    };
+  }
+
+  // Always flatten quicksaveSnapshot to single depth so nested bloat can never persist
+  const cleanSnapshot = sanitizeQuicksaveSnapshot(raw.quicksaveSnapshot);
+
+  // Remap legacy automation entries hardDisk -> ram
+  const rawAuto = raw.scienceAutomation;
+  const remappedAuto = rawAuto && typeof rawAuto === "object"
+    ? {
+        ...rawAuto,
+        buyOrder: Array.isArray(rawAuto.buyOrder)
+          ? rawAuto.buyOrder.map((id) => (id === "hardDisk" ? "ram" : id))
+          : undefined,
+        buyEnabled: rawAuto.buyEnabled && typeof rawAuto.buyEnabled === "object"
+          ? {
+              ...rawAuto.buyEnabled,
+              ...(rawAuto.buyEnabled.hardDisk !== undefined && rawAuto.buyEnabled.ram === undefined
+                ? { ram: rawAuto.buyEnabled.hardDisk }
+                : {}),
+            }
+          : undefined,
+        buyLimits: rawAuto.buyLimits && typeof rawAuto.buyLimits === "object"
+          ? {
+              ...rawAuto.buyLimits,
+              ...(rawAuto.buyLimits.hardDisk !== undefined && rawAuto.buyLimits.ram === undefined
+                ? { ram: rawAuto.buyLimits.hardDisk }
+                : {}),
+            }
+          : undefined,
+        energyReserveDeviceId:
+          rawAuto.energyReserveDeviceId === "hardDisk" ? "ram" : rawAuto.energyReserveDeviceId,
+      }
+    : rawAuto;
+
   const state = {
     ...initial,
     saveVersion: SAVE_VERSION,
     energy: energyBig,
     peakEnergy: peakBig,
     computerLevel: Math.max(1, Number(raw.computerLevel ?? initial.computerLevel)),
-    facilityOptimizations: Math.max(0, Number(raw.facilityOptimizations ?? initial.facilityOptimizations)),
+    facilityOptimizations: soCount,
 
     algorithms: {
       AImp: {
@@ -12263,14 +12776,8 @@ function normalizeState(raw = {}, config = {}) {
       },
       capacitors: Math.max(0, Number(raw.devices?.capacitors ?? 0)),
       processors: Math.max(0, Number(raw.devices?.processors ?? 0)),
-      hardDisks: {
-        owned: Math.max(0, Number(raw.devices?.hardDisks?.owned ?? 0)),
-        state: ["active", "standby", "off"].includes(raw.devices?.hardDisks?.state)
-          ? raw.devices.hardDisks.state
-          : "off",
-        activeSeconds: Number(raw.devices?.hardDisks?.activeSeconds ?? 0),
-        buffer: Math.max(0, Number(raw.devices?.hardDisks?.buffer ?? 0)),
-        dataPaused: Boolean(raw.devices?.hardDisks?.dataPaused),
+      ram: {
+        owned: ramOwned,
       },
       backpropagator: {
         owned: Math.max(0, Number(raw.devices?.backpropagator?.owned ?? raw.devices?.backpropagator ?? 0)),
@@ -12293,13 +12800,14 @@ function normalizeState(raw = {}, config = {}) {
     unlocks: {
       ...initial.unlocks,
       ...rawUnlocks,
-      ARed: Boolean(rawUnlocks.ARed || (raw.facilityOptimizations ?? 0) >= 2),
+      ram: Boolean(rawUnlocks.ram || hadLegacyHardDiskUnlock || soCount >= 1 || ramOwned > 0),
+      ARed: Boolean(rawUnlocks.ARed || soCount >= 2),
       backpropagator: Boolean(rawUnlocks.backpropagator || (raw.devices?.backpropagator?.owned > 0) || (raw.devices?.backpropagator > 0)),
       statisticsDisplay: Boolean(rawUnlocks.statisticsDisplay !== false),
     },
 
     science,
-    scienceAutomation: normalizeScienceAutomation(raw.scienceAutomation, config),
+    scienceAutomation: normalizeScienceAutomation(remappedAuto, config),
 
     narrative: {
       introCompleted: raw.narrative?.introCompleted !== undefined
@@ -12307,10 +12815,10 @@ function normalizeState(raw = {}, config = {}) {
         : (Number(raw.stats?.gameTime ?? 0) > 0 || energyBig.gt(0) || Number(raw.computerLevel ?? 1) > 1),
       so1Completed: raw.narrative?.so1Completed !== undefined
         ? Boolean(raw.narrative.so1Completed)
-        : (Number(raw.facilityOptimizations ?? 0) >= 1),
+        : (soCount >= 1),
       so2Completed: raw.narrative?.so2Completed !== undefined
         ? Boolean(raw.narrative.so2Completed)
-        : (Number(raw.facilityOptimizations ?? 0) >= 2),
+        : (soCount >= 2),
       energy100e9Completed: raw.narrative?.energy100e9Completed !== undefined
         ? Boolean(raw.narrative.energy100e9Completed)
         : (energyBig.gte(100e9) || highestStoredBig.gte(100e9)),
@@ -12325,15 +12833,22 @@ function normalizeState(raw = {}, config = {}) {
       gameTime: Number(raw.stats?.gameTime ?? 0),
       totalEnergyProduced: big(raw.stats?.totalEnergyProduced ?? 0),
       totalEnergyProducedEra: big(raw.stats?.totalEnergyProducedEra ?? raw.stats?.totalEnergyProduced ?? 0),
+      totalDecayLoss: big(raw.stats?.totalDecayLoss ?? 0),
+      decayLossEra: big(raw.stats?.decayLossEra ?? 0),
       timeInCurrentEra: Number(raw.stats?.timeInCurrentEra ?? raw.stats?.gameTime ?? 0),
       timeSinceLastSO: Number(raw.stats?.timeSinceLastSO ?? raw.stats?.gameTime ?? 0),
+      timeSinceLastML: Number(raw.stats?.timeSinceLastML ?? 0),
+      lastMlDuration: raw.stats?.lastMlDuration != null ? Number(raw.stats.lastMlDuration) : null,
+      lastSoDuration: raw.stats?.lastSoDuration != null ? Number(raw.stats.lastSoDuration) : null,
+      mlTimesHistory: Array.isArray(raw.stats?.mlTimesHistory) ? raw.stats.mlTimesHistory.slice(0, 20) : [],
+      soTimesHistory: Array.isArray(raw.stats?.soTimesHistory) ? raw.stats.soTimesHistory.slice(0, 20) : [],
       highestComputerLevel: Math.max(1, Number(raw.stats?.highestComputerLevel ?? raw.computerLevel ?? 1)),
       highestStoredEnergy: highestStoredBig,
       highestGrossEnergyRate: big(raw.stats?.highestGrossEnergyRate ?? 0),
       totalPurchases: Number(raw.stats?.totalPurchases ?? 0),
       totalMachineLearnings: Number(raw.stats?.totalMachineLearnings ?? 0),
       totalMachineLearningsEra: Number(raw.stats?.totalMachineLearningsEra ?? raw.stats?.totalMachineLearnings ?? 0),
-      totalFacilityOptimizations: Number(raw.stats?.totalFacilityOptimizations ?? raw.facilityOptimizations ?? 0),
+      totalFacilityOptimizations: Number(raw.stats?.totalFacilityOptimizations ?? soCount),
       studiesCompleted: {
         AImp: Math.max(0, Number(raw.stats?.studiesCompleted?.AImp ?? raw.algorithms?.AImp?.produced ?? 0)),
         AUpg: Math.max(0, Number(raw.stats?.studiesCompleted?.AUpg ?? raw.algorithms?.AUpg?.produced ?? 0)),
@@ -12373,10 +12888,11 @@ function normalizeState(raw = {}, config = {}) {
     devMode: raw.devMode !== undefined ? Boolean(raw.devMode) : false,
     gameSpeed: Number(raw.gameSpeed ?? 1.0),
     auditLogs: Array.isArray(raw.auditLogs) ? raw.auditLogs : [],
-    quicksaveSnapshot: raw.quicksaveSnapshot ?? null,
+    quicksaveSnapshot: cleanSnapshot,
     lastSavedAt: Number.isFinite(Number(raw.lastSavedAt)) ? Number(raw.lastSavedAt) : Date.now(),
     log: Array.isArray(raw.log) ? raw.log : [],
     lastOfflineSummary: raw.lastOfflineSummary ?? null,
+    migrationNotice,
   };
 
   return state;
@@ -12395,6 +12911,9 @@ function deserializeState(raw, config) {
 
 function serializeState(state) {
   return JSON.stringify(state, (key, value) => {
+    if (key === "quicksaveSnapshot") {
+      return sanitizeQuicksaveSnapshot(value);
+    }
     if (value instanceof BigNum) {
       return value.toString();
     }
@@ -12407,7 +12926,8 @@ function serializeState(state) {
 /**
  * save-system.js
  * Robust persistence and snapshot facilities for The Eternal Simulation.
- * Supports primary saves, automatic backups, recovery, Quicksave / Quick Restore.
+ * Supports primary saves, automatic backups, pre-migration backups, recovery,
+ * and strictly single-depth Quicksave / Quick Restore.
  */
 
 
@@ -12420,19 +12940,22 @@ const SAVE_MODES = [
   { id: "development", label: "Development", developmentMode: true },
 ];
 
+let lastSaveError = null;
+
 const memoryStorage = new Map();
+const fallbackStorage = {
+  getItem: (key) => memoryStorage.get(key) ?? null,
+  setItem: (key, val) => memoryStorage.set(key, String(val)),
+  removeItem: (key) => memoryStorage.delete(key),
+  clear: () => memoryStorage.clear(),
+  key: (index) => Array.from(memoryStorage.keys())[index] ?? null,
+  get length() {
+    return memoryStorage.size;
+  },
+};
 function getStorage() {
   if (typeof localStorage !== "undefined") return localStorage;
-  return {
-    getItem: (key) => memoryStorage.get(key) ?? null,
-    setItem: (key, val) => memoryStorage.set(key, String(val)),
-    removeItem: (key) => memoryStorage.delete(key),
-    clear: () => memoryStorage.clear(),
-    key: (index) => Array.from(memoryStorage.keys())[index] ?? null,
-    get length() {
-      return memoryStorage.size;
-    },
-  };
+  return fallbackStorage;
 }
 
 function getSavePrefix(developmentMode) {
@@ -12445,6 +12968,14 @@ function getSaveKey(developmentMode) {
 
 function getSaveBackupKey(developmentMode) {
   return `${getSaveKey(developmentMode)}.backup`;
+}
+
+function getPreMigrationBackupKey(developmentMode, legacyVersion) {
+  return `${getSavePrefix(developmentMode)}.pre-migration.v${legacyVersion}`;
+}
+
+function getLastSaveError() {
+  return lastSaveError;
 }
 
 function getSaveKeysForMode(developmentMode) {
@@ -12460,18 +12991,40 @@ function getSaveKeysForMode(developmentMode) {
   return keys;
 }
 
+function tryParseJson(raw) {
+  if (!raw || typeof raw !== "string") return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+function getPreMigrationSaveRaw(developmentMode = false) {
+  const storage = getStorage();
+  const prefix = `${getSavePrefix(developmentMode)}.pre-migration.v`;
+  let latestKey = null;
+  let latestVer = -1;
+  for (let i = 0; i < storage.length; i += 1) {
+    const key = storage.key(i);
+    if (!key || !key.startsWith(prefix)) continue;
+    const ver = Number(key.slice(prefix.length));
+    if (Number.isFinite(ver) && ver > latestVer) {
+      latestVer = ver;
+      latestKey = key;
+    }
+  }
+  return latestKey ? storage.getItem(latestKey) : null;
+}
+
 function loadState(config, developmentMode) {
   const storage = getStorage();
   const saveKey = getSaveKey(developmentMode);
+  lastSaveError = null;
   try {
     const primaryRaw = storage.getItem(saveKey);
     const backupRaw = storage.getItem(getSaveBackupKey(developmentMode));
-    let primaryCandidate = null;
-    try {
-      primaryCandidate = primaryRaw ? JSON.parse(primaryRaw) : null;
-    } catch {
-      // The backup is tried first when the primary JSON cannot be parsed.
-    }
+    const primaryCandidate = tryParseJson(primaryRaw);
 
     const primaryNeedsRecovery =
       primaryCandidate?.saveVersion === SAVE_VERSION &&
@@ -12495,11 +13048,15 @@ function loadState(config, developmentMode) {
         if (candidate?.saveVersion === SAVE_VERSION) {
           const state = normalizeState(candidate, config);
           if (isBackup) {
-            storage.setItem(saveKey, serializeState(state));
+            const writeRes = saveState(state, developmentMode);
+            if (!writeRes.ok) {
+              lastSaveError = writeRes.error;
+            }
           }
           return state;
         }
       } catch (error) {
+        lastSaveError = error?.message || String(error);
         console.warn(
           isBackup
             ? "The backup save could not be loaded."
@@ -12509,7 +13066,7 @@ function loadState(config, developmentMode) {
       }
     }
 
-    // Check for previous save versions and migrate seamlessly
+    // Check for previous save versions and migrate once with pre-migration backup
     for (let v = SAVE_VERSION - 1; v >= 1; v -= 1) {
       const legacyKey = `${getSavePrefix(developmentMode)}.v${v}`;
       const legacyBackupKey = `${legacyKey}.backup`;
@@ -12519,11 +13076,27 @@ function loadState(config, developmentMode) {
         try {
           const candidate = JSON.parse(raw);
           if (candidate?.saveVersion && candidate.saveVersion < SAVE_VERSION) {
-            const state = normalizeState(candidate, config);
-            storage.setItem(saveKey, serializeState(state));
+            // Preserve original save verbatim BEFORE migration (never overwrite existing pre-migration copy)
+            const preMigKey = getPreMigrationBackupKey(developmentMode, candidate.saveVersion);
+            if (!storage.getItem(preMigKey)) {
+              try {
+                storage.setItem(preMigKey, raw);
+              } catch (backupErr) {
+                const msg = `Pre-migration backup failed: ${backupErr?.message || backupErr}`;
+                lastSaveError = msg;
+                console.error(msg);
+              }
+            }
+
+            const state = normalizeState(candidate, config, { isLegacyMigration: true, legacyKey });
+            const serialized = serializeState(state);
+            // Verify round-trip parses before committing migrated primary
+            JSON.parse(serialized);
+            storage.setItem(saveKey, serialized);
             return state;
           }
         } catch (error) {
+          lastSaveError = error?.message || String(error);
           console.warn(`Legacy save ${key} could not be parsed.`, error);
         }
       }
@@ -12531,6 +13104,7 @@ function loadState(config, developmentMode) {
 
     return normalizeState(null, config);
   } catch (error) {
+    lastSaveError = error?.message || String(error);
     console.warn("The save could not be accessed.", error);
     return normalizeState(null, config);
   }
@@ -12539,21 +13113,60 @@ function loadState(config, developmentMode) {
 function saveState(state, developmentMode) {
   const storage = getStorage();
   try {
+    if (!state) {
+      const errMsg = "Cannot save empty state.";
+      lastSaveError = errMsg;
+      return { ok: false, error: errMsg, bytes: 0 };
+    }
     if (!state.stats) state.stats = {};
+    const prevSavedAt = state.lastSavedAt;
     state.lastSavedAt = Date.now();
     const saveKey = getSaveKey(developmentMode);
+    const backupKey = getSaveBackupKey(developmentMode);
+
+    // Serialize first and validate non-empty JSON before touching storage
     const serialized = serializeState(state);
-    const previous = storage.getItem(saveKey);
-    if (previous) {
+    if (typeof serialized !== "string" || serialized.length === 0) {
+      state.lastSavedAt = prevSavedAt;
+      const errMsg = "Serialized save payload is empty.";
+      lastSaveError = errMsg;
+      return { ok: false, error: errMsg, bytes: 0 };
+    }
+
+    const previousPrimary = storage.getItem(saveKey);
+    const previousValid = Boolean(previousPrimary && tryParseJson(previousPrimary)?.saveVersion === SAVE_VERSION);
+
+    // Write new primary first so the existing backup stays untouched if quota fails
+    try {
+      storage.setItem(saveKey, serialized);
+    } catch (writeError) {
+      state.lastSavedAt = prevSavedAt;
+      const errMsg = writeError?.message || String(writeError);
+      lastSaveError = errMsg;
+      console.error("Save write failed (backup preserved):", writeError);
+      return { ok: false, error: errMsg, bytes: serialized.length };
+    }
+
+    // Only rotate the previous valid primary into backup AFTER new primary write succeeded
+    if (previousValid) {
       try {
-        storage.setItem(getSaveBackupKey(developmentMode), previous);
-      } catch (error) {
-        console.warn("The previous save could not be backed up.", error);
+        storage.setItem(backupKey, previousPrimary);
+      } catch (backupError) {
+        const errMsg = backupError?.message || String(backupError);
+        console.warn("The previous save could not be rotated into backup:", backupError);
+        // Primary IS persisted; surface warning via lastSaveError without rolling back primary
+        lastSaveError = `Backup rotation warning: ${errMsg}`;
+        return { ok: true, warning: lastSaveError, bytes: serialized.length };
       }
     }
-    storage.setItem(saveKey, serialized);
+
+    lastSaveError = null;
+    return { ok: true, bytes: serialized.length };
   } catch (error) {
-    console.warn("The save could not be written.", error);
+    const errMsg = error?.message || String(error);
+    lastSaveError = errMsg;
+    console.error("The save could not be written.", error);
+    return { ok: false, error: errMsg, bytes: 0 };
   }
 }
 
@@ -12565,6 +13178,7 @@ function deleteState(developmentMode) {
     }
     storage.removeItem(getSaveBackupKey(developmentMode));
   } catch (error) {
+    lastSaveError = error?.message || String(error);
     console.warn("The save could not be deleted.", error);
   }
 }
@@ -12580,13 +13194,7 @@ function listSaveSlots() {
   return SAVE_MODES.map((mode) => {
     const key = getSaveKey(mode.developmentMode);
     const raw = storage.getItem(key);
-    let parsed = null;
-
-    try {
-      parsed = raw ? JSON.parse(raw) : null;
-    } catch {
-      parsed = null;
-    }
+    const parsed = tryParseJson(raw);
 
     return {
       ...mode,
@@ -12600,17 +13208,19 @@ function listSaveSlots() {
 }
 
 // ----------------------------------------------------------------------------
-// Quicksave & Quick Restore
+// Quicksave & Quick Restore (strictly single-depth snapshots)
 // ----------------------------------------------------------------------------
 
 function quicksaveState(state) {
   if (!state) return false;
   const storage = getStorage();
   try {
-    const serialized = serializeState(state);
+    const serialized = serializeSnapshot(state);
     storage.setItem(QUICKSAVE_KEY, serialized);
+    lastSaveError = null;
     return true;
   } catch (err) {
+    lastSaveError = err?.message || String(err);
     console.error("Quicksave failed:", err);
     return false;
   }
@@ -12624,6 +13234,7 @@ function loadQuicksaveState(config) {
     const parsed = JSON.parse(raw);
     return normalizeState(parsed, config);
   } catch (err) {
+    lastSaveError = err?.message || String(err);
     console.error("Quick Restore failed:", err);
     return null;
   }
@@ -12777,26 +13388,36 @@ class GameEngine {
     const eraTimeBefore = this.state.stats?.timeInCurrentEra ?? 0;
     const energyBefore = big(this.state.energy ?? 0);
 
-    // 1. Energy Production (NO Power Cells, NO Overflow Decay in Science Era v1)
+    // 1. Energy Production + exact analytical Overflow Decay (active ONLY after 1st Particle Synthesis)
     const production = calculateEnergyProduction(this.state, this.config, this.statResolver);
-    const gained = production.gt(0) ? production.mul(delta) : big(0);
-    const energyAfter = energyBefore.add(gained);
+    const decayActive = Boolean(this.state.science?.decayActive);
+    const capacity = calculatePowerCellCapacity(this.state.science?.powerCells ?? 0, this.config);
+    const stepRes = advanceEnergyWithDecay(energyBefore, production, capacity, delta, decayActive, this.config);
+    const gained = stepRes.grossGained;
+    const decayLoss = stepRes.decayLoss;
+    const energyAfter = stepRes.energyAfter;
     this.state.energy = energyAfter;
 
-    if (production.gt(0)) {
+    if (gained.gt(0)) {
       this.state.stats.totalEnergyProduced = big(this.state.stats.totalEnergyProduced ?? 0).add(gained);
       this.state.stats.totalEnergyProducedEra = big(this.state.stats.totalEnergyProducedEra ?? 0).add(gained);
     }
+    if (decayLoss.gt(0)) {
+      this.state.stats.totalDecayLoss = big(this.state.stats.totalDecayLoss ?? 0).add(decayLoss);
+      this.state.stats.decayLossEra = big(this.state.stats.decayLossEra ?? 0).add(decayLoss);
+    }
 
+    // Net balance after decay drives peaks, milestones, purchases, and syntheses
     if (energyAfter.gt(this.state.peakEnergy ?? 0)) {
       this.state.peakEnergy = energyAfter;
     }
 
-    // Advance clocks ONCE per simulated step (fixes previous duplicate gameTime increment)
+    // Advance clocks ONCE per simulated step
     if (this.state.stats) {
       this.state.stats.gameTime = (this.state.stats.gameTime ?? 0) + delta;
       this.state.stats.timeInCurrentEra = eraTimeBefore + delta;
       this.state.stats.timeSinceLastSO = (this.state.stats.timeSinceLastSO ?? 0) + delta;
+      this.state.stats.timeSinceLastML = (this.state.stats.timeSinceLastML ?? 0) + delta;
 
       const compLevel = this.state.computerLevel ?? 1;
       if (compLevel > (this.state.stats.highestComputerLevel ?? 1)) {
@@ -12809,14 +13430,26 @@ class GameEngine {
         this.state.stats.highestGrossEnergyRate = production;
       }
 
-      // First crossing of 100e9 J in this Energy Era (interpolated cleanly inside step)
+      // First crossing of 100e9 J in this Energy Era (interpolated / bisected accurately inside step)
       const synthThresh = big(this.config.science?.synthesisEnergyThreshold ?? 1e11);
       if (this.state.stats.run100e9Time == null && energyAfter.gte(synthThresh)) {
         let crossTime = this.state.stats.timeInCurrentEra;
         if (energyBefore.lt(synthThresh) && gained.gt(0)) {
-          const frac = synthThresh.sub(energyBefore).div(gained).toNumber();
-          if (Number.isFinite(frac) && frac >= 0 && frac <= 1) {
-            crossTime = eraTimeBefore + delta * frac;
+          if (!decayActive || decayLoss.lte(0)) {
+            const frac = synthThresh.sub(energyBefore).div(gained).toNumber();
+            if (Number.isFinite(frac) && frac >= 0 && frac <= 1) {
+              crossTime = eraTimeBefore + delta * frac;
+            }
+          } else {
+            let lo = 0;
+            let hi = delta;
+            for (let iter = 0; iter < 40; iter += 1) {
+              const mid = (lo + hi) * 0.5;
+              const probe = advanceEnergyWithDecay(energyBefore, production, capacity, mid, true, this.config);
+              if (probe.energyAfter.gte(synthThresh)) hi = mid;
+              else lo = mid;
+            }
+            crossTime = eraTimeBefore + hi;
           }
         }
         this.state.stats.run100e9Time = crossTime;
@@ -12844,51 +13477,6 @@ class GameEngine {
       if (this.state.science && !this.state.science.milestone1e62Reached && energyAfter.gte(genThresh)) {
         this.state.science.milestone1e62Reached = true;
         this.state.science.milestone1e62Time = this.state.stats.gameTime;
-      }
-    }
-
-    // 2. Hard Disk Operation
-    const hardDisks = this.state.devices?.hardDisks;
-    if (hardDisks && hardDisks.owned > 0) {
-      if (hardDisks.state === "active") {
-        const xpRequired = calculateRequiredDataForNextComputerLevel(this.state.computerLevel ?? 1, this.config, this.state);
-        const dataFromAlgorithms = calculateDataFromAlgorithms(this.state, this.config);
-        const currentBuffer = hardDisks.buffer ?? 0;
-        const usefulCapacity = Math.max(0, xpRequired - dataFromAlgorithms - currentBuffer);
-
-        if (usefulCapacity <= 0) {
-          hardDisks.dataPaused = true;
-        } else {
-          hardDisks.dataPaused = false;
-          const xpRate = calculateHardDiskXpRate(hardDisks.owned, this.state, this.config, this.statResolver);
-          const potentialData = xpRate * delta;
-          const actualData = Math.min(potentialData, usefulCapacity);
-          const effectiveFraction = potentialData > 0 ? (actualData / potentialData) : 1.0;
-          const activeDelta = delta * effectiveFraction;
-
-          const drainPerSec = calculateHardDiskEnergyDrain(hardDisks.owned, hardDisks.activeSeconds, this.config, this.state);
-          const energyRequired = drainPerSec.mul(activeDelta);
-
-          if (this.state.energy.gte(energyRequired)) {
-            this.state.energy = this.state.energy.sub(energyRequired);
-            hardDisks.activeSeconds += activeDelta;
-            hardDisks.buffer = currentBuffer + actualData;
-            if (actualData >= usefulCapacity) {
-              hardDisks.dataPaused = true;
-            }
-          } else {
-            hardDisks.state = "standby";
-            hardDisks.dataPaused = false;
-          }
-        }
-      } else if (hardDisks.state === "standby") {
-        hardDisks.dataPaused = false;
-        const drainPerSec = calculateHardDiskEnergyDrain(hardDisks.owned, hardDisks.activeSeconds, this.config, this.state);
-        if (this.state.energy.gte(drainPerSec.mul(delta))) {
-          hardDisks.state = "active";
-        }
-      } else {
-        hardDisks.dataPaused = false;
       }
     }
 
@@ -13166,8 +13754,8 @@ class GameEngine {
     if (!u.processor && (big(this.state.energy).gte(1e-6) || big(this.state.peakEnergy ?? 0).gte(1e-6))) {
       u.processor = true;
     }
-    if (!u.hardDisk && (this.state.facilityOptimizations ?? 0) >= 1) {
-      u.hardDisk = true;
+    if (!u.ram && (this.state.facilityOptimizations ?? 0) >= 1) {
+      u.ram = true;
     }
     if (!u.ARec && (this.state.facilityOptimizations ?? 0) >= 1) {
       u.ARec = true;
@@ -13490,21 +14078,67 @@ class GameEngine {
     return true;
   }
 
-  setHardDiskState(newState) {
-    if (!["active", "standby", "off"].includes(newState)) return false;
-    const hd = this.state.devices?.hardDisks;
-    if (!hd || hd.owned <= 0) return false;
+  // Power Cells (permanent Quark-paid capacity during Science Era)
+  purchasePowerCells(count = 1) {
+    const sc = this.state.science;
+    if (!sc || !sc.unlocked) {
+      return { ok: false, reason: "Power Cells unlock after your first Particle Synthesis." };
+    }
+    const maxCells = Math.max(0, Math.floor(Number(this.config.science?.powerCells?.maxCells ?? 48) || 48));
+    const currentOwned = Math.max(0, Math.floor(sc.powerCells ?? 0));
+    const remaining = Math.max(0, maxCells - currentOwned);
+    if (remaining <= 0) {
+      return { ok: false, reason: `Maximum Power Cells reached (${maxCells}/${maxCells}).` };
+    }
 
-    if (newState === "off") {
-      hd.state = "off";
-      hd.buffer = 0;
-      hd.activeSeconds = 0;
-    } else {
-      hd.state = newState;
+    const reqCount = Math.min(remaining, Math.max(1, Math.floor(Number(count) || 1)));
+    const cost = calculateBulkPowerCellCost(currentOwned, reqCount, this.config);
+    const currentQ = big(sc.quarks ?? 0);
+    if (currentQ.lt(cost)) {
+      return { ok: false, reason: "Insufficient Quarks." };
+    }
+
+    // Apply atomically with persistence check
+    const prevQ = sc.quarks;
+    const prevOwned = sc.powerCells;
+    const prevSpent = sc.totalQuarksSpentOnCells;
+
+    sc.quarks = currentQ.sub(cost);
+    sc.powerCells = currentOwned + reqCount;
+    sc.totalQuarksSpentOnCells = big(sc.totalQuarksSpentOnCells ?? 0).add(cost);
+    // Lifetime Quarks NEVER decreases!
+
+    this.statResolver.invalidateCache();
+    const saveRes = this.save();
+    if (!saveRes.ok) {
+      sc.quarks = prevQ;
+      sc.powerCells = prevOwned;
+      sc.totalQuarksSpentOnCells = prevSpent;
+      this.statResolver.invalidateCache();
+      return { ok: false, reason: `Persistence failed: ${saveRes.error || "Storage error"}` };
     }
 
     this.notify();
-    return true;
+    return {
+      ok: true,
+      bought: reqCount,
+      cost,
+      newOwned: sc.powerCells,
+      newQuarks: sc.quarks,
+      newCapacity: calculatePowerCellCapacity(sc.powerCells, this.config),
+    };
+  }
+
+  purchaseMaxPowerCells() {
+    const sc = this.state.science;
+    if (!sc || !sc.unlocked) {
+      return { ok: false, reason: "Power Cells unlock after your first Particle Synthesis." };
+    }
+    const maxBuy = calculateMaxAffordablePowerCells(sc.powerCells ?? 0, sc.quarks ?? 0, this.config);
+    if (maxBuy <= 0) {
+      return { ok: false, reason: "Cannot afford another Power Cell." };
+    }
+    return this.purchasePowerCells(maxBuy);
   }
 
   evaluateElement(elementId, count = 1) {
@@ -13554,9 +14188,10 @@ class GameEngine {
       return false;
     }
 
+    const purchasedQty = result?.count !== undefined ? Math.max(0, Number(result.count)) : k;
     const energyAfter = big(this.state.energy);
     const debited = energyBefore.sub(energyAfter);
-    this.state.stats.totalPurchases = (this.state.stats.totalPurchases ?? 0) + k;
+    this.state.stats.totalPurchases = (this.state.stats.totalPurchases ?? 0) + purchasedQty;
 
     if (!options.automated) {
       recordPurchaseAudit(this.state, this.config, {
@@ -13564,7 +14199,7 @@ class GameEngine {
         itemKey: element.id,
         itemName: element.name,
         requestedQuantity: k,
-        purchasedQuantity: k,
+        purchasedQuantity: purchasedQty,
         nominalCost,
         currencyDebited: debited,
         isForced: forceApply,
@@ -13645,8 +14280,8 @@ class GameEngine {
   // PARTICLE SYNTHESIZER & SCIENCE TREE TRANSACTIONS
   // ==========================================================================
 
-  getSynthesisPreview() {
-    return calculateSynthesisPreview(this.state, this.config);
+  getSynthesisPreview(options = {}) {
+    return calculateSynthesisPreview(this.state, this.config, options);
   }
 
   openSynthesisPlanning() {
@@ -13663,10 +14298,11 @@ class GameEngine {
 
   /**
    * Atomic Particle Synthesis confirmation transaction.
-   * Revalidates energy threshold, dependencies, budget, and reentrancy inside the engine.
-   * Editing Science perks outside this transaction is forbidden.
+   * Revalidates energy threshold, planned Cell purchases, Quantum Q-minimums,
+   * dependencies, budget, persistence, and reentrancy inside the engine.
+   * Uses strictly single-depth pre-synthesis snapshots (never nested!).
    */
-  confirmParticleSynthesis(draftPerkIds = null) {
+  confirmParticleSynthesis(draftPerkIds = null, options = {}) {
     if (this._synthesizing) {
       return { ok: false, reason: "Synthesis already in progress." };
     }
@@ -13685,6 +14321,23 @@ class GameEngine {
       const newTotalSp = oldTotalSp + spGain;
       const quarksGain = calculateQuarksGain(E, this.config);
 
+      const oldQuarks = big(oldSc.quarks ?? 0);
+      const oldCells = Math.max(0, Math.floor(oldSc.powerCells ?? 0));
+      const maxCells = Math.max(0, Math.floor(Number(this.config.science?.powerCells?.maxCells ?? 48) || 48));
+      const requestedCells = Math.max(0, Math.floor(Number(options?.plannedCellsToBuy ?? 0) || 0));
+      if (oldCells + requestedCells > maxCells) {
+        return { ok: false, reason: `Planned Power Cells exceed the cap (${maxCells}).` };
+      }
+
+      const plannedCellsCost = requestedCells > 0
+        ? calculateBulkPowerCellCost(oldCells, requestedCells, this.config)
+        : big(0);
+      const projectedQuarksBeforeCells = oldQuarks.add(quarksGain);
+      const newQuarks = projectedQuarksBeforeCells.sub(plannedCellsCost);
+      if (newQuarks.lt(0)) {
+        return { ok: false, reason: "Insufficient Quarks (including synthesis gain) for planned Power Cells." };
+      }
+
       // Update permanent 1e62 J milestone if reached at confirmation
       const genThresh = big(this.config.science?.generatorEnergyThreshold ?? 1e62);
       const milestone1e62 = Boolean(oldSc.milestone1e62Reached || E.gte(genThresh) || big(this.state.peakEnergy ?? 0).gte(genThresh));
@@ -13696,17 +14349,25 @@ class GameEngine {
           ? previousBuild
           : ["root"];
 
+      // Enforce SP, parents, milestone, AND Quantum min Q balance (retained perks exempt!)
       const validation = validateScienceBuild(requestedBuild, newTotalSp, {
         milestone1e62,
         requireRoot: true,
         config: this.config,
+        currentQuarks: newQuarks,
+        retainedPerks: previousBuild,
       });
       if (!validation.valid) {
         return { ok: false, reason: validation.errors.join(" "), errors: validation.errors };
       }
 
-      // Backup current state before applying reset
-      const backupRaw = serializeState(this.state);
+      // Single-depth pre-synthesis snapshot (NEVER embeds previous quicksaveSnapshot!)
+      const backupRaw = serializeSnapshot(this.state);
+      const prevStateRef = this.state;
+      const prevTimers = { ...this.chipTimers };
+      const prevContinuous = new Set(this.continuousStudyTargets);
+      const prevHotkeys = new Set(this.heldHotkeys);
+      const prevSynthSnap = this._synthesisSnapshot;
 
       // Record completed run BEFORE wiping run counters
       const runDuration = Math.max(0, Number(this.state.stats?.timeInCurrentEra ?? 0));
@@ -13715,6 +14376,10 @@ class GameEngine {
       const runMl = this.state.stats?.totalMachineLearningsEra ?? 0;
       const runSo = this.state.facilityOptimizations ?? 0;
       const historyLimit = this.config.science?.historyLimit ?? 20;
+
+      const newCellsOwned = oldCells + requestedCells;
+      const newLifetimeQuarks = big(oldSc.lifetimeQuarks ?? 0).add(quarksGain);
+      const newSpentOnCells = big(oldSc.totalQuarksSpentOnCells ?? 0).add(plannedCellsCost);
 
       const historyEntry = {
         id: `syn-${Date.now()}-${oldSc.synthesisCount + 1}`,
@@ -13727,13 +14392,13 @@ class GameEngine {
         soCount: runSo,
         spGained: spGain,
         quarksGained: quarksGain.toString(),
+        cellsOwned: newCellsOwned,
+        quarksSpentOnCells: plannedCellsCost.toString(),
         previousBuild,
         newBuild: validation.perks,
-        rulesetVersion: this.config.science?.rulesetVersion ?? "science-era-v1",
+        rulesetVersion: this.config.science?.rulesetVersion ?? "playtest-ram-cells-quarks-v1",
       };
 
-      const newQuarks = big(oldSc.quarks ?? 0).add(quarksGain);
-      const newLifetimeQuarks = big(oldSc.lifetimeQuarks ?? 0).add(quarksGain);
       const durationMinutes = runDuration > 0 ? runDuration / 60 : 0;
       const qPerMin = durationMinutes > 0 ? quarksGain.div(durationMinutes) : big(0);
       const spPerMin = durationMinutes > 0 ? spGain / durationMinutes : 0;
@@ -13743,14 +14408,17 @@ class GameEngine {
       // Build fresh Energy Era state with explicit persistence policy
       const fresh = createInitialState(this.config);
 
-      // Persistent Science state
+      // Persistent Science state (Power Cells & decayActive persist permanently!)
       fresh.science = {
         unlocked: true,
+        decayActive: true,
         totalSp: newTotalSp,
         activePerks: validation.perks,
         synthesisCount: (oldSc.synthesisCount ?? 0) + 1,
         quarks: newQuarks,
         lifetimeQuarks: newLifetimeQuarks,
+        powerCells: newCellsOwned,
+        totalQuarksSpentOnCells: newSpentOnCells,
         milestone1e62Reached: milestone1e62,
         milestone1e62Time: oldSc.milestone1e62Time ?? (milestone1e62 ? Number(this.state.stats?.gameTime ?? 0) : null),
         particlesUnlocked: Boolean(oldSc.particlesUnlocked || validation.perks.includes("gen")),
@@ -13770,12 +14438,10 @@ class GameEngine {
           iAmSpeedTime: oldSc.records.iAmSpeedTime,
           iAmSpeedUnlockedAt: oldSc.records.iAmSpeedUnlockedAt,
           iAmSpeedDisqualified: false,
-          devTaintedRun: Boolean(this.state.devMode), // fresh run tainted only if dev cheats used during run
+          devTaintedRun: false,
         },
-        rulesetVersion: this.config.science?.rulesetVersion ?? "science-era-v1",
+        rulesetVersion: this.config.science?.rulesetVersion ?? "playtest-ram-cells-quarks-v1",
       };
-      // Note: Do not disqualify players merely for having devMode visible; clear devTaintedRun on clean start
-      fresh.science.records.devTaintedRun = false;
 
       // Preserve Automation rules & presets (but reset cycleAccumulator cleanly)
       fresh.scienceAutomation = {
@@ -13793,8 +14459,15 @@ class GameEngine {
       fresh.stats.gameTime = this.state.stats?.gameTime ?? 0;
       fresh.stats.totalEnergyProduced = big(this.state.stats?.totalEnergyProduced ?? 0);
       fresh.stats.totalEnergyProducedEra = big(0);
+      fresh.stats.totalDecayLoss = big(this.state.stats?.totalDecayLoss ?? 0);
+      fresh.stats.decayLossEra = big(0);
       fresh.stats.timeInCurrentEra = 0;
       fresh.stats.timeSinceLastSO = 0;
+      fresh.stats.timeSinceLastML = 0;
+      fresh.stats.lastMlDuration = this.state.stats?.lastMlDuration ?? null;
+      fresh.stats.lastSoDuration = this.state.stats?.lastSoDuration ?? null;
+      fresh.stats.mlTimesHistory = Array.isArray(this.state.stats?.mlTimesHistory) ? this.state.stats.mlTimesHistory.slice(0, 20) : [];
+      fresh.stats.soTimesHistory = Array.isArray(this.state.stats?.soTimesHistory) ? this.state.stats.soTimesHistory.slice(0, 20) : [];
       fresh.stats.run100e9Time = null;
       fresh.stats.highestComputerLevel = Math.max(this.state.stats?.highestComputerLevel ?? 1, this.state.computerLevel ?? 1);
       fresh.stats.highestStoredEnergy = big(this.state.stats?.highestStoredEnergy ?? 0).gt(E)
@@ -13823,10 +14496,12 @@ class GameEngine {
       };
       fresh.devMode = Boolean(this.state.devMode);
       fresh.gameSpeed = this.state.gameSpeed ?? 1.0;
+      fresh.migrationNotice = this.state.migrationNotice ?? null;
+      const cellMsg = requestedCells > 0 ? `, +${requestedCells} Power Cell${requestedCells === 1 ? "" : "s"}` : "";
       fresh.log = [
         {
           id: historyEntry.id,
-          message: `Particle Synthesis #${fresh.science.synthesisCount}: +${spGain} SP, +${quarksGain.toString()} Quarks.`,
+          message: `Particle Synthesis #${fresh.science.synthesisCount}: +${spGain} SP, +${quarksGain.toString()} Quarks${cellMsg}.`,
           tone: "discovery",
           at: fresh.stats.gameTime,
         },
@@ -13834,7 +14509,7 @@ class GameEngine {
       ].slice(0, 60);
       fresh.quicksaveSnapshot = backupRaw;
 
-      // Reset runtime timers & continuous study state
+      // Commit state & confirm persistence — roll back in-memory if write fails!
       this.chipTimers = { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 };
       this.continuousStudyTargets.clear();
       this.heldHotkeys.clear();
@@ -13842,17 +14517,35 @@ class GameEngine {
 
       this.state = fresh;
       this.statResolver.invalidateCache();
-      this.save();
+      const saveRes = this.save();
+      if (!saveRes.ok) {
+        this.state = prevStateRef;
+        this.chipTimers = prevTimers;
+        this.continuousStudyTargets = prevContinuous;
+        this.heldHotkeys = prevHotkeys;
+        this._synthesisSnapshot = prevSynthSnap;
+        this.statResolver.invalidateCache();
+        return {
+          ok: false,
+          reason: `Synthesis rolled back: could not persist save (${saveRes.error || "Storage quota exceeded"}).`,
+        };
+      }
+
       this.notify();
 
       return {
         ok: true,
         spGain,
         quarksGain,
+        cellsBought: requestedCells,
+        cellsCost: plannedCellsCost,
         newTotalSp,
+        newQuarks,
+        newCellsOwned,
         activePerks: validation.perks,
         unlockedGeneratorNow: unlockedGenNow,
         historyEntry,
+        saveBytes: saveRes.bytes ?? 0,
       };
     } finally {
       this._synthesizing = false;
@@ -14041,6 +14734,18 @@ class GameEngine {
     this.notify();
   }
 
+  dismissMigrationNotice() {
+    if (this.state.migrationNotice) {
+      this.state.migrationNotice.dismissed = true;
+      this.save();
+      this.notify();
+    }
+  }
+
+  getPreMigrationBackupRaw() {
+    return getPreMigrationSaveRaw(this.developmentMode);
+  }
+
   save() {
     if (this.state.devices?.chips) {
       if (!this.state.devices.chips.timers) this.state.devices.chips.timers = {};
@@ -14049,7 +14754,7 @@ class GameEngine {
       this.state.devices.chips.timers.ARec = this.chipTimers.ARec;
       this.state.devices.chips.timers.ARed = this.chipTimers.ARed;
     }
-    saveState(this.state, this.developmentMode);
+    return saveState(this.state, this.developmentMode);
   }
 
   exportAuditLogsJSON() {
@@ -14135,12 +14840,11 @@ function simulateOfflineProgress(
     const ocActive = Boolean(st.devices?.overclocker?.active);
     const chipsOwned = st.devices?.chips?.owned ?? 0;
     const manualActive = Boolean(st.manualStudy?.active);
-    const hdActive = (st.devices?.hardDisks?.owned ?? 0) > 0 && st.devices?.hardDisks?.state === "active";
     const autoActive = Boolean(st.scienceAutomation?.masterEnabled && isAnyAutomationPerkOwned(st));
 
     let step;
-    if (!ocActive && !chipsOwned && !manualActive && !hdActive && !autoActive) {
-      // Pure steady-state production: exact jump preserves milestones & energy
+    if (!ocActive && !chipsOwned && !manualActive && !autoActive) {
+      // Pure steady-state production: exact analytical jump (including exact expm1 decay if active)
       step = remaining;
     } else if (autoActive) {
       const interval = getAutomationIntervalSeconds(st, config);
@@ -14151,7 +14855,7 @@ function simulateOfflineProgress(
     } else if (ocActive) {
       step = Math.min(remaining, Math.max(0.05, Math.min(baseStepSeconds, st.devices.overclocker.remainingDuration || baseStepSeconds)));
     } else {
-      // Pure chip/HD growth without automation: adaptive step capped to preserve smooth compounding
+      // Pure chip growth without automation: adaptive step capped to preserve smooth compounding
       step = Math.min(remaining, simulatedSeconds > 3600 ? 1.0 : baseStepSeconds);
     }
 
@@ -14408,14 +15112,18 @@ function getTooltipContent(topic, context = {}) {
     // ------------------------------------------------------------------------
     case "energy-summary":
     case "stored_energy": {
+      const decayActive = Boolean(state.science?.decayActive);
       return {
         title: "Energy Dynamics",
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; line-height: 1.45;">
             <div><strong style="color: var(--tes-cyan);">⚡ Gross Production:</strong> Cosmic radiation condensed into Energy per second.</div>
-            <div><strong style="color: var(--tes-text-secondary);">💾 Active Drain:</strong> Legitimate consumption from active Hard Disks and purchases.</div>
-            <div><strong style="color: #60a5fa;">📊 Net Production:</strong> Gross Production − Active Drain.</div>
-            <div><strong style="color: var(--tes-teal);">∞ Storage:</strong> Stored Energy currently accumulates without an artificial cap.</div>
+            <div><strong style="color: #60a5fa;">📊 Net Production:</strong> Gross Production − Overflow Decay.</div>
+            ${decayActive ? `
+              <div><strong style="color: var(--tes-danger);">⚠ Overflow Decay:</strong> Active in the Science Era. Excess above protected Power Cell capacity decays at 1%/s. Manage Power Cells in the Science tab.</div>
+            ` : `
+              <div><strong style="color: var(--tes-teal);">∞ First Energy Era:</strong> Stored Energy accumulates without decay until your first Particle Synthesis.</div>
+            `}
             ${INFO_FOOTER}
           </div>
         `,
@@ -14937,31 +15645,32 @@ function getTooltipContent(topic, context = {}) {
     }
 
     // ------------------------------------------------------------------------
-    // 13. Hard Disk
+    // 13. RAM (replaces Hard Disk)
     // ------------------------------------------------------------------------
+    case "device-ram":
     case "device-harddisk":
+    case "ram":
     case "hardDisk":
     case "hard_disk": {
-      const owned = state.devices?.hardDisks?.owned ?? 0;
-      const status = state.devices?.hardDisks?.state ?? "off";
-      const buffer = state.devices?.hardDisks?.buffer ?? 0;
-      const dataRate = config.devices?.hardDisk?.dataRatePerDisk ?? 3.0;
-      const totalXpRate = calculateHardDiskXpRate(owned, state, config, resolver);
-      const hasPrestigeBonus = deviceMult > 1.0001;
-      const effectiveRatePerDisk = dataRate * deviceMult;
+      const owned = Math.max(0, Math.floor(state.devices?.ram?.owned ?? 0));
+      const maxUseful = calculateRamMaxUsefulUnits(state, config);
+      const bonus = calculateRamAImpBonus(state, config);
+      const cap = calculateRamBonusCap(state, config);
+      const extraData = calculateRamExtraData(state, config);
+      const perUnit = (config.devices?.ram?.bonusPerUnit ?? 0.09) * foMult;
+      const nextCost = calculateDeviceCost("ram", owned, config, state);
 
       return {
-        title: "Hard Disk",
+        title: "RAM",
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Consumes energy to continuously generate temporary Data (XP) into a buffer.</div>
-            <div><strong>Status:</strong> <span style="text-transform: uppercase; font-weight: 600;">${status}</span> (${formatInteger(owned)} disks)</div>
-            ${hasPrestigeBonus ? `
-              <div><strong>Generation Rate:</strong> +${formatNumber(totalXpRate, 1)} Data/s (+${effectiveRatePerDisk.toFixed(2)}/s per active disk · ${dataRate.toFixed(1)}/s base × ${deviceMult.toFixed(2)}x SO bonus)</div>
-            ` : `
-              <div><strong>Generation Rate:</strong> +${formatNumber(totalXpRate, 1)} Data/s (+${dataRate.toFixed(1)}/s base per active disk)</div>
-            `}
-            <div><strong>Buffered Data:</strong> +${formatInteger(buffer)} Available Data (standby protection active)</div>
+            <div>Passively multiplies <strong>AImp Data</strong> contribution (no Energy drain).</div>
+            <div><strong>Owned:</strong> ${formatInteger(owned)} / ${formatInteger(maxUseful)} useful ${owned >= maxUseful && maxUseful > 0 ? "(MAX)" : ""}</div>
+            <div><strong>Current Bonus:</strong> +${(bonus * 100).toFixed(1)}% (cap +${Math.round(cap * 100)}%, ×${Math.round((1 + cap) * 10) / 10} total)</div>
+            <div><strong>Per Unit (×SO):</strong> +${(perUnit * 100).toFixed(1)}% AImp Data</div>
+            <div><strong>Extra AImp Data:</strong> +${formatNumber(extraData, 1)} Data</div>
+            <div><strong>Next Unit Cost:</strong> ${owned >= maxUseful && maxUseful > 0 ? "MAXED" : formatEnergy(nextCost)}</div>
+            <div style="font-size: 11px; color: var(--tes-text-tertiary);">Persists across Machine Learning. Resets on Setup Optimization and Synthesis.</div>
             ${INFO_FOOTER}
           </div>
         `,
@@ -15188,11 +15897,14 @@ function createScienceController(engine, rootContainer) {
   let selectedId = "root";
   let planningMode = false;
   let planningPreview = null;
+  let plannedCellsToBuy = 0;
   let draftSet = new Set();
   let originalSet = new Set();
+  let removedSinceOpen = new Set();
   let undoStack = [];
   let pendingCascade = null; // { nodeId, removed, refund, nextSet }
   let confirmModalOpen = false;
+  let lastActionError = "";
   let mobileInspectorOpen = false;
 
   // Camera state (NEVER reset on ticks!)
@@ -15209,6 +15921,22 @@ function createScienceController(engine, rootContainer) {
   let mounted = false;
   let hostEl = null;
 
+  function getProjectedQuarksAfterCells() {
+    const state = engine.state;
+    const curQ = big(state.science?.quarks ?? 0);
+    if (!planningMode) return curQ;
+    const preview = calculateSynthesisPreview(state, engine.config, { plannedCellsToBuy });
+    return preview.projectedQuarksAfterCells;
+  }
+
+  function getRetainedPerksForCheck() {
+    const retained = new Set();
+    for (const id of originalSet) {
+      if (!removedSinceOpen.has(id)) retained.add(id);
+    }
+    return retained;
+  }
+
   function getRevealContext() {
     const state = engine.state;
     const totalBudget = planningMode && planningPreview
@@ -15219,7 +15947,13 @@ function createScienceController(engine, rootContainer) {
         (planningMode && planningPreview?.milestone1e62) ||
         big(state.energy ?? 0).gte(engine.config.science?.generatorEnergyThreshold ?? 1e62)
     );
-    return { totalSp: totalBudget, milestone1e62, config: engine.config };
+    return {
+      totalSp: totalBudget,
+      milestone1e62,
+      config: engine.config,
+      currentQuarks: getProjectedQuarksAfterCells(),
+      retainedPerks: planningMode ? getRetainedPerksForCheck() : originalSet,
+    };
   }
 
   function getBudgetInfo() {
@@ -15288,8 +16022,11 @@ function createScienceController(engine, rootContainer) {
     if (!res.ok) return res;
     planningMode = true;
     planningPreview = res.preview;
+    plannedCellsToBuy = 0;
     originalSet = getActivePerkSet(engine.state);
+    removedSinceOpen = new Set();
     draftSet = new Set(originalSet);
+    lastActionError = "";
     // Root is mandatory from first synthesis; pre-select it by 1 SP clearly
     if (!draftSet.has("root") && planningPreview.projectedTotalSp >= 1) {
       draftSet.add("root");
@@ -15307,6 +16044,9 @@ function createScienceController(engine, rootContainer) {
     engine.cancelSynthesisPlanning();
     planningMode = false;
     planningPreview = null;
+    plannedCellsToBuy = 0;
+    removedSinceOpen = new Set();
+    lastActionError = "";
     pendingCascade = null;
     confirmModalOpen = false;
     if (!engine.state.science?.unlocked && engine.state.ui.activeTab === "science") {
@@ -15316,14 +16056,14 @@ function createScienceController(engine, rootContainer) {
   }
 
   function pushUndo() {
-    undoStack.push(new Set(draftSet));
+    undoStack.push({ draft: new Set(draftSet), removed: new Set(removedSinceOpen) });
     if (undoStack.length > 50) undoStack.shift();
   }
 
   function getProjectedEffectDelta(node) {
     const state = engine.state;
     const curQuarks = big(state.science?.quarks ?? 0);
-    const projQuarks = planningMode && planningPreview ? planningPreview.projectedQuarks : curQuarks;
+    const projQuarks = planningMode ? getProjectedQuarksAfterCells() : curQuarks;
     const activeNow = getActivePerkSet(state);
     const qNow = calculateQuantumBonuses(curQuarks, activeNow, engine.config);
     const qProj = calculateQuantumBonuses(projQuarks, planningMode ? draftSet : activeNow, engine.config);
@@ -15360,7 +16100,8 @@ function createScienceController(engine, rootContainer) {
     const addedInDraft = planningMode && inDraft && !originalSet.has(node.id);
     const removedInDraft = planningMode && !inDraft && originalSet.has(node.id);
     const prereqsMet = areNodePrerequisitesMet(node, budget.activeSet);
-    const affordable = budget.free >= node.cost;
+    const minQ = getNodeMinQuarks(node, engine.config);
+    const addCheck = canAddNode(node.id, budget.activeSet, budget.total, revealCtx);
     const isDimmed = branchFilter !== "all" && node.branch !== branchFilter && node.id !== "root" && node.id !== "gen";
     const isSelected = selectedId === node.id;
 
@@ -15378,17 +16119,25 @@ function createScienceController(engine, rootContainer) {
     } else if (inDraft || ownedInCurrent) {
       statusKey = "owned";
       statusText = "OWNED";
-    } else if (prereqsMet && affordable) {
+    } else if (addCheck.ok) {
       statusKey = "available";
       statusText = planningMode ? "AVAILABLE" : "UNLOCKED";
-    } else if (prereqsMet && !affordable) {
+    } else if (addCheck.blockType === "sp_and_quarks") {
+      statusKey = "nosp";
+      statusText = "SP + Q";
+    } else if (addCheck.blockType === "quarks") {
+      statusKey = "lowq";
+      statusText = "LOW Q";
+    } else if (prereqsMet && addCheck.blockType === "sp") {
       statusKey = "nosp";
       statusText = "NO SP";
     }
 
+    const displayInfo = getNodeDisplayInfo(node, engine.config);
     const title = revealed ? node.name : "???";
+    const qReqText = minQ > 0 ? ` · Hold ${formatNumber(minQ, 0)} Q` : "";
     const tip = revealed
-      ? `${node.name} (${node.cost} SP) — ${node.effectSummary}`
+      ? `${node.name} (${node.cost} SP${qReqText}) — ${displayInfo.effectSummary}`
       : `Hidden: ${node.revealCondition || "Conditions not met"}`;
 
     return `
@@ -15403,7 +16152,7 @@ function createScienceController(engine, rootContainer) {
         aria-pressed="${isSelected ? "true" : "false"}"
       >
         <div class="sci-node-top">
-          <span class="sci-node-cost tabular">${revealed ? `${node.cost} SP` : "—"}</span>
+          <span class="sci-node-cost tabular">${revealed ? `${node.cost} SP${minQ > 0 ? ` · ${formatNumber(minQ, 0)}Q` : ""}` : "—"}</span>
           <span class="sci-node-badge">${statusText}</span>
         </div>
         <div class="sci-node-name">${escapeHtml(title)}</div>
@@ -15417,6 +16166,9 @@ function createScienceController(engine, rootContainer) {
     const inDraft = budget.activeSet.has(node.id);
     const isOwnedNow = hasSciencePerk(engine.state, node.id);
     const addCheck = canAddNode(node.id, budget.activeSet, budget.total, revealCtx);
+    const displayInfo = getNodeDisplayInfo(node, engine.config);
+    const minQ = getNodeMinQuarks(node, engine.config);
+    const projQ = getProjectedQuarksAfterCells();
     const projDelta = revealed ? getProjectedEffectDelta(node) : "";
 
     const prereqHtml = node.requires.length === 0
@@ -15484,11 +16236,17 @@ function createScienceController(engine, rootContainer) {
         </div>
 
         ${revealed ? `
-          <p class="sci-inspector-desc">${escapeHtml(node.effectSummary)}</p>
+          <p class="sci-inspector-desc">${escapeHtml(displayInfo.effectSummary)}</p>
           <div class="sci-inspector-block">
             <div class="sci-inspector-label">Formula</div>
-            <code class="sci-code">${escapeHtml(node.formulaText)}</code>
+            <code class="sci-code">${escapeHtml(displayInfo.formulaText)}</code>
           </div>
+          ${minQ > 0 ? `
+            <div class="sci-inspector-block">
+              <div class="sci-inspector-label">Quarks Held Requirement (not spent)</div>
+              <div class="tabular">Min: <strong>${formatNumber(minQ, 0)} Q</strong> · ${planningMode ? "Projected" : "Current"}: <strong style="color:${projQ.gte(minQ) ? "var(--tes-teal)" : "var(--tes-danger)"};">${formatNumber(projQ, 2)} Q</strong></div>
+            </div>
+          ` : ""}
           <div class="sci-inspector-block">
             <div class="sci-inspector-label">Target</div>
             <div>${escapeHtml(node.target)}</div>
@@ -15748,16 +16506,102 @@ function createScienceController(engine, rootContainer) {
     `;
   }
 
+  function renderPowerCellsBar(budget, revealCtx) {
+    const state = engine.state;
+    const sc = state.science;
+    if (!sc?.unlocked && !planningMode) return "";
+
+    const owned = Math.max(0, Math.floor(sc?.powerCells ?? 0));
+    const maxCells = Math.max(0, Math.floor(Number(engine.config.science?.powerCells?.maxCells ?? 48) || 48));
+    const cap = calculatePowerCellCapacity(owned, engine.config);
+    const curE = big(state.energy ?? 0);
+    const excess = curE.gt(cap) ? curE.sub(cap) : big(0);
+    const prodRate = calculateEnergyProduction(state, engine.config, engine.statResolver);
+    const decayActive = Boolean(sc?.decayActive);
+    const decayRate = decayActive ? calculateOverflowDecayRate(curE, cap, engine.config) : big(0);
+    const netRate = prodRate.sub(decayRate);
+    const eq = calculateOverflowEquilibrium(prodRate, cap, engine.config);
+    const nextSpReq = calculateNextSpRequirement(budget.total, engine.config);
+    const eqWarning = decayActive && nextSpReq.gt(eq);
+
+    const curQ = big(sc?.quarks ?? 0);
+    const nextCost = owned < maxCells ? calculatePowerCellCost(owned, engine.config) : big(0);
+    const maxBuyLive = calculateMaxAffordablePowerCells(owned, curQ, engine.config);
+
+    // Affected perks summary when spending Q
+    const qPerks = ["q1", "q2", "q3", "q5"].filter((id) => hasSciencePerk(state, id));
+    const affectedText = qPerks.length > 0 ? `Q spend updates: ${qPerks.join(", ")}` : "Q spend lowers current Q (lifetime unchanged)";
+
+    if (planningMode && planningPreview) {
+      const planPreview = calculateSynthesisPreview(state, engine.config, { plannedCellsToBuy });
+      const maxPlan = calculateMaxAffordablePowerCells(owned, planPreview.projectedQuarks, engine.config);
+      const qAfter = planPreview.projectedQuarksAfterCells;
+      const projCap = planPreview.projectedCapacity;
+      const afterText = `${formatNumber(planPreview.projectedQuarks, 2)} → ${formatNumber(qAfter, 2)} Q`;
+      return `
+        <section class="sci-cells-bar sci-cells-bar--plan" aria-label="Power Cells planning">
+          <div class="sci-cells-meta tabular">
+            <div><strong>Power Cells</strong>: ${owned} ${plannedCellsToBuy > 0 ? `→ <strong>${owned + plannedCellsToBuy}</strong>` : ""} / ${maxCells}</div>
+            <div>Protected Cap: <strong>${formatEnergy(cap)}</strong>${plannedCellsToBuy > 0 ? ` → <strong style="color:var(--tes-teal);">${formatEnergy(projCap)}</strong>` : ""}</div>
+            <div>Cost: <strong>${formatNumber(planPreview.plannedCellsCost, 2)} Q</strong> · Balance: <strong>${afterText}</strong></div>
+            <div class="muted" style="font-size:11px;">${escapeHtml(affectedText)} · Permanent in Science Era</div>
+          </div>
+          <div class="sci-btn-row" style="flex-wrap:wrap;">
+            <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="plan-cells-sub" ${plannedCellsToBuy <= 0 ? "disabled" : ""}>−1</button>
+            <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="plan-cells-add" ${owned + plannedCellsToBuy >= maxCells || plannedCellsToBuy >= maxPlan ? "disabled" : ""}>+1</button>
+            <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="plan-cells-max" ${maxPlan <= plannedCellsToBuy ? "disabled" : ""}>Max (${maxPlan})</button>
+            <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="plan-cells-zero" ${plannedCellsToBuy <= 0 ? "disabled" : ""}>0</button>
+          </div>
+        </section>
+      `;
+    }
+
+    const eqNote = eqWarning
+      ? `<span class="sci-warn-text">⚠ Next SP (${formatEnergy(nextSpReq)}) exceeds est. equilibrium (${formatEnergy(eq)}) at constant P.</span>`
+      : `Est. equilibrium (const. P): <strong>${formatEnergy(eq)}</strong>`;
+
+    return `
+      <section class="sci-cells-bar" aria-label="Power Cells and Overflow Decay">
+        <div class="sci-cells-meta tabular">
+          <div>
+            <strong>Power Cells</strong>: ${owned} / ${maxCells} · Protected: <strong>${formatEnergy(cap)}</strong>
+            ${excess.gt(0) ? ` · Excess: <strong style="color:var(--tes-danger);">${formatEnergy(excess)}</strong>` : " · Excess: 0 J"}
+          </div>
+          <div>
+            Gross: <strong>${formatRate(prodRate)}</strong> · Decay: <strong style="color:${decayRate.gt(0) ? "var(--tes-danger)" : "var(--tes-text-secondary)"};">${decayRate.gt(0) ? formatRate(decayRate.neg()) : "0 J/s"}</strong> · Net: <strong>${formatRate(netRate)}</strong>
+          </div>
+          <div>${eqNote}</div>
+          <div class="muted" style="font-size:11px;">
+            Next Cell: ${owned >= maxCells ? "MAXED" : `${formatNumber(nextCost, 2)} Q (${formatNumber(curQ, 2)} → ${formatNumber(curQ.sub(nextCost), 2)} Q)`} · ${escapeHtml(affectedText)}
+          </div>
+        </div>
+        <div class="sci-btn-row" style="flex-wrap:wrap;">
+          <button type="button" class="btn-primary sci-btn-xs" data-sci-action="buy-cell-1" ${owned >= maxCells || curQ.lt(nextCost) ? "disabled" : ""}>Buy 1 Cell</button>
+          <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="buy-cell-max" ${maxBuyLive <= 0 ? "disabled" : ""}>Buy Max (${maxBuyLive})</button>
+          <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="go-energy">Energy Tab</button>
+        </div>
+      </section>
+    `;
+  }
+
   function renderConfirmModal(budget) {
     if (!confirmModalOpen || !planningMode || !planningPreview) return "";
+    const planPreview = calculateSynthesisPreview(engine.state, engine.config, { plannedCellsToBuy });
     const added = Array.from(draftSet).filter((id) => !originalSet.has(id));
     const removed = Array.from(originalSet).filter((id) => !draftSet.has(id));
-    const validation = validateScienceBuild(draftSet, planningPreview.projectedTotalSp, {
-      milestone1e62: planningPreview.milestone1e62,
+    const validation = validateScienceBuild(draftSet, planPreview.projectedTotalSp, {
+      milestone1e62: planPreview.milestone1e62,
       requireRoot: true,
       config: engine.config,
+      currentQuarks: planPreview.projectedQuarksAfterCells,
+      retainedPerks: getRetainedPerksForCheck(),
     });
     const unlocksGen = draftSet.has("gen") && !engine.state.science?.particlesUnlocked;
+    const allErrors = [...validation.errors];
+    if (!planPreview.cellsAffordable) {
+      allErrors.push("Insufficient Quarks for planned Power Cells.");
+    }
+    const isValid = validation.valid && planPreview.cellsAffordable;
 
     return `
       <div class="tes-modal-overlay tes-modal-overlay--active" data-sci-overlay="confirm">
@@ -15768,22 +16612,26 @@ function createScienceController(engine, rootContainer) {
           </div>
           <div class="sci-confirm-body">
             <div class="sci-confirm-stats tabular">
-              <div><span>Stored Energy (will reset)</span><strong>${formatEnergy(planningPreview.energy)}</strong></div>
-              <div><span>SP Gained</span><strong style="color:var(--tes-cyan);">+${planningPreview.spGain} SP</strong></div>
-              <div><span>New Total / Free SP</span><strong>${planningPreview.projectedTotalSp} / ${budget.free}</strong></div>
-              <div><span>Quarks Gained</span><strong style="color:var(--tes-purple-light);">+${formatNumber(planningPreview.quarksGain, 2)}</strong></div>
+              <div><span>Stored Energy (will reset)</span><strong>${formatEnergy(planPreview.energy)}</strong></div>
+              <div><span>SP Gained</span><strong style="color:var(--tes-cyan);">+${planPreview.spGain} SP</strong></div>
+              <div><span>New Total / Free SP</span><strong>${planPreview.projectedTotalSp} / ${budget.free}</strong></div>
+              <div><span>Quarks Gained</span><strong style="color:var(--tes-purple-light);">+${formatNumber(planPreview.quarksGain, 2)}</strong></div>
+              <div><span>Power Cells Planned</span><strong>+${planPreview.plannedCellsToBuy} (cost ${formatNumber(planPreview.plannedCellsCost, 2)} Q)</strong></div>
+              <div><span>Projected Quarks After Cells</span><strong>${formatNumber(planPreview.projectedQuarksAfterCells, 2)} Q</strong></div>
             </div>
             <div class="sci-confirm-diff">
               <div><strong>Added:</strong> ${added.length > 0 ? added.map((id) => escapeHtml(SCIENCE_NODE_MAP.get(id)?.name ?? id)).join(", ") : "None"}</div>
               <div><strong>Removed:</strong> ${removed.length > 0 ? removed.map((id) => escapeHtml(SCIENCE_NODE_MAP.get(id)?.name ?? id)).join(", ") : "None"}</div>
             </div>
             ${unlocksGen ? `<div class="sci-gen-notice">Activating <strong>Particle Generator</strong> permanently unlocks the <strong>Particles Era</strong>. Production systems are not yet ready.</div>` : ""}
-            <p class="muted" style="font-size:12px;">This resets Stored Energy, Algorithms, Computer Level, Setup Optimizations, and Energy Era Devices. Science Points, Quarks, Automation settings, Records, and Statistics Display access are preserved.</p>
-            ${!validation.valid ? `<div class="sci-warn-text">${escapeHtml(validation.errors.join(" "))}</div>` : ""}
+            <p class="muted" style="font-size:12px;">This resets Stored Energy, Algorithms, Computer Level, Setup Optimizations, and Energy Era Devices (including RAM). Science Points, Quarks, Power Cells, Automation settings, Records, and Statistics Display access are preserved.</p>
+            ${planPreview.spGain === 0 ? `<div class="sci-warn-text">Note: 0 new SP will be gained at this Energy balance (respec &amp; Quarks only).</div>` : ""}
+            ${!isValid ? `<div class="sci-warn-text">${escapeHtml(allErrors.join(" "))}</div>` : ""}
+            ${lastActionError ? `<div class="sci-warn-text">${escapeHtml(lastActionError)}</div>` : ""}
           </div>
           <div class="tes-modal-footer sci-btn-row" style="justify-content:flex-end;">
             <button type="button" class="btn-secondary" data-sci-action="close-confirm">Back to Planning</button>
-            <button type="button" class="btn-primary" data-sci-action="execute-synthesis" ${validation.valid ? "" : "disabled"}>Confirm Synthesis</button>
+            <button type="button" class="btn-primary" data-sci-action="execute-synthesis" ${isValid ? "" : "disabled"}>Confirm Synthesis</button>
           </div>
         </div>
       </div>
@@ -15838,6 +16686,8 @@ function createScienceController(engine, rootContainer) {
             <button type="button" class="btn-primary tes-pulse-btn sci-btn-xs" data-sci-action="open-planning">Synthesize</button>
           ` : ""}
         </div>
+
+        ${renderPowerCellsBar(budget, revealCtx)}
 
         ${subtab === "perks" ? `
           <div class="sci-toolbar">
@@ -15988,6 +16838,7 @@ function createScienceController(engine, rootContainer) {
           } else if (cascade.removed.length === 1) {
             pushUndo();
             draftSet.delete(id);
+            removedSinceOpen.add(id);
             render(true);
           }
           break;
@@ -15995,6 +16846,9 @@ function createScienceController(engine, rootContainer) {
         case "confirm-cascade":
           if (planningMode && pendingCascade) {
             pushUndo();
+            for (const rid of pendingCascade.removed) {
+              removedSinceOpen.add(rid);
+            }
             draftSet = pendingCascade.nextSet;
             pendingCascade = null;
             render(true);
@@ -16006,7 +16860,9 @@ function createScienceController(engine, rootContainer) {
           break;
         case "undo-draft":
           if (planningMode && undoStack.length > 0) {
-            draftSet = undoStack.pop();
+            const snap = undoStack.pop();
+            draftSet = snap.draft ?? snap;
+            removedSinceOpen = snap.removed ?? new Set();
             pendingCascade = null;
             render(true);
           }
@@ -16014,6 +16870,9 @@ function createScienceController(engine, rootContainer) {
         case "clear-to-root":
           if (planningMode) {
             pushUndo();
+            for (const id of draftSet) {
+              if (id !== "root") removedSinceOpen.add(id);
+            }
             draftSet = new Set(["root"]);
             pendingCascade = null;
             render(true);
@@ -16023,13 +16882,63 @@ function createScienceController(engine, rootContainer) {
           if (planningMode) {
             pushUndo();
             draftSet = new Set(originalSet);
+            removedSinceOpen = new Set();
+            plannedCellsToBuy = 0;
             if (!draftSet.has("root") && planningPreview.projectedTotalSp >= 1) draftSet.add("root");
             pendingCascade = null;
             render(true);
           }
           break;
+        case "plan-cells-add":
+          if (planningMode) {
+            const plan = calculateSynthesisPreview(engine.state, engine.config, { plannedCellsToBuy });
+            const maxPlan = calculateMaxAffordablePowerCells(plan.currentCells, plan.projectedQuarks, engine.config);
+            if (plannedCellsToBuy < maxPlan) {
+              plannedCellsToBuy += 1;
+              render(true);
+            }
+          }
+          break;
+        case "plan-cells-sub":
+          if (planningMode && plannedCellsToBuy > 0) {
+            plannedCellsToBuy -= 1;
+            render(true);
+          }
+          break;
+        case "plan-cells-max":
+          if (planningMode) {
+            const plan = calculateSynthesisPreview(engine.state, engine.config, { plannedCellsToBuy });
+            plannedCellsToBuy = calculateMaxAffordablePowerCells(plan.currentCells, plan.projectedQuarks, engine.config);
+            render(true);
+          }
+          break;
+        case "plan-cells-zero":
+          if (planningMode) {
+            plannedCellsToBuy = 0;
+            render(true);
+          }
+          break;
+        case "buy-cell-1": {
+          const res = engine.purchasePowerCells(1);
+          lastActionError = res.ok ? "" : (res.reason || "Purchase failed.");
+          window.__TES_RENDERER__?.render?.();
+          render(true);
+          break;
+        }
+        case "buy-cell-max": {
+          const res = engine.purchaseMaxPowerCells();
+          lastActionError = res.ok ? "" : (res.reason || "Purchase failed.");
+          window.__TES_RENDERER__?.render?.();
+          render(true);
+          break;
+        }
+        case "go-energy":
+          engine.state.ui.activeTab = "energy";
+          window.__TES_RENDERER__?.render?.();
+          break;
         case "open-confirm":
           if (planningMode) {
+            lastActionError = "";
             confirmModalOpen = true;
             render(true);
           }
@@ -16040,10 +16949,13 @@ function createScienceController(engine, rootContainer) {
           break;
         case "execute-synthesis": {
           if (!planningMode) break;
-          const result = engine.confirmParticleSynthesis(Array.from(draftSet));
+          const result = engine.confirmParticleSynthesis(Array.from(draftSet), { plannedCellsToBuy });
           if (result.ok) {
             planningMode = false;
             planningPreview = null;
+            plannedCellsToBuy = 0;
+            removedSinceOpen = new Set();
+            lastActionError = "";
             confirmModalOpen = false;
             pendingCascade = null;
             if (result.unlockedGeneratorNow) {
@@ -16053,6 +16965,7 @@ function createScienceController(engine, rootContainer) {
             window.__TES_RENDERER__?.render?.();
             render(true);
           } else {
+            lastActionError = result.reason || "Synthesis failed.";
             render(true);
           }
           break;
@@ -16738,10 +17651,16 @@ function createRenderer(container, engine) {
                 <div class="tes-big-energy-val tabular" data-field="stored-energy-main">0.00 pJ</div>
 
                 <!-- Telemetry Row: Net, Capacity, Overflow Decay -->
-                <div class="tes-energy-telemetry-row">
-                  <div class="telemetry-item" id="energy-net-item" data-action="show-info" data-topic="energy-summary" style="cursor: pointer;" title="Net Production = Gross Production − Active Drain (Hard Disks). Click for details.">
+                <div class="tes-energy-telemetry-row" style="flex-wrap: wrap; gap: 8px 14px;">
+                  <div class="telemetry-item" id="energy-net-item" data-action="show-info" data-topic="energy-summary" style="cursor: pointer;" title="Net Production = Gross Production − Overflow Decay. Click for details.">
                     <span class="telemetry-label">Net:</span>
                     <span class="telemetry-val--net tabular" data-field="energy-net">+0.00 pJ/s</span>
+                  </div>
+                  <div class="telemetry-item" id="energy-decay-item" data-action="set-tab" data-tab="science" style="display: none; cursor: pointer;" title="Overflow Decay is active after your first Particle Synthesis. Click to manage Power Cells in Science.">
+                    <span class="telemetry-label">Cap:</span>
+                    <span class="tabular" data-field="energy-cap">100.00 TJ</span>
+                    <span class="telemetry-label" style="margin-left: 8px;">Decay:</span>
+                    <span class="tabular" data-field="energy-decay" style="color: var(--tes-danger);">−0 J/s</span>
                   </div>
                 </div>
 
@@ -17389,26 +18308,23 @@ function createRenderer(container, engine) {
                       <div class="tes-section-line"></div>
                     </div>
 
-                    <!-- Hard Disk (Revealed only if unlocks.hardDisk) -->
-                    <article class="tes-device-row" data-device-id="hardDisk" id="device-row-harddisk" style="display: none;">
+                    <!-- RAM (Replaces Hard Disk; revealed after SO1) -->
+                    <article class="tes-device-row" data-device-id="ram" id="device-row-ram" style="display: none;">
                       <div class="tes-device-row-left">
                         <img src="${tesIconPath("hard-disk")}" alt="" class="tes-device-icon" aria-hidden="true" />
                         <div class="tes-device-main-info">
                           <div class="tes-device-title-line">
-                            <span class="tes-device-name">Hard Disk</span>
-                            <span class="badge-status badge-status--off" data-field="harddisk-status-badge">Off</span>
+                            <span class="tes-device-name">RAM</span>
+                            <span class="badge-status badge-status--off" data-field="ram-status-badge">0 / 0</span>
                           </div>
-                          <span class="tes-device-desc">Consumes Energy to generate temporary Data.</span>
+                          <span class="tes-device-desc" data-field="ram-desc">Passively boosts AImp Data (no energy drain).</span>
                         </div>
                       </div>
                       <div class="tes-device-row-right">
-                        <button class="btn-primary" data-action="buy-element" data-element-id="hardDisk" data-count="1" data-field="harddisk-action-btn">
+                        <button class="btn-primary" data-action="buy-element" data-element-id="ram" data-count="1" data-field="ram-action-btn">
                           Add
                         </button>
-                        <button class="btn-secondary" data-action="open-drawer" data-drawer="harddisk" data-field="harddisk-manage-btn">
-                          Manage
-                        </button>
-                        <button class="btn-icon-only" data-action="show-info" data-topic="device-harddisk" aria-label="Hard Disk info">
+                        <button class="btn-icon-only" data-action="show-info" data-topic="device-ram" aria-label="RAM info">
                           <img src="${tesIconPath("icon-info")}" alt="" />
                         </button>
                       </div>
@@ -17688,7 +18604,7 @@ function createRenderer(container, engine) {
       "overclocker",
       "crcGadget",
       "capacitor",
-      "hardDisk",
+      "ram",
       "backpropagator",
       "statisticsDisplay",
     ];
@@ -17775,12 +18691,11 @@ function createRenderer(container, engine) {
               ),
             };
             break;
-            case "hardDisk":
+          case "ram":
             dom.deviceControls[id] = {
-              badge: row.querySelector('[data-field="harddisk-status-badge"]'),
-              actionBtn: row.querySelector(
-                '[data-field="harddisk-action-btn"]',
-              ),
+              badge: row.querySelector('[data-field="ram-status-badge"]'),
+              desc: row.querySelector('[data-field="ram-desc"]'),
+              actionBtn: row.querySelector('[data-field="ram-action-btn"]'),
             };
             break;
           case "backpropagator":
@@ -17996,20 +18911,53 @@ function createRenderer(container, engine) {
       }
     }
 
-    // Stored Energy displays NET Production: Gross - Decay (and any active device drain)
-    let totalDrain = big(0);
-    const hardDisks = state.devices?.hardDisks;
-    if (hardDisks && hardDisks.owned > 0 && hardDisks.state === "active" && !hardDisks.dataPaused) {
-      const hdDrain = calculateHardDiskEnergyDrain(
-        hardDisks.owned,
-        hardDisks.activeSeconds,
-        config,
-        state,
-      );
-      totalDrain = totalDrain.add(hdDrain);
-    }
-    const netRate = prodRate.sub(totalDrain);
+    // Stored Energy displays NET Production: Gross - Overflow Decay
+    const decayActive = Boolean(state.science?.decayActive);
+    const cellCap = calculatePowerCellCapacity(state.science?.powerCells ?? 0, config);
+    const decayRate = decayActive ? calculateOverflowDecayRate(state.energy, cellCap, config) : big(0);
+    const netRate = prodRate.sub(decayRate);
     setElText(dom.energyNet, formatRate(netRate));
+
+    const decayItem = container.querySelector("#energy-decay-item");
+    if (decayItem) {
+      decayItem.style.display = decayActive ? "flex" : "none";
+      if (decayActive) {
+        setElText(decayItem.querySelector('[data-field="energy-cap"]'), formatEnergy(cellCap));
+        setElText(decayItem.querySelector('[data-field="energy-decay"]'), decayRate.gt(0) ? formatRate(decayRate.neg()) : "0 J/s");
+      }
+    }
+
+    // One-time save migration notice (Hard Disk -> RAM, pre-migration backup export)
+    let migBanner = container.querySelector("#tes-migration-banner");
+    const mig = state.migrationNotice;
+    if (mig && !mig.dismissed) {
+      if (!migBanner) {
+        const viewport = container.querySelector(".tes-tab-viewport");
+        if (viewport) {
+          migBanner = document.createElement("div");
+          migBanner.id = "tes-migration-banner";
+          migBanner.className = "tes-migration-banner";
+          viewport.prepend(migBanner);
+        }
+      }
+      if (migBanner && !migBanner.dataset.rendered) {
+        migBanner.dataset.rendered = "1";
+        migBanner.innerHTML = `
+          <div>
+            <strong>Save migrated (v${mig.fromVersion} → v${mig.toVersion}):</strong>
+            ${mig.hardDisksFound > 0
+              ? `Converted ${mig.hardDisksFound} Hard Disk(s) → ${mig.ramGranted} RAM (cap ${mig.maxUsefulAtSo}). Obsolete buffer (${formatInteger(mig.bufferDiscarded ?? 0)}) &amp; drain removed.`
+              : `Hard Disk system replaced by passive RAM. Obsolete energy-paid Power Cells are not converted to Quark-paid Cells.`}
+          </div>
+          <div style="display:flex; gap:8px; flex-shrink:0;">
+            ${engine.getPreMigrationBackupRaw?.() ? `<button type="button" class="btn-secondary sci-btn-xs" data-action="export-pre-migration-save">Export Old Save</button>` : ""}
+            <button type="button" class="btn-primary sci-btn-xs" data-action="dismiss-migration-notice">Dismiss</button>
+          </div>
+        `;
+      }
+    } else if (migBanner) {
+      migBanner.remove();
+    }
 
     if (dom.energyNet) {
       if (netRate.lt(0)) {
@@ -18506,7 +19454,7 @@ function createRenderer(container, engine) {
       "overclocker",
       "crcGadget",
       "capacitor",
-      "hardDisk",
+      "ram",
       "backpropagator",
       "statisticsDisplay",
     ];
@@ -19076,37 +20024,32 @@ function createRenderer(container, engine) {
       }
 
 
-      case "hardDisk": {
-        const badge =
-          controls?.badge ||
-          row.querySelector('[data-field="harddisk-status-badge"]');
-        const btn =
-          controls?.actionBtn ||
-          row.querySelector('[data-field="harddisk-action-btn"]');
-        const hds = state.devices?.hardDisks?.owned ?? 0;
-        const hdState = state.devices?.hardDisks?.state ?? "off";
-        const isDataPaused = Boolean(state.devices?.hardDisks?.dataPaused);
-        const totalXpRate = calculateHardDiskXpRate(
-          hds,
-          state,
-          config,
-          engine.statResolver,
-        );
+      case "ram": {
+        const badge = controls?.badge || row.querySelector('[data-field="ram-status-badge"]');
+        const desc = controls?.desc || row.querySelector('[data-field="ram-desc"]');
+        const btn = controls?.actionBtn || row.querySelector('[data-field="ram-action-btn"]');
+        const ramOwned = Math.max(0, Math.floor(state.devices?.ram?.owned ?? 0));
+        const maxUseful = calculateRamMaxUsefulUnits(state, config);
+        const isMaxed = maxUseful > 0 && ramOwned >= maxUseful;
+        const bonus = calculateRamAImpBonus(state, config);
+        const cap = calculateRamBonusCap(state, config);
+        const extraData = calculateRamExtraData(state, config);
         if (badge) {
-          const cls = `badge-status badge-status--${hdState === "active" ? (isDataPaused ? "standby" : "active") : hdState === "standby" ? "standby" : "off"}`;
+          const cls = `badge-status badge-status--${isMaxed ? "active" : ramOwned > 0 ? "standby" : "off"}`;
           if (badge.className !== cls) badge.className = cls;
-          let txt = `${hdState.toUpperCase()} (${formatInteger(hds)} owned)`;
-          if (isDataPaused && hdState === "active") {
-            txt = `PAUSED (DATA LIMIT) (${formatInteger(hds)} owned)`;
-          } else if (hdState === "active" && hds > 0) {
-            txt = `ACTIVE (${formatInteger(hds)} owned · +${formatNumber(totalXpRate, 1)} Data/s)`;
-          }
+          const txt = isMaxed
+            ? `MAX (${ramOwned}/${maxUseful})`
+            : `${ramOwned} / ${maxUseful} (+${(bonus * 100).toFixed(0)}%)`;
           if (badge.textContent !== txt) badge.textContent = txt;
         }
+        if (desc) {
+          const txt = `AImp Data: +${(bonus * 100).toFixed(1)}% / +${Math.round(cap * 100)}% (+${formatNumber(extraData, 1)} Data)`;
+          if (desc.textContent !== txt) desc.textContent = txt;
+        }
         if (btn) {
-          const txt = cost ? `Add (${formatEnergy(cost)})` : "Add";
+          const txt = isMaxed ? "MAX" : (cost ? `Add (${formatEnergy(cost)})` : "Add");
           if (btn.textContent !== txt) btn.textContent = txt;
-          const disabled = !canClick;
+          const disabled = isMaxed || !canClick;
           if (btn.disabled !== disabled) btn.disabled = disabled;
         }
         break;
@@ -19567,52 +20510,6 @@ function createRenderer(container, engine) {
           const pct = dur > 0 && oc?.active ? Math.min(100, ((oc.activeSeconds ?? 0) / dur) * 100) : 0;
           fill.style.width = `${pct.toFixed(1)}%`;
         }
-        break;
-      }
-
-      case "harddisk": {
-        const hds = state.devices?.hardDisks?.owned ?? 0;
-        const hdState = state.devices?.hardDisks?.state ?? "off";
-        const buf = state.devices?.hardDisks?.buffer ?? 0;
-        const isDataPaused = Boolean(state.devices?.hardDisks?.dataPaused);
-        const rate =
-          hdState === "active" && !isDataPaused
-            ? calculateHardDiskXpRate(hds, state, config, engine.statResolver)
-            : 0;
-        const drain =
-          hdState === "active" && !isDataPaused
-            ? calculateHardDiskEnergyDrain(
-                hds,
-                state.devices?.hardDisks?.activeSeconds ?? 0,
-                config,
-                state,
-              )
-            : big(0);
-
-        setElText(
-          containerEl.querySelector('[data-field="drawer-hd-buf"]'),
-          `${formatInteger(buf)} Data`,
-        );
-        setElText(
-          containerEl.querySelector('[data-field="drawer-hd-rate"]'),
-          `${formatNumber(rate, 1)} Data/s`,
-        );
-        setElText(
-          containerEl.querySelector('[data-field="drawer-hd-drain"]'),
-          drain.gt(0) ? `-${formatEnergy(drain)}/s` : "0.00 J/s",
-        );
-
-        const btnActive = containerEl.querySelector('[data-hd-btn="active"]');
-        const btnStandby = containerEl.querySelector('[data-hd-btn="standby"]');
-        const btnOff = containerEl.querySelector('[data-hd-btn="off"]');
-        if (btnActive)
-          btnActive.className =
-            hdState === "active" ? "btn-primary" : "btn-secondary";
-        if (btnStandby)
-          btnStandby.className =
-            hdState === "standby" ? "btn-primary" : "btn-secondary";
-        if (btnOff)
-          btnOff.className = hdState === "off" ? "btn-danger" : "btn-secondary";
         break;
       }
 
@@ -20116,64 +21013,6 @@ function createRenderer(container, engine) {
         break;
       }
 
-      // 4. Hard Disk Drawer (Section 7.13)
-      case "harddisk": {
-        const hds = state.devices?.hardDisks?.owned ?? 0;
-        const hdState = state.devices?.hardDisks?.state ?? "off";
-        const buf = state.devices?.hardDisks?.buffer ?? 0;
-        const isDataPaused = Boolean(state.devices?.hardDisks?.dataPaused);
-        const rate =
-          hdState === "active" && !isDataPaused
-            ? calculateHardDiskXpRate(hds, state, config, engine.statResolver)
-            : 0;
-        const drain =
-          hdState === "active" && !isDataPaused
-            ? calculateHardDiskEnergyDrain(
-                hds,
-                state.devices?.hardDisks?.activeSeconds ?? 0,
-                config,
-              )
-            : big(0);
-
-        containerEl.innerHTML = `
-          <div class="tes-modal-overlay" data-action="close-drawer">
-            <aside class="tes-drawer">
-              <div class="tes-modal-header">
-                <div style="display: flex; align-items: center; gap: 8px;">
-                  <img src="${tesIconPath("hard-disk")}" alt="" style="width: 24px; height: 24px;" />
-                  <h3 class="tes-modal-title">Hard Disk Buffer Management</h3>
-                </div>
-                <button class="btn-icon-only" data-action="close-drawer" aria-label="Close drawer">&times;</button>
-              </div>
-
-              <div>
-                <p class="muted" style="margin-bottom: 14px;">
-                  Hard Disks continuously generate Available Data (XP) by consuming Stored Energy. Energy drain grows with uptime.
-                </p>
-
-                <div class="tes-stored-energy-card" style="max-width: 100%; padding: 14px 18px; margin-bottom: 16px;">
-                  <div>Accumulated Buffer: <strong data-field="drawer-hd-buf" style="color: var(--tes-purple-light); font-size: 16px;">${formatInteger(buf)} Data</strong></div>
-                  <div>Data Generation Rate: <strong data-field="drawer-hd-rate" style="color: var(--tes-teal);">${formatNumber(rate, 1)} Data/s</strong></div>
-                  <div>Energy Drain: <strong data-field="drawer-hd-drain" style="color: var(--tes-danger);">${drain.gt(0) ? `-${formatEnergy(drain)}/s` : "0.00 J/s"}</strong></div>
-                </div>
-
-                <div class="tes-section-header">
-                  <span class="tes-section-title">OPERATIONAL STATE</span>
-                  <div class="tes-section-line"></div>
-                </div>
-
-                <div style="display: flex; gap: 8px; margin-bottom: 16px;">
-                  <button data-hd-btn="active" class="${hdState === "active" ? "btn-primary" : "btn-secondary"}" data-action="set-harddisk-state" data-state="active">Active (On)</button>
-                  <button data-hd-btn="standby" class="${hdState === "standby" ? "btn-primary" : "btn-secondary"}" data-action="set-harddisk-state" data-state="standby">Standby</button>
-                  <button data-hd-btn="off" class="${hdState === "off" ? "btn-danger" : "btn-secondary"}" data-action="set-harddisk-state" data-state="off">Turn Off (Wipes Buffer)</button>
-                </div>
-              </div>
-            </aside>
-          </div>
-        `;
-        break;
-      }
-
       // 5. Developer Tools Drawer (Section 8.5)
       case "dev": {
         containerEl.innerHTML = `
@@ -20448,6 +21287,24 @@ function createRenderer(container, engine) {
                 </div>
               </div>
 
+              <!-- SECTION: DATA & RAM / DECAY / TIMING TELEMETRY -->
+              <div class="tes-stats-section" style="margin-bottom: 16px;">
+                <div class="tes-section-header">
+                  <span class="tes-section-title">DATA, RAM &amp; ENERGY STABILITY</span>
+                  <div class="tes-section-line"></div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px;">
+                  <div class="tes-stat-box"><span class="muted">Base Data (no RAM):</span><strong class="tabular">${formatNumber(calculateDataFromAlgorithms(state, config, { includeRam: false }), 1)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">RAM Extra Data:</span><strong class="tabular" style="color: var(--tes-teal);">+${formatNumber(calculateRamExtraData(state, config), 1)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">RAM Units (Bonus):</span><strong class="tabular">${state.devices?.ram?.owned ?? 0} / ${calculateRamMaxUsefulUnits(state, config)} (+${(calculateRamAImpBonus(state, config) * 100).toFixed(1)}%)</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Last ML / Last SO Time:</span><strong class="tabular">${state.stats?.lastMlDuration != null ? formatDuration(state.stats.lastMlDuration) : "—"} / ${state.stats?.lastSoDuration != null ? formatDuration(state.stats.lastSoDuration) : "—"}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Decay Loss (Era):</span><strong class="tabular" style="color: var(--tes-danger);">${formatEnergy(state.stats?.decayLossEra ?? 0)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Decay Loss (Lifetime):</span><strong class="tabular" style="color: var(--tes-danger);">${formatEnergy(state.stats?.totalDecayLoss ?? 0)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Power Cells (Cap):</span><strong class="tabular">${state.science?.powerCells ?? 0} / ${config.science?.powerCells?.maxCells ?? 48} (${formatEnergy(calculatePowerCellCapacity(state.science?.powerCells ?? 0, config))})</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Q Spent on Cells:</span><strong class="tabular">${formatNumber(state.science?.totalQuarksSpentOnCells ?? 0, 2)} Q</strong></div>
+                </div>
+              </div>
+
               <!-- SECTION: COMPLETED ALGORITHM STUDIES -->
               <div class="tes-stats-section">
                 <div class="tes-section-header">
@@ -20548,7 +21405,7 @@ function createRenderer(container, engine) {
                       <summary class="tabular">#${state.science.synthesisCount - i} · +${h.spGained} SP · +${formatNumber(h.quarksGained, 2)} Q · ${formatDuration(h.duration)}</summary>
                       <div class="sci-history-detail tabular">
                         <div>Final E: ${formatEnergy(h.finalEnergy)} · Peak: ${formatEnergy(h.peakEnergy)} · 100e9 J: ${h.timeTo100e9 != null ? formatDuration(h.timeTo100e9) : "—"}</div>
-                        <div>ML: ${h.mlCount} · SO: ${h.soCount} · Ruleset: ${h.rulesetVersion}</div>
+                        <div>ML: ${h.mlCount} · SO: ${h.soCount} · Cells: ${h.cellsOwned ?? 0} (spent ${formatNumber(h.quarksSpentOnCells ?? 0, 2)} Q) · Ruleset: ${h.rulesetVersion}</div>
                         <div>Old Build: ${h.previousBuild.length > 0 ? h.previousBuild.join(", ") : "None"}</div>
                         <div>New Build: ${h.newBuild.join(", ")}</div>
                       </div>
@@ -20766,7 +21623,7 @@ function createRenderer(container, engine) {
                       <li><strong>Stored Energy:</strong> Reset completely to zero.</li>
                       <li><strong>Study Improvements:</strong> All study improvements and milestones are reset.</li>
                       <li><strong>Algorithms & Inventories:</strong> AImp, AUpg, ARec, and ARed reset to zero.</li>
-                      <li><strong>Conventional Hardware:</strong> Chips, Transistors, Microprocessor, Overclocker, Capacitors, Processors, Hard Disks, and Backpropagator removed.</li>
+                      <li><strong>Conventional Hardware:</strong> Chips, Transistors, Microprocessor, Overclocker, Capacitors, Processors, RAM, and Backpropagator removed.</li>
                     </ul>
                   </div>
 
@@ -21217,10 +22074,34 @@ function bindActions(app, engine, saveActions, config, renderer) {
         break;
       }
 
-      // 13. Hard Disk State
-      case "set-harddisk-state": {
-        const state = target.dataset.state;
-        engine.setHardDiskState(state);
+      // 13. Power Cells & Migration Actions
+      case "buy-power-cells": {
+        const count = Number(target.dataset.count || 1);
+        engine.purchasePowerCells(count);
+        renderer?.render?.();
+        break;
+      }
+      case "buy-max-power-cells": {
+        engine.purchaseMaxPowerCells();
+        renderer?.render?.();
+        break;
+      }
+      case "dismiss-migration-notice": {
+        engine.dismissMigrationNotice();
+        renderer?.render?.();
+        break;
+      }
+      case "export-pre-migration-save": {
+        const raw = engine.getPreMigrationBackupRaw();
+        if (raw && typeof Blob !== "undefined" && typeof URL !== "undefined") {
+          const blob = new Blob([raw], { type: "application/json" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "tes-pre-migration-backup.json";
+          a.click();
+          URL.revokeObjectURL(url);
+        }
         break;
       }
 
@@ -21392,8 +22273,8 @@ async function start() {
         state.energy = big("0");
       } else if (scenario === "data-cap") {
         state.algorithms.AImp = { owned: 10000, produced: 10000 };
-        state.devices.hardDisks = { owned: 1, state: "active", buffer: 25, dataPaused: true, activeSeconds: 0 };
-        state.unlocks.hardDisk = true;
+        state.devices.ram = { owned: 5 };
+        state.unlocks.ram = true;
       } else if (scenario === "energy-advanced") {
         state.energy = big("50e9");
         state.peakEnergy = big("50e9");

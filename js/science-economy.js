@@ -208,9 +208,168 @@ export function calculateFlybackCapacitorNthCost(n = 1, config = {}, costMultipl
 }
 
 /**
+ * Power Cells & Energy Overflow Decay (active only after first confirmed Particle Synthesis).
+ *  - Free base protected capacity: 1e14 J (0 paid Cells)
+ *  - n paid Cells protect C(n) = 10^(14 + n) J
+ *  - Cost of next Cell when n owned: 100 * 9^n current Quarks (no energy discounts)
+ *  - Max purchasable Cells cap: config.science.powerCells.maxCells (default 48 => 1e62 J)
+ */
+export function calculatePowerCellCapacity(cellsOwned = 0, config = {}) {
+  const pc = config.science?.powerCells ?? {};
+  const baseCap = big(pc.baseCapacity ?? 1e14);
+  const mult = big(pc.capacityMultiplier ?? 10);
+  const n = Math.max(0, Math.floor(Number(cellsOwned) || 0));
+  if (n === 0) return baseCap;
+  return baseCap.mul(mult.pow(n));
+}
+
+export function calculatePowerCellCost(cellsOwned = 0, config = {}) {
+  const pc = config.science?.powerCells ?? {};
+  const initCost = big(pc.initialQuarkCost ?? 100);
+  const ratio = big(pc.costMultiplier ?? 9);
+  const n = Math.max(0, Math.floor(Number(cellsOwned) || 0));
+  return initCost.mul(ratio.pow(n));
+}
+
+export function calculateBulkPowerCellCost(cellsOwned = 0, count = 1, config = {}) {
+  const k = Math.max(0, Math.floor(Number(count) || 0));
+  if (k <= 0) return big(0);
+  const pc = config.science?.powerCells ?? {};
+  const initCost = big(pc.initialQuarkCost ?? 100);
+  const ratio = big(pc.costMultiplier ?? 9);
+  const n = Math.max(0, Math.floor(Number(cellsOwned) || 0));
+  if (k === 1) return initCost.mul(ratio.pow(n));
+  if (ratio.eq(1)) return initCost.mul(k);
+  return initCost.mul(ratio.pow(n)).mul(ratio.pow(k).sub(1)).div(ratio.sub(1));
+}
+
+export function calculateMaxAffordablePowerCells(cellsOwned = 0, availableQuarks = 0, config = {}) {
+  const pc = config.science?.powerCells ?? {};
+  const maxCells = Math.max(0, Math.floor(Number(pc.maxCells ?? 48) || 48));
+  const n = Math.max(0, Math.floor(Number(cellsOwned) || 0));
+  const remaining = Math.max(0, maxCells - n);
+  if (remaining <= 0) return 0;
+
+  const Q = big(availableQuarks ?? 0);
+  const firstCost = calculatePowerCellCost(n, config);
+  if (Q.lt(firstCost)) return 0;
+
+  // Binary search in [1, remaining] using exact BigNum bulk cost
+  let low = 1;
+  let high = remaining;
+  while (low < high) {
+    const mid = Math.floor((low + high + 1) / 2);
+    if (Q.gte(calculateBulkPowerCellCost(n, mid, config))) {
+      low = mid;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return low;
+}
+
+export function calculateOverflowDecayRate(energy = 0, capacity = 1e14, config = {}) {
+  const lambda = Number(config.science?.powerCells?.decayRate ?? 0.01);
+  if (lambda <= 0) return big(0);
+  const E = big(energy ?? 0);
+  const C = big(capacity ?? 1e14);
+  if (E.lte(C)) return big(0);
+  return E.sub(C).mul(lambda);
+}
+
+export function calculateOverflowEquilibrium(production = 0, capacity = 1e14, config = {}) {
+  const lambda = Number(config.science?.powerCells?.decayRate ?? 0.01);
+  const C = big(capacity ?? 1e14);
+  const P = big(production ?? 0);
+  if (lambda <= 0 || P.lte(0)) return C;
+  return C.add(P.div(lambda));
+}
+
+/**
+ * Exact analytical solution of dE/dt = P - lambda * max(0, E - C) over constant-P step dt.
+ * Uses expm1 / Taylor series to avoid catastrophic cancellation and guarantee decayLoss >= 0.
+ */
+export function advanceEnergyWithDecay(energyBefore = 0, production = 0, capacity = 1e14, dt = 0, decayActive = false, config = {}) {
+  const E0 = big(energyBefore ?? 0);
+  const P = big(production ?? 0);
+  const safeDt = Math.max(0, Number(dt) || 0);
+  const gained = P.gt(0) ? P.mul(safeDt) : big(0);
+
+  if (!decayActive || safeDt <= 0) {
+    return { energyAfter: E0.add(gained), decayLoss: big(0), grossGained: gained };
+  }
+
+  const lambda = Number(config.science?.powerCells?.decayRate ?? 0.01);
+  const C = big(capacity ?? 1e14);
+  if (lambda <= 0) {
+    return { energyAfter: E0.add(gained), decayLoss: big(0), grossGained: gained };
+  }
+
+  let h = safeDt;
+  let y0 = big(0);
+
+  if (E0.lt(C)) {
+    if (P.lte(0)) {
+      return { energyAfter: E0, decayLoss: big(0), grossGained: gained };
+    }
+    const gap = C.sub(E0);
+    const tCapBig = gap.div(P);
+    if (tCapBig.gte(safeDt)) {
+      return { energyAfter: E0.add(gained), decayLoss: big(0), grossGained: gained };
+    }
+    const tCap = Math.max(0, tCapBig.toNumber());
+    h = Math.max(0, safeDt - tCap);
+    y0 = big(0);
+  } else {
+    y0 = E0.sub(C);
+  }
+
+  if (h <= 0) {
+    return { energyAfter: C, decayLoss: big(0), grossGained: gained };
+  }
+
+  const u = lambda * h;
+  const oneMinusExp = u > 700 ? 1 : -Math.expm1(-u); // 1 - e^(-u) in [0, 1]
+  const expFactor = u > 700 ? 0 : Math.exp(-u);       // e^(-u) in [0, 1]
+
+  if (P.lte(0)) {
+    const y1 = y0.mul(expFactor);
+    const loss = y0.mul(oneMinusExp);
+    return {
+      energyAfter: C.add(y1),
+      decayLoss: loss.gt(0) ? loss : big(0),
+      grossGained: big(0),
+    };
+  }
+
+  const eqExcess = P.div(lambda);
+  const y1 = y0.mul(expFactor).add(eqExcess.mul(oneMinusExp));
+
+  // Algebraically exact non-negative loss: (u + expm1(-u)) * (P / lambda) + y0 * (1 - exp(-u))
+  let prodLossCoeff;
+  if (u < 1e-4) {
+    // Taylor series of u + expm1(-u) = u^2/2 - u^3/6 + u^4/24 - u^5/120
+    const u2 = u * u;
+    prodLossCoeff = u2 * 0.5 - u2 * u / 6 + (u2 * u2) / 24;
+  } else if (u > 700) {
+    prodLossCoeff = u - 1;
+  } else {
+    prodLossCoeff = u + Math.expm1(-u);
+  }
+  const decayLoss = eqExcess.mul(Math.max(0, prodLossCoeff)).add(y0.mul(oneMinusExp));
+  const energyAfter = bigMax(C, C.add(y1));
+
+  return {
+    energyAfter,
+    decayLoss: decayLoss.gt(0) ? decayLoss : big(0),
+    grossGained: gained,
+  };
+}
+
+/**
  * Full read-only Particle Synthesizer preview snapshot (does not mutate state).
  */
-export function calculateSynthesisPreview(state = {}, config = {}) {
+export function calculateSynthesisPreview(state = {}, config = {}, { plannedCellsToBuy = 0 } = {}) {
   const E = big(state.energy ?? 0);
   const threshold = big(config.science?.synthesisEnergyThreshold ?? 1e11);
   const canSynthesize = E.gte(threshold);
@@ -220,8 +379,23 @@ export function calculateSynthesisPreview(state = {}, config = {}) {
   const quarksGain = canSynthesize ? calculateQuarksGain(E, config) : big(0);
   const currentQuarks = big(state.science?.quarks ?? 0);
   const projectedQuarks = currentQuarks.add(quarksGain);
+
+  const currentCells = Math.max(0, Math.floor(state.science?.powerCells ?? 0));
+  const maxCells = Math.max(0, Math.floor(Number(config.science?.powerCells?.maxCells ?? 48) || 48));
+  const safePlannedCells = Math.max(0, Math.min(maxCells - currentCells, Math.floor(Number(plannedCellsToBuy) || 0)));
+  const plannedCellsCost = safePlannedCells > 0 ? calculateBulkPowerCellCost(currentCells, safePlannedCells, config) : big(0);
+  const projectedQuarksAfterCells = projectedQuarks.sub(plannedCellsCost);
+  const projectedCells = currentCells + safePlannedCells;
+  const projectedCapacity = calculatePowerCellCapacity(projectedCells, config);
+
   const nextSpReq = calculateNextSpRequirement(currentSp, config);
   const nextAfterGainReq = calculateNextSpRequirement(projectedTotalSp, config);
+  const genThresh = big(config.science?.generatorEnergyThreshold ?? 1e62);
+  const milestone1e62 = Boolean(
+    state.science?.milestone1e62Reached ||
+      E.gte(genThresh) ||
+      big(state.peakEnergy ?? 0).gte(genThresh),
+  );
 
   return {
     canSynthesize,
@@ -233,15 +407,23 @@ export function calculateSynthesisPreview(state = {}, config = {}) {
     currentQuarks,
     quarksGain,
     projectedQuarks,
+    currentCells,
+    maxCells,
+    plannedCellsToBuy: safePlannedCells,
+    plannedCellsCost,
+    projectedCells,
+    projectedCapacity,
+    projectedQuarksAfterCells,
+    cellsAffordable: projectedQuarksAfterCells.gte(0),
     nextSpReq,
     nextAfterGainReq,
     runDuration: Number(state.stats?.timeInCurrentEra ?? 0),
     timeTo100e9: state.stats?.fastest100e9Time ?? null,
     peakEnergy: big(state.peakEnergy ?? 0),
-    mlCount: state.stats?.totalMachineLearnings ?? 0,
+    mlCount: state.stats?.totalMachineLearningsEra ?? state.stats?.totalMachineLearnings ?? 0,
     soCount: state.facilityOptimizations ?? 0,
     activeBuild: Array.from(getActivePerkSet(state)),
-    milestone1e62: Boolean(state.science?.milestone1e62Reached),
+    milestone1e62,
     particlesUnlocked: Boolean(state.science?.particlesUnlocked),
   };
 }

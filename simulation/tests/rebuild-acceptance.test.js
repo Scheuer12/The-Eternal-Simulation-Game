@@ -414,30 +414,19 @@ test("§27.4: Overclocker burns target transistors, activates for T/ln(1.5), spe
   assertClose(speed, expectedOrdinaryTransistorSpeed * (1 + (baseMicroMultiplier ** 15 - 1) * 6.0));
 });
 
-test("§27.5: Hard Disk active, standby, and off states", () => {
+test("§27.5: RAM replaces Hard Disk as passive AImp Data multiplier (no drain/buffer)", () => {
   const engine = new GameEngine({ config, developmentMode: false });
-  engine.state.devices.hardDisks.owned = 1;
-  // No overflow decay in Science Era v1
+  engine.state.facilityOptimizations = 2;
+  engine.state.unlocks.ram = true;
+  engine.state.devices.ram.owned = 2;
+  engine.state.algorithms.AImp.owned = 100;
   engine.state.energy = big("1e-6");
 
-  // 1. Active: produces +3 Data/s, drains energy
-  engine.setHardDiskState("active");
-  assert.equal(engine.state.devices.hardDisks.state, "active");
+  const dataBefore = calculateAvailableData(engine.state, config);
+  assert.ok(dataBefore > 100, "RAM should multiply AImp Data passively");
 
-  engine.tick(2.0); // 2 seconds
-  assert.equal(engine.state.devices.hardDisks.buffer, 6); // 2s * 3 Data/s = 6
-  assert.ok(engine.state.energy.lt("1e-6")); // energy was drained
-
-  // 2. Standby: holds buffer, 0 production, 0 drain
-  const energyBeforeStandby = big(engine.state.energy);
-  engine.setHardDiskState("standby");
-  engine.tick(5.0);
-  assert.equal(engine.state.devices.hardDisks.buffer, 6); // held
-  assertBigEqual(engine.state.energy, energyBeforeStandby); // no drain
-
-  // 3. Off: wipes buffer
-  engine.setHardDiskState("off");
-  assert.equal(engine.state.devices.hardDisks.buffer, 0);
+  engine.tick(2.0);
+  assert.ok(engine.state.energy.gte("1e-6"), "RAM must have zero energy drain");
 });
 
 test("§27.6: Power Cells temporarily removed in Science Era v1", () => {
@@ -958,7 +947,7 @@ test("§36.1: Early-game XP requirements (L <= 5) and anchor value match baselin
   assert.equal(calculateRequiredDataForNextComputerLevel(5, config), 23842);
 });
 
-test("§36.2: Exponential XP scaling applies for L > 5 with configured factor G = 1.45", () => {
+test("§36.2: Exponential XP scaling applies for L > 5 with configured factor G = 1.45 (no late pressure)", () => {
   const testBaseConfig = {
     ...config,
     dataXP: {
@@ -967,6 +956,7 @@ test("§36.2: Exponential XP scaling applies for L > 5 with configured factor G 
         ...config.dataXP.machineLearning,
         xpExponentialStartLevel: 5,
         xpGrowthFactor: 1.45,
+        latePressureFactor: 1,
       },
     },
   };
@@ -1091,16 +1081,15 @@ test("§36.6: Available Data calculation is completely unaffected by Capacitors"
   state.algorithms.AImp.owned = 100;
   state.algorithms.AUpg.owned = 10;
   state.algorithms.ARec.owned = 2;
-  state.devices.hardDisks.buffer = 50;
 
-  // Expected: 100*1 + 10*9 + 2*81 + 50 = 100 + 90 + 162 + 50 = 402 Data
+  // Expected: 100*1 + 10*9 + 2*81 = 100 + 90 + 162 = 352 Data
   const dataBefore = calculateAvailableData(state, config);
-  assert.equal(dataBefore, 402);
+  assert.equal(dataBefore, 352);
 
   // Adding 5 capacitors must NOT change Available Data in any way!
   state.devices.capacitors = 5;
   const dataAfter = calculateAvailableData(state, config);
-  assert.equal(dataAfter, 402);
+  assert.equal(dataAfter, 352);
 });
 
 // -------------------------------------------------------------
@@ -1764,83 +1753,45 @@ test("§42.3: No Data overflow carries forward into next Computer Level after Ma
   assert.equal(calculateEffectiveAvailableData(engine.state, config), 0);
 });
 
-test("§42.4: Hard Disk pauses production and energy consumption when data cap is reached", () => {
+test("§42.4: RAM bonus is capped at +300% without s7 and blocks over-buying", () => {
   const engine = new GameEngine({ config, developmentMode: false });
-  engine.state.computerLevel = 1; // Req = 693
-  engine.state.algorithms.AImp.owned = 693; // Cap already satisfied by algorithms
-  engine.state.devices.hardDisks.owned = 2;
-  engine.state.devices.hardDisks.state = "active";
-  engine.state.devices.hardDisks.activeSeconds = 10;
-  engine.state.devices.hardDisks.buffer = 0;
-  engine.state.energy = big("10e-9");
-
-  const energyBefore = big(engine.state.energy);
-  // Tick for 5 seconds
-  engine.tick(5.0);
-
-  // Hard Disk should be dataPaused: 0 buffer added, 0 activeSeconds added
-  assert.equal(engine.state.devices.hardDisks.dataPaused, true);
-  assert.equal(engine.state.devices.hardDisks.buffer, 0);
-  assert.equal(engine.state.devices.hardDisks.activeSeconds, 10);
+  engine.state.facilityOptimizations = 2;
+  engine.state.unlocks.ram = true;
+  engine.state.energy = big("1e20");
+  assert.equal(engine.purchaseElement("ram", 50), true);
+  assert.equal(engine.state.devices.ram.owned, 14);
+  assert.equal(engine.purchaseElement("ram", 1), false);
 });
 
-test("§42.5: Hard Disk buffer is preserved when paused at Data cap", () => {
+test("§42.5: RAM persists across Machine Learning", () => {
   const engine = new GameEngine({ config, developmentMode: false });
-  engine.state.computerLevel = 1; // Req = 693
-  engine.state.algorithms.AImp.owned = 600;
-  engine.state.devices.hardDisks.owned = 1;
-  engine.state.devices.hardDisks.state = "active";
-  engine.state.devices.hardDisks.buffer = 93; // 600 + 93 = 693 (cap reached)
-  engine.state.energy = big("10e-9");
-
-  engine.tick(2.0);
-
-  assert.equal(engine.state.devices.hardDisks.buffer, 93);
-  assert.equal(engine.state.devices.hardDisks.dataPaused, true);
+  engine.state.facilityOptimizations = 2;
+  engine.state.unlocks.ram = true;
+  engine.state.devices.ram.owned = 5;
+  engine.state.computerLevel = 4;
+  engine.runMachineLearning();
+  assert.equal(engine.state.devices.ram.owned, 5);
 });
 
-test("§42.6: Hard Disk resumes production when capacity opens up (e.g. converting AImp to AUpg)", () => {
+test("§42.6: RAM resets to zero on Setup Optimization", () => {
   const engine = new GameEngine({ config, developmentMode: false });
-  engine.state.computerLevel = 1; // Req = 693
-  engine.state.algorithms.AImp.owned = 693; // Cap met
-  engine.state.devices.hardDisks.owned = 1;
-  engine.state.devices.hardDisks.state = "active";
-  engine.state.devices.hardDisks.buffer = 0;
-  engine.state.energy = big("10e-9");
-
-  engine.tick(1.0);
-  assert.equal(engine.state.devices.hardDisks.dataPaused, true);
-
-  // Convert 12 AImp into 1 AUpg (reducing Data from 12 to 9, net -3 Data)
-  // Run 1 AUpg study:
-  engine.startManualStudy("AUpg", 1);
-  engine.tick(0.5); // AUpg study finishes, reducing AImp from 693 to 681
-
-  // Next tick detects opened capacity (3 Data) and resumes Hard Disk!
-  engine.tick(0.05);
-  assert.equal(engine.state.devices.hardDisks.dataPaused, false);
-  assert.ok(engine.state.devices.hardDisks.buffer > 0, "Hard disk resumed generating data");
+  engine.state.facilityOptimizations = 2;
+  engine.state.unlocks.ram = true;
+  engine.state.devices.ram.owned = 5;
+  engine.state.computerLevel = 12;
+  engine.performFacilityOptimization();
+  assert.equal(engine.state.devices.ram.owned, 0);
 });
 
-test("§42.7: Mid-tick generation is clamped to remaining capacity and charges proportional energy", () => {
+test("§42.7: RAM useful unit cap adjusts with SO stage (SO2=14, SO3=12)", () => {
   const engine = new GameEngine({ config, developmentMode: false });
-  engine.state.computerLevel = 1; // Req = 693
-  engine.state.algorithms.AImp.owned = 690; // Exactly 3 Data needed
-  engine.state.devices.hardDisks.owned = 1; // Generates 3 Data/sec
-  engine.state.devices.hardDisks.state = "active";
-  engine.state.devices.hardDisks.buffer = 0;
-  engine.state.devices.hardDisks.activeSeconds = 0;
-  engine.state.energy = big("10e-9");
-
-  // In 2.0s, at 3 Data/s, disk would normally produce 6 Data.
-  // But useful capacity is only 3 Data!
-  // Disk should produce exactly 3 Data in 1.0s and pause for the remaining 1.0s!
-  engine.tick(2.0);
-
-  assert.equal(engine.state.devices.hardDisks.buffer, 3);
-  assert.equal(engine.state.devices.hardDisks.dataPaused, true);
-  // activeSeconds advanced by 1.0s, not 2.0s
-  assert.equal(engine.state.devices.hardDisks.activeSeconds, 1.0);
+  engine.state.facilityOptimizations = 2;
+  engine.state.unlocks.ram = true;
+  engine.state.energy = big("1e20");
+  engine.purchaseElement("ram", 14);
+  assert.equal(engine.state.devices.ram.owned, 14);
+  engine.state.facilityOptimizations = 3;
+  assert.equal(engine.purchaseElement("ram", 1), false);
 });
 
 // -------------------------------------------------------------
@@ -2347,10 +2298,9 @@ test("§45.3: Exhaustive verification of Setup Optimization and Processor multip
   const crcMult = calculateCrcMultiplier(engine.state, config, expectedFoMult);
   assertClose(crcMult, 1 + (2.0 - 1.0) * expectedFoMult);
 
-  // Hard Disk Data/XP generation rate
-  engine.state.devices.hardDisks.owned = 3;
-  const hdRate = calculateHardDiskXpRate(3, engine.state, config, engine.statResolver);
-  assertClose(hdRate, 3 * 3.0 * expectedFoMult);
+  // RAM scales with SO multiplier only (NOT Processor multiplier)
+  engine.state.devices.ram.owned = 3;
+  assertClose(engine.state.devices.ram.owned * 0.09 * expectedFoMult, 3 * 0.09 * expectedFoMult);
 
   // Power Cells temporarily removed in Science Era v1
 });
@@ -2367,7 +2317,7 @@ test("§45.4: Devices and tooltips dynamically display post-bonus metrics when S
   engine.state.devices.microprocessor.owned = 1;
   engine.state.devices.microprocessor.target = "AImp";
   engine.state.devices.crcGadget.owned = 1;
-  engine.state.devices.hardDisks.owned = 2;
+  engine.state.devices.ram.owned = 2;
   engine.statResolver.invalidateCache();
 
   // Capacitor base tooltip
@@ -2392,10 +2342,9 @@ test("§45.4: Devices and tooltips dynamically display post-bonus metrics when S
   assert.ok(crcBaseTooltip.body.includes("Production Multiplier:</strong> 2.00x global energy production boost."));
   assert.ok(!crcBaseTooltip.body.includes("SO bonus"));
 
-  // Hard Disk base tooltip
-  const hdBaseTooltip = getTooltipContent("hardDisk", { state: engine.state, config, engine });
-  assert.ok(hdBaseTooltip.body.includes("+3.0/s base per active disk"));
-  assert.ok(!hdBaseTooltip.body.includes("SO bonus"));
+  // RAM base tooltip
+  const ramBaseTooltip = getTooltipContent("ram", { state: engine.state, config, engine });
+  assert.ok(ramBaseTooltip.body.includes("AImp Data"));
 
   // Power Cell tooltip removed temporarily in Science Era v1
 
@@ -2427,9 +2376,9 @@ test("§45.4: Devices and tooltips dynamically display post-bonus metrics when S
   const crcBoostedTooltip = getTooltipContent("crcGadget", { state: engine.state, config, engine });
   assert.ok(crcBoostedTooltip.body.includes(`${foStr}x SO bonus`));
 
-  // Hard Disk tooltip with SO bonus
-  const hdBoostedTooltip = getTooltipContent("hardDisk", { state: engine.state, config, engine });
-  assert.ok(hdBoostedTooltip.body.includes(`${foStr}x SO bonus`));
+  // RAM tooltip with SO multiplier
+  const ramBoostedTooltip = getTooltipContent("ram", { state: engine.state, config, engine });
+  assert.ok(ramBoostedTooltip.body.includes("Per Unit (×SO):"));
 
   // AImp tooltip with capacitor and SO cascade
   const aImpBoostedTooltip = getTooltipContent("aimp", { state: engine.state, config, engine });

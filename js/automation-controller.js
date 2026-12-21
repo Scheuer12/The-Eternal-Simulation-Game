@@ -7,6 +7,7 @@
 import { big } from "./numeric.js";
 import { hasSciencePerk } from "./science-tree.js";
 import { getElement, evaluateElement } from "./component-registry.js";
+import { calculateRamMaxUsefulUnits } from "./formulas.js";
 
 export const AUTOMATION_DEVICE_ORDER = Object.freeze([
   "crcGadget",
@@ -20,7 +21,7 @@ export const AUTOMATION_DEVICE_ORDER = Object.freeze([
   "overclocker",
   "capacitor",
   "processor",
-  "hardDisk",
+  "ram",
   "backpropagator",
   "statisticsDisplay",
 ]);
@@ -279,14 +280,18 @@ export function computePresetAllocation(presetWeights = {}, state = {}) {
   };
 }
 
-function getBuyLimitForDevice(autoState, deviceId) {
+function getBuyLimitForDevice(autoState, deviceId, state = null, config = null) {
   const el = getElement(deviceId);
   const userLimit = autoState.buyLimits?.[deviceId];
   if (el?.unique) {
     if (userLimit === 0) return 0;
     return 1;
   }
-  return userLimit === null || userLimit === undefined ? Infinity : userLimit;
+  const baseLimit = userLimit === null || userLimit === undefined ? Infinity : userLimit;
+  if (deviceId === "ram" && state && config) {
+    return Math.min(baseLimit, calculateRamMaxUsefulUnits(state, config));
+  }
+  return baseLimit;
 }
 
 function computeMaxAffordableCount(element, state, config, budgetEnergy, remainingCap) {
@@ -421,7 +426,7 @@ export function executeAutomationCycle(engine) {
       const rEl = getElement(auto.energyReserveDeviceId);
       if (rEl && auto.buyEnabled[rEl.id] !== false) {
         const rOwned = rEl.getOwned(state);
-        const rLimit = getBuyLimitForDevice(auto, rEl.id);
+        const rLimit = getBuyLimitForDevice(auto, rEl.id, state, config);
         const rEval = evaluateElement(rEl, state, config, 1);
         if (rOwned < rLimit && rEval.strictUnlocked && (!rEl.unique || rOwned === 0)) {
           reserveCost = big(rEval.cost ?? 0);
@@ -448,7 +453,7 @@ export function executeAutomationCycle(engine) {
       if (!el) continue;
 
       const owned = el.getOwned(state);
-      const limit = getBuyLimitForDevice(auto, deviceId);
+      const limit = getBuyLimitForDevice(auto, deviceId, state, config);
       if (owned >= limit) continue;
 
       const eval1 = evaluateElement(el, state, config, 1);

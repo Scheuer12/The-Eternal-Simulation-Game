@@ -375,14 +375,14 @@ test("§SCI.9: Energy branch interactions (e2+e6+e8 Flyback, e4, e7+e9+q4, e10+e
   const bpMult = calculateBackpropagatorMultiplier(st, config);
   assertBigClose(bpMult, big(3.75).pow(Math.sqrt(120)), 1e-6);
 
-  // s3 multiplies algorithm data only, NOT hard disk
+  // s3 multiplies total algorithm Data (including RAM bonus), s7 raises RAM cap from 3.0 to 5.0
   const stData = createInitialState(config);
+  stData.facilityOptimizations = 2;
   stData.algorithms.AImp.owned = 100;
-  stData.devices.hardDisks.owned = 1;
+  stData.devices.ram.owned = 20;
   stData.science.activePerks = ["root", "s1", "s3", "s7"];
-  assert.equal(calculateDataFromAlgorithms(stData, config), 150);
-  assert.equal(calculateHardDiskXpRate(1, stData, config), 15);
-  assertBigClose(calculateHardDiskEnergyDrain(1, 0, config, stData), big(0.5e-10), 1e-9);
+  const expectedData = 100 * (1 + Math.min(5.0, 0.09 * 20 * (1 + 1.35 * Math.log1p(2)))) * 1.5;
+  assertClose(calculateDataFromAlgorithms(stData, config), expectedData, 1e-9);
 });
 
 test("§SCI.10: Studies interactions (s4+s12 priority, s6 Overdrive, s11 Recursive AI)", () => {

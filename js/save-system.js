@@ -1,10 +1,11 @@
 /**
  * save-system.js
  * Robust persistence and snapshot facilities for The Eternal Simulation.
- * Supports primary saves, automatic backups, recovery, Quicksave / Quick Restore.
+ * Supports primary saves, automatic backups, pre-migration backups, recovery,
+ * and strictly single-depth Quicksave / Quick Restore.
  */
 
-import { normalizeState, serializeState, SAVE_VERSION } from "./state.js";
+import { normalizeState, serializeState, serializeSnapshot, SAVE_VERSION } from "./state.js";
 import { isValidBig } from "./numeric.js";
 
 const NORMAL_SAVE_PREFIX = "the-eternal-simulation.save";
@@ -16,19 +17,22 @@ const SAVE_MODES = [
   { id: "development", label: "Development", developmentMode: true },
 ];
 
+let lastSaveError = null;
+
 const memoryStorage = new Map();
+const fallbackStorage = {
+  getItem: (key) => memoryStorage.get(key) ?? null,
+  setItem: (key, val) => memoryStorage.set(key, String(val)),
+  removeItem: (key) => memoryStorage.delete(key),
+  clear: () => memoryStorage.clear(),
+  key: (index) => Array.from(memoryStorage.keys())[index] ?? null,
+  get length() {
+    return memoryStorage.size;
+  },
+};
 export function getStorage() {
   if (typeof localStorage !== "undefined") return localStorage;
-  return {
-    getItem: (key) => memoryStorage.get(key) ?? null,
-    setItem: (key, val) => memoryStorage.set(key, String(val)),
-    removeItem: (key) => memoryStorage.delete(key),
-    clear: () => memoryStorage.clear(),
-    key: (index) => Array.from(memoryStorage.keys())[index] ?? null,
-    get length() {
-      return memoryStorage.size;
-    },
-  };
+  return fallbackStorage;
 }
 
 function getSavePrefix(developmentMode) {
@@ -41,6 +45,14 @@ export function getSaveKey(developmentMode) {
 
 export function getSaveBackupKey(developmentMode) {
   return `${getSaveKey(developmentMode)}.backup`;
+}
+
+export function getPreMigrationBackupKey(developmentMode, legacyVersion) {
+  return `${getSavePrefix(developmentMode)}.pre-migration.v${legacyVersion}`;
+}
+
+export function getLastSaveError() {
+  return lastSaveError;
 }
 
 function getSaveKeysForMode(developmentMode) {
@@ -56,18 +68,40 @@ function getSaveKeysForMode(developmentMode) {
   return keys;
 }
 
+function tryParseJson(raw) {
+  if (!raw || typeof raw !== "string") return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+export function getPreMigrationSaveRaw(developmentMode = false) {
+  const storage = getStorage();
+  const prefix = `${getSavePrefix(developmentMode)}.pre-migration.v`;
+  let latestKey = null;
+  let latestVer = -1;
+  for (let i = 0; i < storage.length; i += 1) {
+    const key = storage.key(i);
+    if (!key || !key.startsWith(prefix)) continue;
+    const ver = Number(key.slice(prefix.length));
+    if (Number.isFinite(ver) && ver > latestVer) {
+      latestVer = ver;
+      latestKey = key;
+    }
+  }
+  return latestKey ? storage.getItem(latestKey) : null;
+}
+
 export function loadState(config, developmentMode) {
   const storage = getStorage();
   const saveKey = getSaveKey(developmentMode);
+  lastSaveError = null;
   try {
     const primaryRaw = storage.getItem(saveKey);
     const backupRaw = storage.getItem(getSaveBackupKey(developmentMode));
-    let primaryCandidate = null;
-    try {
-      primaryCandidate = primaryRaw ? JSON.parse(primaryRaw) : null;
-    } catch {
-      // The backup is tried first when the primary JSON cannot be parsed.
-    }
+    const primaryCandidate = tryParseJson(primaryRaw);
 
     const primaryNeedsRecovery =
       primaryCandidate?.saveVersion === SAVE_VERSION &&
@@ -91,11 +125,15 @@ export function loadState(config, developmentMode) {
         if (candidate?.saveVersion === SAVE_VERSION) {
           const state = normalizeState(candidate, config);
           if (isBackup) {
-            storage.setItem(saveKey, serializeState(state));
+            const writeRes = saveState(state, developmentMode);
+            if (!writeRes.ok) {
+              lastSaveError = writeRes.error;
+            }
           }
           return state;
         }
       } catch (error) {
+        lastSaveError = error?.message || String(error);
         console.warn(
           isBackup
             ? "The backup save could not be loaded."
@@ -105,7 +143,7 @@ export function loadState(config, developmentMode) {
       }
     }
 
-    // Check for previous save versions and migrate seamlessly
+    // Check for previous save versions and migrate once with pre-migration backup
     for (let v = SAVE_VERSION - 1; v >= 1; v -= 1) {
       const legacyKey = `${getSavePrefix(developmentMode)}.v${v}`;
       const legacyBackupKey = `${legacyKey}.backup`;
@@ -115,11 +153,27 @@ export function loadState(config, developmentMode) {
         try {
           const candidate = JSON.parse(raw);
           if (candidate?.saveVersion && candidate.saveVersion < SAVE_VERSION) {
-            const state = normalizeState(candidate, config);
-            storage.setItem(saveKey, serializeState(state));
+            // Preserve original save verbatim BEFORE migration (never overwrite existing pre-migration copy)
+            const preMigKey = getPreMigrationBackupKey(developmentMode, candidate.saveVersion);
+            if (!storage.getItem(preMigKey)) {
+              try {
+                storage.setItem(preMigKey, raw);
+              } catch (backupErr) {
+                const msg = `Pre-migration backup failed: ${backupErr?.message || backupErr}`;
+                lastSaveError = msg;
+                console.error(msg);
+              }
+            }
+
+            const state = normalizeState(candidate, config, { isLegacyMigration: true, legacyKey });
+            const serialized = serializeState(state);
+            // Verify round-trip parses before committing migrated primary
+            JSON.parse(serialized);
+            storage.setItem(saveKey, serialized);
             return state;
           }
         } catch (error) {
+          lastSaveError = error?.message || String(error);
           console.warn(`Legacy save ${key} could not be parsed.`, error);
         }
       }
@@ -127,6 +181,7 @@ export function loadState(config, developmentMode) {
 
     return normalizeState(null, config);
   } catch (error) {
+    lastSaveError = error?.message || String(error);
     console.warn("The save could not be accessed.", error);
     return normalizeState(null, config);
   }
@@ -135,21 +190,60 @@ export function loadState(config, developmentMode) {
 export function saveState(state, developmentMode) {
   const storage = getStorage();
   try {
+    if (!state) {
+      const errMsg = "Cannot save empty state.";
+      lastSaveError = errMsg;
+      return { ok: false, error: errMsg, bytes: 0 };
+    }
     if (!state.stats) state.stats = {};
+    const prevSavedAt = state.lastSavedAt;
     state.lastSavedAt = Date.now();
     const saveKey = getSaveKey(developmentMode);
+    const backupKey = getSaveBackupKey(developmentMode);
+
+    // Serialize first and validate non-empty JSON before touching storage
     const serialized = serializeState(state);
-    const previous = storage.getItem(saveKey);
-    if (previous) {
+    if (typeof serialized !== "string" || serialized.length === 0) {
+      state.lastSavedAt = prevSavedAt;
+      const errMsg = "Serialized save payload is empty.";
+      lastSaveError = errMsg;
+      return { ok: false, error: errMsg, bytes: 0 };
+    }
+
+    const previousPrimary = storage.getItem(saveKey);
+    const previousValid = Boolean(previousPrimary && tryParseJson(previousPrimary)?.saveVersion === SAVE_VERSION);
+
+    // Write new primary first so the existing backup stays untouched if quota fails
+    try {
+      storage.setItem(saveKey, serialized);
+    } catch (writeError) {
+      state.lastSavedAt = prevSavedAt;
+      const errMsg = writeError?.message || String(writeError);
+      lastSaveError = errMsg;
+      console.error("Save write failed (backup preserved):", writeError);
+      return { ok: false, error: errMsg, bytes: serialized.length };
+    }
+
+    // Only rotate the previous valid primary into backup AFTER new primary write succeeded
+    if (previousValid) {
       try {
-        storage.setItem(getSaveBackupKey(developmentMode), previous);
-      } catch (error) {
-        console.warn("The previous save could not be backed up.", error);
+        storage.setItem(backupKey, previousPrimary);
+      } catch (backupError) {
+        const errMsg = backupError?.message || String(backupError);
+        console.warn("The previous save could not be rotated into backup:", backupError);
+        // Primary IS persisted; surface warning via lastSaveError without rolling back primary
+        lastSaveError = `Backup rotation warning: ${errMsg}`;
+        return { ok: true, warning: lastSaveError, bytes: serialized.length };
       }
     }
-    storage.setItem(saveKey, serialized);
+
+    lastSaveError = null;
+    return { ok: true, bytes: serialized.length };
   } catch (error) {
-    console.warn("The save could not be written.", error);
+    const errMsg = error?.message || String(error);
+    lastSaveError = errMsg;
+    console.error("The save could not be written.", error);
+    return { ok: false, error: errMsg, bytes: 0 };
   }
 }
 
@@ -161,6 +255,7 @@ export function deleteState(developmentMode) {
     }
     storage.removeItem(getSaveBackupKey(developmentMode));
   } catch (error) {
+    lastSaveError = error?.message || String(error);
     console.warn("The save could not be deleted.", error);
   }
 }
@@ -176,13 +271,7 @@ export function listSaveSlots() {
   return SAVE_MODES.map((mode) => {
     const key = getSaveKey(mode.developmentMode);
     const raw = storage.getItem(key);
-    let parsed = null;
-
-    try {
-      parsed = raw ? JSON.parse(raw) : null;
-    } catch {
-      parsed = null;
-    }
+    const parsed = tryParseJson(raw);
 
     return {
       ...mode,
@@ -196,17 +285,19 @@ export function listSaveSlots() {
 }
 
 // ----------------------------------------------------------------------------
-// Quicksave & Quick Restore
+// Quicksave & Quick Restore (strictly single-depth snapshots)
 // ----------------------------------------------------------------------------
 
 export function quicksaveState(state) {
   if (!state) return false;
   const storage = getStorage();
   try {
-    const serialized = serializeState(state);
+    const serialized = serializeSnapshot(state);
     storage.setItem(QUICKSAVE_KEY, serialized);
+    lastSaveError = null;
     return true;
   } catch (err) {
+    lastSaveError = err?.message || String(err);
     console.error("Quicksave failed:", err);
     return false;
   }
@@ -220,6 +311,7 @@ export function loadQuicksaveState(config) {
     const parsed = JSON.parse(raw);
     return normalizeState(parsed, config);
   } catch (err) {
+    lastSaveError = err?.message || String(err);
     console.error("Quick Restore failed:", err);
     return null;
   }

@@ -1,5 +1,5 @@
 {
-  "version": "science-era-v1",
+  "version": "playtest-ram-cells-quarks-v1",
   "timing": {
     "baseTickSeconds": 0.05,
     "simulationStepMs": 50,
@@ -42,7 +42,10 @@
       "powerExponent": 1.6643485138,
       "xpExponentialStartLevel": 6,
       "xpGrowthFactor": 2.1,
+      "earlyPressureStartLevel": 7,
+      "earlyPressureCoeff": 0.88,
       "latePressureStartLevel": 9,
+      "latePressureRampLevels": 3,
       "latePressureFactor": 99
     },
     "aRedData": 729
@@ -101,12 +104,12 @@
       "costMultiplier": 30,
       "bonusPerUnit": 0.05
     },
-    "hardDisk": {
+    "ram": {
       "initialCost": 0.00001,
-      "costMultiplier": 9,
-      "dataRatePerDisk": 3,
-      "baseEnergyDrainPerSecond": 1e-10,
-      "drainTimeConstant": 60
+      "costMultiplier": 1.6,
+      "bonusPerUnit": 0.09,
+      "defaultBonusCap": 3.0,
+      "s7BonusCap": 5.0
     },
     "backpropagator": {
       "energytoUnlock": 100e-3,
@@ -128,11 +131,26 @@
     "postSoftcapScale": 1
   },
   "science": {
-    "rulesetVersion": "science-era-v1",
+    "rulesetVersion": "playtest-ram-cells-quarks-v1",
     "synthesisEnergyThreshold": 1e11,
     "quarkEnergyUnit": 1e11,
     "generatorEnergyThreshold": 1e62,
     "quantumRevealSp": 5,
+    "quantumMinQuarks": {
+      "q1": 100,
+      "q2": 100,
+      "q3": 1e8,
+      "q4": 1e6,
+      "q5": 1e18
+    },
+    "powerCells": {
+      "baseCapacity": 1e14,
+      "capacityMultiplier": 10,
+      "initialQuarkCost": 100,
+      "costMultiplier": 9,
+      "maxCells": 48,
+      "decayRate": 0.01
+    },
     "spExponentBaseMilli": 11000,
     "spExponentLinearMilli": 600,
     "spExponentQuadMilli": 12,
@@ -147,9 +165,9 @@
       "s5MlRequirementMult": 0.75,
       "s6OverdriveDurationMult": 2.0,
       "s6OverdriveBonusMult": 1.5,
-      "s7HardDiskDataMult": 5.0,
-      "s7HardDiskDrainMult": 0.5,
-      "s8NeuralBasePer10Transistors": 0.005,
+      "s7RamBonusCap": 5.0,
+      "s8NeuralBasePer10Transistors": 0.012,
+      "s8NeuralBasePer10TransistorsControl": 0.005,
       "s9LateXpExponentMult": 0.8,
       "s10ConversionDiscount": 2,
       "s11RecursiveAiBase": 1.15,
