@@ -458,3 +458,61 @@ test("§PT.7: s8 Neural Processor uses parameterized playtest coeff (+0.012) vs 
   };
   assertClose(calculateEffectiveMicroBase(25, st, ctrlConfig), 1.21 + 2 * 0.005, 1e-12);
 });
+
+test("§PT.8: Bulk transistor move (1, 10, max) respects Overclocker reservation", () => {
+  const engine = new GameEngine({ config, enableAutosave: false });
+  engine.state.devices.transistorsPurchased = 30;
+  engine.state.devices.transistorAllocations = { AImp: 30, AUpg: 0, ARec: 0, ARed: 0 };
+
+  assert.equal(engine.setTransistorMoveMode(10), 10);
+  assert.equal(engine.reassignTransistors("AImp", "AUpg", 10), true);
+  assert.equal(engine.state.devices.transistorAllocations.AImp, 20);
+  assert.equal(engine.state.devices.transistorAllocations.AUpg, 10);
+
+  // Simulate 5 reserved transistors on AImp
+  engine.state.devices.overclocker.active = true;
+  engine.state.devices.overclocker.target = "AImp";
+  engine.state.devices.overclocker.reservedTransistors = 5;
+
+  assert.equal(engine.setTransistorMoveMode("max"), "max");
+  assert.equal(engine.reassignTransistors("AImp", "AUpg", "max"), true);
+  assert.equal(engine.state.devices.transistorAllocations.AImp, 5, "Must preserve reserved transistors");
+  assert.equal(engine.state.devices.transistorAllocations.AUpg, 25);
+});
+
+test("§PT.9: Dev Mode requires password and supports live device config overrides & reset", () => {
+  const engine = new GameEngine({ config, enableAutosave: false });
+  assert.equal(engine.devUnlocked, false);
+  assert.equal(engine.toggleDevMode(), false);
+  assert.equal(engine.addEnergy(100), false);
+  assert.equal(engine.applyDevConfigOverrides({ "devices.ram.bonusPerUnit": 0.5 }).ok, false);
+
+  // Wrong password fails
+  assert.equal(engine.unlockDevMode("wrong").ok, false);
+  assert.equal(engine.devUnlocked, false);
+
+  // Correct password unlocks
+  assert.equal(engine.unlockDevMode("didyoujusthackdevmode?1").ok, true);
+  assert.equal(engine.devUnlocked, true);
+  assert.equal(engine.toggleDevMode(), true);
+  assert.equal(engine.state.devMode, true);
+
+  // Live config override takes effect immediately
+  const res = engine.applyDevConfigOverrides({
+    "devices.backpropagator.redesignOffset": 500,
+    "devices.backpropagator.capBase": 20,
+  });
+  assert.equal(res.ok, true);
+  assert.equal(engine.getDevConfigValue("devices.backpropagator.redesignOffset"), 500);
+  assert.equal(engine.getDevConfigValue("devices.backpropagator.capBase"), 20);
+
+  // Reset restores default config
+  assert.equal(engine.resetDevConfigOverrides().ok, true);
+  assert.equal(engine.getDevConfigValue("devices.backpropagator.redesignOffset"), 1000);
+  assert.equal(engine.getDevConfigValue("devices.backpropagator.capBase"), 10);
+
+  // Lock clears session and devMode
+  assert.equal(engine.lockDevMode(), true);
+  assert.equal(engine.devUnlocked, false);
+  assert.equal(engine.state.devMode, false);
+});

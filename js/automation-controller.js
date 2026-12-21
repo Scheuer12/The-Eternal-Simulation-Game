@@ -450,7 +450,7 @@ export function executeAutomationCycle(engine) {
       if (auto.buyEnabled[deviceId] === false) continue;
 
       const el = getElement(deviceId);
-      if (!el) continue;
+      if (!el || el.currency === "ARed") continue;
 
       const owned = el.getOwned(state);
       const limit = getBuyLimitForDevice(auto, deviceId, state, config);

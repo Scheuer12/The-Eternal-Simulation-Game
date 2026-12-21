@@ -13,6 +13,7 @@ import {
   calculateFacilityOptimizationRequirement,
   calculateRamMaxUsefulUnits,
   calculateRamAImpBonus,
+  calculateBulkBackpropagatorARedCost,
 } from "./formulas.js";
 
 export const ELEMENT_REGISTRY = new Map();
@@ -777,105 +778,87 @@ registerElement({
 });
 
 // ----------------------------------------------------------------------------
-// 10b. Backpropagator (Unique Energy Device, config-gated: currently ML11)
+// 10b. Backpropagator (Study below A.Red, revealed at 3000 ARed, paid in ARed)
 // ----------------------------------------------------------------------------
 function isBackpropagatorGateMet(state, config) {
   const bpCfg = config.devices?.backpropagator ?? {};
-  const minMl = Number(bpCfg.minComputerLevelToUnlock ?? 0);
-  const minSo = Number(bpCfg.minSetupOptimizationsToUnlock ?? 3);
-  const curMl = state.computerLevel ?? 1;
-  const curSo = state.facilityOptimizations ?? 0;
-  const mlOk = !Number.isFinite(minMl) || minMl <= 0 || curMl >= minMl;
-  const soOk = !Number.isFinite(minSo) || minSo <= 0 || curSo >= minSo;
-  return { mlOk, soOk, minMl, minSo, gateOk: mlOk && soOk };
+  const revealARed = Math.max(0, Math.floor(Number(bpCfg.revealARedThreshold ?? 3000) || 3000));
+  const curARed = Math.max(0, Math.floor(state.algorithms?.ARed?.owned ?? 0));
+  const owned = Math.max(0, Math.floor(Number(state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0) || 0));
+  const revealed = Boolean(state.unlocks?.backpropagator) || owned > 0 || curARed >= revealARed;
+  return { revealARed, curARed, owned, revealed, gateOk: revealed };
 }
 
 registerElement({
   id: "backpropagator",
   name: "Backpropagator",
-  category: "energy",
+  category: "study",
+  currency: "ARed",
   lane: "resources",
   icon: "backpropagator",
-  description: "Improves global Energy production based on the amount of Algorithm Redesigns owned.",
-  unique: true,
-  getCost: (state, config) => calculateDeviceCost("backpropagator", 0, config, state),
+  description: "Study unlocked at 3,000 A.Red. Spent in A.Red to cap resonance potential at 10^N (R = max(0, A.Red - 1000)).",
+  unique: false,
+  getCost: (state, config, count = 1) => {
+    const owned = Math.max(0, Math.floor(Number(state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0) || 0));
+    return big(calculateBulkBackpropagatorARedCost(owned, count, config));
+  },
   getOwned: (state) => {
     const val = state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0;
-    return val > 0 ? 1 : 0;
+    return Math.max(0, Math.floor(Number(val) || 0));
   },
-  isRevealed: (state, config) => {
-    const { gateOk } = isBackpropagatorGateMet(state, config);
-    if (!gateOk) return false;
-    const threshold = config.devices?.backpropagator?.energytoUnlock ?? 1;
-    const numThreshold = Number(threshold);
-    if (!Number.isFinite(numThreshold) || numThreshold < 0) return false;
-    const peak = big(state.peakEnergy ?? 0);
-    const cur = big(state.energy ?? 0);
-    const owned = (state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0) > 0;
-    return Boolean(state.unlocks?.backpropagator)
-      || owned
-      || cur.gte(numThreshold)
-      || peak.gte(numThreshold);
-  },
-  isUnlocked: (state, config) => {
-    const { gateOk } = isBackpropagatorGateMet(state, config);
-    if (!gateOk) return false;
-    const threshold = config.devices?.backpropagator?.energytoUnlock ?? 1;
-    const numThreshold = Number(threshold);
-    if (!Number.isFinite(numThreshold) || numThreshold < 0) return false;
-    const peak = big(state.peakEnergy ?? 0);
-    const cur = big(state.energy ?? 0);
-    const owned = (state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0) > 0;
-    return Boolean(state.unlocks?.backpropagator)
-      || owned
-      || cur.gte(numThreshold)
-      || peak.gte(numThreshold);
-  },
-  isEligible: (state, config) => {
-    const { mlOk, soOk, minMl, minSo, gateOk } = isBackpropagatorGateMet(state, config);
-    const threshold = config.devices?.backpropagator?.energytoUnlock ?? 1;
-    const numThreshold = Number(threshold);
-    const validThreshold = Number.isFinite(numThreshold) && numThreshold >= 0;
-    const peak = big(state.peakEnergy ?? 0);
-    const cur = big(state.energy ?? 0);
-    const owned = (state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0) > 0;
-    const discovered = validThreshold && (cur.gte(numThreshold) || peak.gte(numThreshold) || owned || Boolean(state.unlocks?.backpropagator));
-    const strictUnlocked = gateOk && discovered;
-    const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateDeviceCost("backpropagator", 0, config, state);
-    const canAfford = big(state.energy).gte(cost);
-    const notOwned = !owned;
+  isRevealed: (state, config) => isBackpropagatorGateMet(state, config).revealed,
+  isUnlocked: (state, config) => isBackpropagatorGateMet(state, config).revealed,
+  isEligible: (state, config, count = 1) => {
+    const { revealARed, curARed, owned, revealed } = isBackpropagatorGateMet(state, config);
+    const bpCfg = config.devices?.backpropagator ?? {};
+    const maxLevel = Math.max(0, Math.floor(Number(bpCfg.maxLevel ?? 0) || 0));
+    const isMaxed = maxLevel > 0 && owned >= maxLevel;
+    const k = Math.max(1, Math.floor(count ?? 1));
+    const effectiveK = maxLevel > 0 ? Math.max(1, Math.min(k, Math.max(1, maxLevel - owned))) : k;
+    const costNum = calculateBulkBackpropagatorARedCost(owned, effectiveK, config);
+    const cost = big(costNum);
+    const unlocked = revealed || Boolean(state.devMode);
+    const canAfford = !isMaxed && curARed >= costNum;
     const reasons = [];
-    if (!mlOk) reasons.push(`Requires Computer Level ${minMl} (current Level: ${state.computerLevel ?? 1})`);
-    else if (!soOk) reasons.push(`Requires Setup Optimization ${minSo}`);
-    else if (!discovered) reasons.push(`Requires reaching ${numThreshold} stored energy`);
-    if (!notOwned) reasons.push("Already owned (unique)");
-    if (!canAfford) reasons.push("Insufficient energy");
+    if (!revealed) reasons.push(`Requires reaching ${revealARed} A.Red`);
+    if (isMaxed) reasons.push(`MAX level reached (${owned}/${maxLevel})`);
+    else if (!canAfford) reasons.push(`Needs ${costNum} A.Red (have ${curARed})`);
 
     return {
-      eligible: unlocked && canAfford && notOwned,
+      eligible: unlocked && canAfford && !isMaxed,
       isUnlocked: unlocked,
-      strictUnlocked,
+      strictUnlocked: revealed,
       canAfford,
       cost,
       reasons,
+      meta: { level: owned, maxLevel, isMaxed, currency: "ARed", costARed: costNum },
     };
   },
-  applyPurchase: (state, config, { isForced = false } = {}) => {
-    const cost = calculateDeviceCost("backpropagator", 0, config, state);
-    if (!big(state.energy).gte(cost) && !isForced) {
-      return { success: false, newCount: 0, cost: big(0), count: 0 };
+  applyPurchase: (state, config, { count = 1, isForced = false } = {}) => {
+    const bpCfg = config.devices?.backpropagator ?? {};
+    const owned = Math.max(0, Math.floor(Number(state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0) || 0));
+    const maxLevel = Math.max(0, Math.floor(Number(bpCfg.maxLevel ?? 0) || 0));
+    const remaining = maxLevel > 0 ? Math.max(0, maxLevel - owned) : Infinity;
+    if (remaining <= 0) {
+      return { success: false, newCount: owned, cost: big(0), count: 0, maxed: true };
     }
-    if (big(state.energy).gte(cost)) {
-      state.energy = big(state.energy).sub(cost);
+    const k = Math.min(remaining, Math.max(1, Math.floor(count ?? 1)));
+    const costNum = calculateBulkBackpropagatorARedCost(owned, k, config);
+    const curARed = Math.max(0, Math.floor(state.algorithms?.ARed?.owned ?? 0));
+    if (curARed < costNum && !isForced) {
+      return { success: false, newCount: owned, cost: big(0), count: 0 };
     }
+    if (curARed >= costNum) {
+      state.algorithms.ARed.owned = curARed - costNum;
+    }
+    const nextOwned = owned + k;
     if (typeof state.devices.backpropagator === "object" && state.devices.backpropagator !== null) {
-      state.devices.backpropagator.owned = 1;
+      state.devices.backpropagator.owned = nextOwned;
     } else {
-      state.devices.backpropagator = { owned: 1 };
+      state.devices.backpropagator = { owned: nextOwned };
     }
     state.unlocks.backpropagator = true;
-    return { success: true, newCount: 1, cost, count: 1 };
+    return { success: true, newCount: nextOwned, cost: big(costNum), count: k, currency: "ARed" };
   },
 });
 

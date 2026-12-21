@@ -38,6 +38,8 @@ import {
   calculateAlgorithmPerformance,
   calculateComputerPerformanceMultiplier,
   calculateEnergyProduction,
+  calculateBackpropagatorDetails,
+  calculateBackpropagatorARedCost,
   calculateBackpropagatorMultiplier,
   calculateEffectiveStudyDuration,
   calculateEffectiveStudySpeed,
@@ -845,6 +847,33 @@ export function createRenderer(container, engine) {
                     <span class="tes-install-transistor-cost tabular" data-field="ared-transistor-cost">250 pJ</span>
                   </button>
                 </div>
+
+                <!-- 5. Backpropagator (Study revealed at 3,000 A.Red, paid in A.Red) -->
+                <div class="tes-study-unit" id="study-unit-backpropagator" style="display: none;">
+                  <article class="tes-study-row" id="study-row-backpropagator">
+                    <div class="tes-study-left">
+                      <img src="${tesIconPath("backpropagator")}" alt="" class="tes-study-icon" aria-hidden="true" />
+                      <div class="tes-study-info">
+                        <span class="eyebrow">RESONANCE STUDY</span>
+                        <div class="tes-study-title-line">
+                          <div class="tes-study-name" data-field="bp-study-title">Backpropagator (Lv. 0)</div>
+                          <span class="badge-status badge-status--off" data-field="bp-study-badge">1.00x</span>
+                        </div>
+                        <span class="tes-study-desc" data-field="bp-study-desc" style="font-size: 11px; color: var(--tes-text-secondary);">Caps A.Redesign resonance potential at 10^N (R = max(0, A.Red - 1000)).</span>
+                        <span class="tes-study-cost-hint" data-field="bp-study-cost-hint">Req 1,024 A.Red</span>
+                      </div>
+                    </div>
+
+                    <div class="tes-study-right">
+                      <button class="btn-primary" data-action="buy-element" data-element-id="backpropagator" data-count="1" data-field="bp-study-btn">
+                        Build (1,024 A.Red)
+                      </button>
+                      <button class="btn-icon-only" data-action="show-info" data-topic="device-backpropagator" aria-label="Backpropagator info">
+                        <img src="${tesIconPath("icon-info")}" alt="" />
+                      </button>
+                    </div>
+                  </article>
+                </div>
               </div>
 
               <!-- Prestige Actions Row (Side-by-Side: Machine Learning & Setup Optimization) -->
@@ -1193,28 +1222,6 @@ export function createRenderer(container, engine) {
                       </div>
                     </article>
 
-                    <!-- Backpropagator (Unique Device, revealed at SO3 when currentRunPeakEnergy >= energytoUnlock) -->
-                    <article class="tes-device-row" data-device-id="backpropagator" id="device-row-backpropagator" style="display: none;">
-                      <div class="tes-device-row-left">
-                        <img src="${tesIconPath("backpropagator")}" alt="" class="tes-device-icon" aria-hidden="true" />
-                        <div class="tes-device-main-info">
-                          <div class="tes-device-title-line">
-                            <span class="tes-device-name">Backpropagator</span>
-                            <span class="badge-status badge-status--off" data-field="backpropagator-badge">${formatEnergy(1)}</span>
-                          </div>
-                          <span class="tes-device-desc">Improves global Energy production based on the amount of Algorithm Redesigns owned.</span>
-                        </div>
-                      </div>
-                      <div class="tes-device-row-right">
-                        <button class="btn-primary" data-action="buy-element" data-element-id="backpropagator" data-field="backpropagator-action-btn">
-                          Add
-                        </button>
-                        <button class="btn-icon-only" data-action="show-info" data-topic="device-backpropagator" aria-label="Backpropagator info">
-                          <img src="${tesIconPath("icon-info")}" alt="" />
-                        </button>
-                      </div>
-                    </article>
-
                     <!-- Capacitor -->
                     <article class="tes-device-row" data-device-id="capacitor" id="device-row-capacitor">
                       <div class="tes-device-row-left">
@@ -1484,6 +1491,14 @@ export function createRenderer(container, engine) {
       aredInstallTransistor: container.querySelector('[data-field="ared-install-transistor"]'),
       aredTransistorCost: container.querySelector('[data-field="ared-transistor-cost"]'),
 
+      bpStudyUnit: container.querySelector("#study-unit-backpropagator"),
+      bpStudyRow: container.querySelector("#study-row-backpropagator"),
+      bpStudyTitle: container.querySelector('[data-field="bp-study-title"]'),
+      bpStudyBadge: container.querySelector('[data-field="bp-study-badge"]'),
+      bpStudyDesc: container.querySelector('[data-field="bp-study-desc"]'),
+      bpStudyCostHint: container.querySelector('[data-field="bp-study-cost-hint"]'),
+      bpStudyBtn: container.querySelector('[data-field="bp-study-btn"]'),
+
       mlProgressText: container.querySelector(
         '[data-field="ml-progress-text"]',
       ),
@@ -1542,7 +1557,6 @@ export function createRenderer(container, engine) {
       "crcGadget",
       "capacitor",
       "ram",
-      "backpropagator",
       "statisticsDisplay",
     ];
 
@@ -1633,14 +1647,6 @@ export function createRenderer(container, engine) {
               badge: row.querySelector('[data-field="ram-status-badge"]'),
               desc: row.querySelector('[data-field="ram-desc"]'),
               actionBtn: row.querySelector('[data-field="ram-action-btn"]'),
-            };
-            break;
-          case "backpropagator":
-            dom.deviceControls[id] = {
-              badge: row.querySelector('[data-field="backpropagator-badge"]'),
-              actionBtn: row.querySelector(
-                '[data-field="backpropagator-action-btn"]',
-              ),
             };
             break;
           case "statisticsDisplay":
@@ -2264,6 +2270,61 @@ export function createRenderer(container, engine) {
       }
     }
 
+    // Backpropagator (Study below A.Red, revealed at 3,000 A.Red, paid in A.Red)
+    if (dom.bpStudyUnit) {
+      const bpEl = getElement("backpropagator");
+      const bpEval = bpEl ? evaluateElement(bpEl, state, config, 1) : null;
+      const bpVisible = Boolean(bpEval?.isRevealed || state.devMode);
+      if (bpVisible) {
+        if (dom.bpStudyUnit.style.display !== "flex") dom.bpStudyUnit.style.display = "flex";
+        const bp = calculateBackpropagatorDetails(state, config, engine.statResolver);
+        const maxLevel = Math.max(0, Math.floor(Number(config.devices?.backpropagator?.maxLevel ?? 0) || 0));
+        const isMaxed = maxLevel > 0 && bp.level >= maxLevel;
+        const nextCostARed = calculateBackpropagatorARedCost(bp.level, config);
+
+        setElText(dom.bpStudyTitle, `Backpropagator (Lv. ${bp.level})`);
+        if (dom.bpStudyBadge) {
+          if (bp.level > 0) {
+            const cls = bp.isCapped ? "badge-status badge-status--standby" : "badge-status badge-status--active";
+            if (dom.bpStudyBadge.className !== cls) dom.bpStudyBadge.className = cls;
+            const multTxt = bp.activeMult.gt(1) ? `${formatNumber(bp.activeMult, 1)}x` : "Active";
+            const capTxt = bp.isCapped ? " · CAP" : "";
+            setElText(dom.bpStudyBadge, `${multTxt}${capTxt}`);
+          } else {
+            const cls = "badge-status badge-status--off";
+            if (dom.bpStudyBadge.className !== cls) dom.bpStudyBadge.className = cls;
+            setElText(dom.bpStudyBadge, "Lv. 0");
+          }
+        }
+        if (dom.bpStudyDesc) {
+          const capStr = bp.level > 0 ? formatNumber(bp.capMult, 0) : "1";
+          const nextCapStr = formatNumber(bp.nextCapMult, 0);
+          setElText(
+            dom.bpStudyDesc,
+            `R=${formatInteger(bp.rawR)} (A.Red−${formatInteger(bp.offset)}) · Pot: ${formatNumber(bp.uncappedMult, 1)}x · Cap: ${capStr}x → ${nextCapStr}x`,
+          );
+        }
+        setElText(
+          dom.bpStudyCostHint,
+          isMaxed ? "MAX level reached" : `Req ${formatInteger(nextCostARed)} A.Red`,
+        );
+        if (dom.bpStudyBtn) {
+          const txt = isMaxed
+            ? "MAX"
+            : bp.level > 0
+              ? `Upgrade (${formatInteger(nextCostARed)} A.Red)`
+              : `Build (${formatInteger(nextCostARed)} A.Red)`;
+          setElText(dom.bpStudyBtn, txt);
+          const disabled = isMaxed || !bpEval?.canClick;
+          if (dom.bpStudyBtn.disabled !== disabled) dom.bpStudyBtn.disabled = disabled;
+          const btnCls = !disabled ? "btn-primary" : "btn-secondary";
+          if (dom.bpStudyBtn.className !== btnCls) dom.bpStudyBtn.className = btnCls;
+        }
+      } else {
+        if (dom.bpStudyUnit.style.display !== "none") dom.bpStudyUnit.style.display = "none";
+      }
+    }
+
     // Machine Learning Card
     setElText(
       dom.mlProgressText,
@@ -2392,7 +2453,6 @@ export function createRenderer(container, engine) {
       "crcGadget",
       "capacitor",
       "ram",
-      "backpropagator",
       "statisticsDisplay",
     ];
 
@@ -2749,6 +2809,7 @@ export function createRenderer(container, engine) {
           config,
           studySpeedMult,
           mOwned,
+          state,
         );
         if (pill) {
           const txt = mOwned >= 1
@@ -2992,46 +3053,6 @@ export function createRenderer(container, engine) {
         break;
       }
 
-      case "backpropagator": {
-        const badge =
-          controls?.badge ||
-          row.querySelector('[data-field="backpropagator-badge"]');
-        const btn =
-          controls?.actionBtn ||
-          row.querySelector('[data-field="backpropagator-action-btn"]');
-        const hasDevice = (owned ?? 0) > 0;
-
-        if (hasDevice) {
-          if (badge) {
-            const cls = "badge-status badge-status--active";
-            if (badge.className !== cls) badge.className = cls;
-            const mult = calculateBackpropagatorMultiplier(state, config, engine.statResolver);
-            const txt = mult.gt(1) ? `${formatNumber(mult, 1)}x` : "Active";
-            if (badge.textContent !== txt) badge.textContent = txt;
-          }
-          if (btn) {
-            if (btn.disabled !== true) btn.disabled = true;
-            if (btn.textContent !== "Owned") btn.textContent = "Owned";
-            if (btn.className !== "btn-secondary") btn.className = "btn-secondary";
-          }
-        } else {
-          if (badge) {
-            const cls = "badge-status badge-status--off";
-            if (badge.className !== cls) badge.className = cls;
-            const txt = cost ? formatEnergy(cost) : "Locked";
-            if (badge.textContent !== txt) badge.textContent = txt;
-          }
-          if (btn) {
-            const disabled = !canClick;
-            if (btn.disabled !== disabled) btn.disabled = disabled;
-            if (btn.textContent !== "Add") btn.textContent = "Add";
-            const btnCls = canClick ? "btn-primary" : "btn-secondary";
-            if (btn.className !== btnCls) btn.className = btnCls;
-          }
-        }
-        break;
-      }
-
       case "statisticsDisplay": {
         const badge =
           controls?.badge ||
@@ -3222,14 +3243,27 @@ export function createRenderer(container, engine) {
         );
         if (btnRebalance) btnRebalance.disabled = tTotal <= 0;
 
-        const btnUpgToImp = containerEl.querySelector(
-          '[data-field="drawer-reassign-aupg-aimp"]',
-        );
-        if (btnUpgToImp) btnUpgToImp.disabled = tAUpg <= 0;
-        const btnRecToImp = containerEl.querySelector(
-          '[data-field="drawer-reassign-arec-aimp"]',
-        );
-        if (btnRecToImp) btnRecToImp.disabled = tARec <= 0;
+        const moveMode = state.ui?.transistorMoveMode === "max" ? "max" : Number(state.ui?.transistorMoveMode) === 10 ? 10 : 1;
+        const moveLabel = moveMode === "max" ? "Max" : `+${moveMode}`;
+        const oc = state.devices?.overclocker;
+        const getAvail = (tKey) => {
+          const alloc = state.devices?.transistorAllocations?.[tKey] ?? 0;
+          const res = oc?.active && oc.target === tKey ? Math.max(0, Math.floor(oc.reservedTransistors ?? 0)) : 0;
+          return Math.max(0, alloc - res);
+        };
+        const syncMoveBtn = (selector, fromKey) => {
+          const b = containerEl.querySelector(selector);
+          if (!b) return;
+          const avail = getAvail(fromKey);
+          b.disabled = avail <= 0;
+          b.dataset.count = String(moveMode);
+          const wantTxt = `${moveLabel} from ${fromKey}`;
+          if (b.textContent !== wantTxt) b.textContent = wantTxt;
+        };
+
+        syncMoveBtn('[data-field="drawer-reassign-aupg-aimp"]', "AUpg");
+        syncMoveBtn('[data-field="drawer-reassign-arec-aimp"]', "ARec");
+        syncMoveBtn('[data-field="drawer-reassign-ared-aimp"]', "ARed");
 
         setElText(
           containerEl.querySelector('[data-field="drawer-t-aupg"]'),
@@ -3243,14 +3277,9 @@ export function createRenderer(container, engine) {
           containerEl.querySelector('[data-field="drawer-speed-aupg"]'),
           `${speedAUpg.toFixed(2)}x`,
         );
-        const btnImpToUpg = containerEl.querySelector(
-          '[data-field="drawer-reassign-aimp-aupg"]',
-        );
-        if (btnImpToUpg) btnImpToUpg.disabled = tAImp <= 0;
-        const btnRecToUpg = containerEl.querySelector(
-          '[data-field="drawer-reassign-arec-aupg"]',
-        );
-        if (btnRecToUpg) btnRecToUpg.disabled = tARec <= 0;
+        syncMoveBtn('[data-field="drawer-reassign-aimp-aupg"]', "AImp");
+        syncMoveBtn('[data-field="drawer-reassign-arec-aupg"]', "ARec");
+        syncMoveBtn('[data-field="drawer-reassign-ared-aupg"]', "ARed");
 
         const rowARec = containerEl.querySelector(
           '[data-field="drawer-row-arec"]',
@@ -3268,28 +3297,10 @@ export function createRenderer(container, engine) {
             containerEl.querySelector('[data-field="drawer-speed-arec"]'),
             `${speedARec.toFixed(2)}x`,
           );
-          const btnImpToRec = containerEl.querySelector(
-            '[data-field="drawer-reassign-aimp-arec"]',
-          );
-          if (btnImpToRec) btnImpToRec.disabled = tAImp <= 0;
-          const btnUpgToRec = containerEl.querySelector(
-            '[data-field="drawer-reassign-aupg-arec"]',
-          );
-          if (btnUpgToRec) btnUpgToRec.disabled = tAUpg <= 0;
+          syncMoveBtn('[data-field="drawer-reassign-aimp-arec"]', "AImp");
+          syncMoveBtn('[data-field="drawer-reassign-aupg-arec"]', "AUpg");
+          syncMoveBtn('[data-field="drawer-reassign-ared-arec"]', "ARed");
         }
-
-        const btnRedToImp = containerEl.querySelector(
-          '[data-field="drawer-reassign-ared-aimp"]',
-        );
-        if (btnRedToImp) btnRedToImp.disabled = tARed <= 0;
-        const btnRedToUpg = containerEl.querySelector(
-          '[data-field="drawer-reassign-ared-aupg"]',
-        );
-        if (btnRedToUpg) btnRedToUpg.disabled = tARed <= 0;
-        const btnRedToRec = containerEl.querySelector(
-          '[data-field="drawer-reassign-ared-arec"]',
-        );
-        if (btnRedToRec) btnRedToRec.disabled = tARed <= 0;
 
         const rowARed = containerEl.querySelector(
           '[data-field="drawer-row-ared"]',
@@ -3307,18 +3318,9 @@ export function createRenderer(container, engine) {
             containerEl.querySelector('[data-field="drawer-speed-ared"]'),
             `${speedARed.toFixed(2)}x`,
           );
-          const btnImpToRed = containerEl.querySelector(
-            '[data-field="drawer-reassign-aimp-ared"]',
-          );
-          if (btnImpToRed) btnImpToRed.disabled = tAImp <= 0;
-          const btnUpgToRed = containerEl.querySelector(
-            '[data-field="drawer-reassign-aupg-ared"]',
-          );
-          if (btnUpgToRed) btnUpgToRed.disabled = tAUpg <= 0;
-          const btnRecToRed = containerEl.querySelector(
-            '[data-field="drawer-reassign-arec-ared"]',
-          );
-          if (btnRecToRed) btnRecToRed.disabled = tARec <= 0;
+          syncMoveBtn('[data-field="drawer-reassign-aimp-ared"]', "AImp");
+          syncMoveBtn('[data-field="drawer-reassign-aupg-ared"]', "AUpg");
+          syncMoveBtn('[data-field="drawer-reassign-arec-ared"]', "ARec");
         }
         break;
       }
@@ -3355,6 +3357,7 @@ export function createRenderer(container, engine) {
           config,
           studySpeedMult,
           mOwned,
+          state,
         );
         const currentSpeedMult = calculateEffectiveStudySpeed(
           mTarget,
@@ -3451,6 +3454,7 @@ export function createRenderer(container, engine) {
       }
 
       case "dev": {
+        if (!engine.devUnlocked) break;
         const btnDev = containerEl.querySelector(
           '[data-action="toggle-dev-mode"]',
         );
@@ -3678,6 +3682,10 @@ export function createRenderer(container, engine) {
           engine.statResolver,
         );
 
+        const tMoveMode = state.ui?.transistorMoveMode === "max" ? "max" : Number(state.ui?.transistorMoveMode) === 10 ? 10 : 1;
+        const tMoveLabel = tMoveMode === "max" ? "Max" : `+${tMoveMode}`;
+        const tBonusPct = ((config.devices?.transistor?.speedBonusPerUnit ?? 0.069) * 100).toFixed(1);
+
         containerEl.innerHTML = `
           <div class="tes-modal-overlay" data-action="close-drawer">
             <aside class="tes-drawer">
@@ -3691,7 +3699,7 @@ export function createRenderer(container, engine) {
 
               <div>
                 <p class="muted" style="margin-bottom: 12px;">
-                  Each allocated Transistor provides <strong>+2.5% Study Speed</strong> to its target algorithm.
+                  Each allocated Transistor provides <strong>+${tBonusPct}% Study Speed</strong> to its target algorithm.
                   Purchasing increments a shared global geometric price.
                 </p>
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
@@ -3713,9 +3721,17 @@ export function createRenderer(container, engine) {
                   <button class="btn-secondary" data-field="drawer-buy-t-1000" data-action="buy-element" data-element-id="transistor" data-count="1000">+1000</button>
                 </div>
 
-                <div class="tes-section-header" style="display: flex; justify-content: space-between; align-items: center;">
+                <div class="tes-section-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
                   <span class="tes-section-title">ALLOCATION DISTRIBUTION</span>
-                  <button class="btn-secondary" style="font-size: 11px; padding: 4px 10px;" data-action="rebalance-transistors" data-field="drawer-rebalance-btn">Distribute Evenly</button>
+                  <div style="display: flex; align-items: center; gap: 8px;">
+                    <div class="tes-move-mode-toggle" role="group" aria-label="Bulk move amount">
+                      <span class="muted" style="font-size: 11px;">Move:</span>
+                      <button type="button" class="${tMoveMode === 1 ? "btn-primary" : "btn-secondary"} sci-btn-xs" data-action="set-transistor-move-mode" data-mode="1">1</button>
+                      <button type="button" class="${tMoveMode === 10 ? "btn-primary" : "btn-secondary"} sci-btn-xs" data-action="set-transistor-move-mode" data-mode="10">10</button>
+                      <button type="button" class="${tMoveMode === "max" ? "btn-primary" : "btn-secondary"} sci-btn-xs" data-action="set-transistor-move-mode" data-mode="max">Max</button>
+                    </div>
+                    <button class="btn-secondary" style="font-size: 11px; padding: 4px 10px;" data-action="rebalance-transistors" data-field="drawer-rebalance-btn">Distribute Evenly</button>
+                  </div>
                 </div>
 
                 <table class="tes-table">
@@ -3736,9 +3752,9 @@ export function createRenderer(container, engine) {
                       <td data-field="drawer-speed-aimp">${speedAImp.toFixed(2)}x</td>
                       <td>
                         <div style="display: flex; gap: 4px; flex-wrap: wrap;">
-                          <button data-field="drawer-reassign-aupg-aimp" class="btn-secondary" data-action="reassign-transistor" data-from="AUpg" data-to="AImp" data-count="1" ${tAUpg <= 0 ? "disabled" : ""}>+1 from AUpg</button>
-                          ${state.unlocks?.ARec ? `<button data-field="drawer-reassign-arec-aimp" class="btn-secondary" data-action="reassign-transistor" data-from="ARec" data-to="AImp" data-count="1" ${tARec <= 0 ? "disabled" : ""}>+1 from ARec</button>` : ""}
-                          ${state.unlocks?.ARed ? `<button data-field="drawer-reassign-ared-aimp" class="btn-secondary" data-action="reassign-transistor" data-from="ARed" data-to="AImp" data-count="1" ${tARed <= 0 ? "disabled" : ""}>+1 from ARed</button>` : ""}
+                          <button data-field="drawer-reassign-aupg-aimp" class="btn-secondary" data-action="reassign-transistor" data-from="AUpg" data-to="AImp" data-count="${tMoveMode}" ${tAUpg <= 0 ? "disabled" : ""}>${tMoveLabel} from AUpg</button>
+                          ${state.unlocks?.ARec ? `<button data-field="drawer-reassign-arec-aimp" class="btn-secondary" data-action="reassign-transistor" data-from="ARec" data-to="AImp" data-count="${tMoveMode}" ${tARec <= 0 ? "disabled" : ""}>${tMoveLabel} from ARec</button>` : ""}
+                          ${state.unlocks?.ARed ? `<button data-field="drawer-reassign-ared-aimp" class="btn-secondary" data-action="reassign-transistor" data-from="ARed" data-to="AImp" data-count="${tMoveMode}" ${tARed <= 0 ? "disabled" : ""}>${tMoveLabel} from ARed</button>` : ""}
                         </div>
                       </td>
                     </tr>
@@ -3749,9 +3765,9 @@ export function createRenderer(container, engine) {
                       <td data-field="drawer-speed-aupg">${speedAUpg.toFixed(2)}x</td>
                       <td>
                         <div style="display: flex; gap: 4px; flex-wrap: wrap;">
-                          <button data-field="drawer-reassign-aimp-aupg" class="btn-secondary" data-action="reassign-transistor" data-from="AImp" data-to="AUpg" data-count="1" ${tAImp <= 0 ? "disabled" : ""}>+1 from AImp</button>
-                          ${state.unlocks?.ARec ? `<button data-field="drawer-reassign-arec-aupg" class="btn-secondary" data-action="reassign-transistor" data-from="ARec" data-to="AUpg" data-count="1" ${tARec <= 0 ? "disabled" : ""}>+1 from ARec</button>` : ""}
-                          ${state.unlocks?.ARed ? `<button data-field="drawer-reassign-ared-aupg" class="btn-secondary" data-action="reassign-transistor" data-from="ARed" data-to="AUpg" data-count="1" ${tARed <= 0 ? "disabled" : ""}>+1 from ARed</button>` : ""}
+                          <button data-field="drawer-reassign-aimp-aupg" class="btn-secondary" data-action="reassign-transistor" data-from="AImp" data-to="AUpg" data-count="${tMoveMode}" ${tAImp <= 0 ? "disabled" : ""}>${tMoveLabel} from AImp</button>
+                          ${state.unlocks?.ARec ? `<button data-field="drawer-reassign-arec-aupg" class="btn-secondary" data-action="reassign-transistor" data-from="ARec" data-to="AUpg" data-count="${tMoveMode}" ${tARec <= 0 ? "disabled" : ""}>${tMoveLabel} from ARec</button>` : ""}
+                          ${state.unlocks?.ARed ? `<button data-field="drawer-reassign-ared-aupg" class="btn-secondary" data-action="reassign-transistor" data-from="ARed" data-to="AUpg" data-count="${tMoveMode}" ${tARed <= 0 ? "disabled" : ""}>${tMoveLabel} from ARed</button>` : ""}
                         </div>
                       </td>
                     </tr>
@@ -3765,9 +3781,9 @@ export function createRenderer(container, engine) {
                       <td data-field="drawer-speed-arec">${speedARec.toFixed(2)}x</td>
                       <td>
                         <div style="display: flex; gap: 4px; flex-wrap: wrap;">
-                          <button data-field="drawer-reassign-aimp-arec" class="btn-secondary" data-action="reassign-transistor" data-from="AImp" data-to="ARec" data-count="1" ${tAImp <= 0 ? "disabled" : ""}>+1 from AImp</button>
-                          <button data-field="drawer-reassign-aupg-arec" class="btn-secondary" data-action="reassign-transistor" data-from="AUpg" data-to="ARec" data-count="1" ${tAUpg <= 0 ? "disabled" : ""}>+1 from AUpg</button>
-                          ${state.unlocks?.ARed ? `<button data-field="drawer-reassign-ared-arec" class="btn-secondary" data-action="reassign-transistor" data-from="ARed" data-to="ARec" data-count="1" ${tARed <= 0 ? "disabled" : ""}>+1 from ARed</button>` : ""}
+                          <button data-field="drawer-reassign-aimp-arec" class="btn-secondary" data-action="reassign-transistor" data-from="AImp" data-to="ARec" data-count="${tMoveMode}" ${tAImp <= 0 ? "disabled" : ""}>${tMoveLabel} from AImp</button>
+                          <button data-field="drawer-reassign-aupg-arec" class="btn-secondary" data-action="reassign-transistor" data-from="AUpg" data-to="ARec" data-count="${tMoveMode}" ${tAUpg <= 0 ? "disabled" : ""}>${tMoveLabel} from AUpg</button>
+                          ${state.unlocks?.ARed ? `<button data-field="drawer-reassign-ared-arec" class="btn-secondary" data-action="reassign-transistor" data-from="ARed" data-to="ARec" data-count="${tMoveMode}" ${tARed <= 0 ? "disabled" : ""}>${tMoveLabel} from ARed</button>` : ""}
                         </div>
                       </td>
                     </tr>
@@ -3784,9 +3800,9 @@ export function createRenderer(container, engine) {
                       <td data-field="drawer-speed-ared">${speedARed.toFixed(2)}x</td>
                       <td>
                         <div style="display: flex; gap: 4px; flex-wrap: wrap;">
-                          <button data-field="drawer-reassign-aimp-ared" class="btn-secondary" data-action="reassign-transistor" data-from="AImp" data-to="ARed" data-count="1" ${tAImp <= 0 ? "disabled" : ""}>+1 from AImp</button>
-                          <button data-field="drawer-reassign-aupg-ared" class="btn-secondary" data-action="reassign-transistor" data-from="AUpg" data-to="ARed" data-count="1" ${tAUpg <= 0 ? "disabled" : ""}>+1 from AUpg</button>
-                          <button data-field="drawer-reassign-arec-ared" class="btn-secondary" data-action="reassign-transistor" data-from="ARec" data-to="ARed" data-count="1" ${tARec <= 0 ? "disabled" : ""}>+1 from ARec</button>
+                          <button data-field="drawer-reassign-aimp-ared" class="btn-secondary" data-action="reassign-transistor" data-from="AImp" data-to="ARed" data-count="${tMoveMode}" ${tAImp <= 0 ? "disabled" : ""}>${tMoveLabel} from AImp</button>
+                          <button data-field="drawer-reassign-aupg-ared" class="btn-secondary" data-action="reassign-transistor" data-from="AUpg" data-to="ARed" data-count="${tMoveMode}" ${tAUpg <= 0 ? "disabled" : ""}>${tMoveLabel} from AUpg</button>
+                          <button data-field="drawer-reassign-arec-ared" class="btn-secondary" data-action="reassign-transistor" data-from="ARec" data-to="ARed" data-count="${tMoveMode}" ${tARec <= 0 ? "disabled" : ""}>${tMoveLabel} from ARec</button>
                         </div>
                       </td>
                     </tr>
@@ -3828,6 +3844,7 @@ export function createRenderer(container, engine) {
           config,
           studySpeedMult,
           mOwned,
+          state,
         );
 
         containerEl.innerHTML = `
@@ -3950,17 +3967,135 @@ export function createRenderer(container, engine) {
         break;
       }
 
-      // 5. Developer Tools Drawer (Section 8.5)
+      // 5. Developer Tools Drawer (Password-Gated + Live Device Config Editor)
       case "dev": {
+        if (!engine.devUnlocked) {
+          containerEl.innerHTML = `
+            <div class="tes-modal-overlay" data-action="close-drawer">
+              <aside class="tes-drawer" style="width: min(460px, 95vw);">
+                <div class="tes-modal-header">
+                  <div style="display: flex; align-items: center; gap: 8px;">
+                    <img src="${tesIconPath("icon-settings")}" alt="" style="width: 24px; height: 24px;" />
+                    <h3 class="tes-modal-title">Developer Mode Locked</h3>
+                  </div>
+                  <button class="btn-icon-only" data-action="close-drawer" aria-label="Close drawer">&times;</button>
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 12px;">
+                  <p class="muted" style="margin: 0; font-size: 13px;">Enter the developer password to unlock Dev Mode controls and the live device config editor.</p>
+                  <input id="dev-password-input" type="password" placeholder="Enter password" autocomplete="off" style="padding: 10px 12px; border-radius: 6px; border: 1px solid var(--tes-border); background: var(--tes-bg-deep); color: var(--tes-text); font-size: 14px;" />
+                  <div id="dev-password-error" style="display: none; color: var(--tes-danger); font-size: 12px;"></div>
+                  <div style="display: flex; gap: 8px; justify-content: flex-end;">
+                    <button class="btn-secondary" data-action="close-drawer">Cancel</button>
+                    <button class="btn-primary" data-action="unlock-dev-mode">Unlock</button>
+                  </div>
+                </div>
+              </aside>
+            </div>
+          `;
+          setTimeout(() => containerEl.querySelector("#dev-password-input")?.focus?.(), 20);
+          break;
+        }
+
+        const devCfgGroups = [
+          {
+            title: "Backpropagator",
+            open: true,
+            fields: [
+              ["devices.backpropagator.revealARedThreshold", "Reveal A.Red"],
+              ["devices.backpropagator.initialARedCost", "Initial Cost (A.Red)"],
+              ["devices.backpropagator.aRedCostMultiplier", "A.Red Cost Mult"],
+              ["devices.backpropagator.capBase", "Cap Base (cap^N)"],
+              ["devices.backpropagator.redesignOffset", "ARed Offset"],
+              ["devices.backpropagator.resonanceBase", "Resonance Base (q)"],
+              ["devices.backpropagator.softcapStart", "Softcap Start"],
+              ["devices.backpropagator.softcapScale", "Softcap Scale"],
+              ["devices.backpropagator.hardcapStart", "Hardcap Start"],
+              ["devices.backpropagator.maxLevel", "Max Level (0=inf)"],
+            ],
+          },
+          {
+            title: "RAM & Learning",
+            fields: [
+              ["devices.ram.initialCost", "RAM Init Cost"],
+              ["devices.ram.costMultiplier", "RAM Cost Mult"],
+              ["devices.ram.bonusPerUnit", "RAM Bonus/Unit"],
+              ["devices.ram.defaultBonusCap", "RAM Default Cap"],
+              ["devices.ram.s7BonusCap", "RAM s7 Cap"],
+              ["dataXP.machineLearning.latePressureFactor", "ML Late Factor"],
+            ],
+          },
+          {
+            title: "Transistor & Microprocessor",
+            fields: [
+              ["devices.transistor.initialCost", "T Init Cost"],
+              ["devices.transistor.costMultiplier", "T Cost Mult"],
+              ["devices.transistor.speedBonusPerUnit", "T Speed/Unit"],
+              ["devices.transistor.latePressureStart", "T Late Start"],
+              ["devices.transistor.latePressureKappa", "T Late Kappa"],
+              ["devices.microprocessor.initialCost", "Micro Init Cost"],
+              ["devices.microprocessor.multiplierBase", "Micro Base"],
+              ["devices.overclocker.initialCost", "OC Init Cost"],
+              ["devices.overclocker.durationBase", "OC Duration Base"],
+              ["devices.overclocker.bonusDivisor", "OC Bonus Divisor"],
+            ],
+          },
+          {
+            title: "CRC, Capacitor, Processor & Chips",
+            fields: [
+              ["devices.chip.initialCost", "Chip Init Cost"],
+              ["devices.chip.costMultiplier", "Chip Cost Mult"],
+              ["devices.crcGadget.initialCost", "CRC Gadget Cost"],
+              ["devices.crcGadget.productionMultiplier", "CRC Gadget Mult"],
+              ["devices.capacitor.initialCost", "Cap Init Cost"],
+              ["devices.capacitor.costMultiplier", "Cap Cost Mult"],
+              ["devices.capacitor.bonusPerUnit", "Cap Bonus/Unit"],
+              ["devices.processor.initialCost", "Proc Init Cost"],
+              ["devices.processor.costMultiplier", "Proc Cost Mult"],
+              ["devices.processor.bonusPerUnit", "Proc Bonus/Unit"],
+              ["devices.statisticsDisplay.initialCost", "Stats Disp Cost"],
+            ],
+          },
+          {
+            title: "Science Playtest Knobs",
+            fields: [
+              ["science.perks.s8NeuralBasePer10Transistors", "s8 Coeff / 10 T"],
+              ["science.powerCells.decayRate", "Decay Rate (λ)"],
+              ["science.powerCells.maxCells", "Max Power Cells"],
+            ],
+          },
+        ];
+
+        const cfgGroupsHtml = devCfgGroups.map((g) => `
+          <details class="tes-dev-cfg-group" ${g.open ? "open" : ""}>
+            <summary>${g.title}</summary>
+            <div class="tes-dev-cfg-fields">
+              ${g.fields.map(([p, label]) => {
+                const val = engine.getDevConfigValue ? engine.getDevConfigValue(p, "") : "";
+                return `
+                  <label class="tes-dev-cfg-field">
+                    <span>${label}</span>
+                    <input type="number" step="any" data-dev-cfg-path="${p}" value="${val}" />
+                  </label>
+                `;
+              }).join("")}
+            </div>
+          </details>
+        `).join("");
+
+        const overrideCount = Object.keys(engine.devConfigOverrides ?? {}).length;
+
         containerEl.innerHTML = `
           <div class="tes-modal-overlay" data-action="close-drawer">
-            <aside class="tes-drawer" style="width: min(600px, 95vw);">
+            <aside class="tes-drawer" style="width: min(620px, 95vw);">
               <div class="tes-modal-header">
                 <div style="display: flex; align-items: center; gap: 8px;">
                   <img src="${tesIconPath("icon-settings")}" alt="" style="width: 24px; height: 24px;" />
                   <h3 class="tes-modal-title">Developer Mode & Cheats</h3>
                 </div>
-                <button class="btn-icon-only" data-action="close-drawer" aria-label="Close drawer">&times;</button>
+                <div style="display: flex; gap: 6px; align-items: center;">
+                  <button class="btn-secondary sci-btn-xs" data-action="lock-dev-mode">Lock</button>
+                  <button class="btn-icon-only" data-action="close-drawer" aria-label="Close drawer">&times;</button>
+                </div>
               </div>
 
               <div>
@@ -3969,6 +4104,20 @@ export function createRenderer(container, engine) {
                   <button class="btn-secondary ${state.devMode ? "btn-utility--active" : ""}" data-action="toggle-dev-mode">
                     ${state.devMode ? "DEV MODE: ON" : "DEV MODE: OFF"}
                   </button>
+                </div>
+
+                <div class="tes-section-header">
+                  <span class="tes-section-title">DEVICE & BALANCE CONFIG (LIVE)</span>
+                  <div class="tes-section-line"></div>
+                </div>
+                <div class="tes-dev-cfg-grid" style="margin-bottom: 8px;">
+                  ${cfgGroupsHtml}
+                </div>
+                <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 14px;">
+                  <button class="btn-primary sci-btn-xs" data-action="apply-dev-config">Apply Config</button>
+                  <button class="btn-secondary sci-btn-xs" data-action="reset-dev-config">Reset Defaults</button>
+                  <button class="btn-secondary sci-btn-xs" data-action="copy-dev-config-json">Copy JSON</button>
+                  <span id="dev-cfg-status" style="font-size: 11px; color: var(--tes-text-secondary);">${overrideCount > 0 ? `${overrideCount} override(s) active` : "Using default config"}</span>
                 </div>
 
                 <div class="tes-section-header">
@@ -3991,6 +4140,7 @@ export function createRenderer(container, engine) {
                   <button class="btn-secondary" data-action="add-afeature" data-target="AImp" data-count="12">+12 AImp</button>
                   <button class="btn-secondary" data-action="add-afeature" data-target="AUpg" data-count="12">+12 AUpg</button>
                   <button class="btn-secondary" data-action="add-afeature" data-target="ARec" data-count="12">+12 ARec</button>
+                  <button class="btn-secondary" data-action="add-afeature" data-target="ARed" data-count="1000">+1000 ARed</button>
                   <button class="btn-secondary" data-action="add-comp-level">+1 Level</button>
                 </div>
 
@@ -4542,7 +4692,7 @@ export function createRenderer(container, engine) {
                     <img src="${tesIconPath("backpropagator")}" alt="" style="width: 28px; height: 28px;" />
                     <div style="font-size: 13px; line-height: 1.4;">
                       <strong style="color: #fde047; display: block; margin-bottom: 2px;">Major Computational Milestone (SO3)!</strong>
-                      <span style="color: #fef08a;">New quantum device available once sufficient energy is reached: <strong>Backpropagator</strong>!</span>
+                      <span style="color: #fef08a;">Reach 3,000 A.Red to unlock the <strong>Backpropagator</strong> study!</span>
                     </div>
                   </div>
                 `
@@ -4572,7 +4722,7 @@ export function createRenderer(container, engine) {
                       <li><strong>Science, Quarks & Statistics Display:</strong> <span style="color: #a7f3d0; font-weight: 600;">Preserved</span>.</li>
                       <li><strong>Algorithm Recalculation (ARec):</strong> Permanently unlocked.</li>
                       ${foCount >= 1 ? `<li><strong>Algorithm Redesign (ARed):</strong> Permanently unlocked.</li>` : ""}
-                      ${foCount >= 2 ? `<li><strong>Backpropagator:</strong> Eligible for discovery at ML11 (with sufficient energy).</li>` : ""}
+                      ${foCount >= 2 ? `<li><strong>Backpropagator:</strong> Study revealed upon reaching 3,000 A.Red.</li>` : ""}
                     </ul>
                   </div>
                 </div>
