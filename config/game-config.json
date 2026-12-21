@@ -112,15 +112,17 @@
       "s7BonusCap": 5.0
     },
     "backpropagator": {
-      "energytoUnlock": 100e-3,
-      "minComputerLevelToUnlock": 11,
-      "minSetupOptimizationsToUnlock": 0,
-      "initialCost": 1,
+      "revealARedThreshold": 3000,
+      "initialARedCost": 1024,
+      "aRedCostMultiplier": 2,
+      "capBase": 10,
+      "redesignOffset": 1000,
       "resonanceBase": 3.39,
       "softcapStart": 63,
       "hardcapStart": 999,
       "softcapScale": 100,
-      "unique": true
+      "maxLevel": 0,
+      "unique": false
     },
     "statisticsDisplay": {
       "initialCost": 1e-7,

@@ -254,6 +254,7 @@ export function createInitialState(config = {}) {
       activeTab: "energy",
       scienceSubtab: "perks",
       transistorBoardExpanded: true,
+      transistorMoveMode: 1, // 1 | 10 | 'max'
       narrativeDismissed: false,
       bulkMode: 1,
     },

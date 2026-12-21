@@ -32,9 +32,12 @@ import {
   calculateCapacitorMultiplier,
   calculateCrcMultiplier,
   calculateMicroprocessorStudyMultiplier,
+  calculateEffectiveMicroBase,
   calculateStudyImproveMilestone,
   calculateStudyImproveMultiplier,
   calculateBulkDeviceCost,
+  calculateBackpropagatorDetails,
+  calculateBackpropagatorARedCost,
   calculateBackpropagatorMultiplier,
 } from "./formulas.js";
 
@@ -258,7 +261,7 @@ export function getTooltipContent(topic, context = {}) {
             <div><strong>Requirement:</strong> Computer Level ${reqLevel} (Current: Level ${curLevel} · ${isEligible ? "<span style='color: #c084fc; font-weight: bold;'>Ready</span>" : "Locked"})</div>
             <div><strong>Logarithmic SO Bonus:</strong> ${curBonus.toFixed(2)}× &rarr; Next: <strong style="color: #c084fc;">${nextBonus.toFixed(2)}×</strong> on eligible devices.</div>
             <div><strong>Preserves:</strong> Computer Level, Science, Quarks, and Permanent Multipliers.</div>
-            <div><strong>Milestone Unlocks:</strong> SO1 &rarr; A.Rec · SO2 &rarr; A.Red · ML11 &rarr; Backpropagator.</div>
+            <div><strong>Milestone Unlocks:</strong> SO1 &rarr; A.Rec · SO2 &rarr; A.Red · 3,000 A.Red &rarr; Backpropagator (Study).</div>
             ${INFO_FOOTER}
           </div>
         `,
@@ -443,7 +446,10 @@ export function getTooltipContent(topic, context = {}) {
       const isOwned = (state.devices?.microprocessor?.owned ?? 0) >= 1;
       const cost = calculateDeviceCost("microprocessor", 0, config);
       const allocatedT = state.devices?.transistorAllocations?.[target] ?? 0;
-      const multiplierBase = config.devices?.microprocessor?.multiplierBase ?? 1.12;
+      const multiplierBase = calculateEffectiveMicroBase(allocatedT, state, config);
+      const baseFmt = Math.abs(multiplierBase * 100 - Math.round(multiplierBase * 100)) < 1e-9
+        ? multiplierBase.toFixed(2)
+        : multiplierBase.toFixed(3);
       const speedMult = calculateEffectiveStudySpeed(target, state, config, resolver);
       const rawMult = (multiplierBase ** allocatedT);
       const effectiveMicroMult = calculateMicroprocessorStudyMultiplier(
@@ -451,6 +457,7 @@ export function getTooltipContent(topic, context = {}) {
         config,
         studySpeedMult,
         isOwned ? 1 : 0,
+        state,
       );
       const hasPrestigeBonus = studySpeedMult > 1.0001;
 
@@ -462,12 +469,12 @@ export function getTooltipContent(topic, context = {}) {
             <div><strong>Status:</strong> ${isOwned ? `<span style="color: var(--tes-teal); font-weight: 600;">Installed (1 of 1)</span>` : `Uninstalled (Cost: ${formatEnergy(cost)})`}</div>
             <div><strong>Selected Target:</strong> ${target} (${formatInteger(allocatedT)} Transistors)</div>
             ${isOwned ? (hasPrestigeBonus ? `
-              <div><strong>Base Multiplier:</strong> ${rawMult.toFixed(2)}x (${multiplierBase.toFixed(2)}<sup>${allocatedT}</sup>)</div>
+              <div><strong>Base Multiplier:</strong> ${rawMult.toFixed(2)}x (${baseFmt}<sup>${allocatedT}</sup>)</div>
               <div><strong>Prestige Multiplier:</strong> ${studySpeedMult.toFixed(2)}x (${foMult > 1.0001 ? `${foMult.toFixed(2)}x SO` : ""}${foMult > 1.0001 && procMult > 1.0001 ? " × " : ""}${procMult > 1.0001 ? `${procMult.toFixed(2)}x Processor` : ""})</div>
               <div><strong>Effective Microprocessor Multiplier:</strong> <span style="color: var(--tes-teal); font-weight: 600;">${effectiveMicroMult.toFixed(2)}x</span></div>
             ` : `
-              <div><strong>Speed Multiplier:</strong> ${rawMult.toFixed(2)}x (${multiplierBase.toFixed(2)}<sup>${allocatedT}</sup>)</div>
-              <div style="margin-top: 2px; font-family: monospace; font-size: 11px;">Multiplier = (${multiplierBase.toFixed(2)})<sup>T</sup></div>
+              <div><strong>Speed Multiplier:</strong> ${rawMult.toFixed(2)}x (${baseFmt}<sup>${allocatedT}</sup>)</div>
+              <div style="margin-top: 2px; font-family: monospace; font-size: 11px;">Multiplier = (${baseFmt})<sup>T</sup></div>
             `) : `
               <div><strong>Speed Multiplier:</strong> Inactive (Requires Installation)</div>
             `}
@@ -555,27 +562,29 @@ export function getTooltipContent(topic, context = {}) {
     }
 
     // ------------------------------------------------------------------------
-    // 10b. Backpropagator (Unique Device)
+    // 10b. Backpropagator (ARed-paid Study below A.Red)
     // ------------------------------------------------------------------------
     case "device-backpropagator":
     case "backpropagator": {
-      const isOwned = (state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0) >= 1;
-      const rOwned = state.algorithms?.ARed?.owned ?? 0;
-      const devConfig = config.devices?.backpropagator ?? {};
-      const q = state.science?.activePerks?.includes('e7') ? (config.science?.perks?.e7BackpropagatorBase ?? 3.75) : (devConfig.resonanceBase ?? 3.39);
-      const rSoft = state.science?.activePerks?.includes('e9') ? (config.science?.perks?.e9BackpropagatorSoftcapStart ?? 120) : (devConfig.softcapStart ?? 63);
-      const rHard = devConfig.hardcapStart ?? 1000;
-      const cost = devConfig.initialCost ?? 1;
-      const resMult = calculateBackpropagatorMultiplier(state, config, resolver);
+      const bp = calculateBackpropagatorDetails(state, config, resolver);
+      const revealARed = Math.max(0, Math.floor(Number(config.devices?.backpropagator?.revealARedThreshold ?? 3000) || 3000));
+      const nextCostARed = calculateBackpropagatorARedCost(bp.level, config);
+      const capStatus = bp.level <= 0
+        ? "Not built (Lv. 0)"
+        : bp.isCapped
+          ? `<span style="color: #fbbf24; font-weight: 600;">CAPPED at ${formatNumber(bp.capMult, 0)}x (Lv. ${bp.level})</span>`
+          : `<span style="color: var(--tes-teal); font-weight: 600;">Lv. ${bp.level} (Cap: ${formatNumber(bp.capMult, 0)}x)</span>`;
 
       return {
-        title: "Backpropagator (Unique Device)",
+        title: "Backpropagator (Study)",
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Unique device scaling global Energy production based on owned Algorithm Redesigns.</div>
-            <div><strong>Status:</strong> ${isOwned ? `<span style="color: var(--tes-teal); font-weight: 600;">Installed (1 of 1)</span>` : `Uninstalled (Cost: ${formatEnergy(cost)})`}</div>
-            <div><strong>Scaling:</strong> q = ${q} across ${formatInteger(rOwned)} A.Red (Softcap: ${formatInteger(rSoft)}, Hardcap: ${formatInteger(rHard)})</div>
-            <div><strong>Active Resonance Multiplier:</strong> <span style="color: var(--tes-teal); font-weight: 600;">${isOwned ? `${formatNumber(resMult, 2)}x` : "1.00x (Requires Installation)"}</span></div>
+            <div>Study revealed at <strong>${formatInteger(revealARed)} A.Red</strong>. Each level raises the resonance capacity cap of your <strong>A.Redesigns</strong>: <code>M = min(${bp.resonanceBase}^&radic;R_eff, ${bp.capBase}^N)</code></div>
+            <div><strong>Status:</strong> ${capStatus}</div>
+            <div><strong>Next Level Cost:</strong> ${formatInteger(nextCostARed)} A.Red (Cap &rarr; ${formatNumber(bp.nextCapMult, 0)}x)</div>
+            <div><strong>R = max(0, A.Red &minus; ${formatInteger(bp.offset)}):</strong> ${formatInteger(bp.rawR)} (A.Red: ${formatInteger(bp.aRed)}${bp.rawR > bp.softcapStart ? `, R_eff: ${bp.effectiveR.toFixed(1)}` : ""})</div>
+            <div><strong>Uncapped Potential:</strong> ${formatNumber(bp.uncappedMult, 2)}x</div>
+            <div><strong>Active Multiplier:</strong> <span style="color: var(--tes-teal); font-weight: 600;">${bp.level > 0 ? `${formatNumber(bp.activeMult, 2)}x` : "1.00x (Build Lv. 1)"}</span></div>
             ${INFO_FOOTER}
           </div>
         `,

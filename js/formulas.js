@@ -101,26 +101,26 @@ export function calculateCrcMultiplier(state = {}, config = {}, deviceMultiplier
   return 1.0 + (baseMult - 1.0) * deviceMultiplier;
 }
 
-export function calculateBackpropagatorMultiplier(stateOrCount = 0, config = {}, isOwnedOrResolver = null) {
-  let owned = false;
-  let R = 0;
+export function calculateBackpropagatorDetails(stateOrCount = 0, config = {}, isOwnedOrResolver = null) {
+  let level = 0;
+  let aRed = 0;
   let stateObj = null;
-
-  if (typeof stateOrCount === "object" && stateOrCount !== null) {
-    stateObj = stateOrCount;
-    owned = (stateObj.devices?.backpropagator?.owned ?? stateObj.devices?.backpropagator ?? 0) > 0;
-    R = Math.max(0, Math.floor(stateObj.algorithms?.ARed?.owned ?? 0));
-  } else {
-    R = Math.max(0, Math.floor(Number(stateOrCount) || 0));
-    owned = isOwnedOrResolver === false ? false : true;
-  }
-
-  if (!owned || R <= 0) {
-    return big(1.0);
-  }
 
   const devConfig = config.devices?.backpropagator ?? {};
   const perks = config.science?.perks ?? {};
+  const offset = Math.max(0, Math.floor(Number(devConfig.redesignOffset ?? 1000) || 0));
+  const capBase = Math.max(1, Number(devConfig.capBase ?? 10) || 10);
+
+  if (typeof stateOrCount === "object" && stateOrCount !== null) {
+    stateObj = stateOrCount;
+    const rawOwned = stateObj.devices?.backpropagator?.owned ?? stateObj.devices?.backpropagator ?? 0;
+    level = Math.max(0, Math.floor(Number(rawOwned) || 0));
+    aRed = Math.max(0, Math.floor(stateObj.algorithms?.ARed?.owned ?? 0));
+  } else {
+    // Numeric overload: treats argument directly as effective raw R above offset (or 0) for unit helpers
+    aRed = Math.max(0, Math.floor(Number(stateOrCount) || 0)) + offset;
+    level = isOwnedOrResolver === false ? 0 : 1000;
+  }
 
   let q = Number(devConfig.resonanceBase ?? 3.39);
   let Rsoft = Number(devConfig.softcapStart ?? 63);
@@ -135,15 +135,58 @@ export function calculateBackpropagatorMultiplier(stateOrCount = 0, config = {},
     s = Number(perks.e9BackpropagatorSoftcapScale ?? 150);
   }
 
-  const Rbounded = Math.min(R, Rhard);
+  const rawR = Math.max(0, aRed - offset);
+  const Rbounded = Math.min(rawR, Rhard);
+  const effectiveR = Rbounded > Rsoft
+    ? Rsoft + s * Math.log1p((Rbounded - Rsoft) / s)
+    : Rbounded;
 
-  let effectiveR = Rbounded;
-  if (Rbounded > Rsoft) {
-    effectiveR = Rsoft + s * Math.log1p((Rbounded - Rsoft) / s);
-  }
+  const capMult = level > 0 ? big(capBase).pow(level) : big(1.0);
+  const nextCapMult = big(capBase).pow(level + 1);
+  const uncappedMult = rawR > 0 ? big(q).pow(Math.sqrt(effectiveR)) : big(1.0);
+  const activeMult = level > 0 && rawR > 0 ? bigMin(uncappedMult, capMult) : big(1.0);
+  const isCapped = level > 0 && rawR > 0 && uncappedMult.gt(capMult);
 
-  const exponent = Math.sqrt(effectiveR);
-  return big(q).pow(exponent);
+  return {
+    level,
+    aRed,
+    offset,
+    rawR,
+    effectiveR,
+    resonanceBase: q,
+    softcapStart: Rsoft,
+    softcapScale: s,
+    hardcapStart: Rhard,
+    capBase,
+    uncappedMult,
+    capMult,
+    nextCapMult,
+    activeMult,
+    isCapped,
+  };
+}
+
+export function calculateBackpropagatorARedCost(currentLevel = 0, config = {}) {
+  const bpCfg = config.devices?.backpropagator ?? {};
+  const initCost = Math.max(1, Number(bpCfg.initialARedCost ?? 1024) || 1024);
+  const mult = Math.max(1, Number(bpCfg.aRedCostMultiplier ?? 2) || 2);
+  const N = Math.max(0, Math.floor(Number(currentLevel) || 0));
+  return Math.ceil(initCost * (mult ** N));
+}
+
+export function calculateBulkBackpropagatorARedCost(currentLevel = 0, count = 1, config = {}) {
+  const bpCfg = config.devices?.backpropagator ?? {};
+  const initCost = Math.max(1, Number(bpCfg.initialARedCost ?? 1024) || 1024);
+  const mult = Math.max(1, Number(bpCfg.aRedCostMultiplier ?? 2) || 2);
+  const N = Math.max(0, Math.floor(Number(currentLevel) || 0));
+  const k = Math.max(1, Math.floor(Number(count) || 1));
+  if (k === 1) return Math.ceil(initCost * (mult ** N));
+  if (mult === 1) return Math.ceil(initCost * k);
+  return Math.ceil(initCost * (mult ** N) * ((mult ** k) - 1) / (mult - 1));
+}
+
+export function calculateBackpropagatorMultiplier(stateOrCount = 0, config = {}, isOwnedOrResolver = null) {
+  return calculateBackpropagatorDetails(stateOrCount, config, isOwnedOrResolver).activeMult;
 }
 
 export function calculateEnergyProduction(state = {}, config = {}, statResolver = null) {
@@ -789,7 +832,9 @@ export function calculateDeviceCost(type, owned = 0, config = {}, state = null) 
       return calculateGeometricCost(init, mult, owned).mul(discount);
     }
     case "backpropagator": {
-      return big(config.devices?.backpropagator?.initialCost ?? 1).mul(discount);
+      const init = config.devices?.backpropagator?.initialCost ?? 1;
+      const mult = config.devices?.backpropagator?.costMultiplier ?? 1000;
+      return calculateGeometricCost(init, mult, owned).mul(discount);
     }
     case "statisticsDisplay": {
       return big(config.devices?.statisticsDisplay?.initialCost ?? 1e-7).mul(discount);
@@ -813,9 +858,13 @@ export function calculateBulkDeviceCost(type, currentOwned = 0, count = 1, confi
     case "transistorBoard":
     case "overclocker":
     case "crcGadget":
-    case "backpropagator":
     case "statisticsDisplay": {
       return calculateDeviceCost(type, currentOwned, config, state);
+    }
+    case "backpropagator": {
+      const init = config.devices?.backpropagator?.initialCost ?? 1;
+      const mult = config.devices?.backpropagator?.costMultiplier ?? 1000;
+      return calculateBulkGeometricCost(init, mult, currentOwned, kCount).mul(discount);
     }
     case "transistor": {
       const init = config.devices?.transistor?.initialCost ?? 250e-12;
@@ -881,6 +930,8 @@ defaultFormulaRegistry.register("computerPerformanceMultiplier", calculateComput
 defaultFormulaRegistry.register("capacitorMultiplier", calculateCapacitorMultiplier);
 defaultFormulaRegistry.register("algorithmPerformance", calculateAlgorithmPerformance);
 defaultFormulaRegistry.register("crcMultiplier", calculateCrcMultiplier);
+defaultFormulaRegistry.register("backpropagatorDetails", calculateBackpropagatorDetails);
+defaultFormulaRegistry.register("backpropagatorARedCost", calculateBackpropagatorARedCost);
 defaultFormulaRegistry.register("backpropagatorMultiplier", calculateBackpropagatorMultiplier);
 defaultFormulaRegistry.register("energyProduction", calculateEnergyProduction);
 defaultFormulaRegistry.register("energyEraProgress", calculateEnergyEraProgress);

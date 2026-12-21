@@ -5788,15 +5788,17 @@
       "s7BonusCap": 5
     },
     "backpropagator": {
-      "energytoUnlock": 0.1,
-      "minComputerLevelToUnlock": 11,
-      "minSetupOptimizationsToUnlock": 0,
-      "initialCost": 1,
+      "revealARedThreshold": 3000,
+      "initialARedCost": 1024,
+      "aRedCostMultiplier": 2,
+      "capBase": 10,
+      "redesignOffset": 1000,
       "resonanceBase": 3.39,
       "softcapStart": 63,
       "hardcapStart": 999,
       "softcapScale": 100,
-      "unique": true
+      "maxLevel": 0,
+      "unique": false
     },
     "statisticsDisplay": {
       "initialCost": 1e-7,
@@ -9007,26 +9009,26 @@ function calculateCrcMultiplier(state = {}, config = {}, deviceMultiplier = 1) {
   return 1.0 + (baseMult - 1.0) * deviceMultiplier;
 }
 
-function calculateBackpropagatorMultiplier(stateOrCount = 0, config = {}, isOwnedOrResolver = null) {
-  let owned = false;
-  let R = 0;
+function calculateBackpropagatorDetails(stateOrCount = 0, config = {}, isOwnedOrResolver = null) {
+  let level = 0;
+  let aRed = 0;
   let stateObj = null;
-
-  if (typeof stateOrCount === "object" && stateOrCount !== null) {
-    stateObj = stateOrCount;
-    owned = (stateObj.devices?.backpropagator?.owned ?? stateObj.devices?.backpropagator ?? 0) > 0;
-    R = Math.max(0, Math.floor(stateObj.algorithms?.ARed?.owned ?? 0));
-  } else {
-    R = Math.max(0, Math.floor(Number(stateOrCount) || 0));
-    owned = isOwnedOrResolver === false ? false : true;
-  }
-
-  if (!owned || R <= 0) {
-    return big(1.0);
-  }
 
   const devConfig = config.devices?.backpropagator ?? {};
   const perks = config.science?.perks ?? {};
+  const offset = Math.max(0, Math.floor(Number(devConfig.redesignOffset ?? 1000) || 0));
+  const capBase = Math.max(1, Number(devConfig.capBase ?? 10) || 10);
+
+  if (typeof stateOrCount === "object" && stateOrCount !== null) {
+    stateObj = stateOrCount;
+    const rawOwned = stateObj.devices?.backpropagator?.owned ?? stateObj.devices?.backpropagator ?? 0;
+    level = Math.max(0, Math.floor(Number(rawOwned) || 0));
+    aRed = Math.max(0, Math.floor(stateObj.algorithms?.ARed?.owned ?? 0));
+  } else {
+    // Numeric overload: treats argument directly as effective raw R above offset (or 0) for unit helpers
+    aRed = Math.max(0, Math.floor(Number(stateOrCount) || 0)) + offset;
+    level = isOwnedOrResolver === false ? 0 : 1000;
+  }
 
   let q = Number(devConfig.resonanceBase ?? 3.39);
   let Rsoft = Number(devConfig.softcapStart ?? 63);
@@ -9041,15 +9043,58 @@ function calculateBackpropagatorMultiplier(stateOrCount = 0, config = {}, isOwne
     s = Number(perks.e9BackpropagatorSoftcapScale ?? 150);
   }
 
-  const Rbounded = Math.min(R, Rhard);
+  const rawR = Math.max(0, aRed - offset);
+  const Rbounded = Math.min(rawR, Rhard);
+  const effectiveR = Rbounded > Rsoft
+    ? Rsoft + s * Math.log1p((Rbounded - Rsoft) / s)
+    : Rbounded;
 
-  let effectiveR = Rbounded;
-  if (Rbounded > Rsoft) {
-    effectiveR = Rsoft + s * Math.log1p((Rbounded - Rsoft) / s);
-  }
+  const capMult = level > 0 ? big(capBase).pow(level) : big(1.0);
+  const nextCapMult = big(capBase).pow(level + 1);
+  const uncappedMult = rawR > 0 ? big(q).pow(Math.sqrt(effectiveR)) : big(1.0);
+  const activeMult = level > 0 && rawR > 0 ? bigMin(uncappedMult, capMult) : big(1.0);
+  const isCapped = level > 0 && rawR > 0 && uncappedMult.gt(capMult);
 
-  const exponent = Math.sqrt(effectiveR);
-  return big(q).pow(exponent);
+  return {
+    level,
+    aRed,
+    offset,
+    rawR,
+    effectiveR,
+    resonanceBase: q,
+    softcapStart: Rsoft,
+    softcapScale: s,
+    hardcapStart: Rhard,
+    capBase,
+    uncappedMult,
+    capMult,
+    nextCapMult,
+    activeMult,
+    isCapped,
+  };
+}
+
+function calculateBackpropagatorARedCost(currentLevel = 0, config = {}) {
+  const bpCfg = config.devices?.backpropagator ?? {};
+  const initCost = Math.max(1, Number(bpCfg.initialARedCost ?? 1024) || 1024);
+  const mult = Math.max(1, Number(bpCfg.aRedCostMultiplier ?? 2) || 2);
+  const N = Math.max(0, Math.floor(Number(currentLevel) || 0));
+  return Math.ceil(initCost * (mult ** N));
+}
+
+function calculateBulkBackpropagatorARedCost(currentLevel = 0, count = 1, config = {}) {
+  const bpCfg = config.devices?.backpropagator ?? {};
+  const initCost = Math.max(1, Number(bpCfg.initialARedCost ?? 1024) || 1024);
+  const mult = Math.max(1, Number(bpCfg.aRedCostMultiplier ?? 2) || 2);
+  const N = Math.max(0, Math.floor(Number(currentLevel) || 0));
+  const k = Math.max(1, Math.floor(Number(count) || 1));
+  if (k === 1) return Math.ceil(initCost * (mult ** N));
+  if (mult === 1) return Math.ceil(initCost * k);
+  return Math.ceil(initCost * (mult ** N) * ((mult ** k) - 1) / (mult - 1));
+}
+
+function calculateBackpropagatorMultiplier(stateOrCount = 0, config = {}, isOwnedOrResolver = null) {
+  return calculateBackpropagatorDetails(stateOrCount, config, isOwnedOrResolver).activeMult;
 }
 
 function calculateEnergyProduction(state = {}, config = {}, statResolver = null) {
@@ -9695,7 +9740,9 @@ function calculateDeviceCost(type, owned = 0, config = {}, state = null) {
       return calculateGeometricCost(init, mult, owned).mul(discount);
     }
     case "backpropagator": {
-      return big(config.devices?.backpropagator?.initialCost ?? 1).mul(discount);
+      const init = config.devices?.backpropagator?.initialCost ?? 1;
+      const mult = config.devices?.backpropagator?.costMultiplier ?? 1000;
+      return calculateGeometricCost(init, mult, owned).mul(discount);
     }
     case "statisticsDisplay": {
       return big(config.devices?.statisticsDisplay?.initialCost ?? 1e-7).mul(discount);
@@ -9719,9 +9766,13 @@ function calculateBulkDeviceCost(type, currentOwned = 0, count = 1, config = {},
     case "transistorBoard":
     case "overclocker":
     case "crcGadget":
-    case "backpropagator":
     case "statisticsDisplay": {
       return calculateDeviceCost(type, currentOwned, config, state);
+    }
+    case "backpropagator": {
+      const init = config.devices?.backpropagator?.initialCost ?? 1;
+      const mult = config.devices?.backpropagator?.costMultiplier ?? 1000;
+      return calculateBulkGeometricCost(init, mult, currentOwned, kCount).mul(discount);
     }
     case "transistor": {
       const init = config.devices?.transistor?.initialCost ?? 250e-12;
@@ -9787,6 +9838,8 @@ defaultFormulaRegistry.register("computerPerformanceMultiplier", calculateComput
 defaultFormulaRegistry.register("capacitorMultiplier", calculateCapacitorMultiplier);
 defaultFormulaRegistry.register("algorithmPerformance", calculateAlgorithmPerformance);
 defaultFormulaRegistry.register("crcMultiplier", calculateCrcMultiplier);
+defaultFormulaRegistry.register("backpropagatorDetails", calculateBackpropagatorDetails);
+defaultFormulaRegistry.register("backpropagatorARedCost", calculateBackpropagatorARedCost);
 defaultFormulaRegistry.register("backpropagatorMultiplier", calculateBackpropagatorMultiplier);
 defaultFormulaRegistry.register("energyProduction", calculateEnergyProduction);
 defaultFormulaRegistry.register("energyEraProgress", calculateEnergyEraProgress);
@@ -11265,105 +11318,87 @@ registerElement({
 });
 
 // ----------------------------------------------------------------------------
-// 10b. Backpropagator (Unique Energy Device, config-gated: currently ML11)
+// 10b. Backpropagator (Study below A.Red, revealed at 3000 ARed, paid in ARed)
 // ----------------------------------------------------------------------------
 function isBackpropagatorGateMet(state, config) {
   const bpCfg = config.devices?.backpropagator ?? {};
-  const minMl = Number(bpCfg.minComputerLevelToUnlock ?? 0);
-  const minSo = Number(bpCfg.minSetupOptimizationsToUnlock ?? 3);
-  const curMl = state.computerLevel ?? 1;
-  const curSo = state.facilityOptimizations ?? 0;
-  const mlOk = !Number.isFinite(minMl) || minMl <= 0 || curMl >= minMl;
-  const soOk = !Number.isFinite(minSo) || minSo <= 0 || curSo >= minSo;
-  return { mlOk, soOk, minMl, minSo, gateOk: mlOk && soOk };
+  const revealARed = Math.max(0, Math.floor(Number(bpCfg.revealARedThreshold ?? 3000) || 3000));
+  const curARed = Math.max(0, Math.floor(state.algorithms?.ARed?.owned ?? 0));
+  const owned = Math.max(0, Math.floor(Number(state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0) || 0));
+  const revealed = Boolean(state.unlocks?.backpropagator) || owned > 0 || curARed >= revealARed;
+  return { revealARed, curARed, owned, revealed, gateOk: revealed };
 }
 
 registerElement({
   id: "backpropagator",
   name: "Backpropagator",
-  category: "energy",
+  category: "study",
+  currency: "ARed",
   lane: "resources",
   icon: "backpropagator",
-  description: "Improves global Energy production based on the amount of Algorithm Redesigns owned.",
-  unique: true,
-  getCost: (state, config) => calculateDeviceCost("backpropagator", 0, config, state),
+  description: "Study unlocked at 3,000 A.Red. Spent in A.Red to cap resonance potential at 10^N (R = max(0, A.Red - 1000)).",
+  unique: false,
+  getCost: (state, config, count = 1) => {
+    const owned = Math.max(0, Math.floor(Number(state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0) || 0));
+    return big(calculateBulkBackpropagatorARedCost(owned, count, config));
+  },
   getOwned: (state) => {
     const val = state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0;
-    return val > 0 ? 1 : 0;
+    return Math.max(0, Math.floor(Number(val) || 0));
   },
-  isRevealed: (state, config) => {
-    const { gateOk } = isBackpropagatorGateMet(state, config);
-    if (!gateOk) return false;
-    const threshold = config.devices?.backpropagator?.energytoUnlock ?? 1;
-    const numThreshold = Number(threshold);
-    if (!Number.isFinite(numThreshold) || numThreshold < 0) return false;
-    const peak = big(state.peakEnergy ?? 0);
-    const cur = big(state.energy ?? 0);
-    const owned = (state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0) > 0;
-    return Boolean(state.unlocks?.backpropagator)
-      || owned
-      || cur.gte(numThreshold)
-      || peak.gte(numThreshold);
-  },
-  isUnlocked: (state, config) => {
-    const { gateOk } = isBackpropagatorGateMet(state, config);
-    if (!gateOk) return false;
-    const threshold = config.devices?.backpropagator?.energytoUnlock ?? 1;
-    const numThreshold = Number(threshold);
-    if (!Number.isFinite(numThreshold) || numThreshold < 0) return false;
-    const peak = big(state.peakEnergy ?? 0);
-    const cur = big(state.energy ?? 0);
-    const owned = (state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0) > 0;
-    return Boolean(state.unlocks?.backpropagator)
-      || owned
-      || cur.gte(numThreshold)
-      || peak.gte(numThreshold);
-  },
-  isEligible: (state, config) => {
-    const { mlOk, soOk, minMl, minSo, gateOk } = isBackpropagatorGateMet(state, config);
-    const threshold = config.devices?.backpropagator?.energytoUnlock ?? 1;
-    const numThreshold = Number(threshold);
-    const validThreshold = Number.isFinite(numThreshold) && numThreshold >= 0;
-    const peak = big(state.peakEnergy ?? 0);
-    const cur = big(state.energy ?? 0);
-    const owned = (state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0) > 0;
-    const discovered = validThreshold && (cur.gte(numThreshold) || peak.gte(numThreshold) || owned || Boolean(state.unlocks?.backpropagator));
-    const strictUnlocked = gateOk && discovered;
-    const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateDeviceCost("backpropagator", 0, config, state);
-    const canAfford = big(state.energy).gte(cost);
-    const notOwned = !owned;
+  isRevealed: (state, config) => isBackpropagatorGateMet(state, config).revealed,
+  isUnlocked: (state, config) => isBackpropagatorGateMet(state, config).revealed,
+  isEligible: (state, config, count = 1) => {
+    const { revealARed, curARed, owned, revealed } = isBackpropagatorGateMet(state, config);
+    const bpCfg = config.devices?.backpropagator ?? {};
+    const maxLevel = Math.max(0, Math.floor(Number(bpCfg.maxLevel ?? 0) || 0));
+    const isMaxed = maxLevel > 0 && owned >= maxLevel;
+    const k = Math.max(1, Math.floor(count ?? 1));
+    const effectiveK = maxLevel > 0 ? Math.max(1, Math.min(k, Math.max(1, maxLevel - owned))) : k;
+    const costNum = calculateBulkBackpropagatorARedCost(owned, effectiveK, config);
+    const cost = big(costNum);
+    const unlocked = revealed || Boolean(state.devMode);
+    const canAfford = !isMaxed && curARed >= costNum;
     const reasons = [];
-    if (!mlOk) reasons.push(`Requires Computer Level ${minMl} (current Level: ${state.computerLevel ?? 1})`);
-    else if (!soOk) reasons.push(`Requires Setup Optimization ${minSo}`);
-    else if (!discovered) reasons.push(`Requires reaching ${numThreshold} stored energy`);
-    if (!notOwned) reasons.push("Already owned (unique)");
-    if (!canAfford) reasons.push("Insufficient energy");
+    if (!revealed) reasons.push(`Requires reaching ${revealARed} A.Red`);
+    if (isMaxed) reasons.push(`MAX level reached (${owned}/${maxLevel})`);
+    else if (!canAfford) reasons.push(`Needs ${costNum} A.Red (have ${curARed})`);
 
     return {
-      eligible: unlocked && canAfford && notOwned,
+      eligible: unlocked && canAfford && !isMaxed,
       isUnlocked: unlocked,
-      strictUnlocked,
+      strictUnlocked: revealed,
       canAfford,
       cost,
       reasons,
+      meta: { level: owned, maxLevel, isMaxed, currency: "ARed", costARed: costNum },
     };
   },
-  applyPurchase: (state, config, { isForced = false } = {}) => {
-    const cost = calculateDeviceCost("backpropagator", 0, config, state);
-    if (!big(state.energy).gte(cost) && !isForced) {
-      return { success: false, newCount: 0, cost: big(0), count: 0 };
+  applyPurchase: (state, config, { count = 1, isForced = false } = {}) => {
+    const bpCfg = config.devices?.backpropagator ?? {};
+    const owned = Math.max(0, Math.floor(Number(state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0) || 0));
+    const maxLevel = Math.max(0, Math.floor(Number(bpCfg.maxLevel ?? 0) || 0));
+    const remaining = maxLevel > 0 ? Math.max(0, maxLevel - owned) : Infinity;
+    if (remaining <= 0) {
+      return { success: false, newCount: owned, cost: big(0), count: 0, maxed: true };
     }
-    if (big(state.energy).gte(cost)) {
-      state.energy = big(state.energy).sub(cost);
+    const k = Math.min(remaining, Math.max(1, Math.floor(count ?? 1)));
+    const costNum = calculateBulkBackpropagatorARedCost(owned, k, config);
+    const curARed = Math.max(0, Math.floor(state.algorithms?.ARed?.owned ?? 0));
+    if (curARed < costNum && !isForced) {
+      return { success: false, newCount: owned, cost: big(0), count: 0 };
     }
+    if (curARed >= costNum) {
+      state.algorithms.ARed.owned = curARed - costNum;
+    }
+    const nextOwned = owned + k;
     if (typeof state.devices.backpropagator === "object" && state.devices.backpropagator !== null) {
-      state.devices.backpropagator.owned = 1;
+      state.devices.backpropagator.owned = nextOwned;
     } else {
-      state.devices.backpropagator = { owned: 1 };
+      state.devices.backpropagator = { owned: nextOwned };
     }
     state.unlocks.backpropagator = true;
-    return { success: true, newCount: 1, cost, count: 1 };
+    return { success: true, newCount: nextOwned, cost: big(costNum), count: k, currency: "ARed" };
   },
 });
 
@@ -12119,7 +12154,7 @@ function executeAutomationCycle(engine) {
       if (auto.buyEnabled[deviceId] === false) continue;
 
       const el = getElement(deviceId);
-      if (!el) continue;
+      if (!el || el.currency === "ARed") continue;
 
       const owned = el.getOwned(state);
       const limit = getBuyLimitForDevice(auto, deviceId, state, config);
@@ -12435,6 +12470,7 @@ function createInitialState(config = {}) {
       activeTab: "energy",
       scienceSubtab: "perks",
       transistorBoardExpanded: true,
+      transistorMoveMode: 1, // 1 | 10 | 'max'
       narrativeDismissed: false,
       bulkMode: 1,
     },
@@ -13276,6 +13312,115 @@ function hasQuicksaveState() {
  */
 
 
+const DEV_MODE_PASSWORD_HASH = "8565d54e0d9f4309a2a6c76cd53e6460fa7d9a77cb044896cdb5c5c8d5e025af";
+const DEV_SESSION_KEY = "the-eternal-simulation.dev-unlocked";
+const DEV_CONFIG_OVERRIDES_KEY = "the-eternal-simulation.dev-config-overrides";
+
+// Compact synchronous SHA-256 (works on http://, https://, file://, and Node)
+function tesSha256Hex(ascii) {
+  function rrot(v, n) { return (v >>> n) | (v << (32 - n)); }
+  const mathPow = Math.pow;
+  const maxWord = mathPow(2, 32);
+  let result = "";
+  const words = [];
+  const asciiBitLength = ascii.length * 8;
+  const hash = [];
+  const k = [];
+  let primeCounter = 0;
+  const isComposite = {};
+  for (let candidate = 2; primeCounter < 64; candidate += 1) {
+    if (!isComposite[candidate]) {
+      for (let i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+      hash[primeCounter] = (mathPow(candidate, 0.5) * maxWord) | 0;
+      k[primeCounter] = (mathPow(candidate, 1 / 3) * maxWord) | 0;
+      primeCounter += 1;
+    }
+  }
+  let s = ascii + "\x80";
+  while ((s.length % 64) - 56) s += "\x00";
+  for (let i = 0; i < s.length; i += 1) {
+    const j = s.charCodeAt(i);
+    if (j >> 8) return "";
+    words[i >> 2] |= j << (((3 - i) % 4) * 8);
+  }
+  words[words.length] = (asciiBitLength / maxWord) | 0;
+  words[words.length] = asciiBitLength;
+  for (let j = 0; j < words.length;) {
+    const w = words.slice(j, (j += 16));
+    const oldHash = hash.slice(0);
+    for (let i = 0; i < 64; i += 1) {
+      const w15 = w[i - 15];
+      const w2 = w[i - 2];
+      const a = hash[0];
+      const e = hash[4];
+      const temp1 = hash[7]
+        + (rrot(e, 6) ^ rrot(e, 11) ^ rrot(e, 25))
+        + ((e & hash[5]) ^ (~e & hash[6]))
+        + k[i]
+        + (w[i] = i < 16 ? w[i] : (
+          w[i - 16]
+          + (rrot(w15, 7) ^ rrot(w15, 18) ^ (w15 >>> 3))
+          + w[i - 7]
+          + (rrot(w2, 17) ^ rrot(w2, 19) ^ (w2 >>> 10))
+        ) | 0);
+      const temp2 = (rrot(a, 2) ^ rrot(a, 13) ^ rrot(a, 22))
+        + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+      hash.unshift((temp1 + temp2) | 0);
+      hash[4] = (hash[4] + temp1) | 0;
+      hash.length = 8;
+    }
+    for (let i = 0; i < 8; i += 1) hash[i] = (hash[i] + oldHash[i]) | 0;
+  }
+  for (let i = 0; i < 8; i += 1) {
+    for (let j = 3; j + 1; j -= 1) {
+      const b = (hash[i] >> (j * 8)) & 255;
+      result += (b < 16 ? "0" : "") + b.toString(16);
+    }
+  }
+  return result;
+}
+
+function deepCloneConfig(obj) {
+  try {
+    return JSON.parse(JSON.stringify(obj ?? {}));
+  } catch {
+    return { ...(obj ?? {}) };
+  }
+}
+
+function setConfigPath(targetObj, pathStr, val) {
+  const parts = String(pathStr).split(".");
+  let cur = targetObj;
+  for (let i = 0; i < parts.length - 1; i += 1) {
+    const k = parts[i];
+    if (!cur[k] || typeof cur[k] !== "object") cur[k] = {};
+    cur = cur[k];
+  }
+  cur[parts[parts.length - 1]] = val;
+}
+
+function getConfigPath(targetObj, pathStr, fallback = undefined) {
+  const parts = String(pathStr).split(".");
+  let cur = targetObj;
+  for (const k of parts) {
+    if (cur == null || typeof cur !== "object" || !(k in cur)) return fallback;
+    cur = cur[k];
+  }
+  return cur;
+}
+
+function loadSavedDevConfigOverrides() {
+  try {
+    if (typeof localStorage === "undefined") return {};
+    const raw = localStorage.getItem(DEV_CONFIG_OVERRIDES_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
 class GameEngine {
   constructor({
     state = null,
@@ -13285,16 +13430,35 @@ class GameEngine {
     developmentMode = false,
     enableAutosave = true,
   } = {}) {
-    this.config = config;
+    this.baseConfig = deepCloneConfig(config);
+    this.config = deepCloneConfig(config);
+    this.devConfigOverrides = loadSavedDevConfigOverrides();
+    for (const [pathStr, val] of Object.entries(this.devConfigOverrides)) {
+      if (typeof val === "number" && Number.isFinite(val)) {
+        setConfigPath(this.config, pathStr, val);
+      } else if (typeof val === "boolean") {
+        setConfigPath(this.config, pathStr, val);
+      }
+    }
     this.statResolver = statResolver;
     this.effectRegistry = effectRegistry;
     this.developmentMode = developmentMode;
     this.enableAutosave = Boolean(enableAutosave);
+    this.devUnlocked = false;
+    try {
+      if (typeof sessionStorage !== "undefined" && sessionStorage.getItem(DEV_SESSION_KEY) === "1") {
+        this.devUnlocked = true;
+      }
+    } catch {
+      this.devUnlocked = false;
+    }
 
     registerStandardEffects(this.effectRegistry, this.config);
 
     this.state = state ? normalizeState(state, this.config) : createInitialState(this.config);
-    if (developmentMode && state === null) {
+    if (!this.devUnlocked) {
+      this.state.devMode = false;
+    } else if (developmentMode && state === null) {
       this.state.devMode = true;
     } else if (developmentMode !== undefined && state === null) {
       this.state.devMode = Boolean(developmentMode);
@@ -13780,15 +13944,9 @@ class GameEngine {
       u.ARed = true;
     }
     const bpCfg = this.config.devices?.backpropagator ?? {};
-    const bThreshold = Number(bpCfg.energytoUnlock ?? 1);
-    const minMl = Number(bpCfg.minComputerLevelToUnlock ?? 0);
-    const minSo = Number(bpCfg.minSetupOptimizationsToUnlock ?? 3);
-    const bpGateOk = (!Number.isFinite(minMl) || minMl <= 0 || (this.state.computerLevel ?? 1) >= minMl)
-      && (!Number.isFinite(minSo) || minSo <= 0 || (this.state.facilityOptimizations ?? 0) >= minSo);
-    if (!u.backpropagator && bpGateOk && Number.isFinite(bThreshold) && bThreshold >= 0) {
-      if (big(this.state.energy).gte(bThreshold) || big(this.state.peakEnergy ?? 0).gte(bThreshold)) {
-        u.backpropagator = true;
-      }
+    const revealARed = Math.max(0, Math.floor(Number(bpCfg.revealARedThreshold ?? 3000) || 3000));
+    if (!u.backpropagator && (a.ARed?.owned ?? 0) >= revealARed) {
+      u.backpropagator = true;
     }
   }
 
@@ -13957,11 +14115,21 @@ class GameEngine {
     return true;
   }
 
+  setTransistorMoveMode(mode) {
+    const valid = mode === "max" || mode === "Max" ? "max" : Number(mode) === 10 ? 10 : 1;
+    if (!this.state.ui) this.state.ui = {};
+    this.state.ui.transistorMoveMode = valid;
+    this.save();
+    this.notify();
+    return valid;
+  }
+
   reassignTransistors(fromTarget, toTarget, count = 1) {
     const allocations = this.state.devices?.transistorAllocations;
     if (!allocations) return false;
     if (!["AImp", "AUpg", "ARec", "ARed"].includes(fromTarget)) return false;
     if (!["AImp", "AUpg", "ARec", "ARed"].includes(toTarget)) return false;
+    if (fromTarget === toTarget) return false;
     if (toTarget === "ARec" && !this.state.unlocks.ARec) return false;
     if (toTarget === "ARed" && !this.state.unlocks.ARed) return false;
 
@@ -13969,7 +14137,9 @@ class GameEngine {
     const oc = this.state.devices?.overclocker;
     const reserved = oc?.active && oc.target === fromTarget ? Math.max(0, Math.floor(oc.reservedTransistors ?? 0)) : 0;
     const available = Math.max(0, (allocations[fromTarget] ?? 0) - reserved);
-    const moveCount = Math.min(available, Math.max(1, Math.floor(count ?? 1)));
+    const isMax = count === "max" || count === "Max" || count === Infinity;
+    const requested = isMax ? available : Math.max(1, Math.floor(Number(count) || 1));
+    const moveCount = Math.min(available, requested);
     if (moveCount <= 0) return false;
 
     allocations[fromTarget] -= moveCount;
@@ -14639,20 +14809,100 @@ class GameEngine {
   }
 
   // ==========================================================================
-  // DEVELOPER CONTROLS & UTILITIES
+  // DEVELOPER CONTROLS & UTILITIES (Password-Gated)
   // ==========================================================================
 
+  unlockDevMode(password) {
+    const candidate = typeof password === "string" ? password : "";
+    if (tesSha256Hex(candidate) !== DEV_MODE_PASSWORD_HASH) {
+      return { ok: false, reason: "Incorrect password." };
+    }
+    this.devUnlocked = true;
+    try {
+      if (typeof sessionStorage !== "undefined") sessionStorage.setItem(DEV_SESSION_KEY, "1");
+    } catch {
+      // sessionStorage may be blocked in restricted contexts
+    }
+    this.notify();
+    return { ok: true };
+  }
+
+  lockDevMode() {
+    this.devUnlocked = false;
+    this.state.devMode = false;
+    try {
+      if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(DEV_SESSION_KEY);
+    } catch {
+      // ignore
+    }
+    this.notify();
+    return true;
+  }
+
   toggleDevMode() {
+    if (!this.devUnlocked) return false;
     this.state.devMode = !this.state.devMode;
     this.notify();
+    return true;
+  }
+
+  applyDevConfigOverrides(patchMap = {}) {
+    if (!this.devUnlocked) return { ok: false, reason: "Dev Mode is locked." };
+    if (!patchMap || typeof patchMap !== "object") return { ok: false, reason: "Invalid config patch." };
+    const nextOverrides = { ...(this.devConfigOverrides ?? {}) };
+    for (const [pathStr, rawVal] of Object.entries(patchMap)) {
+      if (typeof rawVal === "boolean") {
+        setConfigPath(this.config, pathStr, rawVal);
+        nextOverrides[pathStr] = rawVal;
+      } else {
+        const num = Number(rawVal);
+        if (!Number.isFinite(num)) continue;
+        setConfigPath(this.config, pathStr, num);
+        nextOverrides[pathStr] = num;
+      }
+    }
+    this.devConfigOverrides = nextOverrides;
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem(DEV_CONFIG_OVERRIDES_KEY, JSON.stringify(nextOverrides));
+      }
+    } catch {
+      // ignore storage quota errors
+    }
+    this.statResolver.invalidateCache();
+    this.notify();
+    return { ok: true, count: Object.keys(nextOverrides).length };
+  }
+
+  resetDevConfigOverrides() {
+    if (!this.devUnlocked) return { ok: false, reason: "Dev Mode is locked." };
+    this.config = deepCloneConfig(this.baseConfig);
+    this.devConfigOverrides = {};
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.removeItem(DEV_CONFIG_OVERRIDES_KEY);
+      }
+    } catch {
+      // ignore
+    }
+    this.statResolver.invalidateCache();
+    this.notify();
+    return { ok: true };
+  }
+
+  getDevConfigValue(pathStr, fallback = undefined) {
+    return getConfigPath(this.config, pathStr, fallback);
   }
 
   setGameSpeed(speed = 1.0) {
+    if (!this.devUnlocked) return false;
     this.state.gameSpeed = Math.max(0.1, Math.min(100.0, speed));
     this.notify();
+    return true;
   }
 
   addEnergy(amount) {
+    if (!this.devUnlocked) return false;
     const val = big(amount);
     this.state.energy = big(this.state.energy).add(val);
     if (this.state.energy.gt(this.state.peakEnergy)) {
@@ -14662,9 +14912,11 @@ class GameEngine {
       this.state.science.records.devTaintedRun = true;
     }
     this.notify();
+    return true;
   }
 
   setEnergy(amount) {
+    if (!this.devUnlocked) return false;
     this.state.energy = big(amount);
     if (this.state.energy.gt(this.state.peakEnergy)) {
       this.state.peakEnergy = this.state.energy;
@@ -14673,10 +14925,12 @@ class GameEngine {
       this.state.science.records.devTaintedRun = true;
     }
     this.notify();
+    return true;
   }
 
   addAFeature(featureId, count = 1) {
-    if (!["AImp", "AUpg", "ARec", "ARed"].includes(featureId)) return;
+    if (!this.devUnlocked) return false;
+    if (!["AImp", "AUpg", "ARec", "ARed"].includes(featureId)) return false;
     const k = Math.max(1, Math.floor(count ?? 1));
     this.state.algorithms[featureId].owned += k;
     this.state.algorithms[featureId].produced += k;
@@ -14684,14 +14938,17 @@ class GameEngine {
       this.state.science.records.devTaintedRun = true;
     }
     this.notify();
+    return true;
   }
 
   addComputerLevel(count = 1) {
+    if (!this.devUnlocked) return false;
     this.state.computerLevel = Math.max(1, (this.state.computerLevel ?? 1) + count);
     if (this.state.science?.records) {
       this.state.science.records.devTaintedRun = true;
     }
     this.notify();
+    return true;
   }
 
   setNotation(notation) {
@@ -15312,7 +15569,7 @@ function getTooltipContent(topic, context = {}) {
             <div><strong>Requirement:</strong> Computer Level ${reqLevel} (Current: Level ${curLevel} · ${isEligible ? "<span style='color: #c084fc; font-weight: bold;'>Ready</span>" : "Locked"})</div>
             <div><strong>Logarithmic SO Bonus:</strong> ${curBonus.toFixed(2)}× &rarr; Next: <strong style="color: #c084fc;">${nextBonus.toFixed(2)}×</strong> on eligible devices.</div>
             <div><strong>Preserves:</strong> Computer Level, Science, Quarks, and Permanent Multipliers.</div>
-            <div><strong>Milestone Unlocks:</strong> SO1 &rarr; A.Rec · SO2 &rarr; A.Red · ML11 &rarr; Backpropagator.</div>
+            <div><strong>Milestone Unlocks:</strong> SO1 &rarr; A.Rec · SO2 &rarr; A.Red · 3,000 A.Red &rarr; Backpropagator (Study).</div>
             ${INFO_FOOTER}
           </div>
         `,
@@ -15497,7 +15754,10 @@ function getTooltipContent(topic, context = {}) {
       const isOwned = (state.devices?.microprocessor?.owned ?? 0) >= 1;
       const cost = calculateDeviceCost("microprocessor", 0, config);
       const allocatedT = state.devices?.transistorAllocations?.[target] ?? 0;
-      const multiplierBase = config.devices?.microprocessor?.multiplierBase ?? 1.12;
+      const multiplierBase = calculateEffectiveMicroBase(allocatedT, state, config);
+      const baseFmt = Math.abs(multiplierBase * 100 - Math.round(multiplierBase * 100)) < 1e-9
+        ? multiplierBase.toFixed(2)
+        : multiplierBase.toFixed(3);
       const speedMult = calculateEffectiveStudySpeed(target, state, config, resolver);
       const rawMult = (multiplierBase ** allocatedT);
       const effectiveMicroMult = calculateMicroprocessorStudyMultiplier(
@@ -15505,6 +15765,7 @@ function getTooltipContent(topic, context = {}) {
         config,
         studySpeedMult,
         isOwned ? 1 : 0,
+        state,
       );
       const hasPrestigeBonus = studySpeedMult > 1.0001;
 
@@ -15516,12 +15777,12 @@ function getTooltipContent(topic, context = {}) {
             <div><strong>Status:</strong> ${isOwned ? `<span style="color: var(--tes-teal); font-weight: 600;">Installed (1 of 1)</span>` : `Uninstalled (Cost: ${formatEnergy(cost)})`}</div>
             <div><strong>Selected Target:</strong> ${target} (${formatInteger(allocatedT)} Transistors)</div>
             ${isOwned ? (hasPrestigeBonus ? `
-              <div><strong>Base Multiplier:</strong> ${rawMult.toFixed(2)}x (${multiplierBase.toFixed(2)}<sup>${allocatedT}</sup>)</div>
+              <div><strong>Base Multiplier:</strong> ${rawMult.toFixed(2)}x (${baseFmt}<sup>${allocatedT}</sup>)</div>
               <div><strong>Prestige Multiplier:</strong> ${studySpeedMult.toFixed(2)}x (${foMult > 1.0001 ? `${foMult.toFixed(2)}x SO` : ""}${foMult > 1.0001 && procMult > 1.0001 ? " × " : ""}${procMult > 1.0001 ? `${procMult.toFixed(2)}x Processor` : ""})</div>
               <div><strong>Effective Microprocessor Multiplier:</strong> <span style="color: var(--tes-teal); font-weight: 600;">${effectiveMicroMult.toFixed(2)}x</span></div>
             ` : `
-              <div><strong>Speed Multiplier:</strong> ${rawMult.toFixed(2)}x (${multiplierBase.toFixed(2)}<sup>${allocatedT}</sup>)</div>
-              <div style="margin-top: 2px; font-family: monospace; font-size: 11px;">Multiplier = (${multiplierBase.toFixed(2)})<sup>T</sup></div>
+              <div><strong>Speed Multiplier:</strong> ${rawMult.toFixed(2)}x (${baseFmt}<sup>${allocatedT}</sup>)</div>
+              <div style="margin-top: 2px; font-family: monospace; font-size: 11px;">Multiplier = (${baseFmt})<sup>T</sup></div>
             `) : `
               <div><strong>Speed Multiplier:</strong> Inactive (Requires Installation)</div>
             `}
@@ -15609,27 +15870,29 @@ function getTooltipContent(topic, context = {}) {
     }
 
     // ------------------------------------------------------------------------
-    // 10b. Backpropagator (Unique Device)
+    // 10b. Backpropagator (ARed-paid Study below A.Red)
     // ------------------------------------------------------------------------
     case "device-backpropagator":
     case "backpropagator": {
-      const isOwned = (state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0) >= 1;
-      const rOwned = state.algorithms?.ARed?.owned ?? 0;
-      const devConfig = config.devices?.backpropagator ?? {};
-      const q = state.science?.activePerks?.includes('e7') ? (config.science?.perks?.e7BackpropagatorBase ?? 3.75) : (devConfig.resonanceBase ?? 3.39);
-      const rSoft = state.science?.activePerks?.includes('e9') ? (config.science?.perks?.e9BackpropagatorSoftcapStart ?? 120) : (devConfig.softcapStart ?? 63);
-      const rHard = devConfig.hardcapStart ?? 1000;
-      const cost = devConfig.initialCost ?? 1;
-      const resMult = calculateBackpropagatorMultiplier(state, config, resolver);
+      const bp = calculateBackpropagatorDetails(state, config, resolver);
+      const revealARed = Math.max(0, Math.floor(Number(config.devices?.backpropagator?.revealARedThreshold ?? 3000) || 3000));
+      const nextCostARed = calculateBackpropagatorARedCost(bp.level, config);
+      const capStatus = bp.level <= 0
+        ? "Not built (Lv. 0)"
+        : bp.isCapped
+          ? `<span style="color: #fbbf24; font-weight: 600;">CAPPED at ${formatNumber(bp.capMult, 0)}x (Lv. ${bp.level})</span>`
+          : `<span style="color: var(--tes-teal); font-weight: 600;">Lv. ${bp.level} (Cap: ${formatNumber(bp.capMult, 0)}x)</span>`;
 
       return {
-        title: "Backpropagator (Unique Device)",
+        title: "Backpropagator (Study)",
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Unique device scaling global Energy production based on owned Algorithm Redesigns.</div>
-            <div><strong>Status:</strong> ${isOwned ? `<span style="color: var(--tes-teal); font-weight: 600;">Installed (1 of 1)</span>` : `Uninstalled (Cost: ${formatEnergy(cost)})`}</div>
-            <div><strong>Scaling:</strong> q = ${q} across ${formatInteger(rOwned)} A.Red (Softcap: ${formatInteger(rSoft)}, Hardcap: ${formatInteger(rHard)})</div>
-            <div><strong>Active Resonance Multiplier:</strong> <span style="color: var(--tes-teal); font-weight: 600;">${isOwned ? `${formatNumber(resMult, 2)}x` : "1.00x (Requires Installation)"}</span></div>
+            <div>Study revealed at <strong>${formatInteger(revealARed)} A.Red</strong>. Each level raises the resonance capacity cap of your <strong>A.Redesigns</strong>: <code>M = min(${bp.resonanceBase}^&radic;R_eff, ${bp.capBase}^N)</code></div>
+            <div><strong>Status:</strong> ${capStatus}</div>
+            <div><strong>Next Level Cost:</strong> ${formatInteger(nextCostARed)} A.Red (Cap &rarr; ${formatNumber(bp.nextCapMult, 0)}x)</div>
+            <div><strong>R = max(0, A.Red &minus; ${formatInteger(bp.offset)}):</strong> ${formatInteger(bp.rawR)} (A.Red: ${formatInteger(bp.aRed)}${bp.rawR > bp.softcapStart ? `, R_eff: ${bp.effectiveR.toFixed(1)}` : ""})</div>
+            <div><strong>Uncapped Potential:</strong> ${formatNumber(bp.uncappedMult, 2)}x</div>
+            <div><strong>Active Multiplier:</strong> <span style="color: var(--tes-teal); font-weight: 600;">${bp.level > 0 ? `${formatNumber(bp.activeMult, 2)}x` : "1.00x (Build Lv. 1)"}</span></div>
             ${INFO_FOOTER}
           </div>
         `,
@@ -17929,6 +18192,33 @@ function createRenderer(container, engine) {
                     <span class="tes-install-transistor-cost tabular" data-field="ared-transistor-cost">250 pJ</span>
                   </button>
                 </div>
+
+                <!-- 5. Backpropagator (Study revealed at 3,000 A.Red, paid in A.Red) -->
+                <div class="tes-study-unit" id="study-unit-backpropagator" style="display: none;">
+                  <article class="tes-study-row" id="study-row-backpropagator">
+                    <div class="tes-study-left">
+                      <img src="${tesIconPath("backpropagator")}" alt="" class="tes-study-icon" aria-hidden="true" />
+                      <div class="tes-study-info">
+                        <span class="eyebrow">RESONANCE STUDY</span>
+                        <div class="tes-study-title-line">
+                          <div class="tes-study-name" data-field="bp-study-title">Backpropagator (Lv. 0)</div>
+                          <span class="badge-status badge-status--off" data-field="bp-study-badge">1.00x</span>
+                        </div>
+                        <span class="tes-study-desc" data-field="bp-study-desc" style="font-size: 11px; color: var(--tes-text-secondary);">Caps A.Redesign resonance potential at 10^N (R = max(0, A.Red - 1000)).</span>
+                        <span class="tes-study-cost-hint" data-field="bp-study-cost-hint">Req 1,024 A.Red</span>
+                      </div>
+                    </div>
+
+                    <div class="tes-study-right">
+                      <button class="btn-primary" data-action="buy-element" data-element-id="backpropagator" data-count="1" data-field="bp-study-btn">
+                        Build (1,024 A.Red)
+                      </button>
+                      <button class="btn-icon-only" data-action="show-info" data-topic="device-backpropagator" aria-label="Backpropagator info">
+                        <img src="${tesIconPath("icon-info")}" alt="" />
+                      </button>
+                    </div>
+                  </article>
+                </div>
               </div>
 
               <!-- Prestige Actions Row (Side-by-Side: Machine Learning & Setup Optimization) -->
@@ -18277,28 +18567,6 @@ function createRenderer(container, engine) {
                       </div>
                     </article>
 
-                    <!-- Backpropagator (Unique Device, revealed at SO3 when currentRunPeakEnergy >= energytoUnlock) -->
-                    <article class="tes-device-row" data-device-id="backpropagator" id="device-row-backpropagator" style="display: none;">
-                      <div class="tes-device-row-left">
-                        <img src="${tesIconPath("backpropagator")}" alt="" class="tes-device-icon" aria-hidden="true" />
-                        <div class="tes-device-main-info">
-                          <div class="tes-device-title-line">
-                            <span class="tes-device-name">Backpropagator</span>
-                            <span class="badge-status badge-status--off" data-field="backpropagator-badge">${formatEnergy(1)}</span>
-                          </div>
-                          <span class="tes-device-desc">Improves global Energy production based on the amount of Algorithm Redesigns owned.</span>
-                        </div>
-                      </div>
-                      <div class="tes-device-row-right">
-                        <button class="btn-primary" data-action="buy-element" data-element-id="backpropagator" data-field="backpropagator-action-btn">
-                          Add
-                        </button>
-                        <button class="btn-icon-only" data-action="show-info" data-topic="device-backpropagator" aria-label="Backpropagator info">
-                          <img src="${tesIconPath("icon-info")}" alt="" />
-                        </button>
-                      </div>
-                    </article>
-
                     <!-- Capacitor -->
                     <article class="tes-device-row" data-device-id="capacitor" id="device-row-capacitor">
                       <div class="tes-device-row-left">
@@ -18568,6 +18836,14 @@ function createRenderer(container, engine) {
       aredInstallTransistor: container.querySelector('[data-field="ared-install-transistor"]'),
       aredTransistorCost: container.querySelector('[data-field="ared-transistor-cost"]'),
 
+      bpStudyUnit: container.querySelector("#study-unit-backpropagator"),
+      bpStudyRow: container.querySelector("#study-row-backpropagator"),
+      bpStudyTitle: container.querySelector('[data-field="bp-study-title"]'),
+      bpStudyBadge: container.querySelector('[data-field="bp-study-badge"]'),
+      bpStudyDesc: container.querySelector('[data-field="bp-study-desc"]'),
+      bpStudyCostHint: container.querySelector('[data-field="bp-study-cost-hint"]'),
+      bpStudyBtn: container.querySelector('[data-field="bp-study-btn"]'),
+
       mlProgressText: container.querySelector(
         '[data-field="ml-progress-text"]',
       ),
@@ -18626,7 +18902,6 @@ function createRenderer(container, engine) {
       "crcGadget",
       "capacitor",
       "ram",
-      "backpropagator",
       "statisticsDisplay",
     ];
 
@@ -18717,14 +18992,6 @@ function createRenderer(container, engine) {
               badge: row.querySelector('[data-field="ram-status-badge"]'),
               desc: row.querySelector('[data-field="ram-desc"]'),
               actionBtn: row.querySelector('[data-field="ram-action-btn"]'),
-            };
-            break;
-          case "backpropagator":
-            dom.deviceControls[id] = {
-              badge: row.querySelector('[data-field="backpropagator-badge"]'),
-              actionBtn: row.querySelector(
-                '[data-field="backpropagator-action-btn"]',
-              ),
             };
             break;
           case "statisticsDisplay":
@@ -19348,6 +19615,61 @@ function createRenderer(container, engine) {
       }
     }
 
+    // Backpropagator (Study below A.Red, revealed at 3,000 A.Red, paid in A.Red)
+    if (dom.bpStudyUnit) {
+      const bpEl = getElement("backpropagator");
+      const bpEval = bpEl ? evaluateElement(bpEl, state, config, 1) : null;
+      const bpVisible = Boolean(bpEval?.isRevealed || state.devMode);
+      if (bpVisible) {
+        if (dom.bpStudyUnit.style.display !== "flex") dom.bpStudyUnit.style.display = "flex";
+        const bp = calculateBackpropagatorDetails(state, config, engine.statResolver);
+        const maxLevel = Math.max(0, Math.floor(Number(config.devices?.backpropagator?.maxLevel ?? 0) || 0));
+        const isMaxed = maxLevel > 0 && bp.level >= maxLevel;
+        const nextCostARed = calculateBackpropagatorARedCost(bp.level, config);
+
+        setElText(dom.bpStudyTitle, `Backpropagator (Lv. ${bp.level})`);
+        if (dom.bpStudyBadge) {
+          if (bp.level > 0) {
+            const cls = bp.isCapped ? "badge-status badge-status--standby" : "badge-status badge-status--active";
+            if (dom.bpStudyBadge.className !== cls) dom.bpStudyBadge.className = cls;
+            const multTxt = bp.activeMult.gt(1) ? `${formatNumber(bp.activeMult, 1)}x` : "Active";
+            const capTxt = bp.isCapped ? " · CAP" : "";
+            setElText(dom.bpStudyBadge, `${multTxt}${capTxt}`);
+          } else {
+            const cls = "badge-status badge-status--off";
+            if (dom.bpStudyBadge.className !== cls) dom.bpStudyBadge.className = cls;
+            setElText(dom.bpStudyBadge, "Lv. 0");
+          }
+        }
+        if (dom.bpStudyDesc) {
+          const capStr = bp.level > 0 ? formatNumber(bp.capMult, 0) : "1";
+          const nextCapStr = formatNumber(bp.nextCapMult, 0);
+          setElText(
+            dom.bpStudyDesc,
+            `R=${formatInteger(bp.rawR)} (A.Red−${formatInteger(bp.offset)}) · Pot: ${formatNumber(bp.uncappedMult, 1)}x · Cap: ${capStr}x → ${nextCapStr}x`,
+          );
+        }
+        setElText(
+          dom.bpStudyCostHint,
+          isMaxed ? "MAX level reached" : `Req ${formatInteger(nextCostARed)} A.Red`,
+        );
+        if (dom.bpStudyBtn) {
+          const txt = isMaxed
+            ? "MAX"
+            : bp.level > 0
+              ? `Upgrade (${formatInteger(nextCostARed)} A.Red)`
+              : `Build (${formatInteger(nextCostARed)} A.Red)`;
+          setElText(dom.bpStudyBtn, txt);
+          const disabled = isMaxed || !bpEval?.canClick;
+          if (dom.bpStudyBtn.disabled !== disabled) dom.bpStudyBtn.disabled = disabled;
+          const btnCls = !disabled ? "btn-primary" : "btn-secondary";
+          if (dom.bpStudyBtn.className !== btnCls) dom.bpStudyBtn.className = btnCls;
+        }
+      } else {
+        if (dom.bpStudyUnit.style.display !== "none") dom.bpStudyUnit.style.display = "none";
+      }
+    }
+
     // Machine Learning Card
     setElText(
       dom.mlProgressText,
@@ -19476,7 +19798,6 @@ function createRenderer(container, engine) {
       "crcGadget",
       "capacitor",
       "ram",
-      "backpropagator",
       "statisticsDisplay",
     ];
 
@@ -19833,6 +20154,7 @@ function createRenderer(container, engine) {
           config,
           studySpeedMult,
           mOwned,
+          state,
         );
         if (pill) {
           const txt = mOwned >= 1
@@ -20076,46 +20398,6 @@ function createRenderer(container, engine) {
         break;
       }
 
-      case "backpropagator": {
-        const badge =
-          controls?.badge ||
-          row.querySelector('[data-field="backpropagator-badge"]');
-        const btn =
-          controls?.actionBtn ||
-          row.querySelector('[data-field="backpropagator-action-btn"]');
-        const hasDevice = (owned ?? 0) > 0;
-
-        if (hasDevice) {
-          if (badge) {
-            const cls = "badge-status badge-status--active";
-            if (badge.className !== cls) badge.className = cls;
-            const mult = calculateBackpropagatorMultiplier(state, config, engine.statResolver);
-            const txt = mult.gt(1) ? `${formatNumber(mult, 1)}x` : "Active";
-            if (badge.textContent !== txt) badge.textContent = txt;
-          }
-          if (btn) {
-            if (btn.disabled !== true) btn.disabled = true;
-            if (btn.textContent !== "Owned") btn.textContent = "Owned";
-            if (btn.className !== "btn-secondary") btn.className = "btn-secondary";
-          }
-        } else {
-          if (badge) {
-            const cls = "badge-status badge-status--off";
-            if (badge.className !== cls) badge.className = cls;
-            const txt = cost ? formatEnergy(cost) : "Locked";
-            if (badge.textContent !== txt) badge.textContent = txt;
-          }
-          if (btn) {
-            const disabled = !canClick;
-            if (btn.disabled !== disabled) btn.disabled = disabled;
-            if (btn.textContent !== "Add") btn.textContent = "Add";
-            const btnCls = canClick ? "btn-primary" : "btn-secondary";
-            if (btn.className !== btnCls) btn.className = btnCls;
-          }
-        }
-        break;
-      }
-
       case "statisticsDisplay": {
         const badge =
           controls?.badge ||
@@ -20306,14 +20588,27 @@ function createRenderer(container, engine) {
         );
         if (btnRebalance) btnRebalance.disabled = tTotal <= 0;
 
-        const btnUpgToImp = containerEl.querySelector(
-          '[data-field="drawer-reassign-aupg-aimp"]',
-        );
-        if (btnUpgToImp) btnUpgToImp.disabled = tAUpg <= 0;
-        const btnRecToImp = containerEl.querySelector(
-          '[data-field="drawer-reassign-arec-aimp"]',
-        );
-        if (btnRecToImp) btnRecToImp.disabled = tARec <= 0;
+        const moveMode = state.ui?.transistorMoveMode === "max" ? "max" : Number(state.ui?.transistorMoveMode) === 10 ? 10 : 1;
+        const moveLabel = moveMode === "max" ? "Max" : `+${moveMode}`;
+        const oc = state.devices?.overclocker;
+        const getAvail = (tKey) => {
+          const alloc = state.devices?.transistorAllocations?.[tKey] ?? 0;
+          const res = oc?.active && oc.target === tKey ? Math.max(0, Math.floor(oc.reservedTransistors ?? 0)) : 0;
+          return Math.max(0, alloc - res);
+        };
+        const syncMoveBtn = (selector, fromKey) => {
+          const b = containerEl.querySelector(selector);
+          if (!b) return;
+          const avail = getAvail(fromKey);
+          b.disabled = avail <= 0;
+          b.dataset.count = String(moveMode);
+          const wantTxt = `${moveLabel} from ${fromKey}`;
+          if (b.textContent !== wantTxt) b.textContent = wantTxt;
+        };
+
+        syncMoveBtn('[data-field="drawer-reassign-aupg-aimp"]', "AUpg");
+        syncMoveBtn('[data-field="drawer-reassign-arec-aimp"]', "ARec");
+        syncMoveBtn('[data-field="drawer-reassign-ared-aimp"]', "ARed");
 
         setElText(
           containerEl.querySelector('[data-field="drawer-t-aupg"]'),
@@ -20327,14 +20622,9 @@ function createRenderer(container, engine) {
           containerEl.querySelector('[data-field="drawer-speed-aupg"]'),
           `${speedAUpg.toFixed(2)}x`,
         );
-        const btnImpToUpg = containerEl.querySelector(
-          '[data-field="drawer-reassign-aimp-aupg"]',
-        );
-        if (btnImpToUpg) btnImpToUpg.disabled = tAImp <= 0;
-        const btnRecToUpg = containerEl.querySelector(
-          '[data-field="drawer-reassign-arec-aupg"]',
-        );
-        if (btnRecToUpg) btnRecToUpg.disabled = tARec <= 0;
+        syncMoveBtn('[data-field="drawer-reassign-aimp-aupg"]', "AImp");
+        syncMoveBtn('[data-field="drawer-reassign-arec-aupg"]', "ARec");
+        syncMoveBtn('[data-field="drawer-reassign-ared-aupg"]', "ARed");
 
         const rowARec = containerEl.querySelector(
           '[data-field="drawer-row-arec"]',
@@ -20352,28 +20642,10 @@ function createRenderer(container, engine) {
             containerEl.querySelector('[data-field="drawer-speed-arec"]'),
             `${speedARec.toFixed(2)}x`,
           );
-          const btnImpToRec = containerEl.querySelector(
-            '[data-field="drawer-reassign-aimp-arec"]',
-          );
-          if (btnImpToRec) btnImpToRec.disabled = tAImp <= 0;
-          const btnUpgToRec = containerEl.querySelector(
-            '[data-field="drawer-reassign-aupg-arec"]',
-          );
-          if (btnUpgToRec) btnUpgToRec.disabled = tAUpg <= 0;
+          syncMoveBtn('[data-field="drawer-reassign-aimp-arec"]', "AImp");
+          syncMoveBtn('[data-field="drawer-reassign-aupg-arec"]', "AUpg");
+          syncMoveBtn('[data-field="drawer-reassign-ared-arec"]', "ARed");
         }
-
-        const btnRedToImp = containerEl.querySelector(
-          '[data-field="drawer-reassign-ared-aimp"]',
-        );
-        if (btnRedToImp) btnRedToImp.disabled = tARed <= 0;
-        const btnRedToUpg = containerEl.querySelector(
-          '[data-field="drawer-reassign-ared-aupg"]',
-        );
-        if (btnRedToUpg) btnRedToUpg.disabled = tARed <= 0;
-        const btnRedToRec = containerEl.querySelector(
-          '[data-field="drawer-reassign-ared-arec"]',
-        );
-        if (btnRedToRec) btnRedToRec.disabled = tARed <= 0;
 
         const rowARed = containerEl.querySelector(
           '[data-field="drawer-row-ared"]',
@@ -20391,18 +20663,9 @@ function createRenderer(container, engine) {
             containerEl.querySelector('[data-field="drawer-speed-ared"]'),
             `${speedARed.toFixed(2)}x`,
           );
-          const btnImpToRed = containerEl.querySelector(
-            '[data-field="drawer-reassign-aimp-ared"]',
-          );
-          if (btnImpToRed) btnImpToRed.disabled = tAImp <= 0;
-          const btnUpgToRed = containerEl.querySelector(
-            '[data-field="drawer-reassign-aupg-ared"]',
-          );
-          if (btnUpgToRed) btnUpgToRed.disabled = tAUpg <= 0;
-          const btnRecToRed = containerEl.querySelector(
-            '[data-field="drawer-reassign-arec-ared"]',
-          );
-          if (btnRecToRed) btnRecToRed.disabled = tARec <= 0;
+          syncMoveBtn('[data-field="drawer-reassign-aimp-ared"]', "AImp");
+          syncMoveBtn('[data-field="drawer-reassign-aupg-ared"]', "AUpg");
+          syncMoveBtn('[data-field="drawer-reassign-arec-ared"]', "ARec");
         }
         break;
       }
@@ -20439,6 +20702,7 @@ function createRenderer(container, engine) {
           config,
           studySpeedMult,
           mOwned,
+          state,
         );
         const currentSpeedMult = calculateEffectiveStudySpeed(
           mTarget,
@@ -20535,6 +20799,7 @@ function createRenderer(container, engine) {
       }
 
       case "dev": {
+        if (!engine.devUnlocked) break;
         const btnDev = containerEl.querySelector(
           '[data-action="toggle-dev-mode"]',
         );
@@ -20762,6 +21027,10 @@ function createRenderer(container, engine) {
           engine.statResolver,
         );
 
+        const tMoveMode = state.ui?.transistorMoveMode === "max" ? "max" : Number(state.ui?.transistorMoveMode) === 10 ? 10 : 1;
+        const tMoveLabel = tMoveMode === "max" ? "Max" : `+${tMoveMode}`;
+        const tBonusPct = ((config.devices?.transistor?.speedBonusPerUnit ?? 0.069) * 100).toFixed(1);
+
         containerEl.innerHTML = `
           <div class="tes-modal-overlay" data-action="close-drawer">
             <aside class="tes-drawer">
@@ -20775,7 +21044,7 @@ function createRenderer(container, engine) {
 
               <div>
                 <p class="muted" style="margin-bottom: 12px;">
-                  Each allocated Transistor provides <strong>+2.5% Study Speed</strong> to its target algorithm.
+                  Each allocated Transistor provides <strong>+${tBonusPct}% Study Speed</strong> to its target algorithm.
                   Purchasing increments a shared global geometric price.
                 </p>
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
@@ -20797,9 +21066,17 @@ function createRenderer(container, engine) {
                   <button class="btn-secondary" data-field="drawer-buy-t-1000" data-action="buy-element" data-element-id="transistor" data-count="1000">+1000</button>
                 </div>
 
-                <div class="tes-section-header" style="display: flex; justify-content: space-between; align-items: center;">
+                <div class="tes-section-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
                   <span class="tes-section-title">ALLOCATION DISTRIBUTION</span>
-                  <button class="btn-secondary" style="font-size: 11px; padding: 4px 10px;" data-action="rebalance-transistors" data-field="drawer-rebalance-btn">Distribute Evenly</button>
+                  <div style="display: flex; align-items: center; gap: 8px;">
+                    <div class="tes-move-mode-toggle" role="group" aria-label="Bulk move amount">
+                      <span class="muted" style="font-size: 11px;">Move:</span>
+                      <button type="button" class="${tMoveMode === 1 ? "btn-primary" : "btn-secondary"} sci-btn-xs" data-action="set-transistor-move-mode" data-mode="1">1</button>
+                      <button type="button" class="${tMoveMode === 10 ? "btn-primary" : "btn-secondary"} sci-btn-xs" data-action="set-transistor-move-mode" data-mode="10">10</button>
+                      <button type="button" class="${tMoveMode === "max" ? "btn-primary" : "btn-secondary"} sci-btn-xs" data-action="set-transistor-move-mode" data-mode="max">Max</button>
+                    </div>
+                    <button class="btn-secondary" style="font-size: 11px; padding: 4px 10px;" data-action="rebalance-transistors" data-field="drawer-rebalance-btn">Distribute Evenly</button>
+                  </div>
                 </div>
 
                 <table class="tes-table">
@@ -20820,9 +21097,9 @@ function createRenderer(container, engine) {
                       <td data-field="drawer-speed-aimp">${speedAImp.toFixed(2)}x</td>
                       <td>
                         <div style="display: flex; gap: 4px; flex-wrap: wrap;">
-                          <button data-field="drawer-reassign-aupg-aimp" class="btn-secondary" data-action="reassign-transistor" data-from="AUpg" data-to="AImp" data-count="1" ${tAUpg <= 0 ? "disabled" : ""}>+1 from AUpg</button>
-                          ${state.unlocks?.ARec ? `<button data-field="drawer-reassign-arec-aimp" class="btn-secondary" data-action="reassign-transistor" data-from="ARec" data-to="AImp" data-count="1" ${tARec <= 0 ? "disabled" : ""}>+1 from ARec</button>` : ""}
-                          ${state.unlocks?.ARed ? `<button data-field="drawer-reassign-ared-aimp" class="btn-secondary" data-action="reassign-transistor" data-from="ARed" data-to="AImp" data-count="1" ${tARed <= 0 ? "disabled" : ""}>+1 from ARed</button>` : ""}
+                          <button data-field="drawer-reassign-aupg-aimp" class="btn-secondary" data-action="reassign-transistor" data-from="AUpg" data-to="AImp" data-count="${tMoveMode}" ${tAUpg <= 0 ? "disabled" : ""}>${tMoveLabel} from AUpg</button>
+                          ${state.unlocks?.ARec ? `<button data-field="drawer-reassign-arec-aimp" class="btn-secondary" data-action="reassign-transistor" data-from="ARec" data-to="AImp" data-count="${tMoveMode}" ${tARec <= 0 ? "disabled" : ""}>${tMoveLabel} from ARec</button>` : ""}
+                          ${state.unlocks?.ARed ? `<button data-field="drawer-reassign-ared-aimp" class="btn-secondary" data-action="reassign-transistor" data-from="ARed" data-to="AImp" data-count="${tMoveMode}" ${tARed <= 0 ? "disabled" : ""}>${tMoveLabel} from ARed</button>` : ""}
                         </div>
                       </td>
                     </tr>
@@ -20833,9 +21110,9 @@ function createRenderer(container, engine) {
                       <td data-field="drawer-speed-aupg">${speedAUpg.toFixed(2)}x</td>
                       <td>
                         <div style="display: flex; gap: 4px; flex-wrap: wrap;">
-                          <button data-field="drawer-reassign-aimp-aupg" class="btn-secondary" data-action="reassign-transistor" data-from="AImp" data-to="AUpg" data-count="1" ${tAImp <= 0 ? "disabled" : ""}>+1 from AImp</button>
-                          ${state.unlocks?.ARec ? `<button data-field="drawer-reassign-arec-aupg" class="btn-secondary" data-action="reassign-transistor" data-from="ARec" data-to="AUpg" data-count="1" ${tARec <= 0 ? "disabled" : ""}>+1 from ARec</button>` : ""}
-                          ${state.unlocks?.ARed ? `<button data-field="drawer-reassign-ared-aupg" class="btn-secondary" data-action="reassign-transistor" data-from="ARed" data-to="AUpg" data-count="1" ${tARed <= 0 ? "disabled" : ""}>+1 from ARed</button>` : ""}
+                          <button data-field="drawer-reassign-aimp-aupg" class="btn-secondary" data-action="reassign-transistor" data-from="AImp" data-to="AUpg" data-count="${tMoveMode}" ${tAImp <= 0 ? "disabled" : ""}>${tMoveLabel} from AImp</button>
+                          ${state.unlocks?.ARec ? `<button data-field="drawer-reassign-arec-aupg" class="btn-secondary" data-action="reassign-transistor" data-from="ARec" data-to="AUpg" data-count="${tMoveMode}" ${tARec <= 0 ? "disabled" : ""}>${tMoveLabel} from ARec</button>` : ""}
+                          ${state.unlocks?.ARed ? `<button data-field="drawer-reassign-ared-aupg" class="btn-secondary" data-action="reassign-transistor" data-from="ARed" data-to="AUpg" data-count="${tMoveMode}" ${tARed <= 0 ? "disabled" : ""}>${tMoveLabel} from ARed</button>` : ""}
                         </div>
                       </td>
                     </tr>
@@ -20849,9 +21126,9 @@ function createRenderer(container, engine) {
                       <td data-field="drawer-speed-arec">${speedARec.toFixed(2)}x</td>
                       <td>
                         <div style="display: flex; gap: 4px; flex-wrap: wrap;">
-                          <button data-field="drawer-reassign-aimp-arec" class="btn-secondary" data-action="reassign-transistor" data-from="AImp" data-to="ARec" data-count="1" ${tAImp <= 0 ? "disabled" : ""}>+1 from AImp</button>
-                          <button data-field="drawer-reassign-aupg-arec" class="btn-secondary" data-action="reassign-transistor" data-from="AUpg" data-to="ARec" data-count="1" ${tAUpg <= 0 ? "disabled" : ""}>+1 from AUpg</button>
-                          ${state.unlocks?.ARed ? `<button data-field="drawer-reassign-ared-arec" class="btn-secondary" data-action="reassign-transistor" data-from="ARed" data-to="ARec" data-count="1" ${tARed <= 0 ? "disabled" : ""}>+1 from ARed</button>` : ""}
+                          <button data-field="drawer-reassign-aimp-arec" class="btn-secondary" data-action="reassign-transistor" data-from="AImp" data-to="ARec" data-count="${tMoveMode}" ${tAImp <= 0 ? "disabled" : ""}>${tMoveLabel} from AImp</button>
+                          <button data-field="drawer-reassign-aupg-arec" class="btn-secondary" data-action="reassign-transistor" data-from="AUpg" data-to="ARec" data-count="${tMoveMode}" ${tAUpg <= 0 ? "disabled" : ""}>${tMoveLabel} from AUpg</button>
+                          ${state.unlocks?.ARed ? `<button data-field="drawer-reassign-ared-arec" class="btn-secondary" data-action="reassign-transistor" data-from="ARed" data-to="ARec" data-count="${tMoveMode}" ${tARed <= 0 ? "disabled" : ""}>${tMoveLabel} from ARed</button>` : ""}
                         </div>
                       </td>
                     </tr>
@@ -20868,9 +21145,9 @@ function createRenderer(container, engine) {
                       <td data-field="drawer-speed-ared">${speedARed.toFixed(2)}x</td>
                       <td>
                         <div style="display: flex; gap: 4px; flex-wrap: wrap;">
-                          <button data-field="drawer-reassign-aimp-ared" class="btn-secondary" data-action="reassign-transistor" data-from="AImp" data-to="ARed" data-count="1" ${tAImp <= 0 ? "disabled" : ""}>+1 from AImp</button>
-                          <button data-field="drawer-reassign-aupg-ared" class="btn-secondary" data-action="reassign-transistor" data-from="AUpg" data-to="ARed" data-count="1" ${tAUpg <= 0 ? "disabled" : ""}>+1 from AUpg</button>
-                          <button data-field="drawer-reassign-arec-ared" class="btn-secondary" data-action="reassign-transistor" data-from="ARec" data-to="ARed" data-count="1" ${tARec <= 0 ? "disabled" : ""}>+1 from ARec</button>
+                          <button data-field="drawer-reassign-aimp-ared" class="btn-secondary" data-action="reassign-transistor" data-from="AImp" data-to="ARed" data-count="${tMoveMode}" ${tAImp <= 0 ? "disabled" : ""}>${tMoveLabel} from AImp</button>
+                          <button data-field="drawer-reassign-aupg-ared" class="btn-secondary" data-action="reassign-transistor" data-from="AUpg" data-to="ARed" data-count="${tMoveMode}" ${tAUpg <= 0 ? "disabled" : ""}>${tMoveLabel} from AUpg</button>
+                          <button data-field="drawer-reassign-arec-ared" class="btn-secondary" data-action="reassign-transistor" data-from="ARec" data-to="ARed" data-count="${tMoveMode}" ${tARec <= 0 ? "disabled" : ""}>${tMoveLabel} from ARec</button>
                         </div>
                       </td>
                     </tr>
@@ -20912,6 +21189,7 @@ function createRenderer(container, engine) {
           config,
           studySpeedMult,
           mOwned,
+          state,
         );
 
         containerEl.innerHTML = `
@@ -21034,17 +21312,135 @@ function createRenderer(container, engine) {
         break;
       }
 
-      // 5. Developer Tools Drawer (Section 8.5)
+      // 5. Developer Tools Drawer (Password-Gated + Live Device Config Editor)
       case "dev": {
+        if (!engine.devUnlocked) {
+          containerEl.innerHTML = `
+            <div class="tes-modal-overlay" data-action="close-drawer">
+              <aside class="tes-drawer" style="width: min(460px, 95vw);">
+                <div class="tes-modal-header">
+                  <div style="display: flex; align-items: center; gap: 8px;">
+                    <img src="${tesIconPath("icon-settings")}" alt="" style="width: 24px; height: 24px;" />
+                    <h3 class="tes-modal-title">Developer Mode Locked</h3>
+                  </div>
+                  <button class="btn-icon-only" data-action="close-drawer" aria-label="Close drawer">&times;</button>
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 12px;">
+                  <p class="muted" style="margin: 0; font-size: 13px;">Enter the developer password to unlock Dev Mode controls and the live device config editor.</p>
+                  <input id="dev-password-input" type="password" placeholder="Enter password" autocomplete="off" style="padding: 10px 12px; border-radius: 6px; border: 1px solid var(--tes-border); background: var(--tes-bg-deep); color: var(--tes-text); font-size: 14px;" />
+                  <div id="dev-password-error" style="display: none; color: var(--tes-danger); font-size: 12px;"></div>
+                  <div style="display: flex; gap: 8px; justify-content: flex-end;">
+                    <button class="btn-secondary" data-action="close-drawer">Cancel</button>
+                    <button class="btn-primary" data-action="unlock-dev-mode">Unlock</button>
+                  </div>
+                </div>
+              </aside>
+            </div>
+          `;
+          setTimeout(() => containerEl.querySelector("#dev-password-input")?.focus?.(), 20);
+          break;
+        }
+
+        const devCfgGroups = [
+          {
+            title: "Backpropagator",
+            open: true,
+            fields: [
+              ["devices.backpropagator.revealARedThreshold", "Reveal A.Red"],
+              ["devices.backpropagator.initialARedCost", "Initial Cost (A.Red)"],
+              ["devices.backpropagator.aRedCostMultiplier", "A.Red Cost Mult"],
+              ["devices.backpropagator.capBase", "Cap Base (cap^N)"],
+              ["devices.backpropagator.redesignOffset", "ARed Offset"],
+              ["devices.backpropagator.resonanceBase", "Resonance Base (q)"],
+              ["devices.backpropagator.softcapStart", "Softcap Start"],
+              ["devices.backpropagator.softcapScale", "Softcap Scale"],
+              ["devices.backpropagator.hardcapStart", "Hardcap Start"],
+              ["devices.backpropagator.maxLevel", "Max Level (0=inf)"],
+            ],
+          },
+          {
+            title: "RAM & Learning",
+            fields: [
+              ["devices.ram.initialCost", "RAM Init Cost"],
+              ["devices.ram.costMultiplier", "RAM Cost Mult"],
+              ["devices.ram.bonusPerUnit", "RAM Bonus/Unit"],
+              ["devices.ram.defaultBonusCap", "RAM Default Cap"],
+              ["devices.ram.s7BonusCap", "RAM s7 Cap"],
+              ["dataXP.machineLearning.latePressureFactor", "ML Late Factor"],
+            ],
+          },
+          {
+            title: "Transistor & Microprocessor",
+            fields: [
+              ["devices.transistor.initialCost", "T Init Cost"],
+              ["devices.transistor.costMultiplier", "T Cost Mult"],
+              ["devices.transistor.speedBonusPerUnit", "T Speed/Unit"],
+              ["devices.transistor.latePressureStart", "T Late Start"],
+              ["devices.transistor.latePressureKappa", "T Late Kappa"],
+              ["devices.microprocessor.initialCost", "Micro Init Cost"],
+              ["devices.microprocessor.multiplierBase", "Micro Base"],
+              ["devices.overclocker.initialCost", "OC Init Cost"],
+              ["devices.overclocker.durationBase", "OC Duration Base"],
+              ["devices.overclocker.bonusDivisor", "OC Bonus Divisor"],
+            ],
+          },
+          {
+            title: "CRC, Capacitor, Processor & Chips",
+            fields: [
+              ["devices.chip.initialCost", "Chip Init Cost"],
+              ["devices.chip.costMultiplier", "Chip Cost Mult"],
+              ["devices.crcGadget.initialCost", "CRC Gadget Cost"],
+              ["devices.crcGadget.productionMultiplier", "CRC Gadget Mult"],
+              ["devices.capacitor.initialCost", "Cap Init Cost"],
+              ["devices.capacitor.costMultiplier", "Cap Cost Mult"],
+              ["devices.capacitor.bonusPerUnit", "Cap Bonus/Unit"],
+              ["devices.processor.initialCost", "Proc Init Cost"],
+              ["devices.processor.costMultiplier", "Proc Cost Mult"],
+              ["devices.processor.bonusPerUnit", "Proc Bonus/Unit"],
+              ["devices.statisticsDisplay.initialCost", "Stats Disp Cost"],
+            ],
+          },
+          {
+            title: "Science Playtest Knobs",
+            fields: [
+              ["science.perks.s8NeuralBasePer10Transistors", "s8 Coeff / 10 T"],
+              ["science.powerCells.decayRate", "Decay Rate (λ)"],
+              ["science.powerCells.maxCells", "Max Power Cells"],
+            ],
+          },
+        ];
+
+        const cfgGroupsHtml = devCfgGroups.map((g) => `
+          <details class="tes-dev-cfg-group" ${g.open ? "open" : ""}>
+            <summary>${g.title}</summary>
+            <div class="tes-dev-cfg-fields">
+              ${g.fields.map(([p, label]) => {
+                const val = engine.getDevConfigValue ? engine.getDevConfigValue(p, "") : "";
+                return `
+                  <label class="tes-dev-cfg-field">
+                    <span>${label}</span>
+                    <input type="number" step="any" data-dev-cfg-path="${p}" value="${val}" />
+                  </label>
+                `;
+              }).join("")}
+            </div>
+          </details>
+        `).join("");
+
+        const overrideCount = Object.keys(engine.devConfigOverrides ?? {}).length;
+
         containerEl.innerHTML = `
           <div class="tes-modal-overlay" data-action="close-drawer">
-            <aside class="tes-drawer" style="width: min(600px, 95vw);">
+            <aside class="tes-drawer" style="width: min(620px, 95vw);">
               <div class="tes-modal-header">
                 <div style="display: flex; align-items: center; gap: 8px;">
                   <img src="${tesIconPath("icon-settings")}" alt="" style="width: 24px; height: 24px;" />
                   <h3 class="tes-modal-title">Developer Mode & Cheats</h3>
                 </div>
-                <button class="btn-icon-only" data-action="close-drawer" aria-label="Close drawer">&times;</button>
+                <div style="display: flex; gap: 6px; align-items: center;">
+                  <button class="btn-secondary sci-btn-xs" data-action="lock-dev-mode">Lock</button>
+                  <button class="btn-icon-only" data-action="close-drawer" aria-label="Close drawer">&times;</button>
+                </div>
               </div>
 
               <div>
@@ -21053,6 +21449,20 @@ function createRenderer(container, engine) {
                   <button class="btn-secondary ${state.devMode ? "btn-utility--active" : ""}" data-action="toggle-dev-mode">
                     ${state.devMode ? "DEV MODE: ON" : "DEV MODE: OFF"}
                   </button>
+                </div>
+
+                <div class="tes-section-header">
+                  <span class="tes-section-title">DEVICE & BALANCE CONFIG (LIVE)</span>
+                  <div class="tes-section-line"></div>
+                </div>
+                <div class="tes-dev-cfg-grid" style="margin-bottom: 8px;">
+                  ${cfgGroupsHtml}
+                </div>
+                <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 14px;">
+                  <button class="btn-primary sci-btn-xs" data-action="apply-dev-config">Apply Config</button>
+                  <button class="btn-secondary sci-btn-xs" data-action="reset-dev-config">Reset Defaults</button>
+                  <button class="btn-secondary sci-btn-xs" data-action="copy-dev-config-json">Copy JSON</button>
+                  <span id="dev-cfg-status" style="font-size: 11px; color: var(--tes-text-secondary);">${overrideCount > 0 ? `${overrideCount} override(s) active` : "Using default config"}</span>
                 </div>
 
                 <div class="tes-section-header">
@@ -21075,6 +21485,7 @@ function createRenderer(container, engine) {
                   <button class="btn-secondary" data-action="add-afeature" data-target="AImp" data-count="12">+12 AImp</button>
                   <button class="btn-secondary" data-action="add-afeature" data-target="AUpg" data-count="12">+12 AUpg</button>
                   <button class="btn-secondary" data-action="add-afeature" data-target="ARec" data-count="12">+12 ARec</button>
+                  <button class="btn-secondary" data-action="add-afeature" data-target="ARed" data-count="1000">+1000 ARed</button>
                   <button class="btn-secondary" data-action="add-comp-level">+1 Level</button>
                 </div>
 
@@ -21626,7 +22037,7 @@ function createRenderer(container, engine) {
                     <img src="${tesIconPath("backpropagator")}" alt="" style="width: 28px; height: 28px;" />
                     <div style="font-size: 13px; line-height: 1.4;">
                       <strong style="color: #fde047; display: block; margin-bottom: 2px;">Major Computational Milestone (SO3)!</strong>
-                      <span style="color: #fef08a;">New quantum device available once sufficient energy is reached: <strong>Backpropagator</strong>!</span>
+                      <span style="color: #fef08a;">Reach 3,000 A.Red to unlock the <strong>Backpropagator</strong> study!</span>
                     </div>
                   </div>
                 `
@@ -21656,7 +22067,7 @@ function createRenderer(container, engine) {
                       <li><strong>Science, Quarks & Statistics Display:</strong> <span style="color: #a7f3d0; font-weight: 600;">Preserved</span>.</li>
                       <li><strong>Algorithm Recalculation (ARec):</strong> Permanently unlocked.</li>
                       ${foCount >= 1 ? `<li><strong>Algorithm Redesign (ARed):</strong> Permanently unlocked.</li>` : ""}
-                      ${foCount >= 2 ? `<li><strong>Backpropagator:</strong> Eligible for discovery at ML11 (with sufficient energy).</li>` : ""}
+                      ${foCount >= 2 ? `<li><strong>Backpropagator:</strong> Study revealed upon reaching 3,000 A.Red.</li>` : ""}
                     </ul>
                   </div>
                 </div>
@@ -21833,6 +22244,20 @@ function bindHotkeys(engine, renderer) {
   if (typeof window === "undefined") return;
 
   window.addEventListener("keydown", (event) => {
+    if (event.target?.id === "dev-password-input" && event.key === "Enter") {
+      event.preventDefault();
+      const input = event.target;
+      const errEl = document.getElementById("dev-password-error");
+      const res = engine.unlockDevMode(input.value ?? "");
+      if (res?.ok) {
+        if (renderer?.refreshDrawer) renderer.refreshDrawer();
+        if (renderer?.render) renderer.render();
+      } else if (errEl) {
+        errEl.textContent = res?.reason || "Incorrect password.";
+        errEl.style.display = "block";
+      }
+      return;
+    }
     if (event.ctrlKey || event.altKey || event.metaKey) return;
     if (event.target && typeof event.target.matches === "function" && (event.target.matches("input, textarea, select") || event.target.isContentEditable)) {
       return;
@@ -22068,11 +22493,19 @@ function bindActions(app, engine, saveActions, config, renderer) {
         break;
       }
 
-      // 10. Transistors Reassignment
+      // 10. Transistors Reassignment & Bulk Move Mode
+      case "set-transistor-move-mode": {
+        const rawMode = target.dataset.mode;
+        const mode = rawMode === "max" ? "max" : Number(rawMode) === 10 ? 10 : 1;
+        if (engine.setTransistorMoveMode) engine.setTransistorMoveMode(mode);
+        if (renderer?.refreshDrawer) renderer.refreshDrawer();
+        break;
+      }
       case "reassign-transistor": {
         const from = target.dataset.from;
         const to = target.dataset.to;
-        const count = parseInt(target.dataset.count || "1", 10);
+        const rawCount = target.dataset.count || "1";
+        const count = rawCount === "max" ? "max" : parseInt(rawCount, 10);
         engine.reassignTransistors(from, to, count);
         break;
       }
@@ -22136,9 +22569,71 @@ function bindActions(app, engine, saveActions, config, renderer) {
         break;
       }
 
-      // 15. Dev Mode & Cheats
+      // 15. Dev Mode Password Gate, Cheats & Live Config Editor
+      case "unlock-dev-mode": {
+        const input = document.getElementById("dev-password-input");
+        const errEl = document.getElementById("dev-password-error");
+        const res = engine.unlockDevMode(input?.value ?? "");
+        if (res?.ok) {
+          if (renderer?.refreshDrawer) renderer.refreshDrawer();
+          if (renderer?.render) renderer.render();
+        } else if (errEl) {
+          errEl.textContent = res?.reason || "Incorrect password.";
+          errEl.style.display = "block";
+        }
+        break;
+      }
+      case "lock-dev-mode": {
+        engine.lockDevMode();
+        if (renderer?.refreshDrawer) renderer.refreshDrawer();
+        if (renderer?.render) renderer.render();
+        break;
+      }
       case "toggle-dev-mode": {
         engine.toggleDevMode();
+        break;
+      }
+      case "apply-dev-config": {
+        const drawerEl = document.getElementById("tes-drawers-container");
+        const inputs = drawerEl ? drawerEl.querySelectorAll("[data-dev-cfg-path]") : [];
+        const patch = {};
+        for (const inp of inputs) {
+          const pathStr = inp.dataset.devCfgPath;
+          if (!pathStr) continue;
+          if (inp.type === "checkbox") {
+            patch[pathStr] = inp.checked;
+          } else {
+            const v = Number(inp.value);
+            if (Number.isFinite(v)) patch[pathStr] = v;
+          }
+        }
+        const res = engine.applyDevConfigOverrides(patch);
+        const statusEl = document.getElementById("dev-cfg-status");
+        if (statusEl) {
+          statusEl.textContent = res.ok
+            ? `Applied (${res.count} override${res.count === 1 ? "" : "s"} active).`
+            : (res.reason || "Failed.");
+          statusEl.style.color = res.ok ? "var(--tes-teal)" : "var(--tes-danger)";
+        }
+        if (res.ok && renderer?.render) renderer.render();
+        break;
+      }
+      case "reset-dev-config": {
+        const res = engine.resetDevConfigOverrides();
+        if (res.ok) {
+          if (renderer?.refreshDrawer) renderer.refreshDrawer();
+          if (renderer?.render) renderer.render();
+        }
+        break;
+      }
+      case "copy-dev-config-json": {
+        const payload = JSON.stringify({ devices: engine.config.devices, science: { perks: { s8NeuralBasePer10Transistors: engine.config.science?.perks?.s8NeuralBasePer10Transistors }, powerCells: { decayRate: engine.config.science?.powerCells?.decayRate } }, dataXP: { machineLearning: { latePressureFactor: engine.config.dataXP?.machineLearning?.latePressureFactor } } }, null, 2);
+        navigator.clipboard?.writeText?.(payload);
+        const statusEl = document.getElementById("dev-cfg-status");
+        if (statusEl) {
+          statusEl.textContent = "Config JSON copied to clipboard.";
+          statusEl.style.color = "var(--tes-cyan)";
+        }
         break;
       }
       case "add-energy": {

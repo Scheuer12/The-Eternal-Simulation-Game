@@ -35,6 +35,20 @@ function bindHotkeys(engine, renderer) {
   if (typeof window === "undefined") return;
 
   window.addEventListener("keydown", (event) => {
+    if (event.target?.id === "dev-password-input" && event.key === "Enter") {
+      event.preventDefault();
+      const input = event.target;
+      const errEl = document.getElementById("dev-password-error");
+      const res = engine.unlockDevMode(input.value ?? "");
+      if (res?.ok) {
+        if (renderer?.refreshDrawer) renderer.refreshDrawer();
+        if (renderer?.render) renderer.render();
+      } else if (errEl) {
+        errEl.textContent = res?.reason || "Incorrect password.";
+        errEl.style.display = "block";
+      }
+      return;
+    }
     if (event.ctrlKey || event.altKey || event.metaKey) return;
     if (event.target && typeof event.target.matches === "function" && (event.target.matches("input, textarea, select") || event.target.isContentEditable)) {
       return;
@@ -270,11 +284,19 @@ function bindActions(app, engine, saveActions, config, renderer) {
         break;
       }
 
-      // 10. Transistors Reassignment
+      // 10. Transistors Reassignment & Bulk Move Mode
+      case "set-transistor-move-mode": {
+        const rawMode = target.dataset.mode;
+        const mode = rawMode === "max" ? "max" : Number(rawMode) === 10 ? 10 : 1;
+        if (engine.setTransistorMoveMode) engine.setTransistorMoveMode(mode);
+        if (renderer?.refreshDrawer) renderer.refreshDrawer();
+        break;
+      }
       case "reassign-transistor": {
         const from = target.dataset.from;
         const to = target.dataset.to;
-        const count = parseInt(target.dataset.count || "1", 10);
+        const rawCount = target.dataset.count || "1";
+        const count = rawCount === "max" ? "max" : parseInt(rawCount, 10);
         engine.reassignTransistors(from, to, count);
         break;
       }
@@ -338,9 +360,71 @@ function bindActions(app, engine, saveActions, config, renderer) {
         break;
       }
 
-      // 15. Dev Mode & Cheats
+      // 15. Dev Mode Password Gate, Cheats & Live Config Editor
+      case "unlock-dev-mode": {
+        const input = document.getElementById("dev-password-input");
+        const errEl = document.getElementById("dev-password-error");
+        const res = engine.unlockDevMode(input?.value ?? "");
+        if (res?.ok) {
+          if (renderer?.refreshDrawer) renderer.refreshDrawer();
+          if (renderer?.render) renderer.render();
+        } else if (errEl) {
+          errEl.textContent = res?.reason || "Incorrect password.";
+          errEl.style.display = "block";
+        }
+        break;
+      }
+      case "lock-dev-mode": {
+        engine.lockDevMode();
+        if (renderer?.refreshDrawer) renderer.refreshDrawer();
+        if (renderer?.render) renderer.render();
+        break;
+      }
       case "toggle-dev-mode": {
         engine.toggleDevMode();
+        break;
+      }
+      case "apply-dev-config": {
+        const drawerEl = document.getElementById("tes-drawers-container");
+        const inputs = drawerEl ? drawerEl.querySelectorAll("[data-dev-cfg-path]") : [];
+        const patch = {};
+        for (const inp of inputs) {
+          const pathStr = inp.dataset.devCfgPath;
+          if (!pathStr) continue;
+          if (inp.type === "checkbox") {
+            patch[pathStr] = inp.checked;
+          } else {
+            const v = Number(inp.value);
+            if (Number.isFinite(v)) patch[pathStr] = v;
+          }
+        }
+        const res = engine.applyDevConfigOverrides(patch);
+        const statusEl = document.getElementById("dev-cfg-status");
+        if (statusEl) {
+          statusEl.textContent = res.ok
+            ? `Applied (${res.count} override${res.count === 1 ? "" : "s"} active).`
+            : (res.reason || "Failed.");
+          statusEl.style.color = res.ok ? "var(--tes-teal)" : "var(--tes-danger)";
+        }
+        if (res.ok && renderer?.render) renderer.render();
+        break;
+      }
+      case "reset-dev-config": {
+        const res = engine.resetDevConfigOverrides();
+        if (res.ok) {
+          if (renderer?.refreshDrawer) renderer.refreshDrawer();
+          if (renderer?.render) renderer.render();
+        }
+        break;
+      }
+      case "copy-dev-config-json": {
+        const payload = JSON.stringify({ devices: engine.config.devices, science: { perks: { s8NeuralBasePer10Transistors: engine.config.science?.perks?.s8NeuralBasePer10Transistors }, powerCells: { decayRate: engine.config.science?.powerCells?.decayRate } }, dataXP: { machineLearning: { latePressureFactor: engine.config.dataXP?.machineLearning?.latePressureFactor } } }, null, 2);
+        navigator.clipboard?.writeText?.(payload);
+        const statusEl = document.getElementById("dev-cfg-status");
+        if (statusEl) {
+          statusEl.textContent = "Config JSON copied to clipboard.";
+          statusEl.style.color = "var(--tes-cyan)";
+        }
         break;
       }
       case "add-energy": {
