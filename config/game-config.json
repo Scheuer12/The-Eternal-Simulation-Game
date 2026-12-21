@@ -113,6 +113,8 @@
     },
     "backpropagator": {
       "energytoUnlock": 100e-3,
+      "minComputerLevelToUnlock": 11,
+      "minSetupOptimizationsToUnlock": 0,
       "initialCost": 1,
       "resonanceBase": 3.39,
       "softcapStart": 63,

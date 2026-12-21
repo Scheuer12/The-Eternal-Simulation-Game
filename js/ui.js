@@ -4572,7 +4572,7 @@ export function createRenderer(container, engine) {
                       <li><strong>Science, Quarks & Statistics Display:</strong> <span style="color: #a7f3d0; font-weight: 600;">Preserved</span>.</li>
                       <li><strong>Algorithm Recalculation (ARec):</strong> Permanently unlocked.</li>
                       ${foCount >= 1 ? `<li><strong>Algorithm Redesign (ARed):</strong> Permanently unlocked.</li>` : ""}
-                      ${foCount >= 2 ? `<li><strong>Backpropagator:</strong> Eligible for discovery at SO3.</li>` : ""}
+                      ${foCount >= 2 ? `<li><strong>Backpropagator:</strong> Eligible for discovery at ML11 (with sufficient energy).</li>` : ""}
                     </ul>
                   </div>
                 </div>

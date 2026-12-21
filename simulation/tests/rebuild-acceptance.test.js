@@ -2467,22 +2467,24 @@ test("§46.5: ARed contributes 729 Available Data, preserving 25% data loss per 
   assert.equal(calculateAvailableData(state, config), 729);
 });
 
-test("§46.6: Backpropagator discovery at SO3 with energytoUnlock threshold", () => {
+test("§46.6: Backpropagator discovery at configured ML11 gate with energytoUnlock threshold", () => {
   const engine = new GameEngine({ config, developmentMode: false });
   const bpElement = getElement("backpropagator");
   assert.ok(bpElement);
 
-  // At SO0, SO1, SO2: never revealed regardless of energy
-  for (const so of [0, 1, 2]) {
-    engine.state.facilityOptimizations = so;
+  // Below ML11: never revealed regardless of energy
+  for (const ml of [1, 6, 10]) {
+    engine.state.computerLevel = ml;
+    engine.state.facilityOptimizations = 2;
     engine.state.energy = big(1e12);
     engine.state.peakEnergy = big(1e12);
     assert.equal(bpElement.isRevealed(engine.state, config), false);
     assert.equal(bpElement.isUnlocked(engine.state, config), false);
   }
 
-  // At SO3: hidden until energy threshold is reached
-  engine.state.facilityOptimizations = 3;
+  // At ML11 (even at SO2): hidden until energy threshold is reached
+  engine.state.computerLevel = 11;
+  engine.state.facilityOptimizations = 2;
   const threshold = config.devices?.backpropagator?.energytoUnlock ?? 1;
   engine.state.energy = big(threshold).mul(0.5);
   engine.state.peakEnergy = big(threshold).mul(0.5);

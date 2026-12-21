@@ -5789,6 +5789,8 @@
     },
     "backpropagator": {
       "energytoUnlock": 0.1,
+      "minComputerLevelToUnlock": 11,
+      "minSetupOptimizationsToUnlock": 0,
       "initialCost": 1,
       "resonanceBase": 3.39,
       "softcapStart": 63,
@@ -11263,8 +11265,19 @@ registerElement({
 });
 
 // ----------------------------------------------------------------------------
-// 10b. Backpropagator (Unique Energy Device, unlocked at SO3)
+// 10b. Backpropagator (Unique Energy Device, config-gated: currently ML11)
 // ----------------------------------------------------------------------------
+function isBackpropagatorGateMet(state, config) {
+  const bpCfg = config.devices?.backpropagator ?? {};
+  const minMl = Number(bpCfg.minComputerLevelToUnlock ?? 0);
+  const minSo = Number(bpCfg.minSetupOptimizationsToUnlock ?? 3);
+  const curMl = state.computerLevel ?? 1;
+  const curSo = state.facilityOptimizations ?? 0;
+  const mlOk = !Number.isFinite(minMl) || minMl <= 0 || curMl >= minMl;
+  const soOk = !Number.isFinite(minSo) || minSo <= 0 || curSo >= minSo;
+  return { mlOk, soOk, minMl, minSo, gateOk: mlOk && soOk };
+}
+
 registerElement({
   id: "backpropagator",
   name: "Backpropagator",
@@ -11279,33 +11292,35 @@ registerElement({
     return val > 0 ? 1 : 0;
   },
   isRevealed: (state, config) => {
-    if ((state.facilityOptimizations ?? 0) < 3) return false;
+    const { gateOk } = isBackpropagatorGateMet(state, config);
+    if (!gateOk) return false;
     const threshold = config.devices?.backpropagator?.energytoUnlock ?? 1;
     const numThreshold = Number(threshold);
     if (!Number.isFinite(numThreshold) || numThreshold < 0) return false;
     const peak = big(state.peakEnergy ?? 0);
     const cur = big(state.energy ?? 0);
     const owned = (state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0) > 0;
-    return Boolean(state.unlocks?.backpropagator) 
-      || owned 
-      || cur.gte(numThreshold) 
+    return Boolean(state.unlocks?.backpropagator)
+      || owned
+      || cur.gte(numThreshold)
       || peak.gte(numThreshold);
   },
   isUnlocked: (state, config) => {
-    if ((state.facilityOptimizations ?? 0) < 3) return false;
+    const { gateOk } = isBackpropagatorGateMet(state, config);
+    if (!gateOk) return false;
     const threshold = config.devices?.backpropagator?.energytoUnlock ?? 1;
     const numThreshold = Number(threshold);
     if (!Number.isFinite(numThreshold) || numThreshold < 0) return false;
     const peak = big(state.peakEnergy ?? 0);
     const cur = big(state.energy ?? 0);
     const owned = (state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0) > 0;
-    return Boolean(state.unlocks?.backpropagator) 
-      || owned 
-      || cur.gte(numThreshold) 
+    return Boolean(state.unlocks?.backpropagator)
+      || owned
+      || cur.gte(numThreshold)
       || peak.gte(numThreshold);
   },
   isEligible: (state, config) => {
-    const soEligible = (state.facilityOptimizations ?? 0) >= 3;
+    const { mlOk, soOk, minMl, minSo, gateOk } = isBackpropagatorGateMet(state, config);
     const threshold = config.devices?.backpropagator?.energytoUnlock ?? 1;
     const numThreshold = Number(threshold);
     const validThreshold = Number.isFinite(numThreshold) && numThreshold >= 0;
@@ -11313,13 +11328,14 @@ registerElement({
     const cur = big(state.energy ?? 0);
     const owned = (state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0) > 0;
     const discovered = validThreshold && (cur.gte(numThreshold) || peak.gte(numThreshold) || owned || Boolean(state.unlocks?.backpropagator));
-    const strictUnlocked = soEligible && discovered;
+    const strictUnlocked = gateOk && discovered;
     const unlocked = strictUnlocked || Boolean(state.devMode);
     const cost = calculateDeviceCost("backpropagator", 0, config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = !owned;
     const reasons = [];
-    if (!soEligible) reasons.push("Requires Setup Optimization 3");
+    if (!mlOk) reasons.push(`Requires Computer Level ${minMl} (current Level: ${state.computerLevel ?? 1})`);
+    else if (!soOk) reasons.push(`Requires Setup Optimization ${minSo}`);
     else if (!discovered) reasons.push(`Requires reaching ${numThreshold} stored energy`);
     if (!notOwned) reasons.push("Already owned (unique)");
     if (!canAfford) reasons.push("Insufficient energy");
@@ -13763,8 +13779,13 @@ class GameEngine {
     if (!u.ARed && (this.state.facilityOptimizations ?? 0) >= 2) {
       u.ARed = true;
     }
-    const bThreshold = Number(this.config.devices?.backpropagator?.energytoUnlock ?? 1);
-    if (!u.backpropagator && (this.state.facilityOptimizations ?? 0) >= 3 && Number.isFinite(bThreshold) && bThreshold >= 0) {
+    const bpCfg = this.config.devices?.backpropagator ?? {};
+    const bThreshold = Number(bpCfg.energytoUnlock ?? 1);
+    const minMl = Number(bpCfg.minComputerLevelToUnlock ?? 0);
+    const minSo = Number(bpCfg.minSetupOptimizationsToUnlock ?? 3);
+    const bpGateOk = (!Number.isFinite(minMl) || minMl <= 0 || (this.state.computerLevel ?? 1) >= minMl)
+      && (!Number.isFinite(minSo) || minSo <= 0 || (this.state.facilityOptimizations ?? 0) >= minSo);
+    if (!u.backpropagator && bpGateOk && Number.isFinite(bThreshold) && bThreshold >= 0) {
       if (big(this.state.energy).gte(bThreshold) || big(this.state.peakEnergy ?? 0).gte(bThreshold)) {
         u.backpropagator = true;
       }
@@ -15291,7 +15312,7 @@ function getTooltipContent(topic, context = {}) {
             <div><strong>Requirement:</strong> Computer Level ${reqLevel} (Current: Level ${curLevel} · ${isEligible ? "<span style='color: #c084fc; font-weight: bold;'>Ready</span>" : "Locked"})</div>
             <div><strong>Logarithmic SO Bonus:</strong> ${curBonus.toFixed(2)}× &rarr; Next: <strong style="color: #c084fc;">${nextBonus.toFixed(2)}×</strong> on eligible devices.</div>
             <div><strong>Preserves:</strong> Computer Level, Science, Quarks, and Permanent Multipliers.</div>
-            <div><strong>Milestone Unlocks:</strong> SO1 &rarr; A.Rec · SO2 &rarr; A.Red · SO3 &rarr; Backpropagator.</div>
+            <div><strong>Milestone Unlocks:</strong> SO1 &rarr; A.Rec · SO2 &rarr; A.Red · ML11 &rarr; Backpropagator.</div>
             ${INFO_FOOTER}
           </div>
         `,
@@ -21635,7 +21656,7 @@ function createRenderer(container, engine) {
                       <li><strong>Science, Quarks & Statistics Display:</strong> <span style="color: #a7f3d0; font-weight: 600;">Preserved</span>.</li>
                       <li><strong>Algorithm Recalculation (ARec):</strong> Permanently unlocked.</li>
                       ${foCount >= 1 ? `<li><strong>Algorithm Redesign (ARed):</strong> Permanently unlocked.</li>` : ""}
-                      ${foCount >= 2 ? `<li><strong>Backpropagator:</strong> Eligible for discovery at SO3.</li>` : ""}
+                      ${foCount >= 2 ? `<li><strong>Backpropagator:</strong> Eligible for discovery at ML11 (with sufficient energy).</li>` : ""}
                     </ul>
                   </div>
                 </div>

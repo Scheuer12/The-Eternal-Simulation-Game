@@ -777,8 +777,19 @@ registerElement({
 });
 
 // ----------------------------------------------------------------------------
-// 10b. Backpropagator (Unique Energy Device, unlocked at SO3)
+// 10b. Backpropagator (Unique Energy Device, config-gated: currently ML11)
 // ----------------------------------------------------------------------------
+function isBackpropagatorGateMet(state, config) {
+  const bpCfg = config.devices?.backpropagator ?? {};
+  const minMl = Number(bpCfg.minComputerLevelToUnlock ?? 0);
+  const minSo = Number(bpCfg.minSetupOptimizationsToUnlock ?? 3);
+  const curMl = state.computerLevel ?? 1;
+  const curSo = state.facilityOptimizations ?? 0;
+  const mlOk = !Number.isFinite(minMl) || minMl <= 0 || curMl >= minMl;
+  const soOk = !Number.isFinite(minSo) || minSo <= 0 || curSo >= minSo;
+  return { mlOk, soOk, minMl, minSo, gateOk: mlOk && soOk };
+}
+
 registerElement({
   id: "backpropagator",
   name: "Backpropagator",
@@ -793,33 +804,35 @@ registerElement({
     return val > 0 ? 1 : 0;
   },
   isRevealed: (state, config) => {
-    if ((state.facilityOptimizations ?? 0) < 3) return false;
+    const { gateOk } = isBackpropagatorGateMet(state, config);
+    if (!gateOk) return false;
     const threshold = config.devices?.backpropagator?.energytoUnlock ?? 1;
     const numThreshold = Number(threshold);
     if (!Number.isFinite(numThreshold) || numThreshold < 0) return false;
     const peak = big(state.peakEnergy ?? 0);
     const cur = big(state.energy ?? 0);
     const owned = (state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0) > 0;
-    return Boolean(state.unlocks?.backpropagator) 
-      || owned 
-      || cur.gte(numThreshold) 
+    return Boolean(state.unlocks?.backpropagator)
+      || owned
+      || cur.gte(numThreshold)
       || peak.gte(numThreshold);
   },
   isUnlocked: (state, config) => {
-    if ((state.facilityOptimizations ?? 0) < 3) return false;
+    const { gateOk } = isBackpropagatorGateMet(state, config);
+    if (!gateOk) return false;
     const threshold = config.devices?.backpropagator?.energytoUnlock ?? 1;
     const numThreshold = Number(threshold);
     if (!Number.isFinite(numThreshold) || numThreshold < 0) return false;
     const peak = big(state.peakEnergy ?? 0);
     const cur = big(state.energy ?? 0);
     const owned = (state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0) > 0;
-    return Boolean(state.unlocks?.backpropagator) 
-      || owned 
-      || cur.gte(numThreshold) 
+    return Boolean(state.unlocks?.backpropagator)
+      || owned
+      || cur.gte(numThreshold)
       || peak.gte(numThreshold);
   },
   isEligible: (state, config) => {
-    const soEligible = (state.facilityOptimizations ?? 0) >= 3;
+    const { mlOk, soOk, minMl, minSo, gateOk } = isBackpropagatorGateMet(state, config);
     const threshold = config.devices?.backpropagator?.energytoUnlock ?? 1;
     const numThreshold = Number(threshold);
     const validThreshold = Number.isFinite(numThreshold) && numThreshold >= 0;
@@ -827,13 +840,14 @@ registerElement({
     const cur = big(state.energy ?? 0);
     const owned = (state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0) > 0;
     const discovered = validThreshold && (cur.gte(numThreshold) || peak.gte(numThreshold) || owned || Boolean(state.unlocks?.backpropagator));
-    const strictUnlocked = soEligible && discovered;
+    const strictUnlocked = gateOk && discovered;
     const unlocked = strictUnlocked || Boolean(state.devMode);
     const cost = calculateDeviceCost("backpropagator", 0, config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = !owned;
     const reasons = [];
-    if (!soEligible) reasons.push("Requires Setup Optimization 3");
+    if (!mlOk) reasons.push(`Requires Computer Level ${minMl} (current Level: ${state.computerLevel ?? 1})`);
+    else if (!soOk) reasons.push(`Requires Setup Optimization ${minSo}`);
     else if (!discovered) reasons.push(`Requires reaching ${numThreshold} stored energy`);
     if (!notOwned) reasons.push("Already owned (unique)");
     if (!canAfford) reasons.push("Insufficient energy");
