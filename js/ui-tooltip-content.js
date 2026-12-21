@@ -258,7 +258,7 @@ export function getTooltipContent(topic, context = {}) {
             <div><strong>Requirement:</strong> Computer Level ${reqLevel} (Current: Level ${curLevel} · ${isEligible ? "<span style='color: #c084fc; font-weight: bold;'>Ready</span>" : "Locked"})</div>
             <div><strong>Logarithmic SO Bonus:</strong> ${curBonus.toFixed(2)}× &rarr; Next: <strong style="color: #c084fc;">${nextBonus.toFixed(2)}×</strong> on eligible devices.</div>
             <div><strong>Preserves:</strong> Computer Level, Science, Quarks, and Permanent Multipliers.</div>
-            <div><strong>Milestone Unlocks:</strong> SO1 &rarr; A.Rec · SO2 &rarr; A.Red · SO3 &rarr; Backpropagator.</div>
+            <div><strong>Milestone Unlocks:</strong> SO1 &rarr; A.Rec · SO2 &rarr; A.Red · ML11 &rarr; Backpropagator.</div>
             ${INFO_FOOTER}
           </div>
         `,

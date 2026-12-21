@@ -563,8 +563,13 @@ export class GameEngine {
     if (!u.ARed && (this.state.facilityOptimizations ?? 0) >= 2) {
       u.ARed = true;
     }
-    const bThreshold = Number(this.config.devices?.backpropagator?.energytoUnlock ?? 1);
-    if (!u.backpropagator && (this.state.facilityOptimizations ?? 0) >= 3 && Number.isFinite(bThreshold) && bThreshold >= 0) {
+    const bpCfg = this.config.devices?.backpropagator ?? {};
+    const bThreshold = Number(bpCfg.energytoUnlock ?? 1);
+    const minMl = Number(bpCfg.minComputerLevelToUnlock ?? 0);
+    const minSo = Number(bpCfg.minSetupOptimizationsToUnlock ?? 3);
+    const bpGateOk = (!Number.isFinite(minMl) || minMl <= 0 || (this.state.computerLevel ?? 1) >= minMl)
+      && (!Number.isFinite(minSo) || minSo <= 0 || (this.state.facilityOptimizations ?? 0) >= minSo);
+    if (!u.backpropagator && bpGateOk && Number.isFinite(bThreshold) && bThreshold >= 0) {
       if (big(this.state.energy).gte(bThreshold) || big(this.state.peakEnergy ?? 0).gte(bThreshold)) {
         u.backpropagator = true;
       }
