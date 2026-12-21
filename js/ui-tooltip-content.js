@@ -32,6 +32,7 @@ import {
   calculateCapacitorMultiplier,
   calculateCrcMultiplier,
   calculateMicroprocessorStudyMultiplier,
+  calculateEffectiveMicroBase,
   calculateStudyImproveMilestone,
   calculateStudyImproveMultiplier,
   calculateBulkDeviceCost,
@@ -444,7 +445,10 @@ export function getTooltipContent(topic, context = {}) {
       const isOwned = (state.devices?.microprocessor?.owned ?? 0) >= 1;
       const cost = calculateDeviceCost("microprocessor", 0, config);
       const allocatedT = state.devices?.transistorAllocations?.[target] ?? 0;
-      const multiplierBase = config.devices?.microprocessor?.multiplierBase ?? 1.12;
+      const multiplierBase = calculateEffectiveMicroBase(allocatedT, state, config);
+      const baseFmt = Math.abs(multiplierBase * 100 - Math.round(multiplierBase * 100)) < 1e-9
+        ? multiplierBase.toFixed(2)
+        : multiplierBase.toFixed(3);
       const speedMult = calculateEffectiveStudySpeed(target, state, config, resolver);
       const rawMult = (multiplierBase ** allocatedT);
       const effectiveMicroMult = calculateMicroprocessorStudyMultiplier(
@@ -452,6 +456,7 @@ export function getTooltipContent(topic, context = {}) {
         config,
         studySpeedMult,
         isOwned ? 1 : 0,
+        state,
       );
       const hasPrestigeBonus = studySpeedMult > 1.0001;
 
@@ -463,12 +468,12 @@ export function getTooltipContent(topic, context = {}) {
             <div><strong>Status:</strong> ${isOwned ? `<span style="color: var(--tes-teal); font-weight: 600;">Installed (1 of 1)</span>` : `Uninstalled (Cost: ${formatEnergy(cost)})`}</div>
             <div><strong>Selected Target:</strong> ${target} (${formatInteger(allocatedT)} Transistors)</div>
             ${isOwned ? (hasPrestigeBonus ? `
-              <div><strong>Base Multiplier:</strong> ${rawMult.toFixed(2)}x (${multiplierBase.toFixed(2)}<sup>${allocatedT}</sup>)</div>
+              <div><strong>Base Multiplier:</strong> ${rawMult.toFixed(2)}x (${baseFmt}<sup>${allocatedT}</sup>)</div>
               <div><strong>Prestige Multiplier:</strong> ${studySpeedMult.toFixed(2)}x (${foMult > 1.0001 ? `${foMult.toFixed(2)}x SO` : ""}${foMult > 1.0001 && procMult > 1.0001 ? " × " : ""}${procMult > 1.0001 ? `${procMult.toFixed(2)}x Processor` : ""})</div>
               <div><strong>Effective Microprocessor Multiplier:</strong> <span style="color: var(--tes-teal); font-weight: 600;">${effectiveMicroMult.toFixed(2)}x</span></div>
             ` : `
-              <div><strong>Speed Multiplier:</strong> ${rawMult.toFixed(2)}x (${multiplierBase.toFixed(2)}<sup>${allocatedT}</sup>)</div>
-              <div style="margin-top: 2px; font-family: monospace; font-size: 11px;">Multiplier = (${multiplierBase.toFixed(2)})<sup>T</sup></div>
+              <div><strong>Speed Multiplier:</strong> ${rawMult.toFixed(2)}x (${baseFmt}<sup>${allocatedT}</sup>)</div>
+              <div style="margin-top: 2px; font-family: monospace; font-size: 11px;">Multiplier = (${baseFmt})<sup>T</sup></div>
             `) : `
               <div><strong>Speed Multiplier:</strong> Inactive (Requires Installation)</div>
             `}

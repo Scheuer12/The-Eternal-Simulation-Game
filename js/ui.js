@@ -2751,6 +2751,7 @@ export function createRenderer(container, engine) {
           config,
           studySpeedMult,
           mOwned,
+          state,
         );
         if (pill) {
           const txt = mOwned >= 1
@@ -3338,6 +3339,7 @@ export function createRenderer(container, engine) {
           config,
           studySpeedMult,
           mOwned,
+          state,
         );
         const currentSpeedMult = calculateEffectiveStudySpeed(
           mTarget,
@@ -3824,6 +3826,7 @@ export function createRenderer(container, engine) {
           config,
           studySpeedMult,
           mOwned,
+          state,
         );
 
         containerEl.innerHTML = `

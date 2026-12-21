@@ -221,6 +221,18 @@ test("§UI.8: formatNumber handles options objects, integer bounds, and prevents
   const tooltipOwned = getTooltipContent("device-backpropagator", { state: engine.state, config, statResolver: engine.statResolver });
   assert.ok(tooltipOwned.title.includes("Backpropagator"));
   assert.ok(tooltipOwned.body.includes("Lv. 1"));
+
+  // Microprocessor tooltip reflects Redundancy Elimination (root: 1.12 -> 1.21) and s8
+  engine.state.devices.microprocessor = { owned: 1, target: "AImp" };
+  engine.state.devices.transistorAllocations.AImp = 1;
+  engine.state.science.activePerks = ["root"];
+  const microRootTip = getTooltipContent("device-micro", { state: engine.state, config, statResolver: engine.statResolver });
+  assert.ok(microRootTip.body.includes("1.21x"), `Expected 1.21x with root perk, got: ${microRootTip.body}`);
+  assert.ok(microRootTip.body.includes("(1.21)<sup>T</sup>") || microRootTip.body.includes("1.21<sup>1</sup>"));
+  engine.state.devices.transistorAllocations.AImp = 10;
+  engine.state.science.activePerks = ["root", "s8"];
+  const microS8Tip = getTooltipContent("device-micro", { state: engine.state, config, statResolver: engine.statResolver });
+  assert.ok(microS8Tip.body.includes("1.222"), `Expected 1.222 base with root+s8 at T=10, got: ${microS8Tip.body}`);
 });
 
 test("§UI.9: Statistics Display device registration, purchasing, and SO persistence", () => {
