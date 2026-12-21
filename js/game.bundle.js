@@ -5671,7 +5671,7 @@
   const Decimal = globalThis.Decimal || (typeof window !== "undefined" ? window.Decimal : null) || (typeof module !== "undefined" && module.exports ? module.exports : null);
   globalThis.Decimal = Decimal;
   globalThis.__TES_GAME_CONFIG__ = {
-  "version": "sandbox-rebuild-v1",
+  "version": "science-era-v1",
   "timing": {
     "baseTickSeconds": 0.05,
     "simulationStepMs": 50,
@@ -5708,10 +5708,6 @@
     "baseStudyDurationSeconds": 0.5,
     "initialEnergy": 0
   },
-  "decay": {
-    "overflowDecayRate": 0.012,
-    "overflowDecayPower": 1.33
-  },
   "dataXP": {
     "aImpData": 1,
     "aUpgData": 9,
@@ -5722,8 +5718,8 @@
       "powerExponent": 1.6643485138,
       "xpExponentialStartLevel": 6,
       "xpGrowthFactor": 2.1,
-      "latePressureStartLevel": 12,
-      "latePressureFactor": 400
+      "latePressureStartLevel": 9,
+      "latePressureFactor": 99
     },
     "aRedData": 729
   },
@@ -5788,11 +5784,6 @@
       "baseEnergyDrainPerSecond": 1e-10,
       "drainTimeConstant": 60
     },
-    "powerCell": {
-      "initialCost": 1e-12,
-      "costMultiplier": 3.6,
-      "baseCapacity": 1e+100
-    },
     "backpropagator": {
       "energytoUnlock": 0.1,
       "initialCost": 1,
@@ -5811,6 +5802,96 @@
     "resonanceBase": 3.3,
     "softcapStart": 1000,
     "postSoftcapScale": 1
+  },
+  "science": {
+    "rulesetVersion": "science-era-v1",
+    "synthesisEnergyThreshold": 100000000000,
+    "quarkEnergyUnit": 100000000000,
+    "generatorEnergyThreshold": 1e+62,
+    "quantumRevealSp": 5,
+    "spExponentBaseMilli": 11000,
+    "spExponentLinearMilli": 600,
+    "spExponentQuadMilli": 12,
+    "historyLimit": 20,
+    "iAmSpeedSeconds": 1,
+    "perks": {
+      "rootMicroBase": 1.21,
+      "s1BaseStudyDuration": 0.4,
+      "s2TransistorEfficiencyMult": 1.2,
+      "s3ConversionDataMult": 1.5,
+      "s4MultithreadTransfer": 0.15,
+      "s5MlRequirementMult": 0.75,
+      "s6OverdriveDurationMult": 2,
+      "s6OverdriveBonusMult": 1.5,
+      "s7HardDiskDataMult": 5,
+      "s7HardDiskDrainMult": 0.5,
+      "s8NeuralBasePer10Transistors": 0.005,
+      "s9LateXpExponentMult": 0.8,
+      "s10ConversionDiscount": 2,
+      "s11RecursiveAiBase": 1.15,
+      "e1GrossProductionMult": 2,
+      "e2FlybackBase": 1.25,
+      "e2FlybackInitialCost": 1e-8,
+      "e2FlybackCostRatio": 3,
+      "e2FlybackSuperExpStart": 40,
+      "e2FlybackSuperExpCoeff": 9.7e-12,
+      "e2FlybackSuperExpPower": 7.21,
+      "e3CrcGadgetMult": 2,
+      "e4CapacitorCostMult": 0.7,
+      "e6InductionBase": 1.05,
+      "e7BackpropagatorBase": 3.75,
+      "e8FlybackBase": 1.32,
+      "e9BackpropagatorSoftcapStart": 120,
+      "e9BackpropagatorSoftcapScale": 150,
+      "e10EnergyRecursionBase": 1.12,
+      "e11VacuumEnergyBase": 10,
+      "e12ZeroPointExponent": 1.15,
+      "q1StudySpeedPerLogQ": 0.03,
+      "q2ProductionPerLogQ": 0.05,
+      "q3LogQStep": 8,
+      "q3MaxDiscount": 2,
+      "q4BackpropagatorExponent": 0.15,
+      "q5DeviceCostFactorPerLogQ": 0.98,
+      "minConversionFactor": 8
+    },
+    "automation": {
+      "defaultIntervalMs": 2000,
+      "a10IntervalMs": 1000,
+      "a11IntervalMs": 500,
+      "a13IntervalMs": 100,
+      "a14IntervalMs": 10,
+      "bulkOrderLimit": 10,
+      "parallelOrderLimit": 4,
+      "defaultPresets": [
+        {
+          "name": "Push Energy",
+          "weights": {
+            "AImp": 70,
+            "AUpg": 20,
+            "ARec": 8,
+            "ARed": 2
+          }
+        },
+        {
+          "name": "Balanced",
+          "weights": {
+            "AImp": 40,
+            "AUpg": 30,
+            "ARec": 20,
+            "ARed": 10
+          }
+        },
+        {
+          "name": "Equal Split",
+          "weights": {
+            "AImp": 25,
+            "AUpg": 25,
+            "ARec": 25,
+            "ARed": 25
+          }
+        }
+      ]
+    }
   }
 };
   globalThis.__TES_NEWS__ = [
@@ -7312,6 +7393,1085 @@ function getEnergyEquivalenceText(value, notation = currentNotation) {
 
 
 
+// ---- js/science-tree.js ----
+/**
+ * science-tree.js
+ * Canonical declarative 45-node Science Tree definition and pure DAG helpers.
+ * Position/layout metadata never determines unlock or dependency logic.
+ */
+
+const SCIENCE_BRANCHES = Object.freeze([
+  { id: "central", label: "Central", accent: "neutral", expectedNodes: 2, expectedSp: 10 },
+  { id: "automation", label: "Automation", accent: "automation", expectedNodes: 14, expectedSp: 25 },
+  { id: "studies", label: "Studies", accent: "studies", expectedNodes: 12, expectedSp: 25 },
+  { id: "energy", label: "Energy", accent: "energy", expectedNodes: 12, expectedSp: 26 },
+  { id: "quantum", label: "Quantum", accent: "quantum", expectedNodes: 5, expectedSp: 11 },
+]);
+
+const SCIENCE_NODES = Object.freeze([
+  // Central (2 nodes, 10 SP)
+  {
+    id: "root",
+    name: "Redundancy Elimination",
+    branch: "central",
+    cost: 1,
+    requires: [],
+    requiresMode: "AND",
+    row: 0,
+    col: 3.5,
+    effectSummary: "Microprocessor base rises from 1.12 to 1.21 (also applies to Overclocker).",
+    formulaText: "MicroBase = 1.21 (was 1.12)",
+    target: "Microprocessor / Overclocker",
+    revealCondition: "Available at first synthesis",
+  },
+  {
+    id: "gen",
+    name: "Particle Generator",
+    branch: "central",
+    cost: 9,
+    requires: ["q1", "q2"],
+    requiresMode: "AND",
+    requiresMilestone: "energy1e62",
+    row: 5,
+    col: 6.5,
+    effectSummary: "Unlocks the Particles Era after reaching 100e60 J (1e62 J). Quantum Tunneling is optional.",
+    formulaText: "Unlock Particles Era (requires 1e62 J milestone + q1 AND q2)",
+    target: "Particles Era",
+    revealCondition: "Reach 100e60 J (1e62 J) Stored Energy",
+  },
+
+  // Automation (14 nodes, 25 SP)
+  {
+    id: "a1",
+    name: "Auto Buyer",
+    branch: "automation",
+    cost: 1,
+    requires: ["root"],
+    requiresMode: "AND",
+    row: 1,
+    col: 0.5,
+    effectSummary: "Buys 1 unit of the first eligible Device in priority order each cycle (2 s base).",
+    formulaText: "1 eligible device purchase / 2 s cycle",
+    target: "Automation Controller",
+  },
+  {
+    id: "a2",
+    name: "Bulk Orders",
+    branch: "automation",
+    cost: 1,
+    requires: ["a1"],
+    requiresMode: "AND",
+    row: 2,
+    col: 0,
+    effectSummary: "Buys up to 10 units of the selected Device per cycle, respecting limits.",
+    formulaText: "Bulk mode: up to 10 units / cycle",
+    target: "Auto Buyer",
+  },
+  {
+    id: "a3",
+    name: "Transistor Presets",
+    branch: "automation",
+    cost: 1,
+    requires: ["a1"],
+    requiresMode: "AND",
+    row: 2,
+    col: 1,
+    effectSummary: "Saves 3 weighted Transistor presets for AImp, AUpg, ARec, and ARed (1-click apply).",
+    formulaText: "3 configurable weight presets",
+    target: "Transistor Board",
+  },
+  {
+    id: "a4",
+    name: "Buy Max",
+    branch: "automation",
+    cost: 2,
+    requires: ["a2"],
+    requiresMode: "AND",
+    row: 3,
+    col: 0,
+    effectSummary: "Buys the maximum affordable units of the chosen Device per cycle, up to its limit.",
+    formulaText: "Max affordable units / cycle (capped by limit)",
+    target: "Auto Buyer",
+  },
+  {
+    id: "a5",
+    name: "Auto Allocation",
+    branch: "automation",
+    cost: 1,
+    requires: ["a3"],
+    requiresMode: "AND",
+    row: 3,
+    col: 1,
+    effectSummary: "Distributes free Transistors and reallocates non-reserved ones by active preset each cycle.",
+    formulaText: "Apply active preset each cycle (respects Overclock lock)",
+    target: "Transistor Board",
+  },
+  {
+    id: "a6",
+    name: "Energy Reserve",
+    branch: "automation",
+    cost: 1,
+    requires: ["a2"],
+    requiresMode: "AND",
+    row: 4,
+    col: 0,
+    effectSummary: "Reserves Stored Energy for the priority Device; other auto-buys cannot spend it.",
+    formulaText: "Protected balance = cost(priorityDevice)",
+    target: "Auto Buyer",
+  },
+  {
+    id: "a7",
+    name: "Auto Routing",
+    branch: "automation",
+    cost: 2,
+    requires: ["a5"],
+    requiresMode: "AND",
+    row: 4,
+    col: 1,
+    effectSummary: "Automatically switches preset and Microprocessor target when SO stage changes.",
+    formulaText: "SO stage -> (Preset, Microprocessor target)",
+    target: "Automation Controller",
+  },
+  {
+    id: "a8",
+    name: "Auto ML",
+    branch: "automation",
+    cost: 2,
+    requires: ["a4", "a6"],
+    requiresMode: "OR",
+    row: 5,
+    col: 0,
+    effectSummary: "Runs Machine Learning when eligible, up to the configured Computer Level (max 1/cycle).",
+    formulaText: "Auto ML while ComputerLevel < targetML",
+    target: "Machine Learning",
+  },
+  {
+    id: "a9",
+    name: "Auto SO",
+    branch: "automation",
+    cost: 2,
+    requires: ["a7"],
+    requiresMode: "AND",
+    row: 5,
+    col: 1,
+    effectSummary: "Runs Setup Optimization when eligible, up to the configured SO stage (max 1/cycle).",
+    formulaText: "Auto SO while SO < targetSO",
+    target: "Setup Optimization",
+  },
+  {
+    id: "a10",
+    name: "Clock Divider",
+    branch: "automation",
+    cost: 1,
+    requires: ["a8", "a9"],
+    requiresMode: "OR",
+    row: 6,
+    col: 0.5,
+    effectSummary: "Reduces the shared automation cycle interval from 2 s to 1 s.",
+    formulaText: "Cycle interval: 2000 ms -> 1000 ms",
+    target: "Automation Clock",
+  },
+  {
+    id: "a11",
+    name: "Servo Motors",
+    branch: "automation",
+    cost: 2,
+    requires: ["a10"],
+    requiresMode: "AND",
+    row: 7,
+    col: 0,
+    effectSummary: "Reduces the shared automation cycle interval from 1 s to 500 ms.",
+    formulaText: "Cycle interval: 1000 ms -> 500 ms",
+    target: "Automation Clock",
+  },
+  {
+    id: "a12",
+    name: "Parallel Orders",
+    branch: "automation",
+    cost: 2,
+    requires: ["a10"],
+    requiresMode: "AND",
+    row: 7,
+    col: 1,
+    effectSummary: "Processes up to 4 distinct Device types per cycle in priority order.",
+    formulaText: "Up to 4 distinct device orders / cycle",
+    target: "Auto Buyer",
+  },
+  {
+    id: "a13",
+    name: "Photonics",
+    branch: "automation",
+    cost: 3,
+    requires: ["a11"],
+    requiresMode: "AND",
+    row: 8,
+    col: 0,
+    effectSummary: "Reduces the shared automation cycle interval from 500 ms to 100 ms.",
+    formulaText: "Cycle interval: 500 ms -> 100 ms",
+    target: "Automation Clock",
+  },
+  {
+    id: "a14",
+    name: "Singularity",
+    branch: "automation",
+    cost: 4,
+    requires: ["a13", "a12"],
+    requiresMode: "AND",
+    row: 9,
+    col: 0.5,
+    effectSummary: "Reduces automation cycle interval to 10 ms (up to 100 cycles/s).",
+    formulaText: "Cycle interval: 100 ms -> 10 ms (sub-tick chronologic execution)",
+    target: "Automation Clock",
+  },
+
+  // Studies (12 nodes, 25 SP)
+  {
+    id: "s1",
+    name: "Efficient Computing",
+    branch: "studies",
+    cost: 1,
+    requires: ["root"],
+    requiresMode: "AND",
+    row: 1,
+    col: 2.5,
+    effectSummary: "Reduces base Study duration from 0.5 s to 0.4 s.",
+    formulaText: "BaseDuration = 0.4 s (was 0.5 s)",
+    target: "All Studies",
+  },
+  {
+    id: "s2",
+    name: "Microarchitecture",
+    branch: "studies",
+    cost: 1,
+    requires: ["s1"],
+    requiresMode: "AND",
+    row: 2,
+    col: 2,
+    effectSummary: "Increases individual Transistor speed bonus by +20%.",
+    formulaText: "TransistorRate × 1.20",
+    target: "Transistors",
+  },
+  {
+    id: "s3",
+    name: "Data Compression",
+    branch: "studies",
+    cost: 1,
+    requires: ["s1"],
+    requiresMode: "AND",
+    row: 2,
+    col: 3,
+    effectSummary: "Multiplies Available Data contributed by Algorithms by 1.5x.",
+    formulaText: "DataFromAlgorithms × 1.5",
+    target: "Algorithm Data (XP)",
+  },
+  {
+    id: "s4",
+    name: "Multithread",
+    branch: "studies",
+    cost: 2,
+    requires: ["s2"],
+    requiresMode: "AND",
+    row: 3,
+    col: 2,
+    effectSummary: "Transfers 15% of Microprocessor's bonus (M − 1) to the next Study tier (no recursion).",
+    formulaText: "NextTierMult = 1 + 0.15 × (DirectMicroMult − 1)",
+    target: "Microprocessor",
+  },
+  {
+    id: "s5",
+    name: "Deep Learning",
+    branch: "studies",
+    cost: 2,
+    requires: ["s3"],
+    requiresMode: "AND",
+    row: 3,
+    col: 3,
+    effectSummary: "Reduces Machine Learning Data (XP) requirement by 25%.",
+    formulaText: "RequiredData × 0.75",
+    target: "Machine Learning",
+  },
+  {
+    id: "s6",
+    name: "Overdrive",
+    branch: "studies",
+    cost: 2,
+    requires: ["s2"],
+    requiresMode: "AND",
+    row: 4,
+    col: 2,
+    effectSummary: "Doubles Overclocker duration and multiplies its additional bonus by 1.5x.",
+    formulaText: "D × 2, OC_Bonus = 1 + (T0 / div) × 1.5",
+    target: "Overclocker",
+  },
+  {
+    id: "s7",
+    name: "Data Mining",
+    branch: "studies",
+    cost: 1,
+    requires: ["s3"],
+    requiresMode: "AND",
+    row: 4,
+    col: 3,
+    effectSummary: "Hard Disks generate 5x Data at half the Energy drain.",
+    formulaText: "HD_DataRate × 5, HD_EnergyDrain × 0.5",
+    target: "Hard Disk",
+  },
+  {
+    id: "s8",
+    name: "Neural Processor",
+    branch: "studies",
+    cost: 3,
+    requires: ["s4", "s6"],
+    requiresMode: "OR",
+    row: 5,
+    col: 2,
+    effectSummary: "Every 10 allocated Transistors on the target add +0.005 to Microprocessor's base.",
+    formulaText: "EffectiveBase += floor(T / 10) × 0.005",
+    target: "Microprocessor / Overclocker",
+  },
+  {
+    id: "s9",
+    name: "Reinforcement",
+    branch: "studies",
+    cost: 3,
+    requires: ["s5", "s7"],
+    requiresMode: "OR",
+    row: 5,
+    col: 3,
+    effectSummary: "Softens Machine Learning late-XP pressure exponent by 20% beyond the start level.",
+    formulaText: "LateFactor^((L − L0) × 0.8) [tunable]",
+    target: "Machine Learning",
+  },
+  {
+    id: "s10",
+    name: "Algorithm Fusion",
+    branch: "studies",
+    cost: 2,
+    requires: ["s8", "s9"],
+    requiresMode: "OR",
+    row: 6,
+    col: 2.5,
+    effectSummary: "Reduces Study conversion cost from 12 to 10 units without reducing output strength.",
+    formulaText: "ConversionCost -= 2 (output strength stays at base 12)",
+    target: "Study Conversions",
+  },
+  {
+    id: "s11",
+    name: "Recursive AI",
+    branch: "studies",
+    cost: 3,
+    requires: ["s10"],
+    requiresMode: "AND",
+    row: 7,
+    col: 2.5,
+    effectSummary: "Each Computer Level above 1 multiplies Study speed by 1.15x.",
+    formulaText: "StudySpeed × 1.15^(L − 1)",
+    target: "All Studies",
+  },
+  {
+    id: "s12",
+    name: "Artificial Intelligence",
+    branch: "studies",
+    cost: 4,
+    requires: ["s11"],
+    requiresMode: "AND",
+    row: 8,
+    col: 2.5,
+    effectSummary: "Applies Microprocessor fully to a second distinct Study using its own Transistor allocation.",
+    formulaText: "2 distinct Microprocessor targets (direct overrides s4)",
+    target: "Microprocessor",
+  },
+
+  // Energy (12 nodes, 26 SP)
+  {
+    id: "e1",
+    name: "Energy Conservation",
+    branch: "energy",
+    cost: 1,
+    requires: ["root"],
+    requiresMode: "AND",
+    row: 1,
+    col: 4.5,
+    effectSummary: "Doubles gross Energy production.",
+    formulaText: "GrossProduction × 2",
+    target: "CRC Production",
+  },
+  {
+    id: "e2",
+    name: "Flyback",
+    branch: "energy",
+    cost: 2,
+    requires: ["e1"],
+    requiresMode: "AND",
+    row: 2,
+    col: 4,
+    effectSummary: "Capacitors scale exponentially: 1 + D(S) × (1.25^n − 1). Cost scales superexponentially.",
+    formulaText: "M = 1 + D(S) × (b^n − 1), b = 1.25",
+    target: "Capacitors",
+  },
+  {
+    id: "e3",
+    name: "CRC Resonance",
+    branch: "energy",
+    cost: 1,
+    requires: ["e1"],
+    requiresMode: "AND",
+    row: 2,
+    col: 5,
+    effectSummary: "Doubles the base multiplier of the CRC Gadget.",
+    formulaText: "CRCGadgetBaseMult × 2",
+    target: "CRC Gadget",
+  },
+  {
+    id: "e4",
+    name: "Dielectric",
+    branch: "energy",
+    cost: 1,
+    requires: ["e2"],
+    requiresMode: "AND",
+    row: 3,
+    col: 4,
+    effectSummary: "Reduces Capacitor base price by 30%.",
+    formulaText: "CapacitorCost × 0.70",
+    target: "Capacitors",
+  },
+  {
+    id: "e5",
+    name: "Amplification",
+    branch: "energy",
+    cost: 2,
+    requires: ["e3"],
+    requiresMode: "AND",
+    row: 3,
+    col: 5,
+    effectSummary: "Applies the Processor multiplier once to CRC Energy production.",
+    formulaText: "GrossProduction × ProcessorMultiplier",
+    target: "CRC Production",
+  },
+  {
+    id: "e6",
+    name: "Induction",
+    branch: "energy",
+    cost: 2,
+    requires: ["e2"],
+    requiresMode: "AND",
+    row: 4,
+    col: 4,
+    effectSummary: "Each Processor multiplies the bonus portion (M − 1) of Capacitors by 1.05x.",
+    formulaText: "M = 1 + (M − 1) × 1.05^Processors",
+    target: "Capacitors",
+  },
+  {
+    id: "e7",
+    name: "Feedback",
+    branch: "energy",
+    cost: 2,
+    requires: ["e3"],
+    requiresMode: "AND",
+    row: 4,
+    col: 5,
+    effectSummary: "Raises the Backpropagator resonance base from 3.39 to 3.75.",
+    formulaText: "BackpropBase = 3.75 (was 3.39)",
+    target: "Backpropagator",
+  },
+  {
+    id: "e8",
+    name: "Supercapacitors",
+    branch: "energy",
+    cost: 3,
+    requires: ["e4", "e6"],
+    requiresMode: "OR",
+    row: 5,
+    col: 4,
+    effectSummary: "Raises the Flyback exponential base from 1.25 to 1.32.",
+    formulaText: "FlybackBase = 1.32 (was 1.25)",
+    target: "Capacitors (Flyback)",
+  },
+  {
+    id: "e9",
+    name: "Positive Feedback",
+    branch: "energy",
+    cost: 3,
+    requires: ["e5", "e7"],
+    requiresMode: "OR",
+    row: 5,
+    col: 5,
+    effectSummary: "Moves Backpropagator softcap start from 63 to 120 ARed (scale 100 -> 150).",
+    formulaText: "softcapStart = 120, softcapScale = 150 [tunable]",
+    target: "Backpropagator",
+  },
+  {
+    id: "e10",
+    name: "Energy Recursion",
+    branch: "energy",
+    cost: 2,
+    requires: ["e8", "e9"],
+    requiresMode: "OR",
+    row: 6,
+    col: 4.5,
+    effectSummary: "Each historical Science Point multiplies production by 1.12x.",
+    formulaText: "GrossProduction × 1.12^S_total",
+    target: "CRC Production",
+  },
+  {
+    id: "e11",
+    name: "Vacuum Energy",
+    branch: "energy",
+    cost: 3,
+    requires: ["e10"],
+    requiresMode: "AND",
+    row: 7,
+    col: 4.5,
+    effectSummary: "Each Setup Optimization in the current run multiplies production by 10x.",
+    formulaText: "GrossProduction × 10^SO_run",
+    target: "CRC Production",
+  },
+  {
+    id: "e12",
+    name: "Zero Point Energy",
+    branch: "energy",
+    cost: 4,
+    requires: ["e11"],
+    requiresMode: "AND",
+    row: 8,
+    col: 4.5,
+    effectSummary: "Raises gross production above 1 J/s to the power of 1.15 (applied once).",
+    formulaText: "if P > 1 J/s: P_final = (P / 1)^1.15 J/s",
+    target: "CRC Production (Final)",
+  },
+
+  // Quantum (5 nodes, 11 SP)
+  {
+    id: "q1",
+    name: "Quantum Calculation",
+    branch: "quantum",
+    cost: 1,
+    requires: ["root"],
+    requiresMode: "AND",
+    revealSp: 5,
+    row: 1,
+    col: 6,
+    effectSummary: "+3% Study speed per order of magnitude of current Quarks (continuous).",
+    formulaText: "Speed × (1 + 0.03 × log10(max(1, Q)))",
+    target: "All Studies",
+    revealCondition: "Reach 5 historical Science Points",
+  },
+  {
+    id: "q2",
+    name: "Quantum Superposition",
+    branch: "quantum",
+    cost: 1,
+    requires: ["root"],
+    requiresMode: "AND",
+    revealSp: 5,
+    row: 1,
+    col: 7,
+    effectSummary: "+5% Energy production per order of magnitude of current Quarks (continuous).",
+    formulaText: "Prod × (1 + 0.05 × log10(max(1, Q)))",
+    target: "CRC Production",
+    revealCondition: "Reach 5 historical Science Points",
+  },
+  {
+    id: "q3",
+    name: "Quantum Annealing",
+    branch: "quantum",
+    cost: 2,
+    requires: ["q1"],
+    requiresMode: "AND",
+    revealSp: 5,
+    row: 2,
+    col: 6,
+    effectSummary: "Every 8 orders of magnitude of current Quarks reduces conversion cost by 1 (max 2).",
+    formulaText: "Discount = min(2, floor(log10(max(1, Q)) / 8))",
+    target: "Study Conversions",
+    revealCondition: "Reach 5 historical Science Points",
+  },
+  {
+    id: "q4",
+    name: "Entanglement",
+    branch: "quantum",
+    cost: 3,
+    requires: ["q2"],
+    requiresMode: "AND",
+    revealSp: 5,
+    row: 2,
+    col: 7,
+    effectSummary: "Multiplies Study speed by Backpropagator multiplier raised to 0.15.",
+    formulaText: "Speed × BackpropagatorMult^0.15",
+    target: "All Studies",
+    revealCondition: "Reach 5 historical Science Points",
+  },
+  {
+    id: "q5",
+    name: "Quantum Tunneling",
+    branch: "quantum",
+    cost: 4,
+    requires: ["q3", "q4"],
+    requiresMode: "AND",
+    revealSp: 5,
+    row: 3,
+    col: 6.5,
+    effectSummary: "Reduces Device prices by 2% compounded per order of magnitude of current Quarks.",
+    formulaText: "DeviceCost × 0.98^log10(max(1, Q))",
+    target: "All Device Prices",
+    revealCondition: "Reach 5 historical Science Points",
+  },
+]);
+
+const SCIENCE_NODE_MAP = new Map(SCIENCE_NODES.map((n) => [n.id, n]));
+
+const SCIENCE_DEPENDENTS_MAP = (() => {
+  const map = new Map();
+  for (const node of SCIENCE_NODES) map.set(node.id, []);
+  for (const node of SCIENCE_NODES) {
+    for (const reqId of node.requires) {
+      if (map.has(reqId)) map.get(reqId).push(node.id);
+    }
+  }
+  return map;
+})();
+
+function hasSciencePerk(perksOrState, id) {
+  if (!perksOrState) return false;
+  if (perksOrState instanceof Set) return perksOrState.has(id);
+  if (Array.isArray(perksOrState)) return perksOrState.includes(id);
+  if (perksOrState.science?.activePerks) {
+    const ap = perksOrState.science.activePerks;
+    return Array.isArray(ap) ? ap.includes(id) : Boolean(ap[id]);
+  }
+  return Boolean(perksOrState[id]);
+}
+
+function getActivePerkSet(stateOrPerks) {
+  if (!stateOrPerks) return new Set();
+  if (stateOrPerks instanceof Set) return stateOrPerks;
+  if (Array.isArray(stateOrPerks)) return new Set(stateOrPerks);
+  const ap = stateOrPerks.science?.activePerks;
+  if (Array.isArray(ap)) return new Set(ap.filter((id) => SCIENCE_NODE_MAP.has(id)));
+  if (ap && typeof ap === "object") {
+    return new Set(Object.keys(ap).filter((k) => ap[k] && SCIENCE_NODE_MAP.has(k)));
+  }
+  return new Set();
+}
+
+function isNodeRevealed(nodeOrId, { totalSp = 0, milestone1e62 = false, config = {} } = {}) {
+  const node = typeof nodeOrId === "string" ? SCIENCE_NODE_MAP.get(nodeOrId) : nodeOrId;
+  if (!node) return false;
+  const quantumRevealSp = config.science?.quantumRevealSp ?? 5;
+  if (node.branch === "quantum" && totalSp < quantumRevealSp) return false;
+  if (node.requiresMilestone === "energy1e62" && !milestone1e62) return false;
+  return true;
+}
+
+function areNodePrerequisitesMet(nodeOrId, activeSet) {
+  const node = typeof nodeOrId === "string" ? SCIENCE_NODE_MAP.get(nodeOrId) : nodeOrId;
+  if (!node) return false;
+  if (node.requires.length === 0) return true;
+  if (node.requiresMode === "OR") {
+    return node.requires.some((reqId) => activeSet.has(reqId));
+  }
+  return node.requires.every((reqId) => activeSet.has(reqId));
+}
+
+function computeBuildCost(perkIds) {
+  const set = perkIds instanceof Set ? perkIds : new Set(perkIds || []);
+  let total = 0;
+  for (const id of set) {
+    const node = SCIENCE_NODE_MAP.get(id);
+    if (node) total += node.cost;
+  }
+  return total;
+}
+
+function computeBranchCosts(perkIds) {
+  const set = perkIds instanceof Set ? perkIds : new Set(perkIds || []);
+  const result = { central: 0, automation: 0, studies: 0, energy: 0, quantum: 0 };
+  for (const id of set) {
+    const node = SCIENCE_NODE_MAP.get(id);
+    if (node) result[node.branch] = (result[node.branch] ?? 0) + node.cost;
+  }
+  return result;
+}
+
+function canAddNode(nodeId, draftSet, totalBudgetSp, { milestone1e62 = false, config = {} } = {}) {
+  const node = SCIENCE_NODE_MAP.get(nodeId);
+  if (!node) return { ok: false, reason: "Unknown technology" };
+  if (draftSet.has(nodeId)) return { ok: false, reason: "Already selected" };
+  if (!isNodeRevealed(node, { totalSp: totalBudgetSp, milestone1e62, config })) {
+    return { ok: false, reason: node.revealCondition || "Locked" };
+  }
+  if (!areNodePrerequisitesMet(node, draftSet)) {
+    const reqNames = node.requires.map((r) => SCIENCE_NODE_MAP.get(r)?.name ?? r);
+    const sep = node.requiresMode === "OR" ? " OR " : " AND ";
+    return { ok: false, reason: `Requires ${reqNames.join(sep)}` };
+  }
+  const used = computeBuildCost(draftSet);
+  const free = totalBudgetSp - used;
+  if (free < node.cost) {
+    return { ok: false, reason: `Needs ${node.cost} SP (${free} available)` };
+  }
+  return { ok: true, reason: "" };
+}
+
+/**
+ * Computes transitive closure of nodes that become invalid if `nodeId` is removed.
+ * Preserves nodes that still satisfy an OR prerequisite via another remaining node.
+ */
+function computeCascadeRemoval(nodeId, draftSet) {
+  if (!draftSet.has(nodeId)) return { removed: [], refund: 0, nextSet: new Set(draftSet) };
+  if (nodeId === "root") {
+    const removed = Array.from(draftSet);
+    return { removed, refund: computeBuildCost(removed), nextSet: new Set() };
+  }
+  const nextSet = new Set(draftSet);
+  nextSet.delete(nodeId);
+  const removed = [nodeId];
+
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const candidateId of Array.from(nextSet)) {
+      const node = SCIENCE_NODE_MAP.get(candidateId);
+      if (node && !areNodePrerequisitesMet(node, nextSet)) {
+        nextSet.delete(candidateId);
+        removed.push(candidateId);
+        changed = true;
+      }
+    }
+  }
+
+  return { removed, refund: computeBuildCost(removed), nextSet };
+}
+
+function validateScienceBuild(perkIds, totalBudgetSp, { milestone1e62 = false, requireRoot = true, config = {} } = {}) {
+  const errors = [];
+  const rawList = Array.isArray(perkIds) ? perkIds : Array.from(perkIds || []);
+  const set = new Set();
+
+  for (const id of rawList) {
+    if (!SCIENCE_NODE_MAP.has(id)) {
+      errors.push(`Unknown perk id: ${id}`);
+      continue;
+    }
+    set.add(id);
+  }
+
+  if (requireRoot && !set.has("root")) {
+    errors.push("Redundancy Elimination (root) is required.");
+  }
+
+  for (const id of set) {
+    const node = SCIENCE_NODE_MAP.get(id);
+    if (!isNodeRevealed(node, { totalSp: totalBudgetSp, milestone1e62, config })) {
+      errors.push(`${node.name} is not yet unlocked.`);
+    }
+    if (!areNodePrerequisitesMet(node, set)) {
+      errors.push(`Missing prerequisites for ${node.name}.`);
+    }
+  }
+
+  // Ensure reachability from root (guards against theoretical cycles)
+  if (set.has("root")) {
+    const reachable = new Set(["root"]);
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (const id of set) {
+        if (reachable.has(id)) continue;
+        const node = SCIENCE_NODE_MAP.get(id);
+        if (areNodePrerequisitesMet(node, reachable)) {
+          reachable.add(id);
+          grew = true;
+        }
+      }
+    }
+    for (const id of set) {
+      if (!reachable.has(id)) {
+        errors.push(`Node ${id} is not reachable from root.`);
+      }
+    }
+  }
+
+  const cost = computeBuildCost(set);
+  if (cost > totalBudgetSp) {
+    errors.push(`Build cost (${cost} SP) exceeds available budget (${totalBudgetSp} SP).`);
+  }
+
+  return {
+    valid: errors.length === 0,
+    errors,
+    cost,
+    free: totalBudgetSp - cost,
+    perks: Array.from(set),
+  };
+}
+
+function getAncestorClosure(nodeId) {
+  const visited = new Set();
+  const stack = [nodeId];
+  while (stack.length > 0) {
+    const current = stack.pop();
+    const node = SCIENCE_NODE_MAP.get(current);
+    if (!node) continue;
+    for (const reqId of node.requires) {
+      if (!visited.has(reqId)) {
+        visited.add(reqId);
+        stack.push(reqId);
+      }
+    }
+  }
+  return visited;
+}
+
+
+// ---- js/science-economy.js ----
+/**
+ * science-economy.js
+ * Pure mathematical formulas for Particle Synthesizer, SP, Quarks, Quantum bonuses,
+ * Flyback Capacitor scaling, and Science Era build projections.
+ */
+
+
+/**
+ * R(S) = 10^((11000 + 600*S + 12*S^2) / 1000) J
+ * Computed in BigNum without converting Stored Energy to Number.
+ */
+function calculateNextSpRequirement(historicalSp = 0, config = {}) {
+  const S = Math.max(0, Math.floor(Number(historicalSp) || 0));
+  const sc = config.science ?? {};
+  const b0 = Number(sc.spExponentBaseMilli ?? 11000);
+  const b1 = Number(sc.spExponentLinearMilli ?? 600);
+  const b2 = Number(sc.spExponentQuadMilli ?? 12);
+  const expMilli = b0 + b1 * S + b2 * S * S;
+  const exponent = expMilli / 1000;
+  return big(10).pow(exponent);
+}
+
+/**
+ * Monotonic search for the largest integer N >= 1 with E >= R(N - 1).
+ * Returns 0 if E < R(0).
+ * Compares E against R(k) strictly in BigNum.
+ */
+function calculateTotalReachableSp(energy, config = {}) {
+  const E = big(energy);
+  const r0 = calculateNextSpRequirement(0, config);
+  if (E.lt(r0)) return 0;
+
+  // Guard against sub-ULP rounding right at exact integer powers like 1e11 or 1e62
+  // using direct integer-power threshold comparison in BigNum via log10 + local step check.
+  const logE = E.log10().toNumber();
+  const sc = config.science ?? {};
+  const b0 = Number(sc.spExponentBaseMilli ?? 11000) / 1000;
+  const b1 = Number(sc.spExponentLinearMilli ?? 600) / 1000;
+  const b2 = Number(sc.spExponentQuadMilli ?? 12) / 1000;
+
+  let guessS = 0;
+  if (Number.isFinite(logE) && logE >= b0) {
+    if (b2 > 0) {
+      const disc = b1 * b1 + 4 * b2 * (logE - b0);
+      guessS = Math.max(0, Math.floor((-b1 + Math.sqrt(Math.max(0, disc))) / (2 * b2)));
+    } else if (b1 > 0) {
+      guessS = Math.max(0, Math.floor((logE - b0) / b1));
+    }
+  }
+
+  // Exact BigNum refinement around guessS (exponential bracket if guess was off)
+  let low = 0;
+  let high = Math.max(1, guessS + 2);
+  while (E.gte(calculateNextSpRequirement(high, config))) {
+    low = high;
+    high = high * 2;
+    if (high > 1e9) break;
+  }
+
+  // Binary search for largest s such that E >= R(s)
+  while (low < high) {
+    const mid = Math.floor((low + high + 1) / 2);
+    if (E.gte(calculateNextSpRequirement(mid, config))) {
+      low = mid;
+    } else {
+      high = mid - 1;
+    }
+  }
+
+  // N = low + 1 because R(low) = R(N - 1)
+  return low + 1;
+}
+
+/**
+ * SP gained on synthesis given current Stored Energy E and historical SP S.
+ * Never sums thresholds, never subtracts costs, never caps to 1 SP.
+ */
+function calculateSpGainFromEnergy(energy, currentHistoricalSp = 0, config = {}) {
+  const S = Math.max(0, Math.floor(Number(currentHistoricalSp) || 0));
+  const N = calculateTotalReachableSp(energy, config);
+  return Math.max(0, N - S);
+}
+
+/**
+ * Quarks gained on synthesis: floor(E / 1e11) using BigNum.
+ */
+function calculateQuarksGain(energy, config = {}) {
+  const E = big(energy);
+  const unit = big(config.science?.quarkEnergyUnit ?? 1e11);
+  if (E.lt(unit) || unit.lte(0)) return big(0);
+  return bigFloor(E.div(unit));
+}
+
+/**
+ * Continuous order of magnitude L = log10(max(1, Q)).
+ * Strictly uses CURRENT available Quarks balance Q (never lifetime!).
+ */
+function calculateQuantumLog10(currentQuarks) {
+  const Q = big(currentQuarks ?? 0);
+  if (Q.lte(1)) return 0;
+  const logVal = bigLog10(Q).toNumber();
+  if (!Number.isFinite(logVal) || logVal < 0) return 0;
+  // Clean floating point noise right at integer powers (e.g. 1e8 -> 8, 1e16 -> 16)
+  const nearest = Math.round(logVal);
+  if (Math.abs(logVal - nearest) < 1e-11) return nearest;
+  return logVal;
+}
+
+function calculateQuantumBonuses(currentQuarks, perksOrState, config = {}) {
+  const Q = big(currentQuarks ?? 0);
+  const L = calculateQuantumLog10(Q);
+  const p = config.science?.perks ?? {};
+  const set = getActivePerkSet(perksOrState);
+
+  const q1Active = set.has("q1");
+  const q2Active = set.has("q2");
+  const q3Active = set.has("q3");
+  const q5Active = set.has("q5");
+
+  const q1StudyMult = q1Active ? 1 + (p.q1StudySpeedPerLogQ ?? 0.03) * L : 1;
+  const q2ProdMult = q2Active ? 1 + (p.q2ProductionPerLogQ ?? 0.05) * L : 1;
+
+  // Exact integer comparison at 1e8 and 1e16 boundaries for q3
+  const step = p.q3LogQStep ?? 8;
+  const maxDisc = p.q3MaxDiscount ?? 2;
+  let q3Discount = 0;
+  if (q3Active && step > 0) {
+    if (Q.gte(big(10).pow(step * 2))) {
+      q3Discount = Math.min(maxDisc, 2);
+    } else if (Q.gte(big(10).pow(step))) {
+      q3Discount = Math.min(maxDisc, 1);
+    } else {
+      q3Discount = Math.min(maxDisc, Math.floor(L / step));
+    }
+    // Support higher steps if config changes maxDisc > 2
+    if (maxDisc > 2 && Q.gte(big(10).pow(step * 2))) {
+      q3Discount = Math.min(maxDisc, Math.floor((L + 1e-11) / step));
+    }
+  }
+
+  const q5Factor = p.q5DeviceCostFactorPerLogQ ?? 0.98;
+  const q5CostMult = q5Active ? Math.pow(q5Factor, L) : 1;
+
+  return {
+    logQ: L,
+    q1StudyMult,
+    q2ProdMult,
+    q3Discount,
+    q5CostMult,
+  };
+}
+
+/**
+ * Effective Algorithm conversion factor (base - s10 - q3, floored at minConversionFactor = 8).
+ */
+function calculateEffectiveConversionFactor(state = {}, config = {}, quarksOverride = null) {
+  const base = config.economy?.algorithmConversionFactor ?? 12;
+  const p = config.science?.perks ?? {};
+  const minFactor = p.minConversionFactor ?? 8;
+  const s10Disc = hasSciencePerk(state, "s10") ? (p.s10ConversionDiscount ?? 2) : 0;
+  const Q = quarksOverride !== null ? quarksOverride : (state.science?.quarks ?? 0);
+  const { q3Discount } = calculateQuantumBonuses(Q, state, config);
+  return Math.max(minFactor, base - s10Disc - q3Discount);
+}
+
+/**
+ * Flyback Capacitor multiplier (with e2, e6, e8).
+ * M = 1 + D(S) * (b^n - 1) * (e6 ? 1.05^Processors : 1)
+ */
+function calculateFlybackCapacitorMultiplier(capacitorsOwned = 0, deviceMultiplier = 1, processorsOwned = 0, perksOrState = null, config = {}) {
+  const n = Math.max(0, Math.floor(capacitorsOwned ?? 0));
+  if (n <= 0) return big(1);
+  const p = config.science?.perks ?? {};
+  const hasE8 = hasSciencePerk(perksOrState, "e8");
+  const hasE6 = hasSciencePerk(perksOrState, "e6");
+  const b = hasE8 ? (p.e8FlybackBase ?? 1.32) : (p.e2FlybackBase ?? 1.25);
+  const baseBonus = big(b).pow(n).sub(1).mul(deviceMultiplier);
+  const inductionMult = hasE6
+    ? big(p.e6InductionBase ?? 1.05).pow(Math.max(0, Math.floor(processorsOwned ?? 0)))
+    : big(1);
+  return big(1).add(baseBonus.mul(inductionMult));
+}
+
+/**
+ * Experimental n-th Capacitor cost under Flyback (n >= 1, 1-indexed!).
+ * C(n) = 1e-8 * 3^(n - 1) * 10^[9.7e-12 * max(0, n - 40)^7.21]
+ * Multiplied by 0.7 if e4 (Dielectric), and q5CostMult if q5 (Quantum Tunneling).
+ */
+function calculateFlybackCapacitorNthCost(n = 1, config = {}, costMultiplier = 1) {
+  const idx = Math.max(1, Math.floor(n));
+  const p = config.science?.perks ?? {};
+  const c0 = p.e2FlybackInitialCost ?? 1e-8;
+  const r = p.e2FlybackCostRatio ?? 3.0;
+  const start = p.e2FlybackSuperExpStart ?? 40;
+  const coeff = p.e2FlybackSuperExpCoeff ?? 9.7e-12;
+  const power = p.e2FlybackSuperExpPower ?? 7.21;
+
+  const base = big(c0).mul(big(r).pow(idx - 1));
+  const excess = Math.max(0, idx - start);
+  let superFactor = big(1);
+  if (excess > 0) {
+    const exp10 = coeff * Math.pow(excess, power);
+    superFactor = big(10).pow(exp10);
+  }
+  return base.mul(superFactor).mul(costMultiplier);
+}
+
+/**
+ * Full read-only Particle Synthesizer preview snapshot (does not mutate state).
+ */
+function calculateSynthesisPreview(state = {}, config = {}) {
+  const E = big(state.energy ?? 0);
+  const threshold = big(config.science?.synthesisEnergyThreshold ?? 1e11);
+  const canSynthesize = E.gte(threshold);
+  const currentSp = Math.max(0, Math.floor(state.science?.totalSp ?? 0));
+  const spGain = canSynthesize ? calculateSpGainFromEnergy(E, currentSp, config) : 0;
+  const projectedTotalSp = currentSp + spGain;
+  const quarksGain = canSynthesize ? calculateQuarksGain(E, config) : big(0);
+  const currentQuarks = big(state.science?.quarks ?? 0);
+  const projectedQuarks = currentQuarks.add(quarksGain);
+  const nextSpReq = calculateNextSpRequirement(currentSp, config);
+  const nextAfterGainReq = calculateNextSpRequirement(projectedTotalSp, config);
+
+  return {
+    canSynthesize,
+    energy: E,
+    threshold,
+    currentSp,
+    spGain,
+    projectedTotalSp,
+    currentQuarks,
+    quarksGain,
+    projectedQuarks,
+    nextSpReq,
+    nextAfterGainReq,
+    runDuration: Number(state.stats?.timeInCurrentEra ?? 0),
+    timeTo100e9: state.stats?.fastest100e9Time ?? null,
+    peakEnergy: big(state.peakEnergy ?? 0),
+    mlCount: state.stats?.totalMachineLearnings ?? 0,
+    soCount: state.facilityOptimizations ?? 0,
+    activeBuild: Array.from(getActivePerkSet(state)),
+    milestone1e62: Boolean(state.science?.milestone1e62Reached),
+    particlesUnlocked: Boolean(state.science?.particlesUnlocked),
+  };
+}
+
+
 // ---- js/formula-registry.js ----
 /**
  * FormulaRegistry
@@ -7365,9 +8525,9 @@ const defaultFormulaRegistry = new FormulaRegistry();
 // ---- js/formulas.js ----
 /**
  * formulas.js
- * Pure mathematical formulas for The Eternal Simulation (Rebuild specification).
+ * Pure mathematical formulas for The Eternal Simulation (Energy Era + Science Era v1).
  * Strictly decoupled from state mutation and UI.
- * Registers formulas in FormulaRegistry.
+ * Power Cells and Energy Overflow Decay removed for Science Era v1.
  */
 
 
@@ -7378,25 +8538,24 @@ const defaultFormulaRegistry = new FormulaRegistry();
 function calculateAlgorithmStrengths(computerLevel = 1, config = {}, capacitorMultiplier = 1.0) {
   const L = Math.max(1, Math.floor(computerLevel ?? 1));
   const B = config.economy?.algorithmBaseStrength ?? 1e-15;
+  // Unit output strength always uses original configured reference conversion factor (12),
+  // NEVER reduced by Algorithm Fusion (s10) or Quantum Annealing (q3).
   const F = config.economy?.algorithmConversionFactor ?? 12;
-  const C = Number.isFinite(Number(capacitorMultiplier)) && Number(capacitorMultiplier) >= 0
-    ? Number(capacitorMultiplier)
-    : 1.0;
+  const C = big(capacitorMultiplier ?? 1);
+  const safeC = C.gte(0) ? C : big(1);
 
-  // Step 1: Base AImp strength amplified by Computer Level and Capacitor multiplier
-  const aImp = B * L * C;
-  // Step 2: AUpg inherits Capacitor-amplified AImp strength
-  const aUpg = aImp * F * (L + 1);
-  // Step 3: ARec inherits Capacitor-amplified AUpg strength
-  const aRec = aUpg * F * (L + 1);
-  // Step 4: ARed inherits Capacitor-amplified ARec strength
-  const aRed = aRec * F * (L + 1);
+  const aImp = big(B).mul(L).mul(safeC);
+  const aUpg = aImp.mul(F).mul(L + 1);
+  const aRec = aUpg.mul(F).mul(L + 1);
+  const aRed = aRec.mul(F).mul(L + 1);
+
+  const toNumOrBig = (d) => (d.lte(1e300) && d.gte(-1e300) ? d.toNumber() : d);
 
   return {
-    AImp: aImp,
-    AUpg: aUpg,
-    ARec: aRec,
-    ARed: aRed,
+    AImp: toNumOrBig(aImp),
+    AUpg: toNumOrBig(aUpg),
+    ARec: toNumOrBig(aRec),
+    ARed: toNumOrBig(aRed),
   };
 }
 
@@ -7404,15 +8563,21 @@ function calculateAlgorithmBaseStrengths(config = {}) {
   return calculateAlgorithmStrengths(1, config, 1.0);
 }
 
-function calculateComputerPerformanceMultiplier(computerLevel = 1, config = {}) {
-  // Obsolete global multiplier: Computer Level is now integrated directly into
-  // individual algorithm feature strengths (AImp: B*L, AUpg: B*F*L*(L+1), ARec: B*F^2*L*(L+1)^2).
-  // Returns 1.0 to prevent any double-application of Computer Level.
+function calculateComputerPerformanceMultiplier() {
   return 1.0;
 }
 
-function calculateCapacitorMultiplier(capacitorsOwned = 0, config = {}, deviceMultiplier = 1) {
+function calculateCapacitorMultiplier(
+  capacitorsOwned = 0,
+  config = {},
+  deviceMultiplier = 1,
+  state = null,
+) {
   const c = Math.max(0, Math.floor(capacitorsOwned ?? 0));
+  if (state && hasSciencePerk(state, "e2")) {
+    const procs = state.devices?.processors ?? 0;
+    return calculateFlybackCapacitorMultiplier(c, deviceMultiplier, procs, state, config);
+  }
   const bonusPerUnit = config.devices?.capacitor?.bonusPerUnit ?? 0.5;
   return 1 + bonusPerUnit * c * deviceMultiplier;
 }
@@ -7430,9 +8595,8 @@ function calculateAlgorithmPerformance(state = {}, config = {}, statResolver = n
 
   const capacitorMult = statResolver
     ? statResolver.resolve("algorithms.AImp.capacitorMultiplier", { state, config })
-    : calculateCapacitorMultiplier(state.devices?.capacitors ?? 0, config, deviceMultiplier);
+    : calculateCapacitorMultiplier(state.devices?.capacitors ?? 0, config, deviceMultiplier, state);
 
-  // Capacitors cascade into the entire Algorithm Feature chain through AImp
   const strengths = calculateAlgorithmStrengths(compLevel, config, capacitorMult);
 
   const aImpContrib = big(strengths.AImp).mul(aImpOwned);
@@ -7446,20 +8610,23 @@ function calculateAlgorithmPerformance(state = {}, config = {}, statResolver = n
 function calculateCrcMultiplier(state = {}, config = {}, deviceMultiplier = 1) {
   const hasGadget = (state.devices?.crcGadget?.owned ?? 0) > 0;
   if (!hasGadget) return 1.0;
-  const baseMult = config.devices?.crcGadget?.productionMultiplier ?? 2.0;
+  let baseMult = config.devices?.crcGadget?.productionMultiplier ?? 2.0;
+  if (hasSciencePerk(state, "e3")) {
+    baseMult *= (config.science?.perks?.e3CrcGadgetMult ?? 2.0);
+  }
   return 1.0 + (baseMult - 1.0) * deviceMultiplier;
 }
 
 function calculateBackpropagatorMultiplier(stateOrCount = 0, config = {}, isOwnedOrResolver = null) {
   let owned = false;
   let R = 0;
+  let stateObj = null;
 
   if (typeof stateOrCount === "object" && stateOrCount !== null) {
-    const state = stateOrCount;
-    owned = (state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0) > 0;
-    R = Math.max(0, Math.floor(state.algorithms?.ARed?.owned ?? 0));
+    stateObj = stateOrCount;
+    owned = (stateObj.devices?.backpropagator?.owned ?? stateObj.devices?.backpropagator ?? 0) > 0;
+    R = Math.max(0, Math.floor(stateObj.algorithms?.ARed?.owned ?? 0));
   } else {
-    // Direct numerical call: calculateBackpropagatorMultiplier(ownedARed, config, isOwned)
     R = Math.max(0, Math.floor(Number(stateOrCount) || 0));
     owned = isOwnedOrResolver === false ? false : true;
   }
@@ -7469,11 +8636,20 @@ function calculateBackpropagatorMultiplier(stateOrCount = 0, config = {}, isOwne
   }
 
   const devConfig = config.devices?.backpropagator ?? {};
+  const perks = config.science?.perks ?? {};
 
-  const q = Number(devConfig.resonanceBase ?? 8.5);
-  const Rsoft = Number(devConfig.softcapStart ?? 100);
-  const Rhard = Number(devConfig.hardcapStart ?? 1000);
-  const s = Number(devConfig.softcapScale ?? 100);
+  let q = Number(devConfig.resonanceBase ?? 3.39);
+  let Rsoft = Number(devConfig.softcapStart ?? 63);
+  const Rhard = Number(devConfig.hardcapStart ?? 999);
+  let s = Number(devConfig.softcapScale ?? 100);
+
+  if (stateObj && hasSciencePerk(stateObj, "e7")) {
+    q = Number(perks.e7BackpropagatorBase ?? 3.75);
+  }
+  if (stateObj && hasSciencePerk(stateObj, "e9")) {
+    Rsoft = Number(perks.e9BackpropagatorSoftcapStart ?? 120);
+    s = Number(perks.e9BackpropagatorSoftcapScale ?? 150);
+  }
 
   const Rbounded = Math.min(R, Rhard);
 
@@ -7499,19 +8675,50 @@ function calculateEnergyProduction(state = {}, config = {}, statResolver = null)
     : calculateCrcMultiplier(state, config, deviceMultiplier);
 
   const backpropagatorMult = calculateBackpropagatorMultiplier(state, config, statResolver);
+  const perks = config.science?.perks ?? {};
 
-  return ap.mul(crcMult).mul(backpropagatorMult);
-}
+  let prod = ap.mul(crcMult).mul(backpropagatorMult);
 
-function calculateEnergyOverflowDecay(storedEnergy = 0, stableCapacity = 0, config = {}) {
-  const energy = big(storedEnergy);
-  const cap = big(stableCapacity);
-  const overflow = bigMax(0, energy.sub(cap));
-  if (overflow.lte(0)) return big(0);
+  // e1: Energy Conservation (x2 gross production)
+  if (hasSciencePerk(state, "e1")) {
+    prod = prod.mul(perks.e1GrossProductionMult ?? 2.0);
+  }
 
-  const rate = config.decay?.overflowDecayRate ?? 0.009;
-  const power = config.decay?.overflowDecayPower ?? 1.35;
-  return big(rate).mul(overflow.pow(power));
+  // e5: Amplification (apply Processor multiplier once to CRC production)
+  if (hasSciencePerk(state, "e5")) {
+    const procMult = calculateProcessorDeviceMultiplier(state.devices?.processors ?? 0, config);
+    prod = prod.mul(procMult);
+  }
+
+  // e10: Energy Recursion (1.12 ^ historical SP)
+  if (hasSciencePerk(state, "e10")) {
+    const totalSp = Math.max(0, Math.floor(state.science?.totalSp ?? 0));
+    if (totalSp > 0) {
+      prod = prod.mul(big(perks.e10EnergyRecursionBase ?? 1.12).pow(totalSp));
+    }
+  }
+
+  // e11: Vacuum Energy (10 ^ SO in current run)
+  if (hasSciencePerk(state, "e11")) {
+    const so = Math.max(0, Math.floor(state.facilityOptimizations ?? 0));
+    if (so > 0) {
+      prod = prod.mul(big(perks.e11VacuumEnergyBase ?? 10).pow(so));
+    }
+  }
+
+  // q2: Quantum Superposition (+5% per log10(max(1, Q_current)))
+  if (hasSciencePerk(state, "q2")) {
+    const { q2ProdMult } = calculateQuantumBonuses(state.science?.quarks ?? 0, state, config);
+    prod = prod.mul(q2ProdMult);
+  }
+
+  // e12: Zero Point Energy (LAST! Single application above 1 J/s)
+  if (hasSciencePerk(state, "e12") && prod.gt(1)) {
+    const exp = perks.e12ZeroPointExponent ?? 1.15;
+    prod = prod.pow(exp);
+  }
+
+  return prod;
 }
 
 function calculateEnergyEraProgress(storedEnergy = 0, config = {}) {
@@ -7558,14 +8765,20 @@ function calculateDataFromAlgorithms(state = {}, config = {}) {
   const aImpVal = config.dataXP?.aImpData ?? 1;
   const aUpgVal = config.dataXP?.aUpgData ?? 9;
   const aRecVal = config.dataXP?.aRecData ?? 81;
-  const aRedVal = config.dataXP?.aRedData ?? 0;
+  const aRedVal = config.dataXP?.aRedData ?? 729;
 
   const aImpOwned = state.algorithms?.AImp?.owned ?? 0;
   const aUpgOwned = state.algorithms?.AUpg?.owned ?? 0;
   const aRecOwned = state.algorithms?.ARec?.owned ?? 0;
   const aRedOwned = state.algorithms?.ARed?.owned ?? 0;
 
-  return aImpOwned * aImpVal + aUpgOwned * aUpgVal + aRecOwned * aRecVal + aRedOwned * aRedVal;
+  let total = aImpOwned * aImpVal + aUpgOwned * aUpgVal + aRecOwned * aRecVal + aRedOwned * aRedVal;
+
+  // s3: Data Compression (1.5x data generated by algorithms; Hard Disk is NOT multiplied)
+  if (hasSciencePerk(state, "s3")) {
+    total *= (config.science?.perks?.s3ConversionDataMult ?? 1.5);
+  }
+  return total;
 }
 
 function calculateAvailableData(state = {}, config = {}) {
@@ -7576,12 +8789,12 @@ function calculateAvailableData(state = {}, config = {}) {
 
 function calculateEffectiveAvailableData(state = {}, config = {}) {
   const raw = calculateAvailableData(state, config);
-  const required = calculateRequiredDataForNextComputerLevel(state.computerLevel ?? 1, config);
+  const required = calculateRequiredDataForNextComputerLevel(state.computerLevel ?? 1, config, state);
   return Math.min(Math.max(0, raw), required);
 }
 
 function calculateUsefulHardDiskCapacity(state = {}, config = {}) {
-  const required = calculateRequiredDataForNextComputerLevel(state.computerLevel ?? 1, config);
+  const required = calculateRequiredDataForNextComputerLevel(state.computerLevel ?? 1, config, state);
   const fromAlgorithms = calculateDataFromAlgorithms(state, config);
   const fromHardDisk = state.devices?.hardDisks?.buffer ?? state.hardDiskBuffer ?? 0;
   return Math.max(0, required - fromAlgorithms - fromHardDisk);
@@ -7595,7 +8808,7 @@ function calculatePolynomialDataRequirement(level = 1, config = {}) {
   return Math.ceil(base + scale * ((k - 1) ** exp));
 }
 
-function calculateRequiredDataForNextComputerLevel(currentLevel = 1, config = {}) {
+function calculateRequiredDataForNextComputerLevel(currentLevel = 1, config = {}, state = null) {
   const L = Math.max(1, Math.floor(currentLevel ?? 1));
 
   const rawAnchor = config.dataXP?.machineLearning?.xpExponentialStartLevel
@@ -7611,11 +8824,9 @@ function calculateRequiredDataForNextComputerLevel(currentLevel = 1, config = {}
   const G = Number.isFinite(rawGrowth) && rawGrowth > 1 ? rawGrowth : 1.45;
 
   let baseXp = 0;
-  // For L <= A: retain exact existing early-game polynomial progression
   if (L <= A) {
     baseXp = calculatePolynomialDataRequirement(L, config);
   } else {
-    // For L > A: exponential progression anchored at Level A: ceil(XP_A * G^(L - A))
     const xpA = calculatePolynomialDataRequirement(A, config);
     const power = L - A;
     const mult = G ** power;
@@ -7631,24 +8842,36 @@ function calculateRequiredDataForNextComputerLevel(currentLevel = 1, config = {}
     }
   }
 
-  // Phase 6.2: Machine Learning late-XP pressure for Computer Levels > latePressureStartLevel (12)
   const lateStart = config.dataXP?.machineLearning?.latePressureStartLevel ?? 12;
   const lateFactor = config.dataXP?.machineLearning?.latePressureFactor ?? 1;
+  const hasS9 = state && hasSciencePerk(state, "s9");
+  const hasS5 = state && hasSciencePerk(state, "s5");
+  const perks = config.science?.perks ?? {};
 
+  let finalXp;
   if (L > lateStart && lateFactor > 1) {
-    const latePower = L - lateStart;
+    // s9: Reinforcement multiplies late-XP exponent beyond lateStart by 0.8 (tunable)
+    const expScale = hasS9 ? (perks.s9LateXpExponentMult ?? 0.8) : 1.0;
+    const latePower = (L - lateStart) * expScale;
     try {
-      const finalVal = big(baseXp).mul(big(lateFactor).pow(latePower)).ceil();
-      if (finalVal.gt(1e300)) {
-        return 1e300 * (1 + L * 1e-14);
-      }
-      return finalVal.toNumber();
+      finalXp = big(baseXp).mul(big(lateFactor).pow(latePower)).ceil();
     } catch {
-      return 1e300 * (1 + L * 1e-14);
+      finalXp = big(1e300);
     }
+  } else {
+    finalXp = big(baseXp);
   }
 
-  return typeof baseXp === "number" ? baseXp : (baseXp.toNumber ? baseXp.toNumber() : Number(baseXp));
+  // s5: Deep Learning reduces ML Data requirement by 25%
+  if (hasS5) {
+    finalXp = finalXp.mul(perks.s5MlRequirementMult ?? 0.75).ceil();
+  }
+
+  if (finalXp.gt(1e300)) {
+    return 1e300 * (1 + L * 1e-14);
+  }
+  const num = finalXp.toNumber();
+  return Number.isFinite(num) ? Math.max(1, num) : 1e300;
 }
 
 // ============================================================================
@@ -7675,7 +8898,6 @@ function calculateFacilityDeviceMultiplier(completedCount = 0, config = {}) {
     return base ** S;
   }
 
-  // Authoritative logarithmic curve: D(S) = 1 + alpha * Math.log1p(S)
   const alpha = fo.deviceEffectCoefficient ?? 1.35;
   return 1 + alpha * Math.log1p(S);
 }
@@ -7695,7 +8917,6 @@ function calculateStudySpeedDeviceMultiplier(state = {}, config = {}) {
 }
 
 function calculateTotalDeviceMultiplier(state = {}, config = {}) {
-  // Facility Optimization multiplier affects operational devices (except Power Cells)
   return calculateFacilityDeviceMultiplier(state.facilityOptimizations ?? 0, config);
 }
 
@@ -7703,30 +8924,94 @@ function calculateTotalDeviceMultiplier(state = {}, config = {}) {
 // 4. STUDY SPEED, TRANSISTORS, MICROPROCESSOR & OVERCLOCK
 // ============================================================================
 
-function calculateTransistorStudySpeedMultiplier(transistorsAllocated = 0, config = {}, deviceMultiplier = 1) {
+function calculateEffectiveMicroBase(transistorsAllocated = 0, state = {}, config = {}, overrideFrozenBase = null) {
+  if (overrideFrozenBase !== null && Number.isFinite(overrideFrozenBase)) {
+    return overrideFrozenBase;
+  }
+  const perks = config.science?.perks ?? {};
+  let base = hasSciencePerk(state, "root")
+    ? (perks.rootMicroBase ?? 1.21)
+    : (config.devices?.microprocessor?.multiplierBase ?? 1.12);
+  if (hasSciencePerk(state, "s8")) {
+    const T = Math.max(0, Math.floor(transistorsAllocated ?? 0));
+    base += Math.floor(T / 10) * (perks.s8NeuralBasePer10Transistors ?? 0.005);
+  }
+  return base;
+}
+
+function calculateTransistorStudySpeedMultiplier(
+  transistorsAllocated = 0,
+  config = {},
+  deviceMultiplier = 1,
+  state = null,
+) {
   const T = Math.max(0, Math.floor(transistorsAllocated ?? 0));
-  const rate = config.devices?.transistor?.speedBonusPerUnit ?? 0.05;
+  let rate = config.devices?.transistor?.speedBonusPerUnit ?? 0.05;
+  if (state && hasSciencePerk(state, "s2")) {
+    rate *= (config.science?.perks?.s2TransistorEfficiencyMult ?? 1.2);
+  }
   return 1 + rate * T * deviceMultiplier;
 }
 
-function calculateMicroprocessorStudyMultiplier(transistorsAllocated = 0, config = {}, deviceMultiplier = 1, microprocessorsOwned = 1) {
+function calculateMicroprocessorStudyMultiplier(
+  transistorsAllocated = 0,
+  config = {},
+  deviceMultiplier = 1,
+  microprocessorsOwned = 1,
+  state = null,
+) {
   const T = Math.max(0, Math.floor(transistorsAllocated ?? 0));
   const M = Math.max(0, Math.floor(microprocessorsOwned ?? 1));
-  const base = config.devices?.microprocessor?.multiplierBase ?? 1.12;
+  if (M <= 0 || T <= 0) return 1.0;
+  const base = state ? calculateEffectiveMicroBase(T, state, config) : (config.devices?.microprocessor?.multiplierBase ?? 1.12);
   const rawBonus = (base ** T - 1) * M;
   return 1 + rawBonus * deviceMultiplier;
 }
 
-function calculateOverclockDuration(transistorsConsumed = 2, config = {}) {
-  const T = Math.max(2, Math.floor(transistorsConsumed ?? 2));
+function calculateOverclockDuration(transistorsCount = 2, config = {}, state = null) {
+  const T = Math.max(2, Math.floor(transistorsCount ?? 2));
   const base = config.devices?.overclocker?.durationBase ?? 1.5;
-  return Math.log(T) / Math.log(base);
+  let dur = Math.log(T) / Math.log(base);
+  if (state && hasSciencePerk(state, "s6")) {
+    dur *= (config.science?.perks?.s6OverdriveDurationMult ?? 2.0);
+  }
+  return dur;
 }
 
-function calculateOverclockBonusMultiplier(transistorsConsumed = 2, config = {}) {
-  const T = Math.max(2, Math.floor(transistorsConsumed ?? 2));
+function calculateOverclockBonusMultiplier(transistorsCount = 2, config = {}, state = null) {
+  const T = Math.max(2, Math.floor(transistorsCount ?? 2));
   const div = config.devices?.overclocker?.bonusDivisor ?? 3.0;
-  return 1 + T / div;
+  const overdriveMult = state && hasSciencePerk(state, "s6")
+    ? (config.science?.perks?.s6OverdriveBonusMult ?? 1.5)
+    : 1.0;
+  return 1 + (T / div) * overdriveMult;
+}
+
+/**
+ * Overclocker preview using the exact same formula as engine activation.
+ */
+function calculateOverclockPreview(target = "AImp", state = {}, config = {}) {
+  const T0 = Math.max(0, Math.floor(state.devices?.transistorAllocations?.[target] ?? 0));
+  const minT = config.devices?.overclocker?.minTransistors ?? 2;
+  const duration = T0 >= minT ? calculateOverclockDuration(T0, config, state) : 0;
+  const bonusMult = T0 >= minT ? calculateOverclockBonusMultiplier(T0, config, state) : 1;
+  const microBase = calculateEffectiveMicroBase(T0, state, config);
+  const deviceMult = calculateStudySpeedDeviceMultiplier(state, config);
+  const microOwned = state.devices?.microprocessor?.owned ?? 0;
+  const overclockMicroMult = T0 >= minT && microOwned > 0
+    ? 1 + (microBase ** T0 - 1) * microOwned * bonusMult * deviceMult
+    : 1;
+  return {
+    target,
+    T0,
+    minT,
+    eligible: T0 >= minT && microOwned > 0 && (state.devices?.overclocker?.owned ?? 0) > 0 && !state.devices?.overclocker?.active,
+    duration,
+    bonusMult,
+    microBase,
+    overclockMicroMult,
+    hasOverdrive: hasSciencePerk(state, "s6"),
+  };
 }
 
 function calculateStudyImproveMilestone(claimedCount = 0, config = {}) {
@@ -7734,12 +9019,11 @@ function calculateStudyImproveMilestone(claimedCount = 0, config = {}) {
   const initial = config.studyImprove?.initialMilestones ?? [33, 66, 188];
   const growth = config.studyImprove?.milestoneGrowthFactor ?? 2;
 
-  const level = k + 1; // The next improve level aiming for
+  const level = k + 1;
   if (level <= initial.length) {
     return initial[level - 1] ?? 33;
   }
 
-  // threshold(k) = ceil(threshold(3) * milestoneGrowthFactor^(k - 3)) for level >= 4
   const anchor = initial[initial.length - 1] ?? 188;
   const power = level - initial.length;
   return Math.ceil(anchor * (growth ** power));
@@ -7751,68 +9035,117 @@ function calculateStudyImproveMultiplier(claimedCount = 0, config = {}) {
   return 1 + A * Math.log2(k + 1);
 }
 
+const STUDY_TIER_ORDER = ["AImp", "AUpg", "ARec", "ARed"];
+
+function getDirectMicroMultiplierForTarget(featureId, state, config, deviceMultiplier) {
+  const micro = state.devices?.microprocessor;
+  const microOwned = micro?.owned ?? 0;
+  if (microOwned <= 0) return { active: false, mult: 1.0 };
+
+  const primary = micro.target ?? "AImp";
+  const secondary = hasSciencePerk(state, "s12") && micro.secondaryTarget && micro.secondaryTarget !== primary
+    ? micro.secondaryTarget
+    : null;
+
+  const isDirectTarget = featureId === primary || featureId === secondary;
+  if (!isDirectTarget) return { active: false, mult: 1.0 };
+
+  const oc = state.devices?.overclocker;
+  if (oc?.active && oc.target === featureId) {
+    const T0 = Math.max(2, Math.floor(oc.initialTransistors || oc.consumedTransistors || 2));
+    const microBase = oc.frozenMicroBase !== undefined
+      ? oc.frozenMicroBase
+      : calculateEffectiveMicroBase(T0, state, config);
+    const ocBonus = oc.frozenOverclockBonus !== undefined
+      ? oc.frozenOverclockBonus
+      : calculateOverclockBonusMultiplier(T0, config, state);
+    const mult = 1 + (microBase ** T0 - 1) * microOwned * ocBonus * deviceMultiplier;
+    return { active: true, mult, isOverclocked: true, T0 };
+  }
+
+  const T = state.devices?.transistorAllocations?.[featureId] ?? 0;
+  const mult = calculateMicroprocessorStudyMultiplier(T, config, deviceMultiplier, microOwned, state);
+  return { active: true, mult, isOverclocked: false, T };
+}
+
 function calculateEffectiveStudySpeed(featureId = "AImp", state = {}, config = {}, statResolver = null) {
   const deviceMultiplier = statResolver
     ? statResolver.resolve("devices.studySpeedMultiplier", { state, config })
     : calculateStudySpeedDeviceMultiplier(state, config);
 
-  const T = state.devices?.transistorAllocations?.[featureId] ?? 0;
-  const transistorSpeed = calculateTransistorStudySpeedMultiplier(T, config, deviceMultiplier);
+  const oc = state.devices?.overclocker;
+  const isOverclocked = Boolean(oc?.active && oc.target === featureId);
+  // During Overclock, target keeps T0 for ordinary transistor speed calculations as well.
+  const effectiveT = isOverclocked
+    ? Math.max(2, Math.floor(oc.initialTransistors || oc.consumedTransistors || 2))
+    : (state.devices?.transistorAllocations?.[featureId] ?? 0);
 
-  let microMult = 1.0;
-  const microTarget = state.devices?.microprocessor?.target ?? "AImp";
-  const microOwned = state.devices?.microprocessor?.owned ?? 0;
-  const hasMicro = microOwned > 0;
+  const transistorSpeed = calculateTransistorStudySpeedMultiplier(effectiveT, config, deviceMultiplier, state);
 
-  if (hasMicro && microTarget === featureId) {
-    const overclock = state.devices?.overclocker;
-    if (overclock?.active && overclock.target === featureId) {
-      const consumedT = overclock.consumedTransistors ?? 2;
-      const baseMicroBonus = ((config.devices?.microprocessor?.multiplierBase ?? 1.12) ** consumedT - 1) * microOwned;
-      const ocBonus = calculateOverclockBonusMultiplier(consumedT, config);
-      microMult = 1 + baseMicroBonus * ocBonus * deviceMultiplier;
-    } else {
-      microMult = calculateMicroprocessorStudyMultiplier(T, config, deviceMultiplier, microOwned);
+  // Microprocessor direct effect (primary, or secondary with s12)
+  const direct = getDirectMicroMultiplierForTarget(featureId, state, config, deviceMultiplier);
+  let microMult = direct.mult;
+
+  // s4: Multithread — transfer 15% of previous tier's DIRECT bonus (M - 1), no recursion,
+  // and direct effect (including s12) takes priority over transferred bonus.
+  if (!direct.active && hasSciencePerk(state, "s4")) {
+    const idx = STUDY_TIER_ORDER.indexOf(featureId);
+    if (idx > 0) {
+      const prevTier = STUDY_TIER_ORDER[idx - 1];
+      const prevDirect = getDirectMicroMultiplierForTarget(prevTier, state, config, deviceMultiplier);
+      if (prevDirect.active && prevDirect.mult > 1) {
+        const transfer = config.science?.perks?.s4MultithreadTransfer ?? 0.15;
+        microMult = 1 + transfer * (prevDirect.mult - 1);
+      }
     }
   }
 
-  // 1. Hardware-resolved study speed (Transistors, Microprocessor, Overclocker)
-  const baseHardwareSpeed = Math.max(0.01, transistorSpeed * microMult);
+  let speed = Math.max(0.01, transistorSpeed * microMult);
 
-  // 2. Study Improvement multiplier applies directly over the final production time/rate
+  // Study Improvement multiplier
   const claimed = state.studyImproves?.[featureId]?.claimed ?? 0;
-  const improveMult = calculateStudyImproveMultiplier(claimed, config);
+  speed *= calculateStudyImproveMultiplier(claimed, config);
 
-  return baseHardwareSpeed * improveMult;
+  // s11: Recursive AI — 1.15^(L - 1)
+  if (hasSciencePerk(state, "s11")) {
+    const L = Math.max(1, Math.floor(state.computerLevel ?? 1));
+    if (L > 1) {
+      speed *= (config.science?.perks?.s11RecursiveAiBase ?? 1.15) ** (L - 1);
+    }
+  }
+
+  // q1: Quantum Calculation — +3% per log10(max(1, Q_current))
+  if (hasSciencePerk(state, "q1")) {
+    const { q1StudyMult } = calculateQuantumBonuses(state.science?.quarks ?? 0, state, config);
+    speed *= q1StudyMult;
+  }
+
+  // q4: Entanglement — multiply by BackpropagatorMult^0.15
+  if (hasSciencePerk(state, "q4")) {
+    const bpOwned = (state.devices?.backpropagator?.owned ?? 0) > 0;
+    if (bpOwned) {
+      const bpMult = calculateBackpropagatorMultiplier(state, config, statResolver);
+      const exp = config.science?.perks?.q4BackpropagatorExponent ?? 0.15;
+      const q4Mult = bpMult.pow(exp).toNumber();
+      if (Number.isFinite(q4Mult) && q4Mult > 0) {
+        speed *= q4Mult;
+      }
+    }
+  }
+
+  return speed;
 }
 
 function calculateEffectiveStudyDuration(featureId = "AImp", state = {}, config = {}, statResolver = null) {
-  const baseDuration = config.economy?.baseStudyDurationSeconds ?? 0.5;
+  const baseDuration = hasSciencePerk(state, "s1")
+    ? (config.science?.perks?.s1BaseStudyDuration ?? 0.4)
+    : (config.economy?.baseStudyDurationSeconds ?? 0.5);
   const speed = calculateEffectiveStudySpeed(featureId, state, config, statResolver);
   return speed > 0 ? baseDuration / speed : baseDuration;
 }
 
 // ============================================================================
-// 5. POWER CELLS & OPERATIONAL CAPACITY
-// ============================================================================
-
-function calculatePowerCellCost(ownedCount = 0, config = {}) {
-  const N = Math.max(0, Math.floor(ownedCount ?? 0));
-  if (N === 0) return big(config.devices?.powerCell?.initialCost ?? 1.0);
-  const base = config.devices?.powerCell?.initialCost ?? 1.0;
-  const mult = config.devices?.powerCell?.costMultiplier ?? 2.25;
-  return big(base).mul(big(mult).pow(N));
-}
-
-function calculatePowerCellCapacity(ownedCount = 0, state = {}, config = {}, statResolver = null) {
-  const count = Math.max(0, Math.floor(ownedCount ?? 0));
-  const baseCap = config.devices?.powerCell?.baseCapacity ?? 1e-3;
-  // Power Cells are exempt from both Facility Optimization multiplier and Processor bonus
-  return big(count).mul(baseCap);
-}
-
-// ============================================================================
-// 6. HARD DISK DRAIN & DATA GENERATION
+// 5. HARD DISK DRAIN & DATA GENERATION
 // ============================================================================
 
 function calculateHardDiskXpRate(activeDisks = 0, state = {}, config = {}, statResolver = null) {
@@ -7821,20 +9154,28 @@ function calculateHardDiskXpRate(activeDisks = 0, state = {}, config = {}, statR
   const deviceMultiplier = statResolver
     ? statResolver.resolve("devices.globalMultiplier", { state, config })
     : calculateTotalDeviceMultiplier(state, config);
-  return disks * baseRate * deviceMultiplier;
+  let rate = disks * baseRate * deviceMultiplier;
+  if (hasSciencePerk(state, "s7")) {
+    rate *= (config.science?.perks?.s7HardDiskDataMult ?? 5.0);
+  }
+  return rate;
 }
 
-function calculateHardDiskEnergyDrain(activeDisks = 0, activeSeconds = 0, config = {}) {
+function calculateHardDiskEnergyDrain(activeDisks = 0, activeSeconds = 0, config = {}, state = null) {
   const disks = Math.max(0, Math.floor(activeDisks ?? 0));
   if (disks <= 0) return big(0);
   const baseDrain = config.devices?.hardDisk?.baseEnergyDrainPerSecond ?? 1e-10;
   const timeConstant = config.devices?.hardDisk?.drainTimeConstant ?? 60.0;
   const growth = 1 + activeSeconds / timeConstant;
-  return big(baseDrain).mul(disks).mul(growth);
+  let drain = big(baseDrain).mul(disks).mul(growth);
+  if (state && hasSciencePerk(state, "s7")) {
+    drain = drain.mul(config.science?.perks?.s7HardDiskDrainMult ?? 0.5);
+  }
+  return drain;
 }
 
 // ============================================================================
-// 7. GENERIC DEVICE PRICING & BULK CALCULATIONS
+// 6. GENERIC DEVICE PRICING & BULK CALCULATIONS
 // ============================================================================
 
 function calculateGeometricCost(initialCost, multiplier, currentOwned) {
@@ -7850,13 +9191,11 @@ function calculateBulkGeometricCost(initialCost, multiplier, currentOwned, count
     return calculateGeometricCost(initialCost, multiplier, N);
   }
 
-  // Exact summation with BigNum
   const r = big(multiplier);
   if (r.eq(1)) {
     return big(initialCost).mul(k);
   }
 
-  // Cost(N) = C0 * r^N * (r^k - 1) / (r - 1)
   const c0 = big(initialCost);
   const rPowN = r.pow(N);
   const rPowK = r.pow(k);
@@ -7866,15 +9205,29 @@ function calculateBulkGeometricCost(initialCost, multiplier, currentOwned, count
   return c0.mul(rPowN).mul(numerator).div(denominator);
 }
 
-function calculateDeviceCost(type, owned = 0, config = {}) {
+function getDeviceDiscountMultiplier(type, state = null, config = {}) {
+  if (!state) return 1.0;
+  let mult = 1.0;
+  if (type === "capacitor" && hasSciencePerk(state, "e4")) {
+    mult *= (config.science?.perks?.e4CapacitorCostMult ?? 0.7);
+  }
+  if (hasSciencePerk(state, "q5")) {
+    const { q5CostMult } = calculateQuantumBonuses(state.science?.quarks ?? 0, state, config);
+    mult *= q5CostMult;
+  }
+  return mult;
+}
+
+function calculateDeviceCost(type, owned = 0, config = {}, state = null) {
+  const discount = getDeviceDiscountMultiplier(type, state, config);
   switch (type) {
     case "chip": {
       const init = config.devices?.chip?.initialCost ?? 3e-11;
       const mult = config.devices?.chip?.costMultiplier ?? 4.0;
-      return calculateGeometricCost(init, mult, owned);
+      return calculateGeometricCost(init, mult, owned).mul(discount);
     }
     case "transistorBoard": {
-      return big(config.devices?.transistorBoard?.initialCost ?? 2e-10);
+      return big(config.devices?.transistorBoard?.initialCost ?? 5e-10).mul(discount);
     }
     case "transistor": {
       const init = config.devices?.transistor?.initialCost ?? 250e-12;
@@ -7882,63 +9235,63 @@ function calculateDeviceCost(type, owned = 0, config = {}) {
       const N = Math.max(0, Math.floor(owned ?? 0));
       const baseCost = calculateGeometricCost(init, mult, N);
 
-      // Phase 6.1: Transistor late-price pressure for purchases beyond N0 (24)
       const N0 = config.devices?.transistor?.latePressureStart ?? 24;
       const kappa = config.devices?.transistor?.latePressureKappa ?? 0.18;
 
       if (N > N0 && kappa > 0) {
         const excess = N - N0;
-        const pressure = Math.exp(kappa * Math.pow(excess, 1.5));
-        return baseCost.mul(pressure);
+        const pressure = big(Math.exp(1)).pow(kappa * Math.pow(excess, 1.5));
+        return baseCost.mul(pressure).mul(discount);
       }
-      return baseCost;
+      return baseCost.mul(discount);
     }
     case "microprocessor": {
-      return big(config.devices?.microprocessor?.initialCost ?? 3e-9);
+      return big(config.devices?.microprocessor?.initialCost ?? 3e-9).mul(discount);
     }
     case "overclocker": {
-      return big(config.devices?.overclocker?.initialCost ?? 9e-8);
+      return big(config.devices?.overclocker?.initialCost ?? 9e-8).mul(discount);
     }
     case "crcGadget": {
-      return big(config.devices?.crcGadget?.initialCost ?? 1e-8);
+      return big(config.devices?.crcGadget?.initialCost ?? 1e-8).mul(discount);
     }
     case "capacitor": {
+      if (state && hasSciencePerk(state, "e2")) {
+        return calculateFlybackCapacitorNthCost(Math.floor(owned ?? 0) + 1, config, discount);
+      }
       const init = config.devices?.capacitor?.initialCost ?? 1e-8;
-      const mult = config.devices?.capacitor?.costMultiplier ?? 5.0;
-      return calculateGeometricCost(init, mult, owned);
+      const mult = config.devices?.capacitor?.costMultiplier ?? 2.7;
+      return calculateGeometricCost(init, mult, owned).mul(discount);
     }
     case "processor": {
-      const init = config.devices?.processor?.initialCost ?? 1e-4;
-      const mult = config.devices?.processor?.costMultiplier ?? 2.0;
-      return calculateGeometricCost(init, mult, owned);
+      const init = config.devices?.processor?.initialCost ?? 3.3e-5;
+      const mult = config.devices?.processor?.costMultiplier ?? 30.0;
+      return calculateGeometricCost(init, mult, owned).mul(discount);
     }
     case "hardDisk": {
       const init = config.devices?.hardDisk?.initialCost ?? 1e-5;
       const mult = config.devices?.hardDisk?.costMultiplier ?? 9.0;
-      return calculateGeometricCost(init, mult, owned);
-    }
-    case "powerCell": {
-      return calculatePowerCellCost(owned, config);
+      return calculateGeometricCost(init, mult, owned).mul(discount);
     }
     case "backpropagator": {
-      return big(config.devices?.backpropagator?.initialCost ?? 1);
+      return big(config.devices?.backpropagator?.initialCost ?? 1).mul(discount);
     }
     case "statisticsDisplay": {
-      return big(config.devices?.statisticsDisplay?.initialCost ?? 1e-7);
+      return big(config.devices?.statisticsDisplay?.initialCost ?? 1e-7).mul(discount);
     }
     default:
       return big(0);
   }
 }
 
-function calculateBulkDeviceCost(type, currentOwned = 0, count = 1, config = {}) {
+function calculateBulkDeviceCost(type, currentOwned = 0, count = 1, config = {}, state = null) {
   const kCount = Math.max(1, Math.floor(count ?? 1));
+  const discount = getDeviceDiscountMultiplier(type, state, config);
 
   switch (type) {
     case "chip": {
       const init = config.devices?.chip?.initialCost ?? 3e-11;
       const mult = config.devices?.chip?.costMultiplier ?? 4.0;
-      return calculateBulkGeometricCost(init, mult, currentOwned, kCount);
+      return calculateBulkGeometricCost(init, mult, currentOwned, kCount).mul(discount);
     }
     case "microprocessor":
     case "transistorBoard":
@@ -7946,7 +9299,7 @@ function calculateBulkDeviceCost(type, currentOwned = 0, count = 1, config = {})
     case "crcGadget":
     case "backpropagator":
     case "statisticsDisplay": {
-      return calculateDeviceCost(type, currentOwned, config);
+      return calculateDeviceCost(type, currentOwned, config, state);
     }
     case "transistor": {
       const init = config.devices?.transistor?.initialCost ?? 250e-12;
@@ -7955,7 +9308,7 @@ function calculateBulkDeviceCost(type, currentOwned = 0, count = 1, config = {})
       const kappa = config.devices?.transistor?.latePressureKappa ?? 0.18;
 
       if (kappa <= 0 || (currentOwned + kCount) <= N0) {
-        return calculateBulkGeometricCost(init, mult, currentOwned, kCount);
+        return calculateBulkGeometricCost(init, mult, currentOwned, kCount).mul(discount);
       }
 
       let total = big(0);
@@ -7966,73 +9319,40 @@ function calculateBulkDeviceCost(type, currentOwned = 0, count = 1, config = {})
         i = geomCount;
       }
       for (; i < kCount; i++) {
-        total = total.add(calculateDeviceCost("transistor", currentOwned + i, config));
+        total = total.add(calculateDeviceCost("transistor", currentOwned + i, config, null));
       }
-      return total;
+      return total.mul(discount);
     }
     case "capacitor": {
+      if (state && hasSciencePerk(state, "e2")) {
+        let total = big(0);
+        const startOwned = Math.max(0, Math.floor(currentOwned ?? 0));
+        for (let i = 0; i < kCount; i++) {
+          total = total.add(calculateFlybackCapacitorNthCost(startOwned + i + 1, config, 1));
+        }
+        return total.mul(discount);
+      }
       const init = config.devices?.capacitor?.initialCost ?? 1e-8;
-      const mult = config.devices?.capacitor?.costMultiplier ?? 5.0;
-      return calculateBulkGeometricCost(init, mult, currentOwned, kCount);
+      const mult = config.devices?.capacitor?.costMultiplier ?? 2.7;
+      return calculateBulkGeometricCost(init, mult, currentOwned, kCount).mul(discount);
     }
     case "processor": {
-      const init = config.devices?.processor?.initialCost ?? 1e-4;
-      const mult = config.devices?.processor?.costMultiplier ?? 2.0;
-      return calculateBulkGeometricCost(init, mult, currentOwned, kCount);
+      const init = config.devices?.processor?.initialCost ?? 3.3e-5;
+      const mult = config.devices?.processor?.costMultiplier ?? 30.0;
+      return calculateBulkGeometricCost(init, mult, currentOwned, kCount).mul(discount);
     }
     case "hardDisk": {
       const init = config.devices?.hardDisk?.initialCost ?? 1e-5;
       const mult = config.devices?.hardDisk?.costMultiplier ?? 9.0;
-      return calculateBulkGeometricCost(init, mult, currentOwned, kCount);
-    }
-    case "powerCell": {
-      let total = big(0);
-      for (let i = 0; i < kCount; i++) {
-        total = total.add(calculatePowerCellCost(currentOwned + i, config));
-      }
-      return total;
+      return calculateBulkGeometricCost(init, mult, currentOwned, kCount).mul(discount);
     }
     default:
       return big(0);
   }
 }
 
-function integrateEnergyStep(currentEnergy, production, stableCap, delta, config = {}) {
-  const e0 = big(currentEnergy);
-  const p = big(production);
-  const cap = big(stableCap);
-  const dt = big(delta);
-
-  // If production is zero or negative, decay only drains towards capacity
-  if (p.lte(0)) {
-    const decay = calculateEnergyOverflowDecay(e0, cap, config);
-    return bigMax(0, e0.sub(decay.mul(dt)));
-  }
-
-  // Fast path: if tentative energy without decay is <= capacity, decay is strictly 0
-  const rhs = e0.add(p.mul(dt));
-  if (rhs.lte(cap)) {
-    return bigMax(0, rhs);
-  }
-
-  // Bounded monotonic implicit solver: E1 + dt * D(E1) = E0 + dt * P
-  // D(E) is strictly monotonic non-decreasing, so E1 in [cap, rhs]
-  let low = cap;
-  let high = rhs;
-
-  for (let iter = 0; iter < 35; iter++) {
-    const mid = low.add(high).div(2);
-    const d = calculateEnergyOverflowDecay(mid, cap, config);
-    const g = mid.add(d.mul(dt));
-    if (g.lt(rhs)) {
-      low = mid;
-    } else {
-      high = mid;
-    }
-  }
-
-  return low.add(high).div(2);
-}
+// Re-export effective conversion factor helper for convenience
+{ calculateEffectiveConversionFactor };
 
 // ============================================================================
 // REGISTER FORMULAS IN DEFAULT FORMULA REGISTRY
@@ -8046,8 +9366,6 @@ defaultFormulaRegistry.register("algorithmPerformance", calculateAlgorithmPerfor
 defaultFormulaRegistry.register("crcMultiplier", calculateCrcMultiplier);
 defaultFormulaRegistry.register("backpropagatorMultiplier", calculateBackpropagatorMultiplier);
 defaultFormulaRegistry.register("energyProduction", calculateEnergyProduction);
-defaultFormulaRegistry.register("energyOverflowDecay", calculateEnergyOverflowDecay);
-defaultFormulaRegistry.register("integrateEnergyStep", integrateEnergyStep);
 defaultFormulaRegistry.register("energyEraProgress", calculateEnergyEraProgress);
 defaultFormulaRegistry.register("energyEraPercent", calculateEnergyEraPercent);
 defaultFormulaRegistry.register("dataFromAlgorithms", calculateDataFromAlgorithms);
@@ -8071,17 +9389,13 @@ defaultFormulaRegistry.register("studyImproveMilestone", calculateStudyImproveMi
 defaultFormulaRegistry.register("studyImproveMultiplier", calculateStudyImproveMultiplier);
 defaultFormulaRegistry.register("effectiveStudySpeed", calculateEffectiveStudySpeed);
 defaultFormulaRegistry.register("effectiveStudyDuration", calculateEffectiveStudyDuration);
-defaultFormulaRegistry.register("powerCellCost", calculatePowerCellCost);
-defaultFormulaRegistry.register("powerCellCapacity", calculatePowerCellCapacity);
 defaultFormulaRegistry.register("hardDiskXpRate", calculateHardDiskXpRate);
 defaultFormulaRegistry.register("hardDiskEnergyDrain", calculateHardDiskEnergyDrain);
 defaultFormulaRegistry.register("deviceCost", calculateDeviceCost);
 defaultFormulaRegistry.register("bulkDeviceCost", calculateBulkDeviceCost);
+defaultFormulaRegistry.register("effectiveConversionFactor", calculateEffectiveConversionFactor);
 
-// Compatibility aliases
 const calculateProduction = calculateEnergyProduction;
-
-
 
 
 // ---- js/effect-registry.js ----
@@ -8416,7 +9730,7 @@ function createStandardEffects(config = {}) {
           ? context.resolve("devices.globalMultiplier")
           : 1.0;
         const caps = context.state?.devices?.capacitors ?? 0;
-        return calculateCapacitorMultiplier(caps, context.config ?? config, devMult);
+        return calculateCapacitorMultiplier(caps, context.config ?? config, devMult, context.state);
       },
     },
 
@@ -8485,7 +9799,6 @@ const MANDATORY_STAT_IDS = Object.freeze({
   STUDY_SPEED_AUPG: "studies.AUpg.speed",
   STUDY_SPEED_AREC: "studies.ARec.speed",
   STUDY_SPEED_ARED: "studies.ARed.speed",
-  POWER_CELL_CAPACITY: "devices.powerCell.capacity",
 
   // Architecture contract compatibility keys
   CRC_IMPROVEMENT_FACTOR: "devices.crc.improvementFactor",
@@ -8790,7 +10103,7 @@ registerElement({
   description: "Automates studies of one selected A-Feature. Independent worker respecting conversion costs and duration.",
   unique: false,
   getCost: (state, config, count = 1) =>
-    calculateBulkDeviceCost("chip", state.devices?.chips?.owned ?? 0, count, config),
+    calculateBulkDeviceCost("chip", state.devices?.chips?.owned ?? 0, count, config, state),
   getOwned: (state) => state.devices?.chips?.owned ?? 0,
   isRevealed: (state) => Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0,
   isUnlocked: (state, config) => {
@@ -8803,7 +10116,7 @@ registerElement({
       (state.algorithms?.AUpg?.produced ?? 0) > 0 ||
       (state.algorithms?.AUpg?.owned ?? 0) > 0;
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateBulkDeviceCost("chip", state.devices?.chips?.owned ?? 0, count, config);
+    const cost = calculateBulkDeviceCost("chip", state.devices?.chips?.owned ?? 0, count, config, state);
     const canAfford = big(state.energy).gte(cost);
     const reasons = [];
     if (!strictUnlocked) reasons.push("Requires completing your first A.Upgrade study");
@@ -8819,7 +10132,7 @@ registerElement({
   },
   applyPurchase: (state, config, { count = 1, isForced = false } = {}) => {
     const k = Math.max(1, Math.floor(count ?? 1));
-    const cost = calculateBulkDeviceCost("chip", state.devices?.chips?.owned ?? 0, k, config);
+    const cost = calculateBulkDeviceCost("chip", state.devices?.chips?.owned ?? 0, k, config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: state.devices?.chips?.owned ?? 0, cost: big(0), count: 0 };
     }
@@ -8844,14 +10157,14 @@ registerElement({
   icon: "auto-calculator-imp",
   description: "Automates Algorithm Improvement studies continuously.",
   unique: true,
-  getCost: (state, config) => calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config),
+  getCost: (state, config) => calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state),
   getOwned: (state) => (state.devices?.chips?.allocations?.AImp > 0 ? 1 : 0),
   isRevealed: (state) => Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0,
   isUnlocked: (state) => Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0,
   isEligible: (state, config) => {
     const strictUnlocked = Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0;
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config);
+    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = (state.devices?.chips?.allocations?.AImp ?? 0) === 0;
     const reasons = [];
@@ -8868,7 +10181,7 @@ registerElement({
     };
   },
   applyPurchase: (state, config, { isForced = false } = {}) => {
-    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config);
+    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: (state.devices?.chips?.allocations?.AImp ?? 0), cost: big(0), count: 0 };
     }
@@ -8877,7 +10190,7 @@ registerElement({
     }
     state.devices.chips.owned = (state.devices.chips.owned ?? 0) + 1;
     state.devices.chips.allocations.AImp = (state.devices.chips.allocations.AImp ?? 0) + 1;
-    if (!state.devices.chips.enabled) state.devices.chips.enabled = { AImp: true, AUpg: true, ARec: true };
+    if (!state.devices.chips.enabled) state.devices.chips.enabled = { AImp: true, AUpg: true, ARec: true, ARed: true };
     state.devices.chips.enabled.AImp = true;
     state.unlocks.chips = true;
     state.unlocks.transistorBoard = true;
@@ -8894,14 +10207,14 @@ registerElement({
   icon: "auto-calculator-upg",
   description: "Automates Algorithm Upgrade studies continuously.",
   unique: true,
-  getCost: (state, config) => calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config),
+  getCost: (state, config) => calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state),
   getOwned: (state) => (state.devices?.chips?.allocations?.AUpg > 0 ? 1 : 0),
   isRevealed: (state) => Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0,
   isUnlocked: (state) => Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0,
   isEligible: (state, config) => {
     const strictUnlocked = Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0;
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config);
+    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = (state.devices?.chips?.allocations?.AUpg ?? 0) === 0;
     const reasons = [];
@@ -8918,7 +10231,7 @@ registerElement({
     };
   },
   applyPurchase: (state, config, { isForced = false } = {}) => {
-    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config);
+    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: (state.devices?.chips?.allocations?.AUpg ?? 0), cost: big(0), count: 0 };
     }
@@ -8927,7 +10240,7 @@ registerElement({
     }
     state.devices.chips.owned = (state.devices.chips.owned ?? 0) + 1;
     state.devices.chips.allocations.AUpg = (state.devices.chips.allocations.AUpg ?? 0) + 1;
-    if (!state.devices.chips.enabled) state.devices.chips.enabled = { AImp: true, AUpg: true, ARec: true };
+    if (!state.devices.chips.enabled) state.devices.chips.enabled = { AImp: true, AUpg: true, ARec: true, ARed: true };
     state.devices.chips.enabled.AUpg = true;
     state.unlocks.chips = true;
     state.unlocks.transistorBoard = true;
@@ -8944,14 +10257,14 @@ registerElement({
   icon: "auto-calculator-rec",
   description: "Automates Algorithm Recalculation studies continuously.",
   unique: true,
-  getCost: (state, config) => calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config),
+  getCost: (state, config) => calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state),
   getOwned: (state) => (state.devices?.chips?.allocations?.ARec > 0 ? 1 : 0),
   isRevealed: (state) => Boolean(state.unlocks?.ARec),
   isUnlocked: (state) => Boolean(state.unlocks?.ARec),
   isEligible: (state, config) => {
     const strictUnlocked = Boolean(state.unlocks?.ARec);
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config);
+    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = (state.devices?.chips?.allocations?.ARec ?? 0) === 0;
     const reasons = [];
@@ -8968,7 +10281,7 @@ registerElement({
     };
   },
   applyPurchase: (state, config, { isForced = false } = {}) => {
-    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config);
+    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: (state.devices?.chips?.allocations?.ARec ?? 0), cost: big(0), count: 0 };
     }
@@ -8977,7 +10290,7 @@ registerElement({
     }
     state.devices.chips.owned = (state.devices.chips.owned ?? 0) + 1;
     state.devices.chips.allocations.ARec = (state.devices.chips.allocations.ARec ?? 0) + 1;
-    if (!state.devices.chips.enabled) state.devices.chips.enabled = { AImp: true, AUpg: true, ARec: true };
+    if (!state.devices.chips.enabled) state.devices.chips.enabled = { AImp: true, AUpg: true, ARec: true, ARed: true };
     state.devices.chips.enabled.ARec = true;
     state.unlocks.chips = true;
     return { success: true, newCount: 1, cost, count: 1 };
@@ -8993,14 +10306,14 @@ registerElement({
   icon: "auto-calculator-red",
   description: "Automates Algorithm Redesign studies continuously.",
   unique: true,
-  getCost: (state, config) => calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config),
+  getCost: (state, config) => calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state),
   getOwned: (state) => (state.devices?.chips?.allocations?.ARed > 0 ? 1 : 0),
   isRevealed: (state) => Boolean(state.unlocks?.ARed && (state.facilityOptimizations ?? 0) >= 2),
   isUnlocked: (state) => Boolean(state.unlocks?.ARed && (state.facilityOptimizations ?? 0) >= 2),
   isEligible: (state, config) => {
     const strictUnlocked = Boolean(state.unlocks?.ARed && (state.facilityOptimizations ?? 0) >= 2);
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config);
+    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = (state.devices?.chips?.allocations?.ARed ?? 0) === 0;
     const reasons = [];
@@ -9017,7 +10330,7 @@ registerElement({
     };
   },
   applyPurchase: (state, config, { isForced = false } = {}) => {
-    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config);
+    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: (state.devices?.chips?.allocations?.ARed ?? 0), cost: big(0), count: 0 };
     }
@@ -9045,7 +10358,7 @@ registerElement({
   icon: "transistor-board",
   description: "Distributes computational resources between studies.",
   unique: true,
-  getCost: (state, config) => calculateDeviceCost("transistorBoard", 0, config),
+  getCost: (state, config) => calculateDeviceCost("transistorBoard", 0, config, state),
   getOwned: (state) => (state.devices?.transistorBoard?.owned ? 1 : 0),
   isRevealed: (state) => Boolean(state.unlocks?.transistorBoard) || (state.devices?.chips?.owned ?? 0) >= 1,
   isUnlocked: (state, config) => {
@@ -9055,7 +10368,7 @@ registerElement({
   isEligible: (state, config) => {
     const strictUnlocked = (state.unlocks?.transistorBoard) || (state.devices?.chips?.owned ?? 0) >= 1;
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateDeviceCost("transistorBoard", 0, config);
+    const cost = calculateDeviceCost("transistorBoard", 0, config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = !state.devices?.transistorBoard?.owned;
     const reasons = [];
@@ -9072,7 +10385,7 @@ registerElement({
     };
   },
   applyPurchase: (state, config, { isForced = false } = {}) => {
-    const cost = calculateDeviceCost("transistorBoard", 0, config);
+    const cost = calculateDeviceCost("transistorBoard", 0, config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: 0, cost: big(0), count: 0 };
     }
@@ -9101,14 +10414,14 @@ registerElement({
   description: "Accelerates study speed when allocated.",
   unique: false,
   getCost: (state, config, count = 1) =>
-    calculateBulkDeviceCost("transistor", state.devices?.transistorsPurchased ?? 0, count, config),
+    calculateBulkDeviceCost("transistor", state.devices?.transistorsPurchased ?? 0, count, config, state),
   getOwned: (state) => state.devices?.transistorsPurchased ?? 0,
   isRevealed: (state) => Boolean(state.devices?.transistorBoard?.owned),
   isUnlocked: (state, config) => Boolean(state.devices?.transistorBoard?.owned),
   isEligible: (state, config, count = 1) => {
     const strictUnlocked = Boolean(state.devices?.transistorBoard?.owned);
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateBulkDeviceCost("transistor", state.devices?.transistorsPurchased ?? 0, count, config);
+    const cost = calculateBulkDeviceCost("transistor", state.devices?.transistorsPurchased ?? 0, count, config, state);
     const canAfford = big(state.energy).gte(cost);
     const reasons = [];
     if (!strictUnlocked) reasons.push("Requires Transistor Board");
@@ -9124,7 +10437,7 @@ registerElement({
   },
   applyPurchase: (state, config, { count = 1, isForced = false, target = "AImp" } = {}) => {
     const k = Math.max(1, Math.floor(count ?? 1));
-    const cost = calculateBulkDeviceCost("transistor", state.devices?.transistorsPurchased ?? 0, k, config);
+    const cost = calculateBulkDeviceCost("transistor", state.devices?.transistorsPurchased ?? 0, k, config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: state.devices?.transistorsPurchased ?? 0, cost: big(0), count: 0 };
     }
@@ -9132,7 +10445,7 @@ registerElement({
       state.energy = big(state.energy).sub(cost);
     }
     state.devices.transistorsPurchased = (state.devices.transistorsPurchased ?? 0) + k;
-    const dest = ["AImp", "AUpg", "ARec"].includes(target) ? target : "AImp";
+    const dest = ["AImp", "AUpg", "ARec", "ARed"].includes(target) ? target : "AImp";
     state.devices.transistorAllocations[dest] = (state.devices.transistorAllocations[dest] ?? 0) + k;
 
     // Check Microprocessor unlock: Board + required Transistors
@@ -9156,7 +10469,7 @@ registerElement({
   icon: "microprocessor",
   description: "Amplifies the speed of the selected study.",
   unique: true,
-  getCost: (state, config) => calculateDeviceCost("microprocessor", 0, config),
+  getCost: (state, config) => calculateDeviceCost("microprocessor", 0, config, state),
   getOwned: (state) => state.devices?.microprocessor?.owned ?? 0,
   isRevealed: (state, config) => Boolean(state.devices?.transistorBoard?.owned),
   isUnlocked: (state, config) => {
@@ -9171,7 +10484,7 @@ registerElement({
     const hasTransistors = (state.devices?.transistorsPurchased ?? 0) >= reqT;
     const strictUnlocked = (state.unlocks?.microprocessor) || (hasBoard && hasTransistors);
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateDeviceCost("microprocessor", 0, config);
+    const cost = calculateDeviceCost("microprocessor", 0, config, state);
     const canAfford = big(state.energy).gte(cost);
     const reasons = [];
     if (isOwned) reasons.push("Microprocessor is already installed (Unique device)");
@@ -9192,7 +10505,7 @@ registerElement({
     if (isOwned && !isForced) {
       return { success: false, newCount: 1, cost: big(0), count: 0 };
     }
-    const cost = calculateDeviceCost("microprocessor", 0, config);
+    const cost = calculateDeviceCost("microprocessor", 0, config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: state.devices?.microprocessor?.owned ?? 0, cost: big(0), count: 0 };
     }
@@ -9216,7 +10529,7 @@ registerElement({
   icon: "overclocker",
   description: "Temporarily accelerates the selected computation.",
   unique: true,
-  getCost: (state, config) => calculateDeviceCost("overclocker", 0, config),
+  getCost: (state, config) => calculateDeviceCost("overclocker", 0, config, state),
   getOwned: (state) => state.devices?.overclocker?.owned ?? 0,
   isRevealed: (state) => (state.devices?.microprocessor?.owned ?? 0) > 0 || Boolean(state.unlocks?.overclocker),
   isUnlocked: (state, config) => {
@@ -9232,7 +10545,7 @@ registerElement({
     const tCount = state.devices?.transistorAllocations?.[target] ?? 0;
     const strictUnlocked = (state.unlocks?.overclocker) || (microOwned && tCount >= 2);
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateDeviceCost("overclocker", 0, config);
+    const cost = calculateDeviceCost("overclocker", 0, config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = (state.devices?.overclocker?.owned ?? 0) === 0;
     const reasons = [];
@@ -9249,7 +10562,7 @@ registerElement({
     };
   },
   applyPurchase: (state, config, { isForced = false } = {}) => {
-    const cost = calculateDeviceCost("overclocker", 0, config);
+    const cost = calculateDeviceCost("overclocker", 0, config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: 0, cost: big(0), count: 0 };
     }
@@ -9273,12 +10586,12 @@ registerElement({
   icon: "crc-gadget",
   description: "Amplifies Cosmic Radiation Condenser energy output.",
   unique: true,
-  getCost: (state, config) => calculateDeviceCost("crcGadget", 0, config),
+  getCost: (state, config) => calculateDeviceCost("crcGadget", 0, config, state),
   getOwned: (state) => state.devices?.crcGadget?.owned ?? 0,
   isRevealed: () => true,
   isUnlocked: () => true,
   isEligible: (state, config) => {
-    const cost = calculateDeviceCost("crcGadget", 0, config);
+    const cost = calculateDeviceCost("crcGadget", 0, config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = (state.devices?.crcGadget?.owned ?? 0) === 0;
     const reasons = [];
@@ -9294,7 +10607,7 @@ registerElement({
     };
   },
   applyPurchase: (state, config, { isForced = false } = {}) => {
-    const cost = calculateDeviceCost("crcGadget", 0, config);
+    const cost = calculateDeviceCost("crcGadget", 0, config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: 0, cost: big(0), count: 0 };
     }
@@ -9318,7 +10631,7 @@ registerElement({
   description: "Amplifies the energy contribution of the entire Algorithm Feature chain.",
   unique: false,
   getCost: (state, config, count = 1) =>
-    calculateBulkDeviceCost("capacitor", state.devices?.capacitors ?? 0, count, config),
+    calculateBulkDeviceCost("capacitor", state.devices?.capacitors ?? 0, count, config, state),
   getOwned: (state) => state.devices?.capacitors ?? 0,
   isRevealed: (state) => (state.computerLevel ?? 1) >= 2 || Boolean(state.unlocks?.capacitor),
   isUnlocked: (state, config) => {
@@ -9328,7 +10641,7 @@ registerElement({
   isEligible: (state, config, count = 1) => {
     const strictUnlocked = (state.unlocks?.capacitor) || (state.computerLevel ?? 1) >= 2;
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateBulkDeviceCost("capacitor", state.devices?.capacitors ?? 0, count, config);
+    const cost = calculateBulkDeviceCost("capacitor", state.devices?.capacitors ?? 0, count, config, state);
     const canAfford = big(state.energy).gte(cost);
     const reasons = [];
     if (!strictUnlocked) reasons.push("Requires completing your first Machine Learning operation (Computer Level 2)");
@@ -9344,7 +10657,7 @@ registerElement({
   },
   applyPurchase: (state, config, { count = 1, isForced = false } = {}) => {
     const k = Math.max(1, Math.floor(count ?? 1));
-    const cost = calculateBulkDeviceCost("capacitor", state.devices?.capacitors ?? 0, k, config);
+    const cost = calculateBulkDeviceCost("capacitor", state.devices?.capacitors ?? 0, k, config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: (state.devices?.capacitors ?? 0), cost: big(0), count: 0 };
     }
@@ -9369,14 +10682,14 @@ registerElement({
   description: "Improves the effectiveness of study speed-efficiency devices (+5% per unit).",
   unique: false,
   getCost: (state, config, count = 1) =>
-    calculateBulkDeviceCost("processor", state.devices?.processors ?? 0, count, config),
+    calculateBulkDeviceCost("processor", state.devices?.processors ?? 0, count, config, state),
   getOwned: (state) => state.devices?.processors ?? 0,
   isRevealed: (state) => Boolean(state.unlocks?.processor) || big(state.energy).gte(1e-6) || big(state.peakEnergy ?? 0).gte(1e-6),
   isUnlocked: (state, config) => Boolean(state.unlocks?.processor) || big(state.energy).gte(1e-6) || big(state.peakEnergy ?? 0).gte(1e-6),
   isEligible: (state, config, count = 1) => {
     const strictUnlocked = Boolean(state.unlocks?.processor) || big(state.energy).gte(1e-6) || big(state.peakEnergy ?? 0).gte(1e-6);
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateBulkDeviceCost("processor", state.devices?.processors ?? 0, count, config);
+    const cost = calculateBulkDeviceCost("processor", state.devices?.processors ?? 0, count, config, state);
     const canAfford = big(state.energy).gte(cost);
     const reasons = [];
     if (!strictUnlocked) reasons.push("Requires reaching 1 µJ (1e-6 J) stored energy");
@@ -9392,7 +10705,7 @@ registerElement({
   },
   applyPurchase: (state, config, { count = 1, isForced = false } = {}) => {
     const k = Math.max(1, Math.floor(count ?? 1));
-    const cost = calculateBulkDeviceCost("processor", state.devices?.processors ?? 0, k, config);
+    const cost = calculateBulkDeviceCost("processor", state.devices?.processors ?? 0, k, config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: (state.devices?.processors ?? 0), cost: big(0), count: 0 };
     }
@@ -9417,7 +10730,7 @@ registerElement({
   description: "Consumes Energy to generate temporary Data.",
   unique: false,
   getCost: (state, config, count = 1) =>
-    calculateBulkDeviceCost("hardDisk", state.devices?.hardDisks?.owned ?? 0, count, config),
+    calculateBulkDeviceCost("hardDisk", state.devices?.hardDisks?.owned ?? 0, count, config, state),
   getOwned: (state) => state.devices?.hardDisks?.owned ?? 0,
   isRevealed: (state) => Boolean(state.unlocks?.hardDisk),
   isUnlocked: (state, config) => {
@@ -9427,7 +10740,7 @@ registerElement({
   isEligible: (state, config, count = 1) => {
     const strictUnlocked = (state.unlocks?.hardDisk) || (state.facilityOptimizations ?? 0) >= 1;
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateBulkDeviceCost("hardDisk", state.devices?.hardDisks?.owned ?? 0, count, config);
+    const cost = calculateBulkDeviceCost("hardDisk", state.devices?.hardDisks?.owned ?? 0, count, config, state);
     const canAfford = big(state.energy).gte(cost);
     const reasons = [];
     if (!strictUnlocked) reasons.push("Unlocked only after the first Facility Optimization");
@@ -9443,7 +10756,7 @@ registerElement({
   },
   applyPurchase: (state, config, { count = 1, isForced = false } = {}) => {
     const k = Math.max(1, Math.floor(count ?? 1));
-    const cost = calculateBulkDeviceCost("hardDisk", state.devices?.hardDisks?.owned ?? 0, k, config);
+    const cost = calculateBulkDeviceCost("hardDisk", state.devices?.hardDisks?.owned ?? 0, k, config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: (state.devices?.hardDisks?.owned ?? 0), cost: big(0), count: 0 };
     }
@@ -9470,13 +10783,13 @@ registerElement({
   icon: "icon-statistics",
   description: "Unlocks advanced facility statistics and energy production records.",
   unique: true,
-  getCost: (state, config) => calculateDeviceCost("statisticsDisplay", 0, config),
+  getCost: (state, config) => calculateDeviceCost("statisticsDisplay", 0, config, state),
   getOwned: (state) => (((state.devices?.statisticsDisplay?.owned ?? state.devices?.statisticsDisplay) ?? 0) >= 1 ? 1 : 0),
   isRevealed: () => true,
   isUnlocked: () => true,
   isEligible: (state, config) => {
     const isOwned = ((state.devices?.statisticsDisplay?.owned ?? state.devices?.statisticsDisplay ?? 0) >= 1);
-    const cost = calculateDeviceCost("statisticsDisplay", 0, config);
+    const cost = calculateDeviceCost("statisticsDisplay", 0, config, state);
     const canAfford = big(state.energy).gte(cost);
     const reasons = [];
     if (isOwned) reasons.push("Statistics Display is already installed (Unique device)");
@@ -9495,7 +10808,7 @@ registerElement({
     if (isOwned && !isForced) {
       return { success: false, newCount: 1, cost: big(0), count: 0 };
     }
-    const cost = calculateDeviceCost("statisticsDisplay", 0, config);
+    const cost = calculateDeviceCost("statisticsDisplay", 0, config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: 0, cost: big(0), count: 0 };
     }
@@ -9513,51 +10826,6 @@ registerElement({
 });
 
 // ----------------------------------------------------------------------------
-// 10. Power Cell
-// ----------------------------------------------------------------------------
-registerElement({
-  id: "powerCell",
-  name: "Power Cell",
-  category: "energy",
-  lane: "resources",
-  icon: "power-cell",
-  description: "Expands the facility's operational energy capacity.",
-  unique: false,
-  getCost: (state, config, count = 1) =>
-    calculateBulkDeviceCost("powerCell", state.powerCells ?? 0, count, config),
-  getOwned: (state) => state.powerCells ?? 0,
-  isRevealed: () => true,
-  isUnlocked: () => true,
-  isEligible: (state, config, count = 1) => {
-    const cost = calculateBulkDeviceCost("powerCell", state.powerCells ?? 0, count, config);
-    const canAfford = big(state.energy).gte(cost);
-    const reasons = [];
-    if (!canAfford) reasons.push("Insufficient energy");
-    return {
-      eligible: canAfford,
-      isUnlocked: true,
-      strictUnlocked: true,
-      canAfford,
-      cost,
-      reasons,
-    };
-  },
-  applyPurchase: (state, config, { count = 1, isForced = false } = {}) => {
-    const k = Math.max(1, Math.floor(count ?? 1));
-    const cost = calculateBulkDeviceCost("powerCell", state.powerCells ?? 0, k, config);
-    if (!big(state.energy).gte(cost) && !isForced) {
-      return { success: false, newCount: (state.powerCells ?? 0), cost: big(0), count: 0 };
-    }
-    if (big(state.energy).gte(cost)) {
-      state.energy = big(state.energy).sub(cost);
-    }
-    state.powerCells = (state.powerCells ?? 0) + k;
-    state.unlocks.powerCell = true;
-    return { success: true, newCount: state.powerCells, cost, count: k };
-  },
-});
-
-// ----------------------------------------------------------------------------
 // 10b. Backpropagator (Unique Energy Device, unlocked at SO3)
 // ----------------------------------------------------------------------------
 registerElement({
@@ -9568,10 +10836,7 @@ registerElement({
   icon: "backpropagator",
   description: "Improves global Energy production based on the amount of Algorithm Redesigns owned.",
   unique: true,
-  getCost: (state, config) => {
-    const cost = config.devices?.backpropagator?.initialCost ?? 1;
-    return big(cost);
-  },
+  getCost: (state, config) => calculateDeviceCost("backpropagator", 0, config, state),
   getOwned: (state) => {
     const val = state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0;
     return val > 0 ? 1 : 0;
@@ -9613,7 +10878,7 @@ registerElement({
     const discovered = validThreshold && (cur.gte(numThreshold) || peak.gte(numThreshold) || owned || Boolean(state.unlocks?.backpropagator));
     const strictUnlocked = soEligible && discovered;
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = big(config.devices?.backpropagator?.initialCost ?? 1);
+    const cost = calculateDeviceCost("backpropagator", 0, config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = !owned;
     const reasons = [];
@@ -9632,7 +10897,7 @@ registerElement({
     };
   },
   applyPurchase: (state, config, { isForced = false } = {}) => {
-    const cost = big(config.devices?.backpropagator?.initialCost ?? 1);
+    const cost = calculateDeviceCost("backpropagator", 0, config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: 0, cost: big(0), count: 0 };
     }
@@ -9663,7 +10928,7 @@ registerElement({
   isUnlocked: () => true,
   isEligible: (state, config) => {
     const rawData = calculateAvailableData(state, config);
-    const requiredData = calculateRequiredDataForNextComputerLevel(state.computerLevel ?? 1, config);
+    const requiredData = calculateRequiredDataForNextComputerLevel(state.computerLevel ?? 1, config, state);
     const currentData = Math.min(Math.max(0, rawData), requiredData);
     const naturallyEligible = currentData >= requiredData;
     const eligible = naturallyEligible || Boolean(state.devMode);
@@ -9725,9 +10990,8 @@ registerElement({
     // Clear accumulated Hard Disk data buffer
     state.devices.hardDisks.buffer = 0;
 
-    // Cancel temporary overclocker
-    state.devices.overclocker.active = false;
-    state.devices.overclocker.remainingDuration = 0;
+    // Preserve active Overclocker and its transistor reservation coherently across ML
+    state.stats.totalMachineLearningsEra = (state.stats.totalMachineLearningsEra ?? 0) + 1;
 
     // Check unlocks (e.g. Capacitor unlocks after 1st ML)
     if (state.computerLevel >= 2) {
@@ -9830,10 +11094,18 @@ registerElement({
     state.devices.transistorAllocations = { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 };
     state.devices.microprocessor.owned = 0;
     state.devices.microprocessor.target = "AImp";
+    state.devices.microprocessor.secondaryTarget = null;
     state.devices.overclocker.owned = 0;
     state.devices.overclocker.active = false;
     state.devices.overclocker.remainingDuration = 0;
+    state.devices.overclocker.target = null;
+    state.devices.overclocker.initialTransistors = 0;
+    state.devices.overclocker.reservedTransistors = 0;
     state.devices.overclocker.consumedTransistors = 0;
+    state.devices.overclocker.duration = 0;
+    state.devices.overclocker.activeSeconds = 0;
+    state.devices.overclocker.frozenOverclockBonus = 1;
+    state.devices.overclocker.legacyPreDebited = false;
     state.devices.crcGadget.owned = 0;
     state.devices.capacitors = 0;
     state.devices.processors = 0;
@@ -9842,8 +11114,7 @@ registerElement({
     state.devices.hardDisks.activeSeconds = 0;
     state.devices.backpropagator = { owned: 0 };
 
-    // 6. Reset Power Cell charge to zero (owned Power Cells are PRESERVED as the sole exception!)
-    state.powerCellCharge = big(0);
+    // 6. Power Cells removed temporarily in Science Era v1
 
     // 7. Tech unlocks:
     // ARec is unlocked permanently across facility optimizations!
@@ -9931,25 +11202,564 @@ function evaluateElement(element, state, config, count = 1) {
 }
 
 
+// ---- js/automation-controller.js ----
+/**
+ * automation-controller.js
+ * Deterministic cycle-based Science Automation (a1..a14) & Transistor Presets (a3).
+ * Never runs setInterval per perk; driven strictly by simulation clock inside GameEngine.
+ */
+
+
+const AUTOMATION_DEVICE_ORDER = Object.freeze([
+  "crcGadget",
+  "autoCalculator_AImp",
+  "autoCalculator_AUpg",
+  "autoCalculator_ARec",
+  "autoCalculator_ARed",
+  "transistorBoard",
+  "transistor",
+  "microprocessor",
+  "overclocker",
+  "capacitor",
+  "processor",
+  "hardDisk",
+  "backpropagator",
+  "statisticsDisplay",
+]);
+
+const STUDY_TIE_BREAK = Object.freeze(["AImp", "AUpg", "ARec", "ARed"]);
+
+function createDefaultScienceAutomation(config = {}) {
+  const autoCfg = config.science?.automation ?? {};
+  const defaultPresets = (autoCfg.defaultPresets ?? [
+    { name: "Push Energy", weights: { AImp: 70, AUpg: 20, ARec: 8, ARed: 2 } },
+    { name: "Balanced", weights: { AImp: 40, AUpg: 30, ARec: 20, ARed: 10 } },
+    { name: "Equal Split", weights: { AImp: 25, AUpg: 25, ARec: 25, ARed: 25 } },
+  ]).map((p, idx) => ({
+    name: p.name || `Preset ${idx + 1}`,
+    weights: {
+      AImp: Math.max(0, Math.floor(p.weights?.AImp ?? 25)),
+      AUpg: Math.max(0, Math.floor(p.weights?.AUpg ?? 25)),
+      ARec: Math.max(0, Math.floor(p.weights?.ARec ?? 25)),
+      ARed: Math.max(0, Math.floor(p.weights?.ARed ?? 25)),
+    },
+  }));
+
+  const buyLimits = {};
+  for (const id of AUTOMATION_DEVICE_ORDER) {
+    buyLimits[id] = null; // null = unlimited (unique devices still cap at 1)
+  }
+
+  return {
+    masterEnabled: false,
+    cycleAccumulator: 0,
+    autoBuyerEnabled: false,
+    buyMode: "unit", // 'unit' | 'bulk10' | 'max'
+    buyOrder: [...AUTOMATION_DEVICE_ORDER],
+    buyEnabled: Object.fromEntries(AUTOMATION_DEVICE_ORDER.map((id) => [id, true])),
+    buyLimits,
+    energyReserveEnabled: false,
+    energyReserveDeviceId: null,
+    presets: defaultPresets,
+    activePresetIndex: 0,
+    autoAllocationEnabled: false,
+    autoRoutingEnabled: false,
+    routingRules: {
+      "0": { presetIndex: 0, microTarget: "AImp" },
+      "1": { presetIndex: 1, microTarget: "ARec" },
+      "2": { presetIndex: 2, microTarget: "ARed" },
+      "3": { presetIndex: 2, microTarget: "ARed" },
+    },
+    lastRoutedSo: null,
+    autoMlEnabled: false,
+    targetMlLevel: 6,
+    autoSoEnabled: false,
+    targetSoLevel: 3,
+    lastResults: {
+      buyer: "Idle",
+      allocation: "Idle",
+      routing: "Idle",
+      ml: "Idle",
+      so: "Idle",
+    },
+  };
+}
+
+function normalizeScienceAutomation(raw = null, config = {}) {
+  const base = createDefaultScienceAutomation(config);
+  if (!raw || typeof raw !== "object") return base;
+
+  const presets = [];
+  for (let i = 0; i < 3; i += 1) {
+    const src = raw.presets?.[i] ?? base.presets[i];
+    presets.push({
+      name: typeof src?.name === "string" && src.name.trim() ? src.name.trim().slice(0, 32) : base.presets[i].name,
+      weights: {
+        AImp: Math.max(0, Math.floor(Number(src?.weights?.AImp ?? base.presets[i].weights.AImp) || 0)),
+        AUpg: Math.max(0, Math.floor(Number(src?.weights?.AUpg ?? base.presets[i].weights.AUpg) || 0)),
+        ARec: Math.max(0, Math.floor(Number(src?.weights?.ARec ?? base.presets[i].weights.ARec) || 0)),
+        ARed: Math.max(0, Math.floor(Number(src?.weights?.ARed ?? base.presets[i].weights.ARed) || 0)),
+      },
+    });
+  }
+
+  const buyOrder = Array.isArray(raw.buyOrder)
+    ? [
+        ...raw.buyOrder.filter((id) => AUTOMATION_DEVICE_ORDER.includes(id)),
+        ...AUTOMATION_DEVICE_ORDER.filter((id) => !raw.buyOrder.includes(id)),
+      ]
+    : base.buyOrder;
+
+  const buyEnabled = { ...base.buyEnabled };
+  if (raw.buyEnabled && typeof raw.buyEnabled === "object") {
+    for (const id of AUTOMATION_DEVICE_ORDER) {
+      if (raw.buyEnabled[id] !== undefined) buyEnabled[id] = Boolean(raw.buyEnabled[id]);
+    }
+  }
+
+  const buyLimits = { ...base.buyLimits };
+  if (raw.buyLimits && typeof raw.buyLimits === "object") {
+    for (const id of AUTOMATION_DEVICE_ORDER) {
+      const v = raw.buyLimits[id];
+      buyLimits[id] = v === null || v === undefined || v === "" ? null : Math.max(0, Math.floor(Number(v) || 0));
+    }
+  }
+
+  const routingRules = { ...base.routingRules };
+  if (raw.routingRules && typeof raw.routingRules === "object") {
+    for (const [k, v] of Object.entries(raw.routingRules)) {
+      if (v && typeof v === "object") {
+        routingRules[String(k)] = {
+          presetIndex: Math.min(2, Math.max(0, Math.floor(Number(v.presetIndex) || 0))),
+          microTarget: STUDY_TIE_BREAK.includes(v.microTarget) ? v.microTarget : "AImp",
+        };
+      }
+    }
+  }
+
+  return {
+    masterEnabled: Boolean(raw.masterEnabled),
+    cycleAccumulator: Math.max(0, Number(raw.cycleAccumulator) || 0),
+    autoBuyerEnabled: Boolean(raw.autoBuyerEnabled),
+    buyMode: ["unit", "bulk10", "max"].includes(raw.buyMode) ? raw.buyMode : "unit",
+    buyOrder,
+    buyEnabled,
+    buyLimits,
+    energyReserveEnabled: Boolean(raw.energyReserveEnabled),
+    energyReserveDeviceId: AUTOMATION_DEVICE_ORDER.includes(raw.energyReserveDeviceId)
+      ? raw.energyReserveDeviceId
+      : null,
+    presets,
+    activePresetIndex: Math.min(2, Math.max(0, Math.floor(Number(raw.activePresetIndex) || 0))),
+    autoAllocationEnabled: Boolean(raw.autoAllocationEnabled),
+    autoRoutingEnabled: Boolean(raw.autoRoutingEnabled),
+    routingRules,
+    lastRoutedSo: raw.lastRoutedSo !== null && raw.lastRoutedSo !== undefined ? Number(raw.lastRoutedSo) : null,
+    autoMlEnabled: Boolean(raw.autoMlEnabled),
+    targetMlLevel: Math.max(1, Math.floor(Number(raw.targetMlLevel ?? 6) || 6)),
+    autoSoEnabled: Boolean(raw.autoSoEnabled),
+    targetSoLevel: Math.max(0, Math.floor(Number(raw.targetSoLevel ?? 3) || 0)),
+    lastResults: {
+      buyer: String(raw.lastResults?.buyer ?? "Idle"),
+      allocation: String(raw.lastResults?.allocation ?? "Idle"),
+      routing: String(raw.lastResults?.routing ?? "Idle"),
+      ml: String(raw.lastResults?.ml ?? "Idle"),
+      so: String(raw.lastResults?.so ?? "Idle"),
+    },
+  };
+}
+
+/**
+ * Shared automation cycle interval in seconds (origin separated from application for future Challenges).
+ */
+function getAutomationIntervalSources(state = {}, config = {}) {
+  const autoCfg = config.science?.automation ?? {};
+  let baseMs = autoCfg.defaultIntervalMs ?? 2000;
+  let source = "Base (2 s)";
+  if (hasSciencePerk(state, "a14")) {
+    baseMs = autoCfg.a14IntervalMs ?? 10;
+    source = "Singularity (a14)";
+  } else if (hasSciencePerk(state, "a13")) {
+    baseMs = autoCfg.a13IntervalMs ?? 100;
+    source = "Photonics (a13)";
+  } else if (hasSciencePerk(state, "a11")) {
+    baseMs = autoCfg.a11IntervalMs ?? 500;
+    source = "Servo Motors (a11)";
+  } else if (hasSciencePerk(state, "a10")) {
+    baseMs = autoCfg.a10IntervalMs ?? 1000;
+    source = "Clock Divider (a10)";
+  }
+  return { intervalMs: baseMs, intervalSeconds: baseMs / 1000, source };
+}
+
+function getAutomationIntervalSeconds(state = {}, config = {}) {
+  return getAutomationIntervalSources(state, config).intervalSeconds;
+}
+
+function isAnyAutomationPerkOwned(state = {}) {
+  return hasSciencePerk(state, "a1");
+}
+
+/**
+ * Pure preset distribution solver using largest-remainder method with tie-break AImp -> AUpg -> ARec -> ARed.
+ * Respects locked studies and currently Overclock-reserved target (kept intact, excluded from redistribution).
+ */
+function computePresetAllocation(presetWeights = {}, state = {}) {
+  const totalPurchased = Math.max(0, Math.floor(state.devices?.transistorsPurchased ?? 0));
+  const oc = state.devices?.overclocker;
+  const lockedTarget = oc?.active && oc?.target ? oc.target : null;
+  const reservedCount = lockedTarget
+    ? Math.max(0, Math.min(totalPurchased, Math.floor(oc.reservedTransistors ?? 0)))
+    : 0;
+  const currentAlloc = state.devices?.transistorAllocations ?? { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 };
+
+  // Locked target keeps its current physical allocation (subset includes reserved transistors)
+  const lockedHeld = lockedTarget ? Math.max(reservedCount, Math.floor(currentAlloc[lockedTarget] ?? 0)) : 0;
+  const distributable = Math.max(0, totalPurchased - lockedHeld);
+
+  const eligible = STUDY_TIE_BREAK.filter((t) => {
+    if (t === lockedTarget) return false;
+    if (t === "AImp") return true;
+    return Boolean(state.unlocks?.[t]);
+  });
+
+  const weights = eligible.map((t) => ({
+    target: t,
+    weight: Math.max(0, Math.floor(Number(presetWeights?.[t] ?? 0) || 0)),
+    order: STUDY_TIE_BREAK.indexOf(t),
+  }));
+  const weightSum = weights.reduce((s, w) => s + w.weight, 0);
+
+  const result = { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 };
+  if (lockedTarget) result[lockedTarget] = lockedHeld;
+
+  if (eligible.length === 0 || weightSum <= 0) {
+    return {
+      ok: false,
+      reason: weightSum <= 0 ? "No positive weight for unlocked non-locked Studies." : "No eligible Study targets.",
+      allocations: { ...currentAlloc },
+      preview: result,
+      free: Math.max(0, distributable),
+      reserved: reservedCount,
+      lockedTarget,
+      total: totalPurchased,
+    };
+  }
+
+  let assigned = 0;
+  const remainders = [];
+  for (const w of weights) {
+    const exact = (distributable * w.weight) / weightSum;
+    const floorVal = Math.floor(exact);
+    result[w.target] = floorVal;
+    assigned += floorVal;
+    remainders.push({
+      target: w.target,
+      frac: exact - floorVal,
+      order: w.order,
+    });
+  }
+
+  let leftover = distributable - assigned;
+  remainders.sort((a, b) => {
+    if (Math.abs(b.frac - a.frac) > 1e-12) return b.frac - a.frac;
+    return a.order - b.order;
+  });
+  for (let i = 0; i < leftover; i += 1) {
+    result[remainders[i % remainders.length].target] += 1;
+  }
+
+  return {
+    ok: true,
+    reason: "",
+    allocations: result,
+    preview: result,
+    free: 0,
+    reserved: reservedCount,
+    lockedTarget,
+    total: totalPurchased,
+  };
+}
+
+function getBuyLimitForDevice(autoState, deviceId) {
+  const el = getElement(deviceId);
+  const userLimit = autoState.buyLimits?.[deviceId];
+  if (el?.unique) {
+    if (userLimit === 0) return 0;
+    return 1;
+  }
+  return userLimit === null || userLimit === undefined ? Infinity : userLimit;
+}
+
+function computeMaxAffordableCount(element, state, config, budgetEnergy, remainingCap) {
+  if (!element || remainingCap <= 0) return 0;
+  const budget = big(budgetEnergy);
+  if (budget.lte(0)) return 0;
+
+  if (element.unique) {
+    const cost = element.getCost(state, config, 1);
+    return budget.gte(cost) ? 1 : 0;
+  }
+
+  // Exact iterative check with exponential bracketing + binary search for large quantities
+  const c1 = element.getCost(state, config, 1);
+  if (budget.lt(c1)) return 0;
+
+  let low = 1;
+  let high = 2;
+  const cap = Math.min(remainingCap, 10000);
+  while (high <= cap) {
+    const costH = element.getCost(state, config, high);
+    if (budget.gte(costH)) {
+      low = high;
+      high *= 2;
+    } else {
+      break;
+    }
+  }
+  high = Math.min(high - 1, cap);
+  if (high < low) high = low;
+
+  while (low < high) {
+    const mid = Math.floor((low + high + 1) / 2);
+    const costM = element.getCost(state, config, mid);
+    if (budget.gte(costM)) {
+      low = mid;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return low;
+}
+
+/**
+ * Executes a single deterministic automation cycle.
+ * Order: (1) SO or ML (max 1 reset) -> (2) Auto Routing -> (3) Auto Buyer -> (4) Auto Allocation
+ */
+function executeAutomationCycle(engine) {
+  const state = engine.state;
+  const config = engine.config;
+  const auto = state.scienceAutomation;
+  if (!auto || !auto.masterEnabled) return { executed: false };
+  if (!isAnyAutomationPerkOwned(state)) return { executed: false };
+
+  const statsAuto = state.stats?.automation ?? (state.stats.automation = {
+    cyclesExecuted: 0,
+    autoBuyActions: 0,
+    autoBuyUnits: 0,
+    autoMlCount: 0,
+    autoSoCount: 0,
+    autoReallocations: 0,
+  });
+
+  statsAuto.cyclesExecuted = (statsAuto.cyclesExecuted ?? 0) + 1;
+
+  // 1. Reset phase: SO takes priority over ML; at most one reset per cycle
+  let didReset = false;
+  if (hasSciencePerk(state, "a9") && auto.autoSoEnabled) {
+    const curSo = state.facilityOptimizations ?? 0;
+    if (curSo < auto.targetSoLevel) {
+      const soEval = engine.evaluateElement("facilityOptimization", 1);
+      if (soEval?.strictUnlocked && soEval?.naturallyEligible) {
+        const ok = engine.purchaseElement("facilityOptimization", 1, false, { automated: true, skipSave: true });
+        if (ok) {
+          didReset = true;
+          statsAuto.autoSoCount = (statsAuto.autoSoCount ?? 0) + 1;
+          auto.lastResults.so = `SO ${state.facilityOptimizations}`;
+        }
+      }
+    }
+  }
+
+  if (!didReset && hasSciencePerk(state, "a8") && auto.autoMlEnabled) {
+    const curMl = state.computerLevel ?? 1;
+    if (curMl < auto.targetMlLevel) {
+      const mlEval = engine.evaluateElement("machineLearning", 1);
+      if (mlEval?.strictUnlocked && mlEval?.naturallyEligible) {
+        const ok = engine.purchaseElement("machineLearning", 1, false, { automated: true, skipSave: true });
+        if (ok) {
+          didReset = true;
+          statsAuto.autoMlCount = (statsAuto.autoMlCount ?? 0) + 1;
+          auto.lastResults.ml = `Level ${state.computerLevel}`;
+        }
+      }
+    }
+  }
+
+  // 2. Auto Routing (a7): check SO stage transition or restore pending micro target
+  if (hasSciencePerk(state, "a7") && auto.autoRoutingEnabled) {
+    const curSo = state.facilityOptimizations ?? 0;
+    const rule = auto.routingRules?.[String(curSo)] ?? auto.routingRules?.[String(Math.min(3, curSo))];
+    if (rule) {
+      if (auto.lastRoutedSo !== curSo) {
+        auto.activePresetIndex = rule.presetIndex;
+        auto.lastRoutedSo = curSo;
+        auto.lastResults.routing = `SO ${curSo} → Preset ${rule.presetIndex + 1}`;
+      }
+      if ((state.devices?.microprocessor?.owned ?? 0) > 0 && !state.devices?.overclocker?.active) {
+        const desired = rule.microTarget;
+        const isUnlocked = desired === "AImp" || desired === "AUpg" || Boolean(state.unlocks?.[desired]);
+        const targetToUse = isUnlocked ? desired : "AImp";
+        if (state.devices.microprocessor.target !== targetToUse) {
+          engine.setMicroprocessorTarget(targetToUse, { skipNotify: true });
+          auto.lastResults.routing = `SO ${curSo} → ${targetToUse}${isUnlocked ? "" : " (pending)"}`;
+        }
+      }
+    }
+  }
+
+  // 3. Auto Buyer (a1, a2, a4, a6, a12)
+  let purchasedAny = false;
+  if (hasSciencePerk(state, "a1") && auto.autoBuyerEnabled) {
+    const canBulk10 = hasSciencePerk(state, "a2");
+    const canBuyMax = hasSciencePerk(state, "a4");
+    const canReserve = hasSciencePerk(state, "a6") && auto.energyReserveEnabled && auto.energyReserveDeviceId;
+    const maxTypes = hasSciencePerk(state, "a12") ? (config.science?.automation?.parallelOrderLimit ?? 4) : 1;
+
+    // Determine effective reserve cost if a6 active and target is eligible (strictly unlocked, not maxed)
+    let reserveCost = big(0);
+    let reserveDevice = null;
+    if (canReserve) {
+      const rEl = getElement(auto.energyReserveDeviceId);
+      if (rEl && auto.buyEnabled[rEl.id] !== false) {
+        const rOwned = rEl.getOwned(state);
+        const rLimit = getBuyLimitForDevice(auto, rEl.id);
+        const rEval = evaluateElement(rEl, state, config, 1);
+        if (rOwned < rLimit && rEval.strictUnlocked && (!rEl.unique || rOwned === 0)) {
+          reserveCost = big(rEval.cost ?? 0);
+          reserveDevice = rEl.id;
+        }
+      }
+    }
+
+    const effectiveMode =
+      auto.buyMode === "max" && canBuyMax
+        ? "max"
+        : auto.buyMode === "bulk10" && canBulk10
+          ? "bulk10"
+          : "unit";
+
+    let typesBought = 0;
+    const actionsSummary = [];
+
+    for (const deviceId of auto.buyOrder) {
+      if (typesBought >= maxTypes) break;
+      if (auto.buyEnabled[deviceId] === false) continue;
+
+      const el = getElement(deviceId);
+      if (!el) continue;
+
+      const owned = el.getOwned(state);
+      const limit = getBuyLimitForDevice(auto, deviceId);
+      if (owned >= limit) continue;
+
+      const eval1 = evaluateElement(el, state, config, 1);
+      if (!eval1.strictUnlocked) continue;
+      if (el.unique && owned > 0) continue;
+
+      const isReserveTarget = reserveDevice === deviceId;
+      const spendable = isReserveTarget
+        ? big(state.energy)
+        : big(state.energy).sub(reserveCost);
+      if (spendable.lt(eval1.cost ?? 0)) continue;
+
+      const remainingCap = Math.max(0, limit - owned);
+      let desiredQty = 1;
+      if (effectiveMode === "bulk10") {
+        desiredQty = Math.min(config.science?.automation?.bulkOrderLimit ?? 10, remainingCap);
+        desiredQty = Math.min(desiredQty, computeMaxAffordableCount(el, state, config, spendable, desiredQty));
+      } else if (effectiveMode === "max") {
+        desiredQty = computeMaxAffordableCount(el, state, config, spendable, remainingCap);
+      }
+
+      if (desiredQty <= 0) continue;
+
+      const ok = engine.purchaseElement(deviceId, desiredQty, false, { automated: true, skipSave: true });
+      if (ok) {
+        purchasedAny = true;
+        typesBought += 1;
+        statsAuto.autoBuyActions = (statsAuto.autoBuyActions ?? 0) + 1;
+        statsAuto.autoBuyUnits = (statsAuto.autoBuyUnits ?? 0) + desiredQty;
+        actionsSummary.push(`${desiredQty}× ${el.name}`);
+      }
+    }
+
+    auto.lastResults.buyer = actionsSummary.length > 0 ? actionsSummary.join(", ") : "Waiting";
+  }
+
+  // 4. Auto Allocation (a5)
+  if (hasSciencePerk(state, "a5") && auto.autoAllocationEnabled && (state.devices?.transistorsPurchased ?? 0) > 0) {
+    const preset = auto.presets?.[auto.activePresetIndex];
+    if (preset) {
+      const before = { ...(state.devices?.transistorAllocations ?? {}) };
+      const res = engine.applyTransistorPreset(auto.activePresetIndex, { skipNotify: true });
+      if (res?.ok) {
+        const after = state.devices.transistorAllocations;
+        const changed = STUDY_TIE_BREAK.some((t) => (before[t] ?? 0) !== (after[t] ?? 0));
+        if (changed) {
+          statsAuto.autoReallocations = (statsAuto.autoReallocations ?? 0) + 1;
+          auto.lastResults.allocation = `Applied ${preset.name}`;
+        } else {
+          auto.lastResults.allocation = `Synced (${preset.name})`;
+        }
+      } else {
+        auto.lastResults.allocation = res?.reason || "Skipped";
+      }
+    }
+  }
+
+  return { executed: true, didReset, purchasedAny };
+}
+
+
 // ---- js/state.js ----
 /**
  * state.js
  * GameState — Single Source of Truth (SSoT) for The Eternal Simulation.
- * Rebuilt for the Energy Era, Algorithm Learning, Devices & Facility Optimization spec.
+ * Updated for Science Era v1:
+ *  - Power Cells, Power Modules & Energy Overflow Decay removed (legacy fields dropped safely on migration)
+ *  - Overclocker gradual reservation/consumption snapshot persisted
+ *  - Science Tree (45 perks), Quarks, synthesis history, I Am Speed, automation & presets
  */
 
 
-const SAVE_VERSION = 4;
+const SAVE_VERSION = 5;
+
+function createInitialScienceState(config = {}) {
+  return {
+    unlocked: false,          // True once first synthesis preview confirmed (tab remains accessible even at 0 free SP)
+    totalSp: 0,               // Historical SP earned (includes invested)
+    activePerks: [],          // Array of unique perk IDs
+    synthesisCount: 0,        // Confirmed syntheses
+    quarks: big(0),           // Current spendable Quarks balance Q
+    lifetimeQuarks: big(0),   // Historical Quarks total (telemetry ONLY)
+    milestone1e62Reached: false,
+    milestone1e62Time: null,
+    particlesUnlocked: false,
+    generatorUnlockedAt: null,
+    history: [],              // Last 20 synthesis snapshots (descending)
+    records: {
+      fastestSynthesisTime: null,
+      highestSpSingleSynthesis: 0,
+      highestQuarksPerMin: big(0),
+      highestSpPerMin: 0,
+      iAmSpeedUnlocked: false,
+      iAmSpeedTime: null,
+      iAmSpeedUnlockedAt: null,
+      iAmSpeedDisqualified: false,
+      devTaintedRun: false,
+    },
+    rulesetVersion: config.science?.rulesetVersion ?? "science-era-v1",
+  };
+}
 
 function createInitialState(config = {}) {
   return {
     saveVersion: SAVE_VERSION,
 
-    // Core Currencies
+    // Core Currencies (Power Cells removed temporarily in Science Era v1)
     energy: big(config.economy?.initialEnergy ?? 0),
     peakEnergy: big(config.economy?.initialEnergy ?? 0),
-    powerCells: 0,
-    powerCellCharge: big(0),
 
     // Progression & Prestiges
     computerLevel: config.economy?.initialComputerLevel ?? 1,
@@ -9965,7 +11775,7 @@ function createInitialState(config = {}) {
 
     // Study Execution State
     manualStudy: {
-      target: null, // 'AImp' | 'AUpg' | 'ARec' | 'ARed' | null
+      target: null,
       elapsed: 0,
       active: false,
     },
@@ -9987,7 +11797,7 @@ function createInitialState(config = {}) {
       ARec: 0,
     },
 
-    // Study Improve (Section 1)
+    // Study Improve milestones
     studyImproves: {
       AImp: { completions: 0, claimed: 0 },
       AUpg: { completions: 0, claimed: 0 },
@@ -9999,50 +11809,34 @@ function createInitialState(config = {}) {
     devices: {
       chips: {
         owned: 0,
-        allocations: {
-          AImp: 0,
-          AUpg: 0,
-          ARec: 0,
-          ARed: 0,
-        },
-        enabled: {
-          AImp: true,
-          AUpg: true,
-          ARec: true,
-          ARed: true,
-        },
-        timers: {
-          AImp: 0,
-          AUpg: 0,
-          ARec: 0,
-          ARed: 0,
-        },
+        allocations: { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 },
+        enabled: { AImp: true, AUpg: true, ARec: true, ARed: true },
+        timers: { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 },
       },
-      transistorBoard: {
-        owned: false,
-      },
+      transistorBoard: { owned: false },
       transistorsPurchased: 0,
-      transistorAllocations: {
-        AImp: 0,
-        AUpg: 0,
-        ARec: 0,
-        ARed: 0,
-      },
+      transistorAllocations: { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 },
       microprocessor: {
         owned: 0,
         target: "AImp",
+        secondaryTarget: null, // Used by Artificial Intelligence (s12)
       },
       overclocker: {
         owned: 0,
         active: false,
-        activeSeconds: 0,
-        remainingDuration: 0,
         target: null,
-        consumedTransistors: 0,
+        initialTransistors: 0,    // T0 frozen at activation
+        reservedTransistors: 0,   // Subset of transistorAllocations[target] and transistorsPurchased
+        consumedTransistors: 0,   // K consumed so far
+        duration: 0,              // D frozen at activation
+        activeSeconds: 0,         // t elapsed in current activation
+        remainingDuration: 0,     // max(0, D - t)
+        frozenMicroBase: 1.12,    // Microprocessor base frozen at activation (includes root + s8)
+        frozenOverdrive: false,   // Overdrive (s6) state frozen at activation
+        frozenOverclockBonus: 1,  // 1 + (T0 / div) * (s6 ? 1.5 : 1)
+        legacyPreDebited: false,  // Migration guard for pre-v5 active saves
       },
-      crcGadget: {
-        owned: 0,
-      },
+      crcGadget: { owned: 0 },
       capacitors: 0,
       processors: 0,
       hardDisks: {
@@ -10050,13 +11844,10 @@ function createInitialState(config = {}) {
         state: "off", // 'active' | 'standby' | 'off'
         activeSeconds: 0,
         buffer: 0,
+        dataPaused: false,
       },
-      backpropagator: {
-        owned: 0,
-      },
-      statisticsDisplay: {
-        owned: 0,
-      },
+      backpropagator: { owned: 0 },
+      statisticsDisplay: { owned: 0 },
     },
 
     // Technological Unlock Milestones
@@ -10074,9 +11865,14 @@ function createInitialState(config = {}) {
       processor: false,
       backpropagator: false,
       hardDisk: false,
-      powerCell: false,
       statisticsDisplay: true,
     },
+
+    // Science Era state (persistent across Energy Era resets)
+    science: createInitialScienceState(config),
+
+    // Science Automation & Presets (persistent across Energy Era resets)
+    scienceAutomation: createDefaultScienceAutomation(config),
 
     // Narrative Milestone Progression
     narrative: {
@@ -10085,6 +11881,8 @@ function createInitialState(config = {}) {
       so2Completed: false,
       energy100e9Completed: false,
       synthTeaserUnlocked: false,
+      particleGeneratorCompleted: false,
+      iAmSpeedNotified: false,
     },
 
     // Statistics
@@ -10099,14 +11897,24 @@ function createInitialState(config = {}) {
       highestGrossEnergyRate: big(0),
       totalPurchases: 0,
       totalMachineLearnings: 0,
+      totalMachineLearningsEra: 0,
       totalFacilityOptimizations: 0,
-      studiesCompleted: {
-        AImp: 0,
-        AUpg: 0,
-        ARec: 0,
-        ARed: 0,
-      },
+      studiesCompleted: { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 },
       fastest100e9Time: null,
+      run100e9Time: null,
+      overclocker: {
+        totalActivations: 0,
+        totalActiveSeconds: 0,
+        totalTransistorsConsumed: 0,
+      },
+      automation: {
+        cyclesExecuted: 0,
+        autoBuyActions: 0,
+        autoBuyUnits: 0,
+        autoMlCount: 0,
+        autoSoCount: 0,
+        autoReallocations: 0,
+      },
     },
 
     // Timestamp & Persistence
@@ -10117,6 +11925,7 @@ function createInitialState(config = {}) {
     // UI View State
     ui: {
       activeTab: "energy",
+      scienceSubtab: "perks",
       transistorBoardExpanded: true,
       narrativeDismissed: false,
       bulkMode: 1,
@@ -10135,17 +11944,111 @@ function createInitialState(config = {}) {
   };
 }
 
+function normalizeScienceState(raw = {}, config = {}) {
+  const base = createInitialScienceState(config);
+  if (!raw || typeof raw !== "object") return base;
+
+  const rawPerks = Array.isArray(raw.activePerks)
+    ? raw.activePerks
+    : raw.activePerks && typeof raw.activePerks === "object"
+      ? Object.keys(raw.activePerks).filter((k) => raw.activePerks[k])
+      : [];
+  const activePerks = Array.from(new Set(rawPerks.filter((id) => SCIENCE_NODE_MAP.has(id))));
+
+  const historyLimit = config.science?.historyLimit ?? 20;
+  const history = Array.isArray(raw.history)
+    ? raw.history.slice(0, historyLimit).map((h) => ({
+        id: h.id ?? String(Date.now()),
+        atGameTime: Number(h.atGameTime ?? 0),
+        duration: Number(h.duration ?? 0),
+        timeTo100e9: h.timeTo100e9 != null ? Number(h.timeTo100e9) : null,
+        finalEnergy: big(h.finalEnergy ?? 0).toString(),
+        peakEnergy: big(h.peakEnergy ?? 0).toString(),
+        mlCount: Number(h.mlCount ?? 0),
+        soCount: Number(h.soCount ?? 0),
+        spGained: Number(h.spGained ?? 0),
+        quarksGained: big(h.quarksGained ?? 0).toString(),
+        previousBuild: Array.isArray(h.previousBuild) ? h.previousBuild : [],
+        newBuild: Array.isArray(h.newBuild) ? h.newBuild : [],
+        rulesetVersion: String(h.rulesetVersion ?? base.rulesetVersion),
+      }))
+    : [];
+
+  return {
+    unlocked: Boolean(raw.unlocked || activePerks.length > 0 || (raw.synthesisCount ?? 0) > 0),
+    totalSp: Math.max(0, Math.floor(Number(raw.totalSp ?? 0) || 0)),
+    activePerks,
+    synthesisCount: Math.max(0, Math.floor(Number(raw.synthesisCount ?? 0) || 0)),
+    quarks: big(raw.quarks ?? 0),
+    lifetimeQuarks: big(raw.lifetimeQuarks ?? raw.quarks ?? 0),
+    milestone1e62Reached: Boolean(raw.milestone1e62Reached),
+    milestone1e62Time: raw.milestone1e62Time != null ? Number(raw.milestone1e62Time) : null,
+    particlesUnlocked: Boolean(raw.particlesUnlocked),
+    generatorUnlockedAt: raw.generatorUnlockedAt != null ? Number(raw.generatorUnlockedAt) : null,
+    history,
+    records: {
+      fastestSynthesisTime: raw.records?.fastestSynthesisTime != null ? Number(raw.records.fastestSynthesisTime) : null,
+      highestSpSingleSynthesis: Math.max(0, Math.floor(Number(raw.records?.highestSpSingleSynthesis ?? 0) || 0)),
+      highestQuarksPerMin: big(raw.records?.highestQuarksPerMin ?? 0),
+      highestSpPerMin: Math.max(0, Number(raw.records?.highestSpPerMin ?? 0) || 0),
+      iAmSpeedUnlocked: Boolean(raw.records?.iAmSpeedUnlocked),
+      iAmSpeedTime: raw.records?.iAmSpeedTime != null ? Number(raw.records.iAmSpeedTime) : null,
+      iAmSpeedUnlockedAt: raw.records?.iAmSpeedUnlockedAt != null ? Number(raw.records.iAmSpeedUnlockedAt) : null,
+      iAmSpeedDisqualified: Boolean(raw.records?.iAmSpeedDisqualified),
+      devTaintedRun: Boolean(raw.records?.devTaintedRun),
+    },
+    rulesetVersion: String(raw.rulesetVersion ?? base.rulesetVersion),
+  };
+}
+
 function normalizeState(raw = {}, config = {}) {
   const initial = createInitialState(config);
   if (!raw || typeof raw !== "object") return initial;
 
+  // Migrate Overclocker state safely (detect pre-v5 saves where transistors were burned upfront)
+  const rawOc = raw.devices?.overclocker ?? {};
+  const ocActive = Boolean(rawOc.active);
+  const hasNewOcFields = rawOc.initialTransistors !== undefined;
+  const legacyPreDebited = ocActive && !hasNewOcFields && Number(rawOc.consumedTransistors ?? 0) > 0;
+  const initialT = hasNewOcFields
+    ? Math.max(0, Math.floor(Number(rawOc.initialTransistors) || 0))
+    : Math.max(0, Math.floor(Number(rawOc.consumedTransistors) || 0));
+  const consumedT = Math.min(initialT, Math.max(0, Math.floor(Number(rawOc.consumedTransistors) || 0)));
+  const remainingDur = Math.max(0, Number(rawOc.remainingDuration ?? 0));
+  const activeSec = Math.max(0, Number(rawOc.activeSeconds ?? 0));
+  const ocDuration = hasNewOcFields
+    ? Math.max(0, Number(rawOc.duration ?? (activeSec + remainingDur)))
+    : Math.max(0, activeSec + remainingDur);
+  const reservedT = legacyPreDebited
+    ? 0
+    : hasNewOcFields
+      ? Math.max(0, Math.min(initialT - consumedT, Math.floor(Number(rawOc.reservedTransistors ?? (initialT - consumedT)) || 0)))
+      : 0;
+  const bonusDiv = config.devices?.overclocker?.bonusDivisor ?? 3;
+  const frozenOverclockBonus = rawOc.frozenOverclockBonus !== undefined
+    ? Number(rawOc.frozenOverclockBonus)
+    : initialT > 0 ? 1 + initialT / bonusDiv : 1;
+
+  // Explicitly drop obsolete Power Cells / Power Modules / decay fields without refunding energy or granting SP
+  const rawUnlocks = { ...(raw.unlocks ?? {}) };
+  delete rawUnlocks.powerCell;
+  delete rawUnlocks.powerModules;
+
+  const science = normalizeScienceState(raw.science, config);
+  const energyBig = big(raw.energy ?? initial.energy);
+  const peakBig = big(raw.peakEnergy ?? initial.peakEnergy);
+  const highestStoredBig = big(raw.stats?.highestStoredEnergy ?? energyBig);
+  const genThresh = big(config.science?.generatorEnergyThreshold ?? 1e62);
+  if (!science.milestone1e62Reached && (energyBig.gte(genThresh) || peakBig.gte(genThresh) || highestStoredBig.gte(genThresh))) {
+    science.milestone1e62Reached = true;
+    science.milestone1e62Time = Number(raw.stats?.gameTime ?? 0);
+  }
+
   const state = {
     ...initial,
     saveVersion: SAVE_VERSION,
-    energy: big(raw.energy ?? initial.energy),
-    peakEnergy: big(raw.peakEnergy ?? initial.peakEnergy),
-    powerCells: Number(raw.powerCells ?? initial.powerCells),
-    powerCellCharge: big(raw.powerCellCharge ?? initial.powerCellCharge),
+    energy: energyBig,
+    peakEnergy: peakBig,
     computerLevel: Math.max(1, Number(raw.computerLevel ?? initial.computerLevel)),
     facilityOptimizations: Math.max(0, Number(raw.facilityOptimizations ?? initial.facilityOptimizations)),
 
@@ -10257,14 +12160,22 @@ function normalizeState(raw = {}, config = {}) {
       microprocessor: {
         owned: Math.min(1, Math.max(0, Number(raw.devices?.microprocessor?.owned ?? 0))),
         target: raw.devices?.microprocessor?.target ?? "AImp",
+        secondaryTarget: raw.devices?.microprocessor?.secondaryTarget ?? null,
       },
       overclocker: {
-        owned: Math.max(0, Number(raw.devices?.overclocker?.owned ?? 0)),
-        active: Boolean(raw.devices?.overclocker?.active),
-        activeSeconds: Number(raw.devices?.overclocker?.activeSeconds ?? 0),
-        remainingDuration: Number(raw.devices?.overclocker?.remainingDuration ?? 0),
-        target: raw.devices?.overclocker?.target ?? null,
-        consumedTransistors: Number(raw.devices?.overclocker?.consumedTransistors ?? 0),
+        owned: Math.max(0, Number(rawOc.owned ?? 0)),
+        active: ocActive && remainingDur > 0,
+        target: ocActive && remainingDur > 0 ? (rawOc.target ?? null) : null,
+        initialTransistors: ocActive ? initialT : 0,
+        reservedTransistors: ocActive && remainingDur > 0 ? reservedT : 0,
+        consumedTransistors: ocActive ? consumedT : 0,
+        duration: ocActive ? ocDuration : 0,
+        activeSeconds: ocActive ? activeSec : 0,
+        remainingDuration: ocActive ? remainingDur : 0,
+        frozenMicroBase: Number(rawOc.frozenMicroBase ?? (config.devices?.microprocessor?.multiplierBase ?? 1.12)),
+        frozenOverdrive: Boolean(rawOc.frozenOverdrive),
+        frozenOverclockBonus,
+        legacyPreDebited: ocActive && remainingDur > 0 ? legacyPreDebited : false,
       },
       crcGadget: {
         owned: Math.max(0, Number(raw.devices?.crcGadget?.owned ?? 0)),
@@ -10278,6 +12189,7 @@ function normalizeState(raw = {}, config = {}) {
           : "off",
         activeSeconds: Number(raw.devices?.hardDisks?.activeSeconds ?? 0),
         buffer: Math.max(0, Number(raw.devices?.hardDisks?.buffer ?? 0)),
+        dataPaused: Boolean(raw.devices?.hardDisks?.dataPaused),
       },
       backpropagator: {
         owned: Math.max(0, Number(raw.devices?.backpropagator?.owned ?? raw.devices?.backpropagator ?? 0)),
@@ -10299,16 +12211,19 @@ function normalizeState(raw = {}, config = {}) {
 
     unlocks: {
       ...initial.unlocks,
-      ...(raw.unlocks ?? {}),
-      ARed: Boolean(raw.unlocks?.ARed || (raw.facilityOptimizations ?? 0) >= 2),
-      backpropagator: Boolean(raw.unlocks?.backpropagator || (raw.devices?.backpropagator?.owned > 0) || (raw.devices?.backpropagator > 0)),
-      statisticsDisplay: Boolean(raw.unlocks?.statisticsDisplay !== false),
+      ...rawUnlocks,
+      ARed: Boolean(rawUnlocks.ARed || (raw.facilityOptimizations ?? 0) >= 2),
+      backpropagator: Boolean(rawUnlocks.backpropagator || (raw.devices?.backpropagator?.owned > 0) || (raw.devices?.backpropagator > 0)),
+      statisticsDisplay: Boolean(rawUnlocks.statisticsDisplay !== false),
     },
+
+    science,
+    scienceAutomation: normalizeScienceAutomation(raw.scienceAutomation, config),
 
     narrative: {
       introCompleted: raw.narrative?.introCompleted !== undefined
         ? Boolean(raw.narrative.introCompleted)
-        : (Number(raw.stats?.gameTime ?? 0) > 0 || big(raw.energy ?? 0).gt(0) || Number(raw.computerLevel ?? 1) > 1),
+        : (Number(raw.stats?.gameTime ?? 0) > 0 || energyBig.gt(0) || Number(raw.computerLevel ?? 1) > 1),
       so1Completed: raw.narrative?.so1Completed !== undefined
         ? Boolean(raw.narrative.so1Completed)
         : (Number(raw.facilityOptimizations ?? 0) >= 1),
@@ -10317,10 +12232,12 @@ function normalizeState(raw = {}, config = {}) {
         : (Number(raw.facilityOptimizations ?? 0) >= 2),
       energy100e9Completed: raw.narrative?.energy100e9Completed !== undefined
         ? Boolean(raw.narrative.energy100e9Completed)
-        : (big(raw.energy ?? 0).gte(100e9) || big(raw.stats?.highestStoredEnergy ?? 0).gte(100e9)),
+        : (energyBig.gte(100e9) || highestStoredBig.gte(100e9)),
       synthTeaserUnlocked: raw.narrative?.synthTeaserUnlocked !== undefined
         ? Boolean(raw.narrative.synthTeaserUnlocked)
-        : (big(raw.energy ?? 0).gte(100e9) || big(raw.stats?.highestStoredEnergy ?? 0).gte(100e9)),
+        : (energyBig.gte(100e9) || highestStoredBig.gte(100e9)),
+      particleGeneratorCompleted: Boolean(raw.narrative?.particleGeneratorCompleted || science.particlesUnlocked),
+      iAmSpeedNotified: Boolean(raw.narrative?.iAmSpeedNotified || science.records?.iAmSpeedUnlocked),
     },
 
     stats: {
@@ -10330,10 +12247,11 @@ function normalizeState(raw = {}, config = {}) {
       timeInCurrentEra: Number(raw.stats?.timeInCurrentEra ?? raw.stats?.gameTime ?? 0),
       timeSinceLastSO: Number(raw.stats?.timeSinceLastSO ?? raw.stats?.gameTime ?? 0),
       highestComputerLevel: Math.max(1, Number(raw.stats?.highestComputerLevel ?? raw.computerLevel ?? 1)),
-      highestStoredEnergy: big(raw.stats?.highestStoredEnergy ?? raw.energy ?? 0),
+      highestStoredEnergy: highestStoredBig,
       highestGrossEnergyRate: big(raw.stats?.highestGrossEnergyRate ?? 0),
       totalPurchases: Number(raw.stats?.totalPurchases ?? 0),
       totalMachineLearnings: Number(raw.stats?.totalMachineLearnings ?? 0),
+      totalMachineLearningsEra: Number(raw.stats?.totalMachineLearningsEra ?? raw.stats?.totalMachineLearnings ?? 0),
       totalFacilityOptimizations: Number(raw.stats?.totalFacilityOptimizations ?? raw.facilityOptimizations ?? 0),
       studiesCompleted: {
         AImp: Math.max(0, Number(raw.stats?.studiesCompleted?.AImp ?? raw.algorithms?.AImp?.produced ?? 0)),
@@ -10342,6 +12260,20 @@ function normalizeState(raw = {}, config = {}) {
         ARed: Math.max(0, Number(raw.stats?.studiesCompleted?.ARed ?? raw.algorithms?.ARed?.produced ?? 0)),
       },
       fastest100e9Time: raw.stats?.fastest100e9Time != null ? Number(raw.stats.fastest100e9Time) : null,
+      run100e9Time: raw.stats?.run100e9Time != null ? Number(raw.stats.run100e9Time) : null,
+      overclocker: {
+        totalActivations: Math.max(0, Math.floor(Number(raw.stats?.overclocker?.totalActivations ?? 0) || 0)),
+        totalActiveSeconds: Math.max(0, Number(raw.stats?.overclocker?.totalActiveSeconds ?? 0) || 0),
+        totalTransistorsConsumed: Math.max(0, Math.floor(Number(raw.stats?.overclocker?.totalTransistorsConsumed ?? 0) || 0)),
+      },
+      automation: {
+        cyclesExecuted: Math.max(0, Math.floor(Number(raw.stats?.automation?.cyclesExecuted ?? 0) || 0)),
+        autoBuyActions: Math.max(0, Math.floor(Number(raw.stats?.automation?.autoBuyActions ?? 0) || 0)),
+        autoBuyUnits: Math.max(0, Math.floor(Number(raw.stats?.automation?.autoBuyUnits ?? 0) || 0)),
+        autoMlCount: Math.max(0, Math.floor(Number(raw.stats?.automation?.autoMlCount ?? 0) || 0)),
+        autoSoCount: Math.max(0, Math.floor(Number(raw.stats?.automation?.autoSoCount ?? 0) || 0)),
+        autoReallocations: Math.max(0, Math.floor(Number(raw.stats?.automation?.autoReallocations ?? 0) || 0)),
+      },
     },
 
     ui: {
@@ -10353,11 +12285,11 @@ function normalizeState(raw = {}, config = {}) {
       notation: ["engineering", "engineering_num", "alpha"].includes(raw.settings?.notation)
         ? raw.settings.notation
         : ["engineering", "engineering_num", "alpha"].includes(raw.ui?.notation)
-        ? raw.ui.notation
-        : "engineering",
+          ? raw.ui.notation
+          : "engineering",
     },
 
-    devMode: raw.devMode !== undefined ? Boolean(raw.devMode) : true,
+    devMode: raw.devMode !== undefined ? Boolean(raw.devMode) : false,
     gameSpeed: Number(raw.gameSpeed ?? 1.0),
     auditLogs: Array.isArray(raw.auditLogs) ? raw.auditLogs : [],
     quicksaveSnapshot: raw.quicksaveSnapshot ?? null,
@@ -10625,8 +12557,14 @@ function hasQuicksaveState() {
 // ---- js/engine.js ----
 /**
  * engine.js
- * GameEngine / CommandEngine for The Eternal Simulation (Rebuild specification).
- * Deterministic simulation runner, event dispatch, action execution, and audit logging.
+ * GameEngine / CommandEngine for The Eternal Simulation (Energy Era + Science Era v1).
+ * Features:
+ *  - No Power Cells or Energy Overflow Decay (unbounded Stored Energy accumulation)
+ *  - Overclocker gradual reservation & cumulative consumption with exact event splitting
+ *  - Particle Synthesizer preview/confirm atomic transaction (reentrancy-guarded)
+ *  - Science Tree perks (45 nodes), Quarks (current balance Q), milestone 1e62 J
+ *  - Deterministic sub-tick Science Automation cycles & Transistor Presets
+ *  - Strict I Am Speed achievement (< 1.0 s real simulated time in a single Energy Era)
  */
 
 
@@ -10645,11 +12583,12 @@ class GameEngine {
     this.developmentMode = developmentMode;
     this.enableAutosave = Boolean(enableAutosave);
 
-    // Register standard effects
     registerStandardEffects(this.effectRegistry, this.config);
 
     this.state = state ? normalizeState(state, this.config) : createInitialState(this.config);
-    if (developmentMode !== undefined) {
+    if (developmentMode && state === null) {
+      this.state.devMode = true;
+    } else if (developmentMode !== undefined && state === null) {
       this.state.devMode = Boolean(developmentMode);
     }
     setGlobalNotation(this.state.settings?.notation ?? "engineering");
@@ -10658,6 +12597,8 @@ class GameEngine {
     this.autoSaveTimer = 0;
     this.heldHotkeys = new Set();
     this.continuousStudyTargets = new Set();
+    this._synthesizing = false;
+    this._synthesisSnapshot = null;
     this.chipTimers = {
       AImp: Number(this.state.devices?.chips?.timers?.AImp ?? 0),
       AUpg: Number(this.state.devices?.chips?.timers?.AUpg ?? 0),
@@ -10694,63 +12635,147 @@ class GameEngine {
   }
 
   // ==========================================================================
-  // TICK / SIMULATION RUNNER
+  // TICK / SIMULATION RUNNER (with exact sub-tick event splitting)
   // ==========================================================================
 
   tick(deltaSeconds = 0.05) {
-    const delta = Math.max(0, deltaSeconds * (this.state.gameSpeed ?? 1.0));
-    if (delta <= 0) return;
+    const rawDelta = Math.max(0, Number(deltaSeconds) || 0);
+    const totalDelta = rawDelta * (this.state.gameSpeed ?? 1.0);
+    if (totalDelta <= 0) return;
 
-    this.state.stats.gameTime = (this.state.stats.gameTime ?? 0) + delta;
+    const autoState = this.state.scienceAutomation;
+    const autoActive = Boolean(autoState?.masterEnabled && isAnyAutomationPerkOwned(this.state));
+    const interval = autoActive ? getAutomationIntervalSeconds(this.state, this.config) : Infinity;
 
-    // 1. Energy Production & Overflow Decay (Bounded Monotonic Implicit Integration)
-    const stableCap = calculatePowerCellCapacity(this.state.powerCells ?? 0, this.state, this.config, this.statResolver);
-    const production = calculateEnergyProduction(this.state, this.config, this.statResolver);
-    const decay = calculateEnergyOverflowDecay(this.state.energy, stableCap, this.config);
+    let remaining = totalDelta;
+    let safety = 0;
+    const maxSubsteps = 50000;
 
-    this.state.energy = integrateEnergyStep(this.state.energy, production, stableCap, delta, this.config);
+    while (remaining > 1e-12 && safety < maxSubsteps) {
+      safety += 1;
+      let dtStep = remaining;
 
-    if (production.gt(0)) {
-      this.state.stats.totalEnergyProduced = big(this.state.stats.totalEnergyProduced).add(production.mul(delta));
-      if (!this.state.stats.totalEnergyProducedEra) {
-        this.state.stats.totalEnergyProducedEra = big(this.state.stats.totalEnergyProduced);
-      } else {
-        this.state.stats.totalEnergyProducedEra = big(this.state.stats.totalEnergyProducedEra).add(production.mul(delta));
+      const oc = this.state.devices?.overclocker;
+      if (oc?.active && oc.remainingDuration > 0) {
+        dtStep = Math.min(dtStep, oc.remainingDuration);
+      }
+      if (autoActive && Number.isFinite(interval) && interval > 0) {
+        const untilCycle = Math.max(0, interval - (autoState.cycleAccumulator ?? 0));
+        if (untilCycle > 0) {
+          dtStep = Math.min(dtStep, untilCycle);
+        }
+      }
+
+      if (dtStep <= 0) break;
+
+      this._advanceContinuousStep(dtStep);
+      remaining -= dtStep;
+
+      if (autoActive && Number.isFinite(interval) && interval > 0) {
+        autoState.cycleAccumulator = (autoState.cycleAccumulator ?? 0) + dtStep;
+        if (autoState.cycleAccumulator >= interval - 1e-11) {
+          autoState.cycleAccumulator = Math.max(0, autoState.cycleAccumulator - interval);
+          executeAutomationCycle(this);
+        }
       }
     }
-    if (this.state.energy.gt(this.state.peakEnergy)) {
-      this.state.peakEnergy = this.state.energy;
+
+    // 7. Auto-save every 5 seconds (when autosave is enabled)
+    if (this.enableAutosave) {
+      this.autoSaveTimer += rawDelta;
+      if (this.autoSaveTimer >= 5.0) {
+        this.autoSaveTimer = 0;
+        this.save();
+      }
     }
+  }
+
+  _advanceContinuousStep(delta) {
+    if (delta <= 0) return;
+
+    const eraTimeBefore = this.state.stats?.timeInCurrentEra ?? 0;
+    const energyBefore = big(this.state.energy ?? 0);
+
+    // 1. Energy Production (NO Power Cells, NO Overflow Decay in Science Era v1)
+    const production = calculateEnergyProduction(this.state, this.config, this.statResolver);
+    const gained = production.gt(0) ? production.mul(delta) : big(0);
+    const energyAfter = energyBefore.add(gained);
+    this.state.energy = energyAfter;
+
+    if (production.gt(0)) {
+      this.state.stats.totalEnergyProduced = big(this.state.stats.totalEnergyProduced ?? 0).add(gained);
+      this.state.stats.totalEnergyProducedEra = big(this.state.stats.totalEnergyProducedEra ?? 0).add(gained);
+    }
+
+    if (energyAfter.gt(this.state.peakEnergy ?? 0)) {
+      this.state.peakEnergy = energyAfter;
+    }
+
+    // Advance clocks ONCE per simulated step (fixes previous duplicate gameTime increment)
     if (this.state.stats) {
       this.state.stats.gameTime = (this.state.stats.gameTime ?? 0) + delta;
-      this.state.stats.timeInCurrentEra = (this.state.stats.timeInCurrentEra ?? 0) + delta;
+      this.state.stats.timeInCurrentEra = eraTimeBefore + delta;
       this.state.stats.timeSinceLastSO = (this.state.stats.timeSinceLastSO ?? 0) + delta;
+
       const compLevel = this.state.computerLevel ?? 1;
       if (compLevel > (this.state.stats.highestComputerLevel ?? 1)) {
         this.state.stats.highestComputerLevel = compLevel;
       }
-      if (this.state.energy.gt(this.state.stats.highestStoredEnergy ?? 0)) {
-        this.state.stats.highestStoredEnergy = this.state.energy;
+      if (energyAfter.gt(this.state.stats.highestStoredEnergy ?? 0)) {
+        this.state.stats.highestStoredEnergy = energyAfter;
       }
       if (production.gt(this.state.stats.highestGrossEnergyRate ?? 0)) {
         this.state.stats.highestGrossEnergyRate = production;
       }
-      if (this.state.energy.gte(100e9) && this.state.stats.fastest100e9Time == null) {
-        this.state.stats.fastest100e9Time = this.state.stats.timeInCurrentEra;
+
+      // First crossing of 100e9 J in this Energy Era (interpolated cleanly inside step)
+      const synthThresh = big(this.config.science?.synthesisEnergyThreshold ?? 1e11);
+      if (this.state.stats.run100e9Time == null && energyAfter.gte(synthThresh)) {
+        let crossTime = this.state.stats.timeInCurrentEra;
+        if (energyBefore.lt(synthThresh) && gained.gt(0)) {
+          const frac = synthThresh.sub(energyBefore).div(gained).toNumber();
+          if (Number.isFinite(frac) && frac >= 0 && frac <= 1) {
+            crossTime = eraTimeBefore + delta * frac;
+          }
+        }
+        this.state.stats.run100e9Time = crossTime;
+        if (this.state.stats.fastest100e9Time == null || crossTime < this.state.stats.fastest100e9Time) {
+          this.state.stats.fastest100e9Time = crossTime;
+        }
+        // Strict I Am Speed check: t < 1.0 s, not dev-tainted, not disqualified
+        const speedLimit = this.config.science?.iAmSpeedSeconds ?? 1.0;
+        const recs = this.state.science?.records;
+        if (
+          recs &&
+          !recs.iAmSpeedUnlocked &&
+          !recs.devTaintedRun &&
+          !recs.iAmSpeedDisqualified &&
+          crossTime < speedLimit
+        ) {
+          recs.iAmSpeedUnlocked = true;
+          recs.iAmSpeedTime = crossTime;
+          recs.iAmSpeedUnlockedAt = Date.now();
+        }
+      }
+
+      // Permanent 100e60 J (1e62 J) milestone tracking
+      const genThresh = big(this.config.science?.generatorEnergyThreshold ?? 1e62);
+      if (this.state.science && !this.state.science.milestone1e62Reached && energyAfter.gte(genThresh)) {
+        this.state.science.milestone1e62Reached = true;
+        this.state.science.milestone1e62Time = this.state.stats.gameTime;
       }
     }
 
-    // 2. Hard Disk Operation (Section 4.6 Available Data Cap integration)
+    // 2. Hard Disk Operation
     const hardDisks = this.state.devices?.hardDisks;
     if (hardDisks && hardDisks.owned > 0) {
       if (hardDisks.state === "active") {
-        const xpRequired = calculateRequiredDataForNextComputerLevel(this.state.computerLevel ?? 1, this.config);
+        const xpRequired = calculateRequiredDataForNextComputerLevel(this.state.computerLevel ?? 1, this.config, this.state);
         const dataFromAlgorithms = calculateDataFromAlgorithms(this.state, this.config);
         const currentBuffer = hardDisks.buffer ?? 0;
         const usefulCapacity = Math.max(0, xpRequired - dataFromAlgorithms - currentBuffer);
 
         if (usefulCapacity <= 0) {
-          // Data limit reached: pause generation and energy drain without clearing buffer
           hardDisks.dataPaused = true;
         } else {
           hardDisks.dataPaused = false;
@@ -10760,7 +12785,7 @@ class GameEngine {
           const effectiveFraction = potentialData > 0 ? (actualData / potentialData) : 1.0;
           const activeDelta = delta * effectiveFraction;
 
-          const drainPerSec = calculateHardDiskEnergyDrain(hardDisks.owned, hardDisks.activeSeconds, this.config);
+          const drainPerSec = calculateHardDiskEnergyDrain(hardDisks.owned, hardDisks.activeSeconds, this.config, this.state);
           const energyRequired = drainPerSec.mul(activeDelta);
 
           if (this.state.energy.gte(energyRequired)) {
@@ -10771,15 +12796,13 @@ class GameEngine {
               hardDisks.dataPaused = true;
             }
           } else {
-            // Insufficient energy -> enter standby! (preserves buffer, stops consumption)
             hardDisks.state = "standby";
             hardDisks.dataPaused = false;
           }
         }
       } else if (hardDisks.state === "standby") {
         hardDisks.dataPaused = false;
-        // Check if sufficient energy exists to resume
-        const drainPerSec = calculateHardDiskEnergyDrain(hardDisks.owned, hardDisks.activeSeconds, this.config);
+        const drainPerSec = calculateHardDiskEnergyDrain(hardDisks.owned, hardDisks.activeSeconds, this.config, this.state);
         if (this.state.energy.gte(drainPerSec.mul(delta))) {
           hardDisks.state = "active";
         }
@@ -10788,38 +12811,75 @@ class GameEngine {
       }
     }
 
-    // 3. Overclocker Timer
-    const overclock = this.state.devices?.overclocker;
-    if (overclock && overclock.active) {
-      overclock.remainingDuration -= delta;
-      overclock.activeSeconds += delta;
-      if (overclock.remainingDuration <= 0) {
-        overclock.active = false;
-        overclock.remainingDuration = 0;
-        overclock.target = null;
-        this.statResolver.invalidateCache();
-      }
-    }
-
-    // 4. Hotkeys Continuous Execution (Held Keys)
+    // 3. Hotkeys Continuous Execution
     this._tickHotkeys(delta);
 
-    // 5. Study Workers: Manual Study
+    // 4. Study Workers: Manual Study & AutoCalculator Chips (run while Overclock snapshot is still active)
     this._tickManualStudy(delta);
-
-    // 6. Study Workers: AutoCalculator Chips
     this._tickAutoChips(delta);
 
-    // 7. Check Technological Unlock Milestones
-    this._evaluateUnlocks();
+    // 5. Overclocker gradual reservation & cumulative consumption
+    this._tickOverclocker(delta);
 
-    // 8. Auto-save every 5 seconds (when autosave is enabled)
-    if (this.enableAutosave) {
-      this.autoSaveTimer += delta;
-      if (this.autoSaveTimer >= 5.0) {
-        this.autoSaveTimer = 0;
-        this.save();
+    // 6. Check Technological Unlock Milestones
+    this._evaluateUnlocks();
+  }
+
+  _tickOverclocker(delta) {
+    const oc = this.state.devices?.overclocker;
+    if (!oc || !oc.active) return;
+
+    const D = Number(oc.duration || 0);
+    const T0 = Math.max(0, Math.floor(oc.initialTransistors || oc.consumedTransistors || 0));
+    const target = oc.target;
+
+    oc.activeSeconds = (oc.activeSeconds ?? 0) + delta;
+    const t = oc.activeSeconds;
+    const clampedT = D > 0 ? Math.min(1, Math.max(0, t / D)) : 1;
+    const ended = D <= 0 || t >= D - 1e-12;
+
+    if (this.state.stats?.overclocker) {
+      this.state.stats.overclocker.totalActiveSeconds =
+        (this.state.stats.overclocker.totalActiveSeconds ?? 0) + delta;
+    }
+
+    const desiredConsumed = ended ? T0 : Math.floor(T0 * clampedT);
+    const alreadyConsumed = Math.max(0, Math.floor(oc.consumedTransistors ?? 0));
+    const toDebit = Math.max(0, desiredConsumed - alreadyConsumed);
+
+    if (toDebit > 0) {
+      if (!oc.legacyPreDebited) {
+        const currentReserved = Math.max(0, Math.floor(oc.reservedTransistors ?? 0));
+        const actualDebit = Math.min(toDebit, currentReserved);
+        oc.reservedTransistors = Math.max(0, currentReserved - actualDebit);
+        this.state.devices.transistorsPurchased = Math.max(
+          0,
+          (this.state.devices.transistorsPurchased ?? 0) - actualDebit,
+        );
+        if (target && this.state.devices.transistorAllocations) {
+          this.state.devices.transistorAllocations[target] = Math.max(
+            0,
+            (this.state.devices.transistorAllocations[target] ?? 0) - actualDebit,
+          );
+        }
+        if (this.state.stats?.overclocker) {
+          this.state.stats.overclocker.totalTransistorsConsumed =
+            (this.state.stats.overclocker.totalTransistorsConsumed ?? 0) + actualDebit;
+        }
       }
+      oc.consumedTransistors = alreadyConsumed + toDebit;
+    }
+
+    if (ended) {
+      oc.active = false;
+      oc.remainingDuration = 0;
+      oc.activeSeconds = D;
+      oc.target = null;
+      oc.reservedTransistors = 0;
+      oc.legacyPreDebited = false;
+      this.statResolver.invalidateCache();
+    } else {
+      oc.remainingDuration = Math.max(0, D - t);
     }
   }
 
@@ -10838,8 +12898,6 @@ class GameEngine {
     }
 
     const targets = ["AImp", "AUpg", "ARec", "ARed"];
-    let lastActiveTarget = this.state.manualStudy?.target || null;
-
     for (const target of targets) {
       const study = this.state.manualStudies[target];
       if (!study || !study.active) continue;
@@ -10866,7 +12924,9 @@ class GameEngine {
         continue;
       }
 
-      while (study.elapsed >= effectiveDur) {
+      let guard = 0;
+      while (study.elapsed >= effectiveDur && guard < 10000) {
+        guard += 1;
         const success = this._executeSingleStudyCompletion(target);
         if (success) {
           study.elapsed -= effectiveDur;
@@ -10879,7 +12939,6 @@ class GameEngine {
             break;
           }
         } else {
-          // Waits for required units at 100% progress
           study.elapsed = effectiveDur;
           break;
         }
@@ -10904,6 +12963,8 @@ class GameEngine {
   _tickAutoChips(delta) {
     const chips = this.state.devices?.chips;
     if (!chips || chips.owned <= 0) return;
+
+    const factor = calculateEffectiveConversionFactor(this.state, this.config);
 
     for (const target of ["AImp", "AUpg", "ARec", "ARed"]) {
       if (chips.enabled && chips.enabled[target] === false) continue;
@@ -10933,63 +12994,22 @@ class GameEngine {
           }
           this.chipTimers[target] -= fullCycles * effectiveDur;
           this.statResolver.invalidateCache();
-        } else if (target === "AUpg") {
-          const factor = this.config.economy?.algorithmConversionFactor ?? 12;
-          const availableAImp = this.state.algorithms.AImp.owned;
-          const maxAffordable = Math.min(desiredUnits, Math.floor(availableAImp / factor));
+        } else {
+          const inputMap = { AUpg: "AImp", ARec: "AUpg", ARed: "ARec" };
+          const inputKey = inputMap[target];
+          const availableInput = this.state.algorithms[inputKey]?.owned ?? 0;
+          const maxAffordable = Math.min(desiredUnits, Math.floor(availableInput / factor));
 
           if (maxAffordable > 0) {
-            this.state.algorithms.AImp.owned -= maxAffordable * factor;
-            this.state.algorithms.AUpg.owned += maxAffordable;
-            this.state.algorithms.AUpg.produced += maxAffordable;
+            this.state.algorithms[inputKey].owned -= maxAffordable * factor;
+            this.state.algorithms[target].owned += maxAffordable;
+            this.state.algorithms[target].produced += maxAffordable;
             if (this.state.stats?.studiesCompleted) {
-              this.state.stats.studiesCompleted.AUpg = (this.state.stats.studiesCompleted.AUpg ?? 0) + maxAffordable;
+              this.state.stats.studiesCompleted[target] =
+                (this.state.stats.studiesCompleted[target] ?? 0) + maxAffordable;
             }
-            if (this.state.studyImproves?.AUpg) {
-              this.state.studyImproves.AUpg.completions += maxAffordable;
-            }
-            const executedCycles = Math.min(fullCycles, Math.ceil(maxAffordable / workerCount));
-            this.chipTimers[target] -= executedCycles * effectiveDur;
-            this.statResolver.invalidateCache();
-          } else {
-            // Insufficient input units: worker waits without consuming or losing timer
-            this.chipTimers[target] = Math.min(this.chipTimers[target], effectiveDur);
-          }
-        } else if (target === "ARec") {
-          const factor = this.config.economy?.algorithmConversionFactor ?? 12;
-          const availableAUpg = this.state.algorithms.AUpg.owned;
-          const maxAffordable = Math.min(desiredUnits, Math.floor(availableAUpg / factor));
-
-          if (maxAffordable > 0) {
-            this.state.algorithms.AUpg.owned -= maxAffordable * factor;
-            this.state.algorithms.ARec.owned += maxAffordable;
-            this.state.algorithms.ARec.produced += maxAffordable;
-            if (this.state.stats?.studiesCompleted) {
-              this.state.stats.studiesCompleted.ARec = (this.state.stats.studiesCompleted.ARec ?? 0) + maxAffordable;
-            }
-            if (this.state.studyImproves?.ARec) {
-              this.state.studyImproves.ARec.completions += maxAffordable;
-            }
-            const executedCycles = Math.min(fullCycles, Math.ceil(maxAffordable / workerCount));
-            this.chipTimers[target] -= executedCycles * effectiveDur;
-            this.statResolver.invalidateCache();
-          } else {
-            this.chipTimers[target] = Math.min(this.chipTimers[target], effectiveDur);
-          }
-        } else if (target === "ARed") {
-          const factor = this.config.economy?.algorithmConversionFactor ?? 12;
-          const availableARec = this.state.algorithms.ARec.owned;
-          const maxAffordable = Math.min(desiredUnits, Math.floor(availableARec / factor));
-
-          if (maxAffordable > 0) {
-            this.state.algorithms.ARec.owned -= maxAffordable * factor;
-            this.state.algorithms.ARed.owned += maxAffordable;
-            this.state.algorithms.ARed.produced += maxAffordable;
-            if (this.state.stats?.studiesCompleted) {
-              this.state.stats.studiesCompleted.ARed = (this.state.stats.studiesCompleted.ARed ?? 0) + maxAffordable;
-            }
-            if (this.state.studyImproves?.ARed) {
-              this.state.studyImproves.ARed.completions += maxAffordable;
+            if (this.state.studyImproves?.[target]) {
+              this.state.studyImproves[target].completions += maxAffordable;
             }
             const executedCycles = Math.min(fullCycles, Math.ceil(maxAffordable / workerCount));
             this.chipTimers[target] -= executedCycles * effectiveDur;
@@ -11003,7 +13023,7 @@ class GameEngine {
   }
 
   _executeSingleStudyCompletion(target) {
-    const factor = this.config.economy?.algorithmConversionFactor ?? 12;
+    const factor = calculateEffectiveConversionFactor(this.state, this.config);
 
     if (target === "AImp") {
       this.state.algorithms.AImp.owned += 1;
@@ -11018,57 +13038,24 @@ class GameEngine {
       return true;
     }
 
-    if (target === "AUpg") {
-      if (this.state.algorithms.AImp.owned >= factor) {
-        this.state.algorithms.AImp.owned -= factor;
-        this.state.algorithms.AUpg.owned += 1;
-        this.state.algorithms.AUpg.produced += 1;
-        if (this.state.stats?.studiesCompleted) {
-          this.state.stats.studiesCompleted.AUpg = (this.state.stats.studiesCompleted.AUpg ?? 0) + 1;
-        }
-        if (this.state.studyImproves?.AUpg) {
-          this.state.studyImproves.AUpg.completions += 1;
-        }
-        this.statResolver.invalidateCache();
-        return true;
-      }
-      return false;
-    }
+    const inputMap = { AUpg: "AImp", ARec: "AUpg", ARed: "ARec" };
+    const inputKey = inputMap[target];
+    if (!inputKey) return false;
 
-    if (target === "ARec") {
-      if (this.state.algorithms.AUpg.owned >= factor) {
-        this.state.algorithms.AUpg.owned -= factor;
-        this.state.algorithms.ARec.owned += 1;
-        this.state.algorithms.ARec.produced += 1;
-        if (this.state.stats?.studiesCompleted) {
-          this.state.stats.studiesCompleted.ARec = (this.state.stats.studiesCompleted.ARec ?? 0) + 1;
-        }
-        if (this.state.studyImproves?.ARec) {
-          this.state.studyImproves.ARec.completions += 1;
-        }
-        this.statResolver.invalidateCache();
-        return true;
+    if ((this.state.algorithms[inputKey]?.owned ?? 0) >= factor) {
+      this.state.algorithms[inputKey].owned -= factor;
+      this.state.algorithms[target].owned += 1;
+      this.state.algorithms[target].produced += 1;
+      if (this.state.stats?.studiesCompleted) {
+        this.state.stats.studiesCompleted[target] =
+          (this.state.stats.studiesCompleted[target] ?? 0) + 1;
       }
-      return false;
-    }
-
-    if (target === "ARed") {
-      if (this.state.algorithms.ARec.owned >= factor) {
-        this.state.algorithms.ARec.owned -= factor;
-        this.state.algorithms.ARed.owned += 1;
-        this.state.algorithms.ARed.produced += 1;
-        if (this.state.stats?.studiesCompleted) {
-          this.state.stats.studiesCompleted.ARed = (this.state.stats.studiesCompleted.ARed ?? 0) + 1;
-        }
-        if (this.state.studyImproves?.ARed) {
-          this.state.studyImproves.ARed.completions += 1;
-        }
-        this.statResolver.invalidateCache();
-        return true;
+      if (this.state.studyImproves?.[target]) {
+        this.state.studyImproves[target].completions += 1;
       }
-      return false;
+      this.statResolver.invalidateCache();
+      return true;
     }
-
     return false;
   }
 
@@ -11077,35 +13064,24 @@ class GameEngine {
     const d = this.state.devices;
     const u = this.state.unlocks;
 
-    // AutoCalculator Chips reveal after first completed AUpg
     if (!u.chips && ((a.AUpg?.produced ?? 0) > 0 || (a.AUpg?.owned ?? 0) > 0)) {
       u.chips = true;
     }
-
-    // Transistor Board reveals after first Chip
     if (!u.transistorBoard && (d.chips?.owned ?? 0) > 0) {
       u.transistorBoard = true;
     }
-
-    // Microprocessor reveals after Board + required Transistors
     const reqT = this.config.devices?.microprocessor?.transistorsRequiredToUnlock ?? 0;
     if (!u.microprocessor && d.transistorBoard?.owned && (d.transistorsPurchased ?? 0) >= reqT) {
       u.microprocessor = true;
     }
-
-    // Overclocker reveals when Microprocessor exists + 2 Transistors allocated on target
     const microTarget = d.microprocessor?.target ?? "AImp";
     const tOnTarget = d.transistorAllocations?.[microTarget] ?? 0;
     if (!u.overclocker && (d.microprocessor?.owned ?? 0) > 0 && tOnTarget >= 2) {
       u.overclocker = true;
     }
-
-    // Capacitor unlocks after 1st Machine Learning
     if (!u.capacitor && (this.state.computerLevel ?? 1) >= 2) {
       u.capacitor = true;
     }
-
-    // Processor reveals only when player reaches 1e-6 J (1 uJ) stored energy
     if (!u.processor && (big(this.state.energy).gte(1e-6) || big(this.state.peakEnergy ?? 0).gte(1e-6))) {
       u.processor = true;
     }
@@ -11238,59 +13214,28 @@ class GameEngine {
   }
 
   _handleHotkeyPress(k) {
-    if (k === "A") {
-      this.startContinuousStudy("AImp");
-    } else if (k === "U") {
-      if (this.state.unlocks?.AUpg) {
-        this.startContinuousStudy("AUpg");
-      }
-    } else if (k === "R") {
-      if (this.state.unlocks?.ARec) {
-        this.startContinuousStudy("ARec");
-      }
-    } else if (k === "G") {
-      if (this.state.unlocks?.ARed) {
-        this.startContinuousStudy("ARed");
-      }
-    } else if (k === "T") {
-      this.installTransistor("AImp");
-    } else if (k === "M") {
-      this.runMachineLearning();
-    }
+    if (k === "A") this.startContinuousStudy("AImp");
+    else if (k === "U" && this.state.unlocks?.AUpg) this.startContinuousStudy("AUpg");
+    else if (k === "R" && this.state.unlocks?.ARec) this.startContinuousStudy("ARec");
+    else if (k === "G" && this.state.unlocks?.ARed) this.startContinuousStudy("ARed");
+    else if (k === "T") this.installTransistor("AImp");
+    else if (k === "M") this.runMachineLearning();
   }
 
   _handleHotkeyRelease(k) {
-    if (k === "A") {
-      this.stopContinuousStudy("AImp");
-    } else if (k === "U") {
-      this.stopContinuousStudy("AUpg");
-    } else if (k === "R") {
-      this.stopContinuousStudy("ARec");
-    } else if (k === "G") {
-      this.stopContinuousStudy("ARed");
-    }
+    if (k === "A") this.stopContinuousStudy("AImp");
+    else if (k === "U") this.stopContinuousStudy("AUpg");
+    else if (k === "R") this.stopContinuousStudy("ARec");
+    else if (k === "G") this.stopContinuousStudy("ARed");
   }
 
-  _tickHotkeys(delta) {
-    if (this.heldHotkeys.has("T")) {
-      this.installTransistor("AImp");
-    }
-    if (this.heldHotkeys.has("M")) {
-      this.runMachineLearning();
-    }
-    // Maintain all held study hotkeys in continuous parallel execution
-    if (this.heldHotkeys.has("A")) {
-      if (!this.continuousStudyTargets.has("AImp")) this.startContinuousStudy("AImp");
-    }
-    if (this.heldHotkeys.has("U") && this.state.unlocks?.AUpg) {
-      if (!this.continuousStudyTargets.has("AUpg")) this.startContinuousStudy("AUpg");
-    }
-    if (this.heldHotkeys.has("R") && this.state.unlocks?.ARec) {
-      if (!this.continuousStudyTargets.has("ARec")) this.startContinuousStudy("ARec");
-    }
-    if (this.heldHotkeys.has("G") && this.state.unlocks?.ARed) {
-      if (!this.continuousStudyTargets.has("ARed")) this.startContinuousStudy("ARed");
-    }
+  _tickHotkeys() {
+    if (this.heldHotkeys.has("T")) this.installTransistor("AImp");
+    if (this.heldHotkeys.has("M")) this.runMachineLearning();
+    if (this.heldHotkeys.has("A") && !this.continuousStudyTargets.has("AImp")) this.startContinuousStudy("AImp");
+    if (this.heldHotkeys.has("U") && this.state.unlocks?.AUpg && !this.continuousStudyTargets.has("AUpg")) this.startContinuousStudy("AUpg");
+    if (this.heldHotkeys.has("R") && this.state.unlocks?.ARec && !this.continuousStudyTargets.has("ARec")) this.startContinuousStudy("ARec");
+    if (this.heldHotkeys.has("G") && this.state.unlocks?.ARed && !this.continuousStudyTargets.has("ARed")) this.startContinuousStudy("ARed");
   }
 
   toggleAutoStudy(target) {
@@ -11330,7 +13275,10 @@ class GameEngine {
     if (toTarget === "ARec" && !this.state.unlocks.ARec) return false;
     if (toTarget === "ARed" && !this.state.unlocks.ARed) return false;
 
-    const available = allocations[fromTarget] ?? 0;
+    // Exclude Overclocker-reserved transistors from redistribution
+    const oc = this.state.devices?.overclocker;
+    const reserved = oc?.active && oc.target === fromTarget ? Math.max(0, Math.floor(oc.reservedTransistors ?? 0)) : 0;
+    const available = Math.max(0, (allocations[fromTarget] ?? 0) - reserved);
     const moveCount = Math.min(available, Math.max(1, Math.floor(count ?? 1)));
     if (moveCount <= 0) return false;
 
@@ -11343,58 +13291,119 @@ class GameEngine {
   rebalanceTransistors() {
     const allocations = this.state.devices?.transistorAllocations;
     if (!allocations) return false;
+
+    const oc = this.state.devices?.overclocker;
+    const lockedTarget = oc?.active && oc.target ? oc.target : null;
+    const lockedHeld = lockedTarget ? Math.max(oc.reservedTransistors ?? 0, allocations[lockedTarget] ?? 0) : 0;
+
     const targets = ["AImp", "AUpg"];
     if (this.state.unlocks?.ARec) targets.push("ARec");
     if (this.state.unlocks?.ARed) targets.push("ARed");
+    const eligible = targets.filter((t) => t !== lockedTarget);
+    if (eligible.length === 0) return false;
 
     const total = this.state.devices.transistorsPurchased ?? 0;
+    const distributable = Math.max(0, total - lockedHeld);
     if (total <= 0) return false;
 
-    const countPerTarget = Math.floor(total / targets.length);
-    let remainder = total % targets.length;
+    const countPerTarget = Math.floor(distributable / eligible.length);
+    const remainder = distributable % eligible.length;
 
-    for (const t of targets) {
+    for (const t of eligible) {
       allocations[t] = countPerTarget;
     }
     const preferred = this.state.devices?.microprocessor?.target || "AImp";
-    if (targets.includes(preferred)) {
+    if (eligible.includes(preferred)) {
       allocations[preferred] += remainder;
     } else {
-      allocations["AImp"] += remainder;
+      allocations[eligible[0]] += remainder;
     }
+    if (lockedTarget) allocations[lockedTarget] = lockedHeld;
     this.notify();
     return true;
   }
 
-  setMicroprocessorTarget(target) {
+  setMicroprocessorTarget(target, { skipNotify = false } = {}) {
     if (!["AImp", "AUpg", "ARec", "ARed"].includes(target)) return false;
     if (target === "ARec" && !this.state.unlocks.ARec) return false;
     if (target === "ARed" && !this.state.unlocks.ARed) return false;
+
+    // Block switching primary target away from an active Overclocker target
+    const oc = this.state.devices?.overclocker;
+    if (oc?.active && oc.target && oc.target === this.state.devices.microprocessor.target && target !== oc.target) {
+      return false;
+    }
     this.state.devices.microprocessor.target = target;
-    this.notify();
+    if (this.state.devices.microprocessor.secondaryTarget === target) {
+      this.state.devices.microprocessor.secondaryTarget = null;
+    }
+    if (!skipNotify) this.notify();
+    return true;
+  }
+
+  setMicroprocessorSecondaryTarget(target, { skipNotify = false } = {}) {
+    if (!hasSciencePerk(this.state, "s12")) return false;
+    if (target === null || target === "") {
+      this.state.devices.microprocessor.secondaryTarget = null;
+      if (!skipNotify) this.notify();
+      return true;
+    }
+    if (!["AImp", "AUpg", "ARec", "ARed"].includes(target)) return false;
+    if (target === "ARec" && !this.state.unlocks.ARec) return false;
+    if (target === "ARed" && !this.state.unlocks.ARed) return false;
+    if (target === this.state.devices.microprocessor.target) return false;
+    this.state.devices.microprocessor.secondaryTarget = target;
+    if (!skipNotify) this.notify();
     return true;
   }
 
   activateOverclocker(target = null) {
     const selectedTarget = target || this.state.devices?.microprocessor?.target || "AImp";
-    const microOwned = (this.state.devices?.microprocessor?.owned ?? 0) > 0;
-    const overclockerOwned = (this.state.devices?.overclocker?.owned ?? 0) > 0;
-    if (!microOwned || !overclockerOwned) return false;
+    const micro = this.state.devices?.microprocessor;
+    const oc = this.state.devices?.overclocker;
+    if (!micro || !oc) return false;
+    if ((micro.owned ?? 0) <= 0 || (oc.owned ?? 0) <= 0) return false;
+    if (oc.active) return false; // Block reactivation during active overclock
 
-    const T = this.state.devices?.transistorAllocations?.[selectedTarget] ?? 0;
-    if (T < 2 && !this.state.devMode) return false;
+    // Validate unlocked study
+    if (!["AImp", "AUpg", "ARec", "ARed"].includes(selectedTarget)) return false;
+    if (selectedTarget === "ARec" && !this.state.unlocks?.ARec) return false;
+    if (selectedTarget === "ARed" && !this.state.unlocks?.ARed) return false;
 
-    const consumedT = Math.max(2, T);
-    // Atomically consume all T transistors allocated to selected study
-    this.state.devices.transistorAllocations[selectedTarget] = 0;
-    this.state.devices.transistorsPurchased = Math.max(0, (this.state.devices.transistorsPurchased ?? 0) - consumedT);
+    // Must be an eligible microprocessor target
+    const validTargets = [micro.target];
+    if (hasSciencePerk(this.state, "s12") && micro.secondaryTarget) validTargets.push(micro.secondaryTarget);
+    if (!validTargets.includes(selectedTarget)) {
+      if (target === null) return false;
+      // Allow explicit activation on primary target only when already matching
+      return false;
+    }
 
-    const duration = calculateOverclockDuration(consumedT, this.config);
-    this.state.devices.overclocker.active = true;
-    this.state.devices.overclocker.remainingDuration = duration;
-    this.state.devices.overclocker.activeSeconds = 0;
-    this.state.devices.overclocker.target = selectedTarget;
-    this.state.devices.overclocker.consumedTransistors = consumedT;
+    const minT = this.config.devices?.overclocker?.minTransistors ?? 2;
+    const T0 = Math.max(0, Math.floor(this.state.devices?.transistorAllocations?.[selectedTarget] ?? 0));
+    // NEVER create fake transistors, even in Dev Mode
+    if (T0 < minT) return false;
+
+    const preview = calculateOverclockPreview(selectedTarget, this.state, this.config);
+
+    // Reserve T0 WITHOUT debiting physical inventory or allocation at t = 0
+    oc.active = true;
+    oc.target = selectedTarget;
+    oc.initialTransistors = T0;
+    oc.reservedTransistors = T0;
+    oc.consumedTransistors = 0;
+    oc.duration = preview.duration;
+    oc.activeSeconds = 0;
+    oc.remainingDuration = preview.duration;
+    oc.frozenMicroBase = preview.microBase;
+    oc.frozenOverdrive = preview.hasOverdrive;
+    oc.frozenOverclockBonus = preview.bonusMult;
+    oc.legacyPreDebited = false;
+
+    if (this.state.stats?.overclocker) {
+      this.state.stats.overclocker.totalActivations =
+        (this.state.stats.overclocker.totalActivations ?? 0) + 1;
+    }
 
     this.notify();
     return true;
@@ -11407,7 +13416,7 @@ class GameEngine {
 
     if (newState === "off") {
       hd.state = "off";
-      hd.buffer = 0; // Explicitly turning off loses accumulated buffer!
+      hd.buffer = 0;
       hd.activeSeconds = 0;
     } else {
       hd.state = newState;
@@ -11434,14 +13443,13 @@ class GameEngine {
     const k = Math.max(1, Math.floor(count ?? 1));
     const evalResult = evaluateElement(element, this.state, this.config, k);
 
-    // Unless explicitly forced by an admin cheat tool, currency and validity are mandatory!
     if (!isForced) {
       if (!evalResult.canAfford) {
-        console.warn(`Purchase blocked for '${elementId}': Insufficient currency.`);
+        if (!options.automated) console.warn(`Purchase blocked for '${elementId}': Insufficient currency.`);
         return false;
       }
       if (!evalResult.canClick) {
-        console.warn(`Purchase blocked for '${elementId}': Requirements not met.`);
+        if (!options.automated) console.warn(`Purchase blocked for '${elementId}': Requirements not met.`);
         return false;
       }
     }
@@ -11450,6 +13458,10 @@ class GameEngine {
     const nominalCost = evalResult.cost;
 
     const forceApply = Boolean(isForced || (this.state.devMode && !evalResult.strictUnlocked && evalResult.canAfford));
+    if (forceApply && this.state.science?.records) {
+      this.state.science.records.devTaintedRun = true;
+    }
+
     const result = element.applyPurchase(this.state, this.config, {
       count: k,
       isForced: forceApply,
@@ -11457,7 +13469,7 @@ class GameEngine {
     });
 
     if (result && result.success === false) {
-      console.warn(`Purchase failed for '${elementId}'.`);
+      if (!options.automated) console.warn(`Purchase failed for '${elementId}'.`);
       return false;
     }
 
@@ -11465,34 +13477,33 @@ class GameEngine {
     const debited = energyBefore.sub(energyAfter);
     this.state.stats.totalPurchases = (this.state.stats.totalPurchases ?? 0) + k;
 
-    // Log the transaction
-    recordPurchaseAudit(this.state, this.config, {
-      actionType: "PURCHASE",
-      itemKey: element.id,
-      itemName: element.name,
-      requestedQuantity: k,
-      purchasedQuantity: k,
-      nominalCost,
-      currencyDebited: debited,
-      isForced: forceApply,
-      isBypassed: forceApply,
-      energyBefore,
-      energyAfter,
-      metadata: evalResult.meta ?? {},
-    });
+    if (!options.automated) {
+      recordPurchaseAudit(this.state, this.config, {
+        actionType: "PURCHASE",
+        itemKey: element.id,
+        itemName: element.name,
+        requestedQuantity: k,
+        purchasedQuantity: k,
+        nominalCost,
+        currencyDebited: debited,
+        isForced: forceApply,
+        isBypassed: forceApply,
+        energyBefore,
+        energyAfter,
+        metadata: evalResult.meta ?? {},
+      });
+    }
 
-    this.save();
-    this.notify();
+    if (!options.skipSave) this.save();
+    if (!options.skipNotify) this.notify();
     return true;
   }
 
   runMachineLearning() {
-    const element = getElement("machineLearning");
     return this.purchaseElement("machineLearning", 1);
   }
 
   performFacilityOptimization() {
-    const element = getElement("facilityOptimization");
     return this.purchaseElement("facilityOptimization", 1);
   }
 
@@ -11519,9 +13530,7 @@ class GameEngine {
     const nextMilestone = calculateStudyImproveMilestone(current.claimed, this.config);
     const currentStudies = this.state.algorithms?.[target]?.owned ?? 0;
 
-    if (currentStudies < nextMilestone) {
-      return false;
-    }
+    if (currentStudies < nextMilestone) return false;
 
     current.claimed += 1;
     this.statResolver.invalidateCache();
@@ -11542,13 +13551,296 @@ class GameEngine {
       return false;
     }
 
-    const cost = calculateBulkDeviceCost("transistor", this.state.devices?.transistorsPurchased ?? 0, 1, this.config);
-    if (!big(this.state.energy).gte(cost) && !this.state.devMode) {
+    const cost = calculateBulkDeviceCost("transistor", this.state.devices?.transistorsPurchased ?? 0, 1, this.config, this.state);
+    if (!big(this.state.energy).gte(cost)) {
       console.warn(`Install Transistor blocked for '${target}': Insufficient energy.`);
       return false;
     }
 
     return this.purchaseElement("transistor", 1, false, { target });
+  }
+
+  // ==========================================================================
+  // PARTICLE SYNTHESIZER & SCIENCE TREE TRANSACTIONS
+  // ==========================================================================
+
+  getSynthesisPreview() {
+    return calculateSynthesisPreview(this.state, this.config);
+  }
+
+  openSynthesisPlanning() {
+    const preview = this.getSynthesisPreview();
+    if (!preview.canSynthesize) return { ok: false, reason: "Requires 100e9 J (1e11 J) Stored Energy." };
+    this._synthesisSnapshot = preview;
+    return { ok: true, preview };
+  }
+
+  cancelSynthesisPlanning() {
+    this._synthesisSnapshot = null;
+    return true;
+  }
+
+  /**
+   * Atomic Particle Synthesis confirmation transaction.
+   * Revalidates energy threshold, dependencies, budget, and reentrancy inside the engine.
+   * Editing Science perks outside this transaction is forbidden.
+   */
+  confirmParticleSynthesis(draftPerkIds = null) {
+    if (this._synthesizing) {
+      return { ok: false, reason: "Synthesis already in progress." };
+    }
+    this._synthesizing = true;
+    try {
+      const E = big(this.state.energy ?? 0);
+      const threshold = big(this.config.science?.synthesisEnergyThreshold ?? 1e11);
+      if (E.lt(threshold)) {
+        return { ok: false, reason: "Requires at least 100e9 J (1e11 J) Stored Energy." };
+      }
+
+      const oldSc = this.state.science;
+      const previousBuild = Array.from(getActivePerkSet(this.state));
+      const oldTotalSp = Math.max(0, Math.floor(oldSc.totalSp ?? 0));
+      const spGain = calculateSpGainFromEnergy(E, oldTotalSp, this.config);
+      const newTotalSp = oldTotalSp + spGain;
+      const quarksGain = calculateQuarksGain(E, this.config);
+
+      // Update permanent 1e62 J milestone if reached at confirmation
+      const genThresh = big(this.config.science?.generatorEnergyThreshold ?? 1e62);
+      const milestone1e62 = Boolean(oldSc.milestone1e62Reached || E.gte(genThresh) || big(this.state.peakEnergy ?? 0).gte(genThresh));
+
+      // Default draft keeps existing build (with root required)
+      const requestedBuild = Array.isArray(draftPerkIds)
+        ? draftPerkIds
+        : previousBuild.length > 0
+          ? previousBuild
+          : ["root"];
+
+      const validation = validateScienceBuild(requestedBuild, newTotalSp, {
+        milestone1e62,
+        requireRoot: true,
+        config: this.config,
+      });
+      if (!validation.valid) {
+        return { ok: false, reason: validation.errors.join(" "), errors: validation.errors };
+      }
+
+      // Backup current state before applying reset
+      const backupRaw = serializeState(this.state);
+
+      // Record completed run BEFORE wiping run counters
+      const runDuration = Math.max(0, Number(this.state.stats?.timeInCurrentEra ?? 0));
+      const run100e9Time = this.state.stats?.run100e9Time ?? null;
+      const runPeak = big(this.state.peakEnergy ?? 0);
+      const runMl = this.state.stats?.totalMachineLearningsEra ?? 0;
+      const runSo = this.state.facilityOptimizations ?? 0;
+      const historyLimit = this.config.science?.historyLimit ?? 20;
+
+      const historyEntry = {
+        id: `syn-${Date.now()}-${oldSc.synthesisCount + 1}`,
+        atGameTime: Number(this.state.stats?.gameTime ?? 0),
+        duration: runDuration,
+        timeTo100e9: run100e9Time,
+        finalEnergy: E.toString(),
+        peakEnergy: runPeak.toString(),
+        mlCount: runMl,
+        soCount: runSo,
+        spGained: spGain,
+        quarksGained: quarksGain.toString(),
+        previousBuild,
+        newBuild: validation.perks,
+        rulesetVersion: this.config.science?.rulesetVersion ?? "science-era-v1",
+      };
+
+      const newQuarks = big(oldSc.quarks ?? 0).add(quarksGain);
+      const newLifetimeQuarks = big(oldSc.lifetimeQuarks ?? 0).add(quarksGain);
+      const durationMinutes = runDuration > 0 ? runDuration / 60 : 0;
+      const qPerMin = durationMinutes > 0 ? quarksGain.div(durationMinutes) : big(0);
+      const spPerMin = durationMinutes > 0 ? spGain / durationMinutes : 0;
+
+      const unlockedGenNow = validation.perks.includes("gen") && !oldSc.particlesUnlocked;
+
+      // Build fresh Energy Era state with explicit persistence policy
+      const fresh = createInitialState(this.config);
+
+      // Persistent Science state
+      fresh.science = {
+        unlocked: true,
+        totalSp: newTotalSp,
+        activePerks: validation.perks,
+        synthesisCount: (oldSc.synthesisCount ?? 0) + 1,
+        quarks: newQuarks,
+        lifetimeQuarks: newLifetimeQuarks,
+        milestone1e62Reached: milestone1e62,
+        milestone1e62Time: oldSc.milestone1e62Time ?? (milestone1e62 ? Number(this.state.stats?.gameTime ?? 0) : null),
+        particlesUnlocked: Boolean(oldSc.particlesUnlocked || validation.perks.includes("gen")),
+        generatorUnlockedAt: oldSc.generatorUnlockedAt ?? (unlockedGenNow ? Date.now() : null),
+        history: [historyEntry, ...(oldSc.history ?? [])].slice(0, historyLimit),
+        records: {
+          fastestSynthesisTime:
+            oldSc.records.fastestSynthesisTime == null || runDuration < oldSc.records.fastestSynthesisTime
+              ? runDuration
+              : oldSc.records.fastestSynthesisTime,
+          highestSpSingleSynthesis: Math.max(oldSc.records.highestSpSingleSynthesis ?? 0, spGain),
+          highestQuarksPerMin: qPerMin.gt(oldSc.records.highestQuarksPerMin ?? 0)
+            ? qPerMin
+            : big(oldSc.records.highestQuarksPerMin ?? 0),
+          highestSpPerMin: Math.max(oldSc.records.highestSpPerMin ?? 0, spPerMin),
+          iAmSpeedUnlocked: Boolean(oldSc.records.iAmSpeedUnlocked),
+          iAmSpeedTime: oldSc.records.iAmSpeedTime,
+          iAmSpeedUnlockedAt: oldSc.records.iAmSpeedUnlockedAt,
+          iAmSpeedDisqualified: false,
+          devTaintedRun: Boolean(this.state.devMode), // fresh run tainted only if dev cheats used during run
+        },
+        rulesetVersion: this.config.science?.rulesetVersion ?? "science-era-v1",
+      };
+      // Note: Do not disqualify players merely for having devMode visible; clear devTaintedRun on clean start
+      fresh.science.records.devTaintedRun = false;
+
+      // Preserve Automation rules & presets (but reset cycleAccumulator cleanly)
+      fresh.scienceAutomation = {
+        ...this.state.scienceAutomation,
+        cycleAccumulator: 0,
+        lastRoutedSo: null,
+      };
+
+      // Preserve Statistics Display ownership if acquired
+      const hasStatsDisplay = (this.state.devices?.statisticsDisplay?.owned ?? 0) >= 1;
+      fresh.devices.statisticsDisplay.owned = hasStatsDisplay ? 1 : 0;
+      fresh.unlocks.statisticsDisplay = true;
+
+      // Preserve lifetime stats, records, narrative, settings, UI preferences, logs
+      fresh.stats.gameTime = this.state.stats?.gameTime ?? 0;
+      fresh.stats.totalEnergyProduced = big(this.state.stats?.totalEnergyProduced ?? 0);
+      fresh.stats.totalEnergyProducedEra = big(0);
+      fresh.stats.timeInCurrentEra = 0;
+      fresh.stats.timeSinceLastSO = 0;
+      fresh.stats.run100e9Time = null;
+      fresh.stats.highestComputerLevel = Math.max(this.state.stats?.highestComputerLevel ?? 1, this.state.computerLevel ?? 1);
+      fresh.stats.highestStoredEnergy = big(this.state.stats?.highestStoredEnergy ?? 0).gt(E)
+        ? big(this.state.stats.highestStoredEnergy)
+        : E;
+      fresh.stats.highestGrossEnergyRate = big(this.state.stats?.highestGrossEnergyRate ?? 0);
+      fresh.stats.totalPurchases = this.state.stats?.totalPurchases ?? 0;
+      fresh.stats.totalMachineLearnings = this.state.stats?.totalMachineLearnings ?? 0;
+      fresh.stats.totalMachineLearningsEra = 0;
+      fresh.stats.totalFacilityOptimizations = this.state.stats?.totalFacilityOptimizations ?? 0;
+      fresh.stats.fastest100e9Time = this.state.stats?.fastest100e9Time ?? null;
+      fresh.stats.overclocker = { ...(this.state.stats?.overclocker ?? fresh.stats.overclocker) };
+      fresh.stats.automation = { ...(this.state.stats?.automation ?? fresh.stats.automation) };
+
+      fresh.narrative = {
+        ...this.state.narrative,
+        introCompleted: true,
+        energy100e9Completed: true,
+        synthTeaserUnlocked: true,
+        particleGeneratorCompleted: Boolean(this.state.narrative?.particleGeneratorCompleted),
+      };
+      fresh.settings = { ...(this.state.settings ?? fresh.settings) };
+      fresh.ui = {
+        ...this.state.ui,
+        activeTab: unlockedGenNow ? "science" : "energy",
+      };
+      fresh.devMode = Boolean(this.state.devMode);
+      fresh.gameSpeed = this.state.gameSpeed ?? 1.0;
+      fresh.log = [
+        {
+          id: historyEntry.id,
+          message: `Particle Synthesis #${fresh.science.synthesisCount}: +${spGain} SP, +${quarksGain.toString()} Quarks.`,
+          tone: "discovery",
+          at: fresh.stats.gameTime,
+        },
+        ...(this.state.log ?? []),
+      ].slice(0, 60);
+      fresh.quicksaveSnapshot = backupRaw;
+
+      // Reset runtime timers & continuous study state
+      this.chipTimers = { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 };
+      this.continuousStudyTargets.clear();
+      this.heldHotkeys.clear();
+      this._synthesisSnapshot = null;
+
+      this.state = fresh;
+      this.statResolver.invalidateCache();
+      this.save();
+      this.notify();
+
+      return {
+        ok: true,
+        spGain,
+        quarksGain,
+        newTotalSp,
+        activePerks: validation.perks,
+        unlockedGeneratorNow: unlockedGenNow,
+        historyEntry,
+      };
+    } finally {
+      this._synthesizing = false;
+    }
+  }
+
+  // ==========================================================================
+  // TRANSISTOR PRESETS & AUTOMATION COMMANDS
+  // ==========================================================================
+
+  saveTransistorPreset(index, name, weights) {
+    const auto = this.state.scienceAutomation;
+    if (!auto || index < 0 || index > 2) return false;
+    const cleanWeights = {
+      AImp: Math.max(0, Math.floor(Number(weights?.AImp ?? 0) || 0)),
+      AUpg: Math.max(0, Math.floor(Number(weights?.AUpg ?? 0) || 0)),
+      ARec: Math.max(0, Math.floor(Number(weights?.ARec ?? 0) || 0)),
+      ARed: Math.max(0, Math.floor(Number(weights?.ARed ?? 0) || 0)),
+    };
+    auto.presets[index] = {
+      name: typeof name === "string" && name.trim() ? name.trim().slice(0, 32) : `Preset ${index + 1}`,
+      weights: cleanWeights,
+    };
+    this.save();
+    this.notify();
+    return true;
+  }
+
+  applyTransistorPreset(index = null, { skipNotify = false } = {}) {
+    if (!hasSciencePerk(this.state, "a3")) {
+      return { ok: false, reason: "Requires Transistor Presets (a3)." };
+    }
+    const auto = this.state.scienceAutomation;
+    const idx = index !== null ? index : (auto?.activePresetIndex ?? 0);
+    const preset = auto?.presets?.[idx];
+    if (!preset) return { ok: false, reason: "Preset not found." };
+
+    const plan = computePresetAllocation(preset.weights, this.state);
+    if (!plan.ok) return plan;
+
+    this.state.devices.transistorAllocations = { ...plan.allocations };
+    auto.activePresetIndex = idx;
+    if (!skipNotify) this.notify();
+    return { ok: true, allocations: plan.allocations, plan };
+  }
+
+  setAutomationConfig(patch = {}) {
+    const auto = this.state.scienceAutomation;
+    if (!auto || !patch || typeof patch !== "object") return false;
+    Object.assign(auto, patch);
+    this.save();
+    this.notify();
+    return true;
+  }
+
+  moveAutomationDevice(deviceId, direction) {
+    const auto = this.state.scienceAutomation;
+    if (!auto || !Array.isArray(auto.buyOrder)) return false;
+    const idx = auto.buyOrder.indexOf(deviceId);
+    if (idx === -1) return false;
+    const nextIdx = idx + (direction < 0 ? -1 : 1);
+    if (nextIdx < 0 || nextIdx >= auto.buyOrder.length) return false;
+    const copy = [...auto.buyOrder];
+    const [item] = copy.splice(idx, 1);
+    copy.splice(nextIdx, 0, item);
+    auto.buyOrder = copy;
+    this.save();
+    this.notify();
+    return true;
   }
 
   // ==========================================================================
@@ -11571,6 +13863,9 @@ class GameEngine {
     if (this.state.energy.gt(this.state.peakEnergy)) {
       this.state.peakEnergy = this.state.energy;
     }
+    if (this.state.science?.records) {
+      this.state.science.records.devTaintedRun = true;
+    }
     this.notify();
   }
 
@@ -11578,6 +13873,9 @@ class GameEngine {
     this.state.energy = big(amount);
     if (this.state.energy.gt(this.state.peakEnergy)) {
       this.state.peakEnergy = this.state.energy;
+    }
+    if (this.state.science?.records) {
+      this.state.science.records.devTaintedRun = true;
     }
     this.notify();
   }
@@ -11587,11 +13885,17 @@ class GameEngine {
     const k = Math.max(1, Math.floor(count ?? 1));
     this.state.algorithms[featureId].owned += k;
     this.state.algorithms[featureId].produced += k;
+    if (this.state.science?.records) {
+      this.state.science.records.devTaintedRun = true;
+    }
     this.notify();
   }
 
   addComputerLevel(count = 1) {
     this.state.computerLevel = Math.max(1, (this.state.computerLevel ?? 1) + count);
+    if (this.state.science?.records) {
+      this.state.science.records.devTaintedRun = true;
+    }
     this.notify();
   }
 
@@ -11618,6 +13922,13 @@ class GameEngine {
     const restored = loadQuicksaveState(this.config);
     if (!restored) return false;
     this.state = restored;
+    this.chipTimers = {
+      AImp: Number(this.state.devices?.chips?.timers?.AImp ?? 0),
+      AUpg: Number(this.state.devices?.chips?.timers?.AUpg ?? 0),
+      ARec: Number(this.state.devices?.chips?.timers?.ARec ?? 0),
+      ARed: Number(this.state.devices?.chips?.timers?.ARed ?? 0),
+    };
+    this.statResolver.invalidateCache();
     this.save();
     this.notify();
     return true;
@@ -11629,11 +13940,11 @@ class GameEngine {
 
   resetCurrentRun() {
     const initial = createInitialState(this.config);
-    // Preserves completed Facility Optimizations and Tech Unlocks
     initial.facilityOptimizations = this.state.facilityOptimizations;
     initial.computerLevel = this.state.computerLevel;
-    initial.powerCells = this.state.powerCells;
     initial.unlocks = { ...this.state.unlocks };
+    initial.science = this.state.science;
+    initial.scienceAutomation = this.state.scienceAutomation;
     this.state = initial;
     this.save();
     this.notify();
@@ -11641,6 +13952,10 @@ class GameEngine {
 
   resetAllProgress() {
     this.state = createInitialState(this.config);
+    this.chipTimers = { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 };
+    this.continuousStudyTargets.clear();
+    this.heldHotkeys.clear();
+    this._synthesisSnapshot = null;
     this.save();
     this.notify();
   }
@@ -11667,6 +13982,12 @@ class GameEngine {
 
 
 // ---- js/offline-progress.js ----
+/**
+ * offline-progress.js
+ * Deterministic offline simulation preserving phase residuals, Overclocker events,
+ * automation cycles, and exact I Am Speed / 1e62 J milestone checks without overflow decay.
+ */
+
 
 const DEFAULT_MAX_OFFLINE_SECONDS = 8 * 60 * 60;
 const DEFAULT_STEP_SECONDS = 0.25;
@@ -11684,10 +14005,11 @@ function simulateOfflineProgress(
 
   const settings = config.offlineProgress ?? {};
   const maxOfflineSeconds = settings.maxOfflineSeconds ?? DEFAULT_MAX_OFFLINE_SECONDS;
-  const stepSeconds = settings.stepSeconds ?? DEFAULT_STEP_SECONDS;
+  const baseStepSeconds = settings.stepSeconds ?? DEFAULT_STEP_SECONDS;
   const maxSteps = settings.maxSteps ?? DEFAULT_MAX_STEPS;
   const simulatedSeconds = Math.min(offlineSeconds, maxOfflineSeconds);
   const capped = offlineSeconds > simulatedSeconds;
+
   const startEnergy = big(state.energy ?? 0);
   const startAImp = state.algorithms?.AImp?.owned ?? 0;
   const startAUpg = state.algorithms?.AUpg?.owned ?? 0;
@@ -11695,7 +14017,7 @@ function simulateOfflineProgress(
   const startARed = state.algorithms?.ARed?.owned ?? 0;
   const startTotalEnergy = big(state.stats?.totalEnergyProduced ?? 0);
 
-  if (simulatedSeconds < 1 || stepSeconds <= 0 || maxSteps <= 0) {
+  if (simulatedSeconds < 1 || baseStepSeconds <= 0 || maxSteps <= 0) {
     state.lastSavedAt = now;
     return {
       offlineSeconds,
@@ -11705,12 +14027,7 @@ function simulateOfflineProgress(
       endEnergy: startEnergy,
       netEnergy: big(0),
       totalEnergyProduced: big(0),
-      studiesCompleted: {
-        AImp: 0,
-        AUpg: 0,
-        ARec: 0,
-        ARed: 0,
-      },
+      studiesCompleted: { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 },
       algorithmImprovementsCompleted: 0,
       algorithmUpgradesCompleted: 0,
       algorithmRefactoringsCompleted: 0,
@@ -11726,13 +14043,39 @@ function simulateOfflineProgress(
     enableAutosave: false,
   });
 
+  // Use smart step sizes:
+  // - If automation or overclock is active, advance with fine enough step for accurate event splitting.
+  // - If pure steady-state (no chips, no manual study, no HD, no automation, no overclock), jump in one exact step!
   let remaining = simulatedSeconds;
   let steps = 0;
 
-  while (remaining > 0 && steps < maxSteps) {
-    const delta = Math.min(stepSeconds, remaining);
-    engine.tick(delta);
-    remaining -= delta;
+  while (remaining > 1e-9 && steps < maxSteps) {
+    const st = engine.state;
+    const ocActive = Boolean(st.devices?.overclocker?.active);
+    const chipsOwned = st.devices?.chips?.owned ?? 0;
+    const manualActive = Boolean(st.manualStudy?.active);
+    const hdActive = (st.devices?.hardDisks?.owned ?? 0) > 0 && st.devices?.hardDisks?.state === "active";
+    const autoActive = Boolean(st.scienceAutomation?.masterEnabled && isAnyAutomationPerkOwned(st));
+
+    let step;
+    if (!ocActive && !chipsOwned && !manualActive && !hdActive && !autoActive) {
+      // Pure steady-state production: exact jump preserves milestones & energy
+      step = remaining;
+    } else if (autoActive) {
+      const interval = getAutomationIntervalSeconds(st, config);
+      // Cap batch size so Singularity (10 ms) over long offline never freezes UI thread,
+      // while remaining strictly chronological inside engine.tick().
+      const batch = Math.max(baseStepSeconds, Math.min(remaining, Math.max(interval * 50, 1.0)));
+      step = Math.min(batch, remaining);
+    } else if (ocActive) {
+      step = Math.min(remaining, Math.max(0.05, Math.min(baseStepSeconds, st.devices.overclocker.remainingDuration || baseStepSeconds)));
+    } else {
+      // Pure chip/HD growth without automation: adaptive step capped to preserve smooth compounding
+      step = Math.min(remaining, simulatedSeconds > 3600 ? 1.0 : baseStepSeconds);
+    }
+
+    engine.tick(step);
+    remaining -= step;
     steps += 1;
   }
 
@@ -11744,7 +14087,6 @@ function simulateOfflineProgress(
   const diffARec = Math.max(0, (engine.state.algorithms?.ARec?.owned ?? 0) - startARec);
   const diffARed = Math.max(0, (engine.state.algorithms?.ARed?.owned ?? 0) - startARed);
 
-  // Sync chip timers back into state
   if (engine.state.devices?.chips) {
     if (!engine.state.devices.chips.timers) engine.state.devices.chips.timers = {};
     engine.state.devices.chips.timers.AImp = engine.chipTimers.AImp;
@@ -11753,7 +14095,6 @@ function simulateOfflineProgress(
     engine.state.devices.chips.timers.ARed = engine.chipTimers.ARed;
   }
 
-  // Synchronize the simulated engine state into the persistent state object
   Object.assign(state, engine.state);
   state.lastSavedAt = now;
 
@@ -11765,12 +14106,7 @@ function simulateOfflineProgress(
     endEnergy: state.energy,
     netEnergy,
     totalEnergyProduced,
-    studiesCompleted: {
-      AImp: diffAImp,
-      AUpg: diffAUpg,
-      ARec: diffARec,
-      ARed: diffARed,
-    },
+    studiesCompleted: { AImp: diffAImp, AUpg: diffAUpg, ARec: diffARec, ARed: diffARed },
     algorithmImprovementsCompleted: diffAImp,
     algorithmUpgradesCompleted: diffAUpg,
     algorithmRefactoringsCompleted: diffARec,
@@ -11790,7 +14126,7 @@ function simulateOfflineProgress(
       id: `${now}-offline`,
       message: `Offline simulation: ${formatDuration(actualSimulated)} recovered, +${formatEnergy(netEnergy)} net energy${studiesStr}.`,
       tone: "discovery",
-      at: state.stats?.runPlayTime ?? 0,
+      at: state.stats?.gameTime ?? 0,
     });
     state.log = state.log.slice(0, 60);
   }
@@ -11825,7 +14161,7 @@ function getTooltipContent(topic, context = {}) {
   const resolver = statResolver || engine?.statResolver || null;
   const compLevel = state.computerLevel ?? 1;
   const baseStrength = config.economy?.algorithmBaseStrength ?? 1e-15;
-  const conversionFactor = config.economy?.algorithmConversionFactor ?? 12;
+  const conversionFactor = calculateEffectiveConversionFactor(state, config);
   const deviceMult = resolver
     ? resolver.resolve("devices.globalMultiplier", { state, config })
     : calculateTotalDeviceMultiplier(state, config);
@@ -11852,18 +14188,14 @@ function getTooltipContent(topic, context = {}) {
     // ------------------------------------------------------------------------
     case "energy-summary":
     case "stored_energy": {
-      const stableCap = calculatePowerCellCapacity(state.powerCells ?? 0, state, config, resolver);
-      const decayRate = config.decay?.overflowDecayRate ?? 0.009;
-      const decayPower = config.decay?.overflowDecayPower ?? 1.35;
-
       return {
-        title: "Energy Dynamics & Overflow Decay",
+        title: "Energy Dynamics",
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; line-height: 1.45;">
             <div><strong style="color: var(--tes-cyan);">⚡ Gross Production:</strong> Cosmic radiation condensed into Energy per second.</div>
-            <div><strong style="color: var(--tes-teal);">🛡️ Stable Capacity:</strong> ${formatEnergy(stableCap)} (safe threshold provided by Power Cells; energy below never decays).</div>
-            <div><strong style="color: var(--tes-danger);">🔥 Overflow Decay:</strong> Excess energy decays superlinearly (${decayRate} × ΔE<sup>${decayPower}</sup> J/s).</div>
-            <div><strong style="color: #60a5fa;">📊 Net Production:</strong> Gross Production - Overflow Decay.</div>
+            <div><strong style="color: var(--tes-text-secondary);">💾 Active Drain:</strong> Legitimate consumption from active Hard Disks and purchases.</div>
+            <div><strong style="color: #60a5fa;">📊 Net Production:</strong> Gross Production − Active Drain.</div>
+            <div><strong style="color: var(--tes-teal);">∞ Storage:</strong> Stored Energy currently accumulates without an artificial cap.</div>
             ${INFO_FOOTER}
           </div>
         `,
@@ -11909,7 +14241,7 @@ function getTooltipContent(topic, context = {}) {
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
             <div>First-tier computational study generating baseline Energy and Data. Free to study.</div>
             <div><strong>Unit Strength:</strong> ${formatEnergy(unitStrength)}/s per unit (Base: ${formatEnergy(baseStrengths.AImp)}/s)</div>
-            ${caps > 0 ? `<div><strong>Capacitor Bonus:</strong> +${((capacitorMult - 1) * 100).toFixed(foMult > 1.0001 ? 1 : 0)}% (${capacitorMult.toFixed(2)}x${foMult > 1.0001 ? ` · ${foMult.toFixed(2)}x SO bonus` : ""})</div>` : ""}
+            ${caps > 0 ? `<div><strong>Capacitor Bonus:</strong> +${((big(capacitorMult).sub(1).mul(100)).toNumber()).toFixed(foMult > 1.0001 ? 1 : 0)}% (${formatNumber(capacitorMult, 2)}x${foMult > 1.0001 ? ` · ${foMult.toFixed(2)}x SO bonus` : ""})</div>` : ""}
             <div><strong>Owned Units:</strong> ${formatInteger(owned)} (${formatEnergy(totalContrib)}/s · 1 Data/unit)</div>
             ${INFO_FOOTER}
           </div>
@@ -11932,7 +14264,7 @@ function getTooltipContent(topic, context = {}) {
             <div>Second-tier study converting lower-order algorithms into higher efficiency.</div>
             <div><strong>Conversion Cost:</strong> Consumes ${conversionFactor} A.Imp units per study.</div>
             <div><strong>Unit Strength:</strong> ${formatEnergy(unitStrength)}/s (${conversionRatio}x conversion efficiency)</div>
-            ${caps > 0 ? `<div><strong>Capacitor Cascade:</strong> +${((capacitorMult - 1) * 100).toFixed(foMult > 1.0001 ? 1 : 0)}% (${capacitorMult.toFixed(2)}x inherited${foMult > 1.0001 ? ` · ${foMult.toFixed(2)}x SO bonus` : ""})</div>` : ""}
+            ${caps > 0 ? `<div><strong>Capacitor Cascade:</strong> +${((big(capacitorMult).sub(1).mul(100)).toNumber()).toFixed(foMult > 1.0001 ? 1 : 0)}% (${formatNumber(capacitorMult, 2)}x inherited${foMult > 1.0001 ? ` · ${foMult.toFixed(2)}x SO bonus` : ""})</div>` : ""}
             <div><strong>Owned Units:</strong> ${formatInteger(owned)} (${formatEnergy(totalContrib)}/s · 9 Data/unit)</div>
             ${INFO_FOOTER}
           </div>
@@ -11955,7 +14287,7 @@ function getTooltipContent(topic, context = {}) {
             <div>Third-tier masterwork computation unlocked in Setup Optimization 1.</div>
             <div><strong>Conversion Cost:</strong> Consumes ${conversionFactor} A.Upg units per study.</div>
             <div><strong>Unit Strength:</strong> ${formatEnergy(unitStrength)}/s (${conversionRatio}x conversion efficiency)</div>
-            ${caps > 0 ? `<div><strong>Capacitor Cascade:</strong> +${((capacitorMult - 1) * 100).toFixed(foMult > 1.0001 ? 1 : 0)}% (${capacitorMult.toFixed(2)}x inherited${foMult > 1.0001 ? ` · ${foMult.toFixed(2)}x SO bonus` : ""})</div>` : ""}
+            ${caps > 0 ? `<div><strong>Capacitor Cascade:</strong> +${((big(capacitorMult).sub(1).mul(100)).toNumber()).toFixed(foMult > 1.0001 ? 1 : 0)}% (${formatNumber(capacitorMult, 2)}x inherited${foMult > 1.0001 ? ` · ${foMult.toFixed(2)}x SO bonus` : ""})</div>` : ""}
             <div><strong>Owned Units:</strong> ${formatInteger(owned)} (${formatEnergy(totalContrib)}/s · 81 Data/unit)</div>
             ${INFO_FOOTER}
           </div>
@@ -11978,7 +14310,7 @@ function getTooltipContent(topic, context = {}) {
             <div>Fourth-tier masterwork computation unlocked in Setup Optimization 2.</div>
             <div><strong>Conversion Cost:</strong> Consumes ${conversionFactor} A.Rec units per study.</div>
             <div><strong>Unit Strength:</strong> ${formatEnergy(unitStrength)}/s (${conversionRatio}x conversion efficiency)</div>
-            ${caps > 0 ? `<div><strong>Capacitor Cascade:</strong> +${((capacitorMult - 1) * 100).toFixed(foMult > 1.0001 ? 1 : 0)}% (${capacitorMult.toFixed(2)}x inherited${foMult > 1.0001 ? ` · ${foMult.toFixed(2)}x SO bonus` : ""})</div>` : ""}
+            ${caps > 0 ? `<div><strong>Capacitor Cascade:</strong> +${((big(capacitorMult).sub(1).mul(100)).toNumber()).toFixed(foMult > 1.0001 ? 1 : 0)}% (${formatNumber(capacitorMult, 2)}x inherited${foMult > 1.0001 ? ` · ${foMult.toFixed(2)}x SO bonus` : ""})</div>` : ""}
             <div><strong>Owned Units:</strong> ${formatInteger(owned)} (${formatEnergy(totalContrib)}/s · ${config.dataXP?.aRedData ?? 729} Data/unit)</div>
             ${INFO_FOOTER}
           </div>
@@ -12002,7 +14334,7 @@ function getTooltipContent(topic, context = {}) {
             <div>Advances Computer Level to increase algorithmic strength and conversion efficiency.</div>
             <div><strong>Progress:</strong> ${formatInteger(currentData)} / ${formatInteger(reqData)} Available Data (XP)</div>
             <div><strong>Conversion Yield:</strong> Scales conversion yield to ${(compLevel + 2)}x per tier.</div>
-            <div><strong>Preservation:</strong> Retains all hardware devices, Power Cells, and Stored Energy.</div>
+            <div><strong>Preservation:</strong> Retains all hardware devices, Stored Energy, Science, and Quarks.</div>
             ${INFO_FOOTER}
           </div>
         `,
@@ -12030,7 +14362,7 @@ function getTooltipContent(topic, context = {}) {
             <div>High-order prestige restructuring the facility for scalable throughput.</div>
             <div><strong>Requirement:</strong> Computer Level ${reqLevel} (Current: Level ${curLevel} · ${isEligible ? "<span style='color: #c084fc; font-weight: bold;'>Ready</span>" : "Locked"})</div>
             <div><strong>Logarithmic SO Bonus:</strong> ${curBonus.toFixed(2)}× &rarr; Next: <strong style="color: #c084fc;">${nextBonus.toFixed(2)}×</strong> on eligible devices.</div>
-            <div><strong>Preserves:</strong> Computer Level, Power Cells, and Permanent Multipliers.</div>
+            <div><strong>Preserves:</strong> Computer Level, Science, Quarks, and Permanent Multipliers.</div>
             <div><strong>Milestone Unlocks:</strong> SO1 &rarr; A.Rec · SO2 &rarr; A.Red · SO3 &rarr; Backpropagator.</div>
             ${INFO_FOOTER}
           </div>
@@ -12281,21 +14613,18 @@ function getTooltipContent(topic, context = {}) {
     case "device-overclocker":
     case "overclocker": {
       const isOwned = (state.devices?.overclocker?.owned ?? 0) >= 1;
-      const minT = config.devices?.overclocker?.minTransistors ?? 2;
       const target = state.devices?.microprocessor?.target ?? "AImp";
-      const allocatedT = state.devices?.transistorAllocations?.[target] ?? 0;
-      const durBase = config.devices?.overclocker?.durationBase ?? 1.5;
-      const bonusDiv = config.devices?.overclocker?.bonusDivisor ?? 3.0;
-      const hasPrestigeBonus = studySpeedMult > 1.0001;
+      const prev = calculateOverclockPreview(target, state, config);
+      const oc = state.devices?.overclocker;
 
       return {
         title: "Overclocker (Unique Device)",
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Unique device that temporarily supercharges the Microprocessor target.</div>
-            <div><strong>Status:</strong> ${isOwned ? "Installed" : "Uninstalled"}</div>
-            <div><strong>Activation Requirement:</strong> Requires ≥ ${minT} Transistors on target (currently ${formatInteger(allocatedT)} T on ${target}).</div>
-            <div><strong>Boost:</strong> Multiplies speed by (1 + T/${bonusDiv.toFixed(0)}) for ln(T)/ln(${durBase.toFixed(1)})s.${hasPrestigeBonus ? ` (${studySpeedMult.toFixed(2)}x prestige boost)` : ""}</div>
+            <div>Temporarily supercharges the Microprocessor target by reserving and gradually consuming its allocated Transistors (T0).</div>
+            <div><strong>Status:</strong> ${oc?.active ? `Active on ${oc.target} (${oc.consumedTransistors}/${oc.initialTransistors} consumed)` : isOwned ? "Installed" : "Uninstalled"}</div>
+            <div><strong>Requirement:</strong> ≥ ${prev.minT} Transistors on target (currently ${formatInteger(prev.T0)} T on ${target}).</div>
+            <div><strong>Preview:</strong> ${prev.eligible || prev.T0 >= prev.minT ? `${prev.bonusMult.toFixed(2)}x OC bonus for ${prev.duration.toFixed(2)}s${prev.hasOverdrive ? " (Overdrive)" : ""}` : "Needs more Transistors"}</div>
             ${INFO_FOOTER}
           </div>
         `,
@@ -12338,8 +14667,8 @@ function getTooltipContent(topic, context = {}) {
       const isOwned = (state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0) >= 1;
       const rOwned = state.algorithms?.ARed?.owned ?? 0;
       const devConfig = config.devices?.backpropagator ?? {};
-      const q = devConfig.resonanceBase ?? 8.5;
-      const rSoft = devConfig.softcapStart ?? 100;
+      const q = state.science?.activePerks?.includes('e7') ? (config.science?.perks?.e7BackpropagatorBase ?? 3.75) : (devConfig.resonanceBase ?? 3.39);
+      const rSoft = state.science?.activePerks?.includes('e9') ? (config.science?.perks?.e9BackpropagatorSoftcapStart ?? 120) : (devConfig.softcapStart ?? 63);
       const rHard = devConfig.hardcapStart ?? 1000;
       const cost = devConfig.initialCost ?? 1;
       const resMult = calculateBackpropagatorMultiplier(state, config, resolver);
@@ -12367,7 +14696,7 @@ function getTooltipContent(topic, context = {}) {
       const hasPrestigeBonus = deviceMult > 1.0001;
       const effectivePerUnit = capBonusPerUnit * deviceMult * 100;
       const basePerUnit = capBonusPerUnit * 100;
-      const totalBonusPct = ((capacitorMult - 1) * 100).toFixed(hasPrestigeBonus ? 1 : 0);
+      const totalBonusPct = formatNumber(big(capacitorMult).sub(1).mul(100), hasPrestigeBonus ? 1 : 0);
 
       return {
         title: "Capacitor",
@@ -12380,31 +14709,7 @@ function getTooltipContent(topic, context = {}) {
             ` : `
               <div><strong>Unit Cascade Bonus:</strong> +${basePerUnit.toFixed(0)}% per unit</div>
             `}
-            <div><strong>Effective Multiplier:</strong> ${capacitorMult.toFixed(2)}x (+${totalBonusPct}% total cascade bonus across all tiers)</div>
-            ${INFO_FOOTER}
-          </div>
-        `,
-      };
-    }
-
-    // ------------------------------------------------------------------------
-    // 12. Power Cell
-    // ------------------------------------------------------------------------
-    case "device-powercell":
-    case "powerCell":
-    case "power_cell": {
-      const owned = state.powerCells ?? 0;
-      const baseCap = config.devices?.powerCell?.baseCapacity ?? 1e-3;
-      const totalCap = calculatePowerCellCapacity(owned, state, config, resolver);
-
-      return {
-        title: "Power Cell",
-        body: `
-          <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Expands loss-free Stable Capacity to shield stored energy from Overflow Decay.</div>
-            <div><strong>Base Capacity:</strong> ${formatEnergy(baseCap)} per cell (${formatEnergy(totalCap)} total stable storage)</div>
-            <div><strong>Prestige Multiplier:</strong> 1.00x (Exempt from Setup Optimization and Processor bonuses)</div>
-            <div><strong>Persistence:</strong> Owned Power Cells persist across all resets.</div>
+            <div><strong>Effective Multiplier:</strong> ${formatNumber(capacitorMult, 2)}x (+${totalBonusPct}% total cascade bonus across all tiers)</div>
             ${INFO_FOOTER}
           </div>
         `,
@@ -12464,6 +14769,38 @@ function getTooltipContent(topic, context = {}) {
     }
 
     // Default fallback
+        case "science-sp": {
+      const total = state.science?.totalSp ?? 0;
+      const used = (state.science?.activePerks ?? []).reduce((s, id) => {
+        const n = typeof SCIENCE_NODE_MAP !== "undefined" ? SCIENCE_NODE_MAP.get(id) : null;
+        return s + (n?.cost ?? 0);
+      }, 0);
+      const free = Math.max(0, total - used);
+      return {
+        title: "Science Points (SP)",
+        body: `
+          <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
+            <div>Earned through Particle Synthesis. Reallocate freely inside the synthesis planning window.</div>
+            <div><strong>Available:</strong> ${free} SP · <strong>Invested:</strong> ${used} SP · <strong>Historical Total:</strong> ${total} SP</div>
+            <div><strong>Note:</strong> Edit perks only during Particle Synthesis.</div>
+          </div>
+        `,
+      };
+    }
+    case "science-quarks": {
+      const q = big(state.science?.quarks ?? 0);
+      const life = big(state.science?.lifetimeQuarks ?? 0);
+      return {
+        title: "Quarks",
+        body: `
+          <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
+            <div>Condensed on Particle Synthesis at floor(Stored Energy / 100 GJ).</div>
+            <div><strong>Current Balance:</strong> ${formatNumber(q, 2)} (used by all Quantum perks)</div>
+            <div><strong>Lifetime Earned:</strong> ${formatNumber(life, 2)} (statistics only)</div>
+          </div>
+        `,
+      };
+    }
     default: {
       return {
         title: "Telemetry Information",
@@ -12476,6 +14813,1163 @@ function getTooltipContent(topic, context = {}) {
       };
     }
   }
+}
+
+
+// ---- js/ui-science.js ----
+/**
+ * ui-science.js
+ * Integrated Science Tab UI:
+ *  - Navigable 45-node Science Tree graph (DOM buttons + SVG edge routing + AND/OR badges)
+ *  - Read-only inspection mode & Synthesis Planning draft editor (with Undo / Reset / Cascade removal preview)
+ *  - Automation & Transistor Presets subtab (editable during active runs)
+ * Reuses TES design tokens and CSS classes. No external frameworks or remote fonts.
+ */
+
+
+// Layout constants in graph coordinate space (px)
+const NODE_W = 166;
+const NODE_H = 68;
+const COL_STEP = 192;
+const ROW_STEP = 104;
+const PAD_X = 64;
+const PAD_Y = 56;
+const GRAPH_W = PAD_X * 2 + COL_STEP * 7 + NODE_W;
+const GRAPH_H = PAD_Y * 2 + ROW_STEP * 9 + NODE_H;
+
+function getNodePos(node) {
+  return {
+    x: PAD_X + node.col * COL_STEP,
+    y: PAD_Y + node.row * ROW_STEP,
+  };
+}
+
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+/**
+ * Builds SVG path strings for every dependency edge without cutting through cards.
+ * Uses clean orthogonal/bezier routing and explicit outer bypass rails for q1/q2 -> gen.
+ */
+function buildGraphEdgesSvg(selectedId, activeSet, effectiveSet, revealCtx) {
+  const ancestors = selectedId ? getAncestorClosure(selectedId) : new Set();
+  const paths = [];
+  const badges = [];
+
+  for (const node of SCIENCE_NODES) {
+    if (!node.requires || node.requires.length === 0) continue;
+    const to = getNodePos(node);
+    const tx = to.x + NODE_W / 2;
+    const ty = to.y;
+    const isHighlighted = selectedId === node.id || ancestors.has(node.id);
+    const targetRev = isNodeRevealed(node, revealCtx);
+
+    // Special outer bypass lanes for q1 & q2 -> gen so it is unmistakably clear q5 is NOT required!
+    if (node.id === "gen") {
+      const q1 = getNodePos(SCIENCE_NODE_MAP.get("q1"));
+      const q2 = getNodePos(SCIENCE_NODE_MAP.get("q2"));
+      const leftRail = q1.x - 24;
+      const rightRail = q2.x + NODE_W + 24;
+      const q1Met = effectiveSet.has("q1");
+      const q2Met = effectiveSet.has("q2");
+
+      const d1 = `M ${q1.x} ${q1.y + NODE_H / 2} L ${leftRail} ${q1.y + NODE_H / 2} L ${leftRail} ${ty - 24} L ${tx - 16} ${ty - 24} L ${tx - 16} ${ty}`;
+      const d2 = `M ${q2.x + NODE_W} ${q2.y + NODE_H / 2} L ${rightRail} ${q2.y + NODE_H / 2} L ${rightRail} ${ty - 24} L ${tx + 16} ${ty - 24} L ${tx + 16} ${ty}`;
+
+      paths.push(`<path d="${d1}" class="sci-edge sci-edge--quantum ${q1Met ? "sci-edge--active" : ""} ${isHighlighted ? "sci-edge--hl" : ""}" />`);
+      paths.push(`<path d="${d2}" class="sci-edge sci-edge--quantum ${q2Met ? "sci-edge--active" : ""} ${isHighlighted ? "sci-edge--hl" : ""}" />`);
+      badges.push({
+        x: tx,
+        y: ty - 24,
+        label: "AND",
+        met: q1Met && q2Met,
+        branch: "quantum",
+      });
+      continue;
+    }
+
+    const reqCount = node.requires.length;
+    const junctionY = ty - 18;
+    let allMet = true;
+    let anyMet = false;
+
+    for (const reqId of node.requires) {
+      const reqNode = SCIENCE_NODE_MAP.get(reqId);
+      if (!reqNode) continue;
+      const from = getNodePos(reqNode);
+      const fx = from.x + NODE_W / 2;
+      const fy = from.y + NODE_H;
+      const met = effectiveSet.has(reqId);
+      if (met) anyMet = true;
+      else allMet = false;
+
+      const edgeClass = [
+        "sci-edge",
+        `sci-edge--${node.branch}`,
+        met ? "sci-edge--active" : "",
+        !targetRev ? "sci-edge--hidden" : "",
+        isHighlighted && (selectedId === node.id || (ancestors.has(node.id) && ancestors.has(reqId)))
+          ? "sci-edge--hl"
+          : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+
+      let d;
+      if (node.id === "a14" && reqId === "a12") {
+        // Skip row 8 cleanly on right side of Automation column
+        const railX = from.x + NODE_W + 18;
+        d = `M ${from.x + NODE_W} ${from.y + NODE_H / 2} L ${railX} ${from.y + NODE_H / 2} L ${railX} ${junctionY} L ${tx} ${junctionY} L ${tx} ${ty}`;
+      } else if (Math.abs(fx - tx) < 2) {
+        d = `M ${fx} ${fy} L ${tx} ${ty}`;
+      } else if (reqId === "root") {
+        const midY = fy + 20;
+        d = `M ${fx} ${fy} L ${fx} ${midY} L ${tx} ${midY} L ${tx} ${ty}`;
+      } else {
+        const midY = reqCount > 1 ? junctionY : fy + (ty - fy) * 0.5;
+        d = `M ${fx} ${fy} L ${fx} ${midY} L ${tx} ${midY} L ${tx} ${ty}`;
+      }
+
+      paths.push(`<path d="${d}" class="${edgeClass}" />`);
+    }
+
+    if (reqCount > 1) {
+      badges.push({
+        x: tx,
+        y: junctionY,
+        label: node.requiresMode === "OR" ? "OR" : "AND",
+        met: node.requiresMode === "OR" ? anyMet : allMet,
+        branch: node.branch,
+      });
+    }
+  }
+
+  const badgeMarkup = badges
+    .map(
+      (b) => `
+      <g class="sci-junction ${b.met ? "sci-junction--met" : ""}" transform="translate(${b.x}, ${b.y})">
+        <rect x="-15" y="-8" width="30" height="16" rx="8" />
+        <text text-anchor="middle" dominant-baseline="central">${b.label}</text>
+      </g>`
+    )
+    .join("");
+
+  return `<svg class="sci-edges-svg" viewBox="0 0 ${GRAPH_W} ${GRAPH_H}" width="${GRAPH_W}" height="${GRAPH_H}" aria-hidden="true">${paths.join("")}${badgeMarkup}</svg>`;
+}
+
+function createScienceController(engine, rootContainer) {
+  let subtab = "perks"; // 'perks' | 'automation'
+  let branchFilter = "all";
+  let selectedId = "root";
+  let planningMode = false;
+  let planningPreview = null;
+  let draftSet = new Set();
+  let originalSet = new Set();
+  let undoStack = [];
+  let pendingCascade = null; // { nodeId, removed, refund, nextSet }
+  let confirmModalOpen = false;
+  let mobileInspectorOpen = false;
+
+  // Camera state (NEVER reset on ticks!)
+  let panX = 0;
+  let panY = 0;
+  let zoom = 0.78;
+  let hasInitializedCamera = false;
+  let isDragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let panStartX = 0;
+  let panStartY = 0;
+
+  let mounted = false;
+  let hostEl = null;
+
+  function getRevealContext() {
+    const state = engine.state;
+    const totalBudget = planningMode && planningPreview
+      ? planningPreview.projectedTotalSp
+      : Math.max(0, Math.floor(state.science?.totalSp ?? 0));
+    const milestone1e62 = Boolean(
+      state.science?.milestone1e62Reached ||
+        (planningMode && planningPreview?.milestone1e62) ||
+        big(state.energy ?? 0).gte(engine.config.science?.generatorEnergyThreshold ?? 1e62)
+    );
+    return { totalSp: totalBudget, milestone1e62, config: engine.config };
+  }
+
+  function getBudgetInfo() {
+    const state = engine.state;
+    const total = planningMode && planningPreview
+      ? planningPreview.projectedTotalSp
+      : Math.max(0, Math.floor(state.science?.totalSp ?? 0));
+    const activeSet = planningMode ? draftSet : getActivePerkSet(state);
+    const invested = computeBuildCost(activeSet);
+    return { total, invested, free: Math.max(0, total - invested), activeSet };
+  }
+
+  function fitCamera(viewport) {
+    if (!viewport) return;
+    const rect = viewport.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const scaleX = rect.width / GRAPH_W;
+    const scaleY = rect.height / GRAPH_H;
+    zoom = Math.max(0.32, Math.min(1.15, Math.min(scaleX, scaleY) * 0.94));
+    panX = (rect.width - GRAPH_W * zoom) / 2;
+    panY = (rect.height - GRAPH_H * zoom) / 2;
+    hasInitializedCamera = true;
+    applyCameraTransform();
+  }
+
+  function focusReadableRoot(viewport) {
+    if (!viewport) return;
+    const rect = viewport.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    if (rect.width >= 760) {
+      // Fit full width of all 4 columns cleanly at readable scale
+      fitCamera(viewport);
+      return;
+    }
+    zoom = 0.52;
+    const rootPos = getNodePos(SCIENCE_NODE_MAP.get("root"));
+    panX = rect.width / 2 - (rootPos.x + NODE_W / 2) * zoom;
+    panY = 20 - rootPos.y * zoom;
+    hasInitializedCamera = true;
+    applyCameraTransform();
+  }
+
+  function focusNode(nodeId, viewport) {
+    const node = SCIENCE_NODE_MAP.get(nodeId);
+    if (!node || !viewport) return;
+    const rect = viewport.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const pos = getNodePos(node);
+    panX = rect.width / 2 - (pos.x + NODE_W / 2) * zoom;
+    panY = rect.height / 2 - (pos.y + NODE_H / 2) * zoom;
+    applyCameraTransform();
+  }
+
+  function applyCameraTransform() {
+    if (!hostEl) return;
+    const canvas = hostEl.querySelector(".sci-graph-canvas");
+    if (canvas) {
+      canvas.style.transform = `translate3d(${panX}px, ${panY}px, 0) scale(${zoom})`;
+    }
+    const zoomLabel = hostEl.querySelector('[data-sci-field="zoom-pct"]');
+    if (zoomLabel) zoomLabel.textContent = `${Math.round(zoom * 100)}%`;
+  }
+
+  function enterPlanningMode() {
+    const res = engine.openSynthesisPlanning();
+    if (!res.ok) return res;
+    planningMode = true;
+    planningPreview = res.preview;
+    originalSet = getActivePerkSet(engine.state);
+    draftSet = new Set(originalSet);
+    // Root is mandatory from first synthesis; pre-select it by 1 SP clearly
+    if (!draftSet.has("root") && planningPreview.projectedTotalSp >= 1) {
+      draftSet.add("root");
+    }
+    undoStack = [];
+    pendingCascade = null;
+    confirmModalOpen = false;
+    subtab = "perks";
+    engine.state.ui.activeTab = "science";
+    render(true);
+    return { ok: true };
+  }
+
+  function cancelPlanning() {
+    engine.cancelSynthesisPlanning();
+    planningMode = false;
+    planningPreview = null;
+    pendingCascade = null;
+    confirmModalOpen = false;
+    if (!engine.state.science?.unlocked && engine.state.ui.activeTab === "science") {
+      engine.state.ui.activeTab = "devices";
+    }
+    render(true);
+  }
+
+  function pushUndo() {
+    undoStack.push(new Set(draftSet));
+    if (undoStack.length > 50) undoStack.shift();
+  }
+
+  function getProjectedEffectDelta(node) {
+    const state = engine.state;
+    const curQuarks = big(state.science?.quarks ?? 0);
+    const projQuarks = planningMode && planningPreview ? planningPreview.projectedQuarks : curQuarks;
+    const activeNow = getActivePerkSet(state);
+    const qNow = calculateQuantumBonuses(curQuarks, activeNow, engine.config);
+    const qProj = calculateQuantumBonuses(projQuarks, planningMode ? draftSet : activeNow, engine.config);
+
+    switch (node.id) {
+      case "root":
+        return `Micro Base: ${activeNow.has("root") ? "1.21" : "1.12"} → 1.21`;
+      case "s1":
+        return `Base Study Dur: ${activeNow.has("s1") ? "0.40s" : "0.50s"} → 0.40s`;
+      case "s10":
+        return `Conv. Cost: ${calculateEffectiveConversionFactor(state, engine.config)} → max(8, base − 2 − q3)`;
+      case "e10": {
+        const sp = planningMode && planningPreview ? planningPreview.projectedTotalSp : (state.science?.totalSp ?? 0);
+        return `Mult at ${sp} SP: ${formatNumber(big(1.12).pow(sp), 2)}x`;
+      }
+      case "q1":
+        return `Current Q: ${qNow.q1StudyMult.toFixed(3)}x · Projected Q: ${qProj.q1StudyMult.toFixed(3)}x`;
+      case "q2":
+        return `Current Q: ${qNow.q2ProdMult.toFixed(3)}x · Projected Q: ${qProj.q2ProdMult.toFixed(3)}x`;
+      case "q3":
+        return `Current disc: −${qNow.q3Discount} · Projected disc: −${qProj.q3Discount}`;
+      case "q5":
+        return `Current cost: ×${qNow.q5CostMult.toFixed(4)} · Projected: ×${qProj.q5CostMult.toFixed(4)}`;
+      default:
+        return "";
+    }
+  }
+
+  function renderNodeButton(node, budget, revealCtx) {
+    const pos = getNodePos(node);
+    const revealed = isNodeRevealed(node, revealCtx);
+    const ownedInCurrent = hasSciencePerk(engine.state, node.id);
+    const inDraft = budget.activeSet.has(node.id);
+    const addedInDraft = planningMode && inDraft && !originalSet.has(node.id);
+    const removedInDraft = planningMode && !inDraft && originalSet.has(node.id);
+    const prereqsMet = areNodePrerequisitesMet(node, budget.activeSet);
+    const affordable = budget.free >= node.cost;
+    const isDimmed = branchFilter !== "all" && node.branch !== branchFilter && node.id !== "root" && node.id !== "gen";
+    const isSelected = selectedId === node.id;
+
+    let statusKey = "locked";
+    let statusText = "LOCKED";
+    if (!revealed) {
+      statusKey = "hidden";
+      statusText = "HIDDEN";
+    } else if (addedInDraft) {
+      statusKey = "added";
+      statusText = "DRAFT +";
+    } else if (removedInDraft) {
+      statusKey = "removed";
+      statusText = "DRAFT −";
+    } else if (inDraft || ownedInCurrent) {
+      statusKey = "owned";
+      statusText = "OWNED";
+    } else if (prereqsMet && affordable) {
+      statusKey = "available";
+      statusText = planningMode ? "AVAILABLE" : "UNLOCKED";
+    } else if (prereqsMet && !affordable) {
+      statusKey = "nosp";
+      statusText = "NO SP";
+    }
+
+    const title = revealed ? node.name : "???";
+    const tip = revealed
+      ? `${node.name} (${node.cost} SP) — ${node.effectSummary}`
+      : `Hidden: ${node.revealCondition || "Conditions not met"}`;
+
+    return `
+      <button
+        type="button"
+        class="sci-node sci-node--${node.branch} sci-node--${statusKey} ${isSelected ? "sci-node--selected" : ""} ${isDimmed ? "sci-node--dimmed" : ""}"
+        style="left:${pos.x}px; top:${pos.y}px; width:${NODE_W}px; height:${NODE_H}px;"
+        data-sci-action="select-node"
+        data-node-id="${node.id}"
+        title="${escapeHtml(tip)}"
+        aria-label="${escapeHtml(tip)}"
+        aria-pressed="${isSelected ? "true" : "false"}"
+      >
+        <div class="sci-node-top">
+          <span class="sci-node-cost tabular">${revealed ? `${node.cost} SP` : "—"}</span>
+          <span class="sci-node-badge">${statusText}</span>
+        </div>
+        <div class="sci-node-name">${escapeHtml(title)}</div>
+      </button>
+    `;
+  }
+
+  function renderInspector(budget, revealCtx) {
+    const node = SCIENCE_NODE_MAP.get(selectedId) || SCIENCE_NODE_MAP.get("root");
+    const revealed = isNodeRevealed(node, revealCtx);
+    const inDraft = budget.activeSet.has(node.id);
+    const isOwnedNow = hasSciencePerk(engine.state, node.id);
+    const addCheck = canAddNode(node.id, budget.activeSet, budget.total, revealCtx);
+    const projDelta = revealed ? getProjectedEffectDelta(node) : "";
+
+    const prereqHtml = node.requires.length === 0
+      ? `<span class="muted">None (starting node)</span>`
+      : node.requires
+          .map((reqId) => {
+            const rn = SCIENCE_NODE_MAP.get(reqId);
+            const rRev = isNodeRevealed(rn, revealCtx);
+            const rMet = budget.activeSet.has(reqId);
+            return `<button type="button" class="sci-prereq-chip ${rMet ? "sci-prereq-chip--met" : ""}" data-sci-action="focus-node" data-node-id="${reqId}">${escapeHtml(rRev ? rn.name : "???")} (${rMet ? "✓" : "✗"})</button>`;
+          })
+          .join(`<span class="sci-prereq-op">${node.requiresMode}</span>`);
+
+    let actionArea = "";
+    if (!planningMode) {
+      actionArea = `<div class="sci-readonly-banner">Edit during Particle Synthesis</div>`;
+    } else if (pendingCascade && pendingCascade.nodeId === node.id) {
+      const removedNames = pendingCascade.removed.map((id) => escapeHtml(SCIENCE_NODE_MAP.get(id)?.name ?? id)).join(", ");
+      actionArea = `
+        <div class="sci-cascade-box">
+          <div class="sci-cascade-title">Confirm cascade removal</div>
+          <p>Removing <strong>${escapeHtml(node.name)}</strong> also removes: ${removedNames}.</p>
+          <p>Total refund: <strong>+${pendingCascade.refund} SP</strong></p>
+          <div class="sci-btn-row">
+            <button type="button" class="btn-secondary" data-sci-action="cancel-cascade">Keep</button>
+            <button type="button" class="btn-primary" data-sci-action="confirm-cascade">Remove all (+${pendingCascade.refund} SP)</button>
+          </div>
+        </div>
+      `;
+    } else if (node.id === "root" && inDraft) {
+      actionArea = `<div class="sci-readonly-banner">Required core technology (1 SP)</div>`;
+    } else if (inDraft) {
+      actionArea = `
+        <button type="button" class="btn-secondary sci-full-btn" data-sci-action="remove-node" data-node-id="${node.id}">
+          Remove (+${node.cost} SP)
+        </button>
+      `;
+    } else if (addCheck.ok) {
+      actionArea = `
+        <button type="button" class="btn-primary sci-full-btn" data-sci-action="invest-node" data-node-id="${node.id}">
+          Invest (${node.cost} SP)
+        </button>
+      `;
+    } else {
+      actionArea = `
+        <button type="button" class="btn-secondary sci-full-btn" disabled>
+          ${escapeHtml(addCheck.reason)}
+        </button>
+      `;
+    }
+
+    return `
+      <aside class="sci-inspector ${mobileInspectorOpen ? "sci-inspector--open" : ""}" aria-label="Selected technology details">
+        <div class="sci-inspector-header">
+          <div>
+            <div class="sci-inspector-branch sci-branch-text--${node.branch}">${escapeHtml(node.branch.toUpperCase())}</div>
+            <h3 class="sci-inspector-title">${escapeHtml(revealed ? node.name : "???")}</h3>
+          </div>
+          <button type="button" class="btn-icon-only sci-mobile-close" data-sci-action="toggle-mobile-inspector" aria-label="Close inspector">✕</button>
+        </div>
+
+        <div class="sci-inspector-meta">
+          <span class="sci-pill tabular">${revealed ? `${node.cost} SP` : "Locked"}</span>
+          <span class="sci-pill">${inDraft ? "Selected" : isOwnedNow ? "Owned" : revealed ? "Unowned" : "Hidden"}</span>
+        </div>
+
+        ${revealed ? `
+          <p class="sci-inspector-desc">${escapeHtml(node.effectSummary)}</p>
+          <div class="sci-inspector-block">
+            <div class="sci-inspector-label">Formula</div>
+            <code class="sci-code">${escapeHtml(node.formulaText)}</code>
+          </div>
+          <div class="sci-inspector-block">
+            <div class="sci-inspector-label">Target</div>
+            <div>${escapeHtml(node.target)}</div>
+          </div>
+          ${projDelta ? `
+            <div class="sci-inspector-block">
+              <div class="sci-inspector-label">Current → Projected</div>
+              <div class="sci-proj-text tabular">${escapeHtml(projDelta)}</div>
+            </div>
+          ` : ""}
+          ${node.requiresMilestone === "energy1e62" ? `
+            <div class="sci-inspector-block">
+              <div class="sci-inspector-label">Era Milestone</div>
+              <div>100e60 J (1e62 J): ${revealCtx.milestone1e62 ? "Reached ✓" : "Not yet reached"}</div>
+            </div>
+          ` : ""}
+          <div class="sci-inspector-block">
+            <div class="sci-inspector-label">Prerequisites (${node.requiresMode})</div>
+            <div class="sci-prereq-list">${prereqHtml}</div>
+          </div>
+        ` : `
+          <p class="sci-inspector-desc">This technology has not been revealed yet.</p>
+          <div class="sci-inspector-block">
+            <div class="sci-inspector-label">Reveal Condition</div>
+            <div>${escapeHtml(node.revealCondition || "Progress further in the Science Era.")}</div>
+          </div>
+        `}
+
+        <div class="sci-inspector-actions">${actionArea}</div>
+      </aside>
+    `;
+  }
+
+  function renderAutomationSubtab() {
+    const state = engine.state;
+    const auto = state.scienceAutomation;
+    const hasA1 = hasSciencePerk(state, "a1");
+    const hasA2 = hasSciencePerk(state, "a2");
+    const hasA3 = hasSciencePerk(state, "a3");
+    const hasA4 = hasSciencePerk(state, "a4");
+    const hasA5 = hasSciencePerk(state, "a5");
+    const hasA6 = hasSciencePerk(state, "a6");
+    const hasA7 = hasSciencePerk(state, "a7");
+    const hasA8 = hasSciencePerk(state, "a8");
+    const hasA9 = hasSciencePerk(state, "a9");
+    const hasA12 = hasSciencePerk(state, "a12");
+    const hasS12 = hasSciencePerk(state, "s12");
+    const intervalInfo = getAutomationIntervalSources(state, engine.config);
+    const pct = intervalInfo.intervalSeconds > 0
+      ? Math.min(100, ((auto.cycleAccumulator ?? 0) / intervalInfo.intervalSeconds) * 100)
+      : 0;
+
+    if (!hasA1 && !hasS12) {
+      return `
+        <div class="sci-auto-empty">
+          <h3>Automation Locked</h3>
+          <p>Invest in <strong>Auto Buyer (a1)</strong> during Particle Synthesis to unlock cycle-based automation and Transistor presets.</p>
+        </div>
+      `;
+    }
+
+    const deviceRows = auto.buyOrder
+      .map((deviceId, idx) => {
+        const el = getElement(deviceId);
+        if (!el) return "";
+        const checked = auto.buyEnabled[deviceId] !== false;
+        const limitVal = auto.buyLimits[deviceId] ?? "";
+        return `
+          <div class="sci-auto-device-row">
+            <label class="sci-auto-check">
+              <input type="checkbox" data-sci-auto-device-enable="${deviceId}" ${checked ? "checked" : ""} />
+              <span>${escapeHtml(el.name)}</span>
+            </label>
+            <input
+              type="number"
+              min="0"
+              placeholder="${el.unique ? "1 (Unique)" : "No limit"}"
+              value="${limitVal}"
+              class="sci-input sci-input--sm"
+              data-sci-auto-device-limit="${deviceId}"
+              ${el.unique ? "disabled" : ""}
+            />
+            <div class="sci-btn-row">
+              <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="move-auto-device" data-device-id="${deviceId}" data-dir="-1" ${idx === 0 ? "disabled" : ""} aria-label="Move up">↑</button>
+              <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="move-auto-device" data-device-id="${deviceId}" data-dir="1" ${idx === auto.buyOrder.length - 1 ? "disabled" : ""} aria-label="Move down">↓</button>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    const presetCards = auto.presets
+      .map((p, idx) => {
+        const plan = computePresetAllocation(p.weights, state);
+        const isActive = auto.activePresetIndex === idx;
+        return `
+          <div class="sci-preset-card ${isActive ? "sci-preset-card--active" : ""}">
+            <div class="sci-preset-head">
+              <input type="text" maxlength="32" value="${escapeHtml(p.name)}" class="sci-input" data-sci-preset-name="${idx}" aria-label="Preset ${idx + 1} name" />
+              <button type="button" class="btn-primary sci-btn-xs" data-sci-action="apply-preset" data-preset-idx="${idx}" ${hasA3 ? "" : "disabled"}>Apply</button>
+            </div>
+            <div class="sci-preset-weights">
+              ${STUDY_TIE_BREAK.map((t) => `
+                <label class="sci-weight-field">
+                  <span>${t}</span>
+                  <input type="number" min="0" step="1" value="${p.weights[t] ?? 0}" class="sci-input sci-input--sm" data-sci-preset-weight="${idx}:${t}" />
+                </label>
+              `).join("")}
+            </div>
+            <div class="sci-preset-preview tabular">
+              ${plan.ok
+                ? `Preview: ${STUDY_TIE_BREAK.map((t) => `${t} ${plan.allocations[t] ?? 0}`).join(" · ")} (Reserved: ${plan.reserved})`
+                : `<span class="sci-warn-text">${escapeHtml(plan.reason)}</span>`}
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    const routingRows = [0, 1, 2, 3]
+      .map((so) => {
+        const rule = auto.routingRules?.[String(so)] ?? { presetIndex: 0, microTarget: "AImp" };
+        return `
+          <div class="sci-routing-row">
+            <span class="tabular">SO ${so}${so === 3 ? "+" : ""}</span>
+            <select class="sci-input sci-input--sm" data-sci-routing-preset="${so}">
+              ${auto.presets.map((p, i) => `<option value="${i}" ${rule.presetIndex === i ? "selected" : ""}>${escapeHtml(p.name)}</option>`).join("")}
+            </select>
+            <select class="sci-input sci-input--sm" data-sci-routing-target="${so}">
+              ${STUDY_TIE_BREAK.map((t) => `<option value="${t}" ${rule.microTarget === t ? "selected" : ""}>${t}</option>`).join("")}
+            </select>
+          </div>
+        `;
+      })
+      .join("");
+
+    return `
+      <div class="sci-auto-grid">
+        <section class="sci-auto-card">
+          <div class="sci-auto-card-head">
+            <h3>Automation Controller</h3>
+            <label class="sci-toggle">
+              <input type="checkbox" data-sci-auto-toggle="masterEnabled" ${auto.masterEnabled ? "checked" : ""} ${hasA1 ? "" : "disabled"} />
+              <span>${auto.masterEnabled ? "ON" : "OFF"}</span>
+            </label>
+          </div>
+          <div class="sci-auto-status-row tabular">
+            <span>Cycle: <strong>${intervalInfo.intervalMs} ms</strong> (${escapeHtml(intervalInfo.source)})</span>
+            <span>Orders/cycle: <strong>${hasA12 ? 4 : 1}</strong></span>
+          </div>
+          <div class="sci-cycle-bar"><div class="sci-cycle-bar-fill" style="width:${pct.toFixed(1)}%"></div></div>
+          <div class="sci-last-results">
+            <div>Buyer: <strong>${escapeHtml(auto.lastResults.buyer)}</strong></div>
+            <div>Allocation: <strong>${escapeHtml(auto.lastResults.allocation)}</strong></div>
+            <div>Routing: <strong>${escapeHtml(auto.lastResults.routing)}</strong></div>
+            <div>ML: <strong>${escapeHtml(auto.lastResults.ml)}</strong> · SO: <strong>${escapeHtml(auto.lastResults.so)}</strong></div>
+          </div>
+        </section>
+
+        ${hasS12 ? `
+          <section class="sci-auto-card">
+            <h3>Artificial Intelligence (s12)</h3>
+            <p class="muted">Select a second distinct Microprocessor target (receives full direct bonus using its own Transistors).</p>
+            <select class="sci-input" data-sci-s12-target>
+              <option value="">None</option>
+              ${STUDY_TIE_BREAK.filter((t) => t !== state.devices?.microprocessor?.target && (t === "AImp" || t === "AUpg" || state.unlocks?.[t])).map((t) => `
+                <option value="${t}" ${state.devices?.microprocessor?.secondaryTarget === t ? "selected" : ""}>${t}</option>
+              `).join("")}
+            </select>
+          </section>
+        ` : ""}
+
+        ${hasA1 ? `
+          <section class="sci-auto-card sci-auto-card--wide">
+            <div class="sci-auto-card-head">
+              <h3>Auto Buyer (a1)</h3>
+              <label class="sci-toggle">
+                <input type="checkbox" data-sci-auto-toggle="autoBuyerEnabled" ${auto.autoBuyerEnabled ? "checked" : ""} />
+                <span>${auto.autoBuyerEnabled ? "ON" : "OFF"}</span>
+              </label>
+            </div>
+            <div class="sci-btn-row" style="margin-bottom:10px; flex-wrap:wrap;">
+              <button type="button" class="btn-secondary sci-btn-xs ${auto.buyMode === "unit" ? "sci-chip-active" : ""}" data-sci-action="set-buy-mode" data-mode="unit">Unit (1)</button>
+              <button type="button" class="btn-secondary sci-btn-xs ${auto.buyMode === "bulk10" ? "sci-chip-active" : ""}" data-sci-action="set-buy-mode" data-mode="bulk10" ${hasA2 ? "" : "disabled"}>Bulk 10 ${hasA2 ? "" : "(a2)"}</button>
+              <button type="button" class="btn-secondary sci-btn-xs ${auto.buyMode === "max" ? "sci-chip-active" : ""}" data-sci-action="set-buy-mode" data-mode="max" ${hasA4 ? "" : "disabled"}>Buy Max ${hasA4 ? "" : "(a4)"}</button>
+              ${hasA6 ? `
+                <label class="sci-toggle" style="margin-left:auto;">
+                  <input type="checkbox" data-sci-auto-toggle="energyReserveEnabled" ${auto.energyReserveEnabled ? "checked" : ""} />
+                  <span>Reserve (a6):</span>
+                </label>
+                <select class="sci-input sci-input--sm" data-sci-reserve-device>
+                  <option value="">None</option>
+                  ${AUTOMATION_DEVICE_ORDER.map((id) => `<option value="${id}" ${auto.energyReserveDeviceId === id ? "selected" : ""}>${escapeHtml(getElement(id)?.name ?? id)}</option>`).join("")}
+                </select>
+              ` : ""}
+            </div>
+            <div class="sci-auto-device-list">${deviceRows}</div>
+          </section>
+        ` : ""}
+
+        ${hasA3 ? `
+          <section class="sci-auto-card sci-auto-card--wide">
+            <div class="sci-auto-card-head">
+              <h3>Transistor Presets (a3)</h3>
+              ${hasA5 ? `
+                <label class="sci-toggle">
+                  <input type="checkbox" data-sci-auto-toggle="autoAllocationEnabled" ${auto.autoAllocationEnabled ? "checked" : ""} />
+                  <span>Auto Allocate (a5)</span>
+                </label>
+              ` : ""}
+            </div>
+            <div class="sci-presets-grid">${presetCards}</div>
+          </section>
+        ` : ""}
+
+        ${hasA7 || hasA8 || hasA9 ? `
+          <section class="sci-auto-card sci-auto-card--wide">
+            <h3>Reset & Routing Controllers</h3>
+            <div class="sci-reset-auto-grid">
+              ${hasA8 ? `
+                <div class="sci-mini-ctrl">
+                  <label class="sci-toggle">
+                    <input type="checkbox" data-sci-auto-toggle="autoMlEnabled" ${auto.autoMlEnabled ? "checked" : ""} />
+                    <span>Auto ML (a8)</span>
+                  </label>
+                  <label class="sci-weight-field">
+                    <span>Max Level</span>
+                    <input type="number" min="1" value="${auto.targetMlLevel}" class="sci-input sci-input--sm" data-sci-auto-num="targetMlLevel" />
+                  </label>
+                </div>
+              ` : ""}
+              ${hasA9 ? `
+                <div class="sci-mini-ctrl">
+                  <label class="sci-toggle">
+                    <input type="checkbox" data-sci-auto-toggle="autoSoEnabled" ${auto.autoSoEnabled ? "checked" : ""} />
+                    <span>Auto SO (a9)</span>
+                  </label>
+                  <label class="sci-weight-field">
+                    <span>Max SO</span>
+                    <input type="number" min="0" value="${auto.targetSoLevel}" class="sci-input sci-input--sm" data-sci-auto-num="targetSoLevel" />
+                  </label>
+                </div>
+              ` : ""}
+            </div>
+            ${hasA7 ? `
+              <div style="margin-top:12px;">
+                <label class="sci-toggle" style="margin-bottom:8px;">
+                  <input type="checkbox" data-sci-auto-toggle="autoRoutingEnabled" ${auto.autoRoutingEnabled ? "checked" : ""} />
+                  <span>Auto Routing by SO Stage (a7)</span>
+                </label>
+                <div class="sci-routing-list">${routingRows}</div>
+              </div>
+            ` : ""}
+          </section>
+        ` : ""}
+      </div>
+    `;
+  }
+
+  function renderConfirmModal(budget) {
+    if (!confirmModalOpen || !planningMode || !planningPreview) return "";
+    const added = Array.from(draftSet).filter((id) => !originalSet.has(id));
+    const removed = Array.from(originalSet).filter((id) => !draftSet.has(id));
+    const validation = validateScienceBuild(draftSet, planningPreview.projectedTotalSp, {
+      milestone1e62: planningPreview.milestone1e62,
+      requireRoot: true,
+      config: engine.config,
+    });
+    const unlocksGen = draftSet.has("gen") && !engine.state.science?.particlesUnlocked;
+
+    return `
+      <div class="tes-modal-overlay tes-modal-overlay--active" data-sci-overlay="confirm">
+        <div class="tes-modal-card sci-confirm-card" role="dialog" aria-modal="true" aria-labelledby="sci-confirm-title">
+          <div class="tes-modal-header">
+            <h3 id="sci-confirm-title">Confirm Particle Synthesis</h3>
+            <button type="button" class="btn-icon-only" data-sci-action="close-confirm" aria-label="Close">✕</button>
+          </div>
+          <div class="sci-confirm-body">
+            <div class="sci-confirm-stats tabular">
+              <div><span>Stored Energy (will reset)</span><strong>${formatEnergy(planningPreview.energy)}</strong></div>
+              <div><span>SP Gained</span><strong style="color:var(--tes-cyan);">+${planningPreview.spGain} SP</strong></div>
+              <div><span>New Total / Free SP</span><strong>${planningPreview.projectedTotalSp} / ${budget.free}</strong></div>
+              <div><span>Quarks Gained</span><strong style="color:var(--tes-purple-light);">+${formatNumber(planningPreview.quarksGain, 2)}</strong></div>
+            </div>
+            <div class="sci-confirm-diff">
+              <div><strong>Added:</strong> ${added.length > 0 ? added.map((id) => escapeHtml(SCIENCE_NODE_MAP.get(id)?.name ?? id)).join(", ") : "None"}</div>
+              <div><strong>Removed:</strong> ${removed.length > 0 ? removed.map((id) => escapeHtml(SCIENCE_NODE_MAP.get(id)?.name ?? id)).join(", ") : "None"}</div>
+            </div>
+            ${unlocksGen ? `<div class="sci-gen-notice">Activating <strong>Particle Generator</strong> permanently unlocks the <strong>Particles Era</strong>. Production systems are not yet ready.</div>` : ""}
+            <p class="muted" style="font-size:12px;">This resets Stored Energy, Algorithms, Computer Level, Setup Optimizations, and Energy Era Devices. Science Points, Quarks, Automation settings, Records, and Statistics Display access are preserved.</p>
+            ${!validation.valid ? `<div class="sci-warn-text">${escapeHtml(validation.errors.join(" "))}</div>` : ""}
+          </div>
+          <div class="tes-modal-footer sci-btn-row" style="justify-content:flex-end;">
+            <button type="button" class="btn-secondary" data-sci-action="close-confirm">Back to Planning</button>
+            <button type="button" class="btn-primary" data-sci-action="execute-synthesis" ${validation.valid ? "" : "disabled"}>Confirm Synthesis</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function render(force = false) {
+    hostEl = rootContainer.querySelector("#tab-science");
+    if (!hostEl) return;
+
+    const state = engine.state;
+    const sc = state.science;
+    const isVisible = state.ui?.activeTab === "science";
+    if (!isVisible && !force) return;
+
+    const budget = getBudgetInfo();
+    const revealCtx = getRevealContext();
+    const livePreview = calculateSynthesisPreview(state, engine.config);
+    const nextReq = calculateNextSpRequirement(budget.total, engine.config);
+
+    const nodesHtml = SCIENCE_NODES.map((n) => renderNodeButton(n, budget, revealCtx)).join("");
+    const edgesHtml = buildGraphEdgesSvg(selectedId, getActivePerkSet(state), budget.activeSet, revealCtx);
+
+    hostEl.innerHTML = `
+      <div class="sci-shell">
+        <header class="sci-header">
+          <div class="sci-header-left">
+            <h2 class="sci-title">Science</h2>
+            <div class="sci-subtabs" role="tablist">
+              <button type="button" class="sci-subtab ${subtab === "perks" ? "sci-subtab--active" : ""}" data-sci-action="set-subtab" data-subtab="perks">Perks</button>
+              <button type="button" class="sci-subtab ${subtab === "automation" ? "sci-subtab--active" : ""}" data-sci-action="set-subtab" data-subtab="automation">Automation</button>
+            </div>
+          </div>
+          <div class="sci-header-stats tabular">
+            <span>Available SP: <strong>${budget.free}</strong></span>
+            <span>Invested: <strong>${budget.invested}</strong></span>
+            <span>Total: <strong>${budget.total}</strong></span>
+            <span>Quarks: <strong>${formatNumber(sc?.quarks ?? 0, 2)}</strong></span>
+          </div>
+        </header>
+
+        <div class="sci-status-bar tabular">
+          <div class="sci-mode-tag ${planningMode ? "sci-mode-tag--edit" : ""}">
+            ${planningMode ? "Planning next run" : "Current build (read-only)"}
+          </div>
+          <div class="sci-next-sp">
+            ${planningMode
+              ? `Synthesis gain: <strong>+${planningPreview.spGain} SP</strong> · <strong>+${formatNumber(planningPreview.quarksGain, 2)} Q</strong>`
+              : `Next SP at: <strong>${formatEnergy(nextReq)}</strong> · Now: <strong>+${livePreview.spGain} SP</strong>`}
+          </div>
+          ${!planningMode && livePreview.canSynthesize ? `
+            <button type="button" class="btn-primary tes-pulse-btn sci-btn-xs" data-sci-action="open-planning">Synthesize</button>
+          ` : ""}
+        </div>
+
+        ${subtab === "perks" ? `
+          <div class="sci-toolbar">
+            <div class="sci-filters">
+              ${["all", "automation", "studies", "energy", "quantum"].map((f) => `
+                <button type="button" class="sci-filter-btn ${branchFilter === f ? "sci-filter-btn--active" : ""}" data-sci-action="set-filter" data-filter="${f}">
+                  ${f[0].toUpperCase() + f.slice(1)}
+                </button>
+              `).join("")}
+            </div>
+            <div class="sci-zoom-controls">
+              <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="zoom-out" aria-label="Zoom out">−</button>
+              <span class="sci-zoom-pct tabular" data-sci-field="zoom-pct">${Math.round(zoom * 100)}%</span>
+              <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="zoom-in" aria-label="Zoom in">+</button>
+              <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="zoom-fit">Fit</button>
+              <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="zoom-center">Center</button>
+              <button type="button" class="btn-secondary sci-btn-xs sci-mobile-only" data-sci-action="toggle-mobile-inspector">Details</button>
+            </div>
+          </div>
+
+          <div class="sci-workspace">
+            <div class="sci-graph-viewport" tabindex="0" aria-label="Science technology tree graph">
+              <div class="sci-graph-canvas" style="width:${GRAPH_W}px; height:${GRAPH_H}px;">
+                ${edgesHtml}
+                ${nodesHtml}
+              </div>
+            </div>
+            ${renderInspector(budget, revealCtx)}
+          </div>
+
+          ${planningMode ? `
+            <footer class="sci-planning-footer">
+              <div class="sci-planning-summary tabular">
+                <span>Planning only</span>
+                <span>Free: <strong>${budget.free} SP</strong></span>
+                <span>Gain: <strong>+${planningPreview.spGain} SP</strong> / <strong>+${formatNumber(planningPreview.quarksGain, 2)} Q</strong></span>
+              </div>
+              <div class="sci-btn-row" style="flex-wrap:wrap;">
+                <button type="button" class="btn-secondary" data-sci-action="undo-draft" ${undoStack.length === 0 ? "disabled" : ""}>Undo</button>
+                <button type="button" class="btn-secondary" data-sci-action="clear-to-root">Clear to root</button>
+                <button type="button" class="btn-secondary" data-sci-action="reset-draft">Reset draft</button>
+                <button type="button" class="btn-secondary" data-sci-action="cancel-planning">Cancel</button>
+                <button type="button" class="btn-primary" data-sci-action="open-confirm">Confirm synthesis</button>
+              </div>
+            </footer>
+          ` : ""}
+        ` : renderAutomationSubtab()}
+
+        ${renderConfirmModal(budget)}
+      </div>
+    `;
+
+    const vp = hostEl.querySelector(".sci-graph-viewport");
+    if (vp) {
+      if (!hasInitializedCamera) {
+        focusReadableRoot(vp);
+      } else {
+        applyCameraTransform();
+      }
+    }
+  }
+
+  function updateCycleBarOnly() {
+    if (!hostEl || engine.state.ui?.activeTab !== "science" || subtab !== "automation") return;
+    const fill = hostEl.querySelector(".sci-cycle-bar-fill");
+    if (!fill) return;
+    const auto = engine.state.scienceAutomation;
+    const info = getAutomationIntervalSources(engine.state, engine.config);
+    const pct = info.intervalSeconds > 0 ? Math.min(100, ((auto.cycleAccumulator ?? 0) / info.intervalSeconds) * 100) : 0;
+    fill.style.width = `${pct.toFixed(1)}%`;
+  }
+
+  function bindEvents() {
+    if (mounted) return;
+    mounted = true;
+
+    rootContainer.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-sci-action]");
+      if (!btn || btn.disabled) return;
+      const action = btn.dataset.sciAction;
+      const vp = hostEl?.querySelector(".sci-graph-viewport");
+
+      switch (action) {
+        case "set-subtab":
+          subtab = btn.dataset.subtab || "perks";
+          render(true);
+          break;
+        case "set-filter":
+          branchFilter = btn.dataset.filter || "all";
+          render(true);
+          break;
+        case "select-node":
+          selectedId = btn.dataset.nodeId;
+          pendingCascade = null;
+          mobileInspectorOpen = true;
+          render(true);
+          break;
+        case "focus-node":
+          selectedId = btn.dataset.nodeId;
+          pendingCascade = null;
+          render(true);
+          focusNode(selectedId, hostEl?.querySelector(".sci-graph-viewport"));
+          break;
+        case "toggle-mobile-inspector":
+          mobileInspectorOpen = !mobileInspectorOpen;
+          render(true);
+          break;
+        case "zoom-in":
+          zoom = Math.min(1.6, zoom * 1.18);
+          applyCameraTransform();
+          break;
+        case "zoom-out":
+          zoom = Math.max(0.32, zoom / 1.18);
+          applyCameraTransform();
+          break;
+        case "zoom-fit":
+          fitCamera(vp);
+          break;
+        case "zoom-center":
+          focusReadableRoot(vp);
+          break;
+        case "open-planning":
+          enterPlanningMode();
+          break;
+        case "cancel-planning":
+          cancelPlanning();
+          break;
+        case "invest-node": {
+          if (!planningMode) break;
+          const id = btn.dataset.nodeId;
+          const res = canAddNode(id, draftSet, planningPreview.projectedTotalSp, getRevealContext());
+          if (res.ok) {
+            pushUndo();
+            draftSet.add(id);
+            selectedId = id;
+            render(true);
+          }
+          break;
+        }
+        case "remove-node": {
+          if (!planningMode) break;
+          const id = btn.dataset.nodeId;
+          if (id === "root") break;
+          const cascade = computeCascadeRemoval(id, draftSet);
+          if (cascade.removed.length > 1) {
+            pendingCascade = { nodeId: id, ...cascade };
+            render(true);
+          } else if (cascade.removed.length === 1) {
+            pushUndo();
+            draftSet.delete(id);
+            render(true);
+          }
+          break;
+        }
+        case "confirm-cascade":
+          if (planningMode && pendingCascade) {
+            pushUndo();
+            draftSet = pendingCascade.nextSet;
+            pendingCascade = null;
+            render(true);
+          }
+          break;
+        case "cancel-cascade":
+          pendingCascade = null;
+          render(true);
+          break;
+        case "undo-draft":
+          if (planningMode && undoStack.length > 0) {
+            draftSet = undoStack.pop();
+            pendingCascade = null;
+            render(true);
+          }
+          break;
+        case "clear-to-root":
+          if (planningMode) {
+            pushUndo();
+            draftSet = new Set(["root"]);
+            pendingCascade = null;
+            render(true);
+          }
+          break;
+        case "reset-draft":
+          if (planningMode) {
+            pushUndo();
+            draftSet = new Set(originalSet);
+            if (!draftSet.has("root") && planningPreview.projectedTotalSp >= 1) draftSet.add("root");
+            pendingCascade = null;
+            render(true);
+          }
+          break;
+        case "open-confirm":
+          if (planningMode) {
+            confirmModalOpen = true;
+            render(true);
+          }
+          break;
+        case "close-confirm":
+          confirmModalOpen = false;
+          render(true);
+          break;
+        case "execute-synthesis": {
+          if (!planningMode) break;
+          const result = engine.confirmParticleSynthesis(Array.from(draftSet));
+          if (result.ok) {
+            planningMode = false;
+            planningPreview = null;
+            confirmModalOpen = false;
+            pendingCascade = null;
+            if (result.unlockedGeneratorNow) {
+              subtab = "perks";
+              window.__TES_RENDERER__?.showNarrativeModal?.("particle-generator", false);
+            }
+            window.__TES_RENDERER__?.render?.();
+            render(true);
+          } else {
+            render(true);
+          }
+          break;
+        }
+        case "set-buy-mode":
+          engine.setAutomationConfig({ buyMode: btn.dataset.mode });
+          render(true);
+          break;
+        case "move-auto-device":
+          engine.moveAutomationDevice(btn.dataset.deviceId, Number(btn.dataset.dir));
+          render(true);
+          break;
+        case "apply-preset": {
+          const idx = Number(btn.dataset.presetIdx);
+          engine.applyTransistorPreset(idx);
+          render(true);
+          break;
+        }
+      }
+    });
+
+    rootContainer.addEventListener("change", (e) => {
+      const el = e.target;
+      const auto = engine.state.scienceAutomation;
+      if (!auto) return;
+
+      if (el.dataset.sciAutoToggle) {
+        auto[el.dataset.sciAutoToggle] = el.checked;
+        engine.save();
+        engine.notify();
+        render(true);
+      } else if (el.dataset.sciAutoDeviceEnable) {
+        auto.buyEnabled[el.dataset.sciAutoDeviceEnable] = el.checked;
+        engine.save();
+        engine.notify();
+      } else if (el.dataset.sciAutoDeviceLimit !== undefined) {
+        const val = el.value.trim();
+        auto.buyLimits[el.dataset.sciAutoDeviceLimit] = val === "" ? null : Math.max(0, Math.floor(Number(val) || 0));
+        engine.save();
+      } else if (el.dataset.sciReserveDevice !== undefined) {
+        auto.energyReserveDeviceId = el.value || null;
+        engine.save();
+      } else if (el.dataset.sciAutoNum) {
+        const key = el.dataset.sciAutoNum;
+        auto[key] = Math.max(key === "targetMlLevel" ? 1 : 0, Math.floor(Number(el.value) || 0));
+        engine.save();
+      } else if (el.dataset.sciPresetName !== undefined) {
+        const idx = Number(el.dataset.sciPresetName);
+        if (auto.presets[idx]) {
+          auto.presets[idx].name = el.value.trim() || `Preset ${idx + 1}`;
+          engine.save();
+          render(true);
+        }
+      } else if (el.dataset.sciPresetWeight) {
+        const [idxStr, study] = el.dataset.sciPresetWeight.split(":");
+        const idx = Number(idxStr);
+        if (auto.presets[idx]) {
+          auto.presets[idx].weights[study] = Math.max(0, Math.floor(Number(el.value) || 0));
+          engine.save();
+          render(true);
+        }
+      } else if (el.dataset.sciRoutingPreset !== undefined) {
+        const so = el.dataset.sciRoutingPreset;
+        auto.routingRules[so] = auto.routingRules[so] || { presetIndex: 0, microTarget: "AImp" };
+        auto.routingRules[so].presetIndex = Number(el.value) || 0;
+        engine.save();
+      } else if (el.dataset.sciRoutingTarget !== undefined) {
+        const so = el.dataset.sciRoutingTarget;
+        auto.routingRules[so] = auto.routingRules[so] || { presetIndex: 0, microTarget: "AImp" };
+        auto.routingRules[so].microTarget = el.value;
+        engine.save();
+      } else if (el.dataset.sciS12Target !== undefined) {
+        engine.setMicroprocessorSecondaryTarget(el.value || null);
+        render(true);
+      }
+    });
+
+    // Pan & Zoom strictly scoped to .sci-graph-viewport
+    rootContainer.addEventListener("pointerdown", (e) => {
+      const vp = e.target.closest(".sci-graph-viewport");
+      if (!vp || e.target.closest(".sci-node")) return;
+      isDragging = true;
+      dragStartX = e.clientX;
+      dragStartY = e.clientY;
+      panStartX = panX;
+      panStartY = panY;
+      vp.setPointerCapture?.(e.pointerId);
+    });
+    rootContainer.addEventListener("pointermove", (e) => {
+      if (!isDragging) return;
+      panX = panStartX + (e.clientX - dragStartX);
+      panY = panStartY + (e.clientY - dragStartY);
+      applyCameraTransform();
+    });
+    rootContainer.addEventListener("pointerup", () => {
+      isDragging = false;
+    });
+    rootContainer.addEventListener("wheel", (e) => {
+      const vp = e.target.closest(".sci-graph-viewport");
+      if (!vp) return;
+      e.preventDefault();
+      const rect = vp.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const oldZoom = zoom;
+      const factor = e.deltaY < 0 ? 1.1 : 0.9;
+      zoom = Math.max(0.32, Math.min(1.6, zoom * factor));
+      const worldX = (mx - panX) / oldZoom;
+      const worldY = (my - panY) / oldZoom;
+      panX = mx - worldX * zoom;
+      panY = my - worldY * zoom;
+      applyCameraTransform();
+    }, { passive: false });
+  }
+
+  bindEvents();
+
+  return {
+    render,
+    updateCycleBarOnly,
+    enterPlanningMode,
+    cancelPlanning,
+    isPlanning: () => planningMode,
+    setSubtab: (st) => {
+      subtab = st;
+      render(true);
+    },
+    setSelectedNode: (id) => {
+      selectedId = id;
+      render(true);
+    },
+    setBranchFilter: (f) => {
+      branchFilter = f;
+      render(true);
+    },
+    fit: () => fitCamera(hostEl?.querySelector(".sci-graph-viewport")),
+  };
 }
 
 
@@ -12580,7 +16074,8 @@ class CrcGrowthTracker {
 
 function createRenderer(container, engine) {
   let isMounted = false;
-  let activeDrawer = null; // 'dev' | 'transistor' | 'microprocessor' | 'harddisk' | 'settings' | 'stats' | 'overclock'
+  let activeDrawer = null;
+  let scienceController = null; // 'dev' | 'transistor' | 'microprocessor' | 'harddisk' | 'settings' | 'stats' | 'overclock'
   let activePopover = null; // { title, content, x, y }
   let newsIndex = 0;
   let newsTimer = null;
@@ -12714,7 +16209,32 @@ function createRenderer(container, engine) {
           <p>And just a little dangerous.</p>
         `;
         actionsEl.innerHTML = `
-          <button class="btn-primary tes-pulse-btn" data-action="transition-narrative-coming-soon">Activate</button>
+          <button class="btn-primary tes-pulse-btn" data-action="open-synthesis-from-modal">Activate Synthesizer</button>
+          <button class="btn-secondary" data-action="close-narrative" data-milestone="energy100e9">Later</button>
+        `;
+        break;
+      }
+      case "particle-generator": {
+        titleEl.textContent = "PARTICLE GENERATOR ONLINE";
+        bodyEl.innerHTML = `
+          <p>A deep hum resonates through the floor as the Particle Generator synchronizes with your research.</p>
+          <p>Beyond the heavy doors, a new chamber illuminates on the main terminal.</p>
+          <p><strong style="color: var(--tes-cyan); letter-spacing: 1px;">PARTICLES ERA UNLOCKED</strong></p>
+          <p>This marks the current playable boundary of the Science Era. Industrial Particle production, Matter, and Entropy systems are not yet ready.</p>
+        `;
+        actionsEl.innerHTML = `
+          <button class="btn-primary" data-action="close-narrative" data-milestone="particle-generator">Continue</button>
+        `;
+        break;
+      }
+      case "i-am-speed": {
+        titleEl.textContent = "ACHIEVEMENT UNLOCKED: I AM SPEED";
+        bodyEl.innerHTML = `
+          <p>Stored Energy crossed <strong>100 GJ (1e11 J)</strong> in under <strong>1.000 second</strong> of a single run.</p>
+          <p>Recorded time: <strong style="color: var(--tes-teal);">${(engine.state.science?.records?.iAmSpeedTime ?? 0).toFixed(3)}s</strong></p>
+        `;
+        actionsEl.innerHTML = `
+          <button class="btn-primary" data-action="close-narrative" data-milestone="i-am-speed">Awesome</button>
         `;
         break;
       }
@@ -12774,6 +16294,8 @@ function createRenderer(container, engine) {
       if (targetMilestone === "intro") engine.state.narrative.introCompleted = true;
       else if (targetMilestone === "so1") engine.state.narrative.so1Completed = true;
       else if (targetMilestone === "so2") engine.state.narrative.so2Completed = true;
+      else if (targetMilestone === "particle-generator") engine.state.narrative.particleGeneratorCompleted = true;
+      else if (targetMilestone === "i-am-speed") engine.state.narrative.iAmSpeedNotified = true;
       else if (targetMilestone === "energy100e9" || targetMilestone === "coming-soon") {
         engine.state.narrative.energy100e9Completed = true;
         engine.state.narrative.synthTeaserUnlocked = true;
@@ -12798,6 +16320,10 @@ function createRenderer(container, engine) {
     }
     if ((state.facilityOptimizations ?? 0) >= 2 && !state.narrative.so2Completed) {
       showNarrativeModal("so2");
+      return;
+    }
+    if (state.science?.records?.iAmSpeedUnlocked && !state.narrative.iAmSpeedNotified) {
+      showNarrativeModal("i-am-speed");
       return;
     }
     if (big(state.energy ?? 0).gte(100e9) && !state.narrative.energy100e9Completed) {
@@ -12869,13 +16395,13 @@ function createRenderer(container, engine) {
               <img src="${tesIconPath("nav-devices")}" alt="" class="tes-nav-icon" aria-hidden="true" />
               <span>Devices</span>
             </button>
-            <button class="tes-nav-tab tes-nav-tab--disabled" disabled aria-label="Unknown locked system" title="Locked">
+            <button class="tes-nav-tab tes-nav-tab--disabled" id="nav-tab-science" data-action="set-tab" data-tab="science" disabled aria-label="Unknown locked system" title="Unlock via Particle Synthesis">
               <img src="${tesIconPath("nav-science")}" alt="" class="tes-nav-icon" aria-hidden="true" />
-              <span>???</span>
+              <span data-field="nav-science-label">???</span>
             </button>
-            <button class="tes-nav-tab tes-nav-tab--disabled" disabled aria-label="Unknown locked system" title="Locked">
+            <button class="tes-nav-tab tes-nav-tab--disabled" id="nav-tab-particles" data-action="set-tab" data-tab="particles" disabled aria-label="Unknown locked system" title="Locked">
               <img src="${tesIconPath("nav-particles")}" alt="" class="tes-nav-icon" aria-hidden="true" />
-              <span>???</span>
+              <span data-field="nav-particles-label">???</span>
             </button>
             <button class="tes-nav-tab" data-action="open-drawer" data-drawer="settings" title="More Options">
               <img src="${tesIconPath("nav-more")}" alt="" class="tes-nav-icon" aria-hidden="true" />
@@ -12920,11 +16446,18 @@ function createRenderer(container, engine) {
                 </div>
               </div>
               <!-- Optional additional unlocked currencies -->
-              <div class="tes-rail-currency-item" id="rail-row-sp" style="display: none;">
+              <div class="tes-rail-currency-item" id="rail-row-sp" style="display: none; cursor: pointer;" data-action="show-info" data-topic="science-sp">
                 <img src="${tesIconPath("resource-science-points")}" alt="" class="tes-rail-currency-icon" aria-hidden="true" />
                 <div class="tes-rail-currency-details">
                   <span class="tes-rail-currency-label">Science Points</span>
-                  <span class="tes-rail-currency-val" data-field="rail-sp" style="color: var(--tes-purple-light);">0 SP</span>
+                  <span class="tes-rail-currency-val tabular" data-field="rail-sp" style="color: var(--tes-purple-light);">0 SP</span>
+                </div>
+              </div>
+              <div class="tes-rail-currency-item" id="rail-row-quarks" style="display: none; cursor: pointer;" data-action="show-info" data-topic="science-quarks">
+                <img src="${tesIconPath("nav-particles")}" alt="" class="tes-rail-currency-icon" aria-hidden="true" />
+                <div class="tes-rail-currency-details">
+                  <span class="tes-rail-currency-label">Quarks</span>
+                  <span class="tes-rail-currency-val tabular" data-field="rail-quarks" style="color: var(--tes-cyan);">0</span>
                 </div>
               </div>
             </div>
@@ -12941,7 +16474,7 @@ function createRenderer(container, engine) {
                     <img src="${tesIconPath("stored-energy")}" alt="" class="tes-card-icon-mini" aria-hidden="true" />
                     <span>Stored Energy</span>
                   </div>
-                  <button class="btn-icon-only" data-action="show-info" data-topic="energy-summary" aria-label="Energy Telemetry details" title="Energy Dynamics: Learn about Stable Capacity, Overflow Decay, and Net Production">
+                  <button class="btn-icon-only" data-action="show-info" data-topic="energy-summary" aria-label="Energy Telemetry details" title="Energy Dynamics: Learn about Gross Production, Active Drain, and Net Production">
                     <img src="${tesIconPath("icon-info")}" alt="" />
                   </button>
                 </div>
@@ -12950,17 +16483,9 @@ function createRenderer(container, engine) {
 
                 <!-- Telemetry Row: Net, Capacity, Overflow Decay -->
                 <div class="tes-energy-telemetry-row">
-                  <div class="telemetry-item" id="energy-net-item" data-action="show-info" data-topic="energy-summary" style="cursor: pointer;" title="Net Production = Gross Production (CRC) - Overflow Decay. Click or hover for details.">
+                  <div class="telemetry-item" id="energy-net-item" data-action="show-info" data-topic="energy-summary" style="cursor: pointer;" title="Net Production = Gross Production − Active Drain (Hard Disks). Click for details.">
                     <span class="telemetry-label">Net:</span>
                     <span class="telemetry-val--net tabular" data-field="energy-net">+0.00 pJ/s</span>
-                  </div>
-                  <div class="telemetry-item" id="energy-capacity-item" data-action="show-info" data-topic="device-powercell" style="cursor: pointer;" title="Stable Capacity provided by Power Cells. Energy below this threshold never decays. Click for details.">
-                    <span class="telemetry-label">Capacity:</span>
-                    <span class="telemetry-val--cap tabular" data-field="energy-capacity">0.00 pJ</span>
-                  </div>
-                  <div class="telemetry-item" id="energy-decay-item" style="display: none; cursor: pointer;" data-action="show-info" data-topic="energy-summary" title="Overflow Decay: Energy dissipating per second due to exceeding Stable Capacity. Click for details.">
-                    <span class="telemetry-label">Decay:</span>
-                    <span class="telemetry-val--decay tabular" data-field="energy-decay">-0.00 pJ/s</span>
                   </div>
                 </div>
 
@@ -12972,6 +16497,10 @@ function createRenderer(container, engine) {
                   </div>
                   <div class="tes-energy-era-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Total Stored Energy Required">
                     <div class="tes-energy-era-fill" data-field="energy-era-fill" style="width: 0%;"></div>
+                  </div>
+                  <div class="tes-synth-energy-cta" id="energy-synth-cta" style="display: none; margin-top: 8px; justify-content: space-between; align-items: center; gap: 8px;">
+                    <span class="tabular" data-field="energy-synth-preview" style="font-size: 12px; color: var(--tes-purple-light);">Ready for synthesis</span>
+                    <button type="button" class="btn-primary tes-pulse-btn sci-btn-xs" data-action="activate-synth-teaser">Synthesize</button>
                   </div>
                 </div>
               </article>
@@ -13290,7 +16819,7 @@ function createRenderer(container, engine) {
               <div class="tes-filter-bar">
                 <div class="tes-category-pills">
                   <button class="tes-filter-pill tes-filter-pill--active" data-action="set-device-filter" data-filter="all" data-field="filter-all-btn">
-                    All (11)
+                    All (10)
                   </button>
                   <button class="tes-filter-pill" data-action="set-device-filter" data-filter="automation" data-field="filter-automation-btn">
                     Automation (3)
@@ -13299,7 +16828,7 @@ function createRenderer(container, engine) {
                     Computation (4)
                   </button>
                   <button class="tes-filter-pill" data-action="set-device-filter" data-filter="energy" data-field="filter-energy-btn">
-                    Energy (3)
+                    Energy (2)
                   </button>
                   <button class="tes-filter-pill" data-action="set-device-filter" data-filter="learning" data-field="filter-learning-btn">
                     Learning (1)
@@ -13595,28 +17124,6 @@ function createRenderer(container, engine) {
                         </button>
                       </div>
                     </article>
-
-                    <!-- Power Cell -->
-                    <article class="tes-device-row" data-device-id="powerCell">
-                      <div class="tes-device-row-left">
-                        <img src="${tesIconPath("power-cell")}" alt="" class="tes-device-icon" aria-hidden="true" />
-                        <div class="tes-device-main-info">
-                          <div class="tes-device-title-line">
-                            <span class="tes-device-name">Power Cell</span>
-                            <span class="tes-device-data-pill" data-field="powercell-data-pill">0.00 pJ Cap</span>
-                          </div>
-                          <span class="tes-device-desc">Expands the facility's operational energy capacity.</span>
-                        </div>
-                      </div>
-                      <div class="tes-device-row-right">
-                        <button class="btn-primary" data-action="buy-element" data-element-id="powerCell" data-count="1" data-field="powercell-action-btn">
-                          Add
-                        </button>
-                        <button class="btn-icon-only" data-action="show-info" data-topic="device-powercell" aria-label="Power Cell info">
-                          <img src="${tesIconPath("icon-info")}" alt="" />
-                        </button>
-                      </div>
-                    </article>
                   </div>
 
                   <!-- Section 2: LEARNING INFRASTRUCTURE -->
@@ -13675,6 +17182,21 @@ function createRenderer(container, engine) {
                   </div>
                 </div>
               </div>
+            </section>
+
+            <!-- TAB 3: SCIENCE -->
+            <section class="tes-science-tab" id="tab-science" style="display: none;"></section>
+
+            <!-- TAB 4: PARTICLES (End-of-Science-Era presentation boundary) -->
+            <section class="tes-particles-tab" id="tab-particles" style="display: none;">
+              <article class="sci-particles-boundary">
+                <img src="${tesIconPath("nav-particles")}" alt="" class="sci-particles-icon" aria-hidden="true" />
+                <p class="eyebrow" style="color: var(--tes-cyan);">PARTICLE GENERATOR ONLINE</p>
+                <h2>Particles Era Unlocked</h2>
+                <p class="muted">You have reached 100e60 J (1e62 J) and activated the Particle Generator. This is the current playable limit of the Science Era build.</p>
+                <p class="muted">Industrial Particle production, Matter, and Entropy systems are deferred to the next era update.</p>
+                <div class="sci-particles-summary tabular" data-field="particles-era-summary"></div>
+              </article>
             </section>
           </div>
         </main>
@@ -13756,6 +17278,20 @@ function createRenderer(container, engine) {
       navTabs: Array.from(container.querySelectorAll(".tes-nav-tab")),
       tabEnergy: container.querySelector("#tab-energy"),
       tabDevices: container.querySelector("#tab-devices"),
+      tabScience: container.querySelector("#tab-science"),
+      tabParticles: container.querySelector("#tab-particles"),
+      navTabScience: container.querySelector("#nav-tab-science"),
+      navScienceLabel: container.querySelector('[data-field="nav-science-label"]'),
+      navTabParticles: container.querySelector("#nav-tab-particles"),
+      navParticlesLabel: container.querySelector('[data-field="nav-particles-label"]'),
+      railRowSp: container.querySelector("#rail-row-sp"),
+      railSp: container.querySelector('[data-field="rail-sp"]'),
+      railRowQuarks: container.querySelector("#rail-row-quarks"),
+      railQuarks: container.querySelector('[data-field="rail-quarks"]'),
+      energySynthCta: container.querySelector("#energy-synth-cta"),
+      energySynthPreview: container.querySelector('[data-field="energy-synth-preview"]'),
+      energyEraLabel: container.querySelector(".tes-energy-era-label"),
+      particlesSummary: container.querySelector('[data-field="particles-era-summary"]'),
 
       railFacilityLevel: container.querySelector(
         '[data-field="rail-facility-level"]',
@@ -13778,10 +17314,6 @@ function createRenderer(container, engine) {
       ),
       energyNetItem: container.querySelector("#energy-net-item"),
       energyNet: container.querySelector('[data-field="energy-net"]'),
-      energyCapacityItem: container.querySelector("#energy-capacity-item"),
-      energyCapacity: container.querySelector('[data-field="energy-capacity"]'),
-      energyDecayItem: container.querySelector("#energy-decay-item"),
-      energyDecay: container.querySelector('[data-field="energy-decay"]'),
       crcRate: container.querySelector('[data-field="crc-rate"]'),
       crcGrowth: container.querySelector('[data-field="crc-growth"]'),
       crcLevelMult: container.querySelector('[data-field="crc-level-mult"]'),
@@ -13900,7 +17432,6 @@ function createRenderer(container, engine) {
       "overclocker",
       "crcGadget",
       "capacitor",
-      "powerCell",
       "hardDisk",
       "backpropagator",
       "statisticsDisplay",
@@ -13988,15 +17519,7 @@ function createRenderer(container, engine) {
               ),
             };
             break;
-          case "powerCell":
-            dom.deviceControls[id] = {
-              pill: row.querySelector('[data-field="powercell-data-pill"]'),
-              actionBtn: row.querySelector(
-                '[data-field="powercell-action-btn"]',
-              ),
-            };
-            break;
-          case "hardDisk":
+            case "hardDisk":
             dom.deviceControls[id] = {
               badge: row.querySelector('[data-field="harddisk-status-badge"]'),
               actionBtn: row.querySelector(
@@ -14114,17 +17637,65 @@ function createRenderer(container, engine) {
     });
 
     // 2. Tab-Conditional Execution: Only update active tab to prevent lag!
+    // Update Science / Particles nav tabs & rail currencies
+    const sciUnlocked = Boolean(state.science?.unlocked || scienceController?.isPlanning?.());
+    if (dom.navTabScience) {
+      dom.navTabScience.disabled = !sciUnlocked;
+      dom.navTabScience.classList.toggle("tes-nav-tab--disabled", !sciUnlocked);
+      if (dom.navScienceLabel) setElText(dom.navScienceLabel, sciUnlocked ? "Science" : "???");
+      dom.navTabScience.title = sciUnlocked ? "Science Tree & Automation" : "Unlock via Particle Synthesis (100e9 J)";
+    }
+    const partUnlocked = Boolean(state.science?.particlesUnlocked);
+    if (dom.navTabParticles) {
+      dom.navTabParticles.disabled = !partUnlocked;
+      dom.navTabParticles.classList.toggle("tes-nav-tab--disabled", !partUnlocked);
+      if (dom.navParticlesLabel) setElText(dom.navParticlesLabel, partUnlocked ? "Particles" : "???");
+      dom.navTabParticles.title = partUnlocked ? "Particles Era" : "Locked";
+    }
+    if (dom.railRowSp) {
+      dom.railRowSp.style.display = state.science?.unlocked ? "flex" : "none";
+      if (state.science?.unlocked && dom.railSp) {
+        const usedSp = computeBuildCost(state.science?.activePerks ?? []);
+        const freeSp = Math.max(0, (state.science?.totalSp ?? 0) - usedSp);
+        setElText(dom.railSp, `${freeSp} SP`);
+      }
+    }
+    if (dom.railRowQuarks) {
+      dom.railRowQuarks.style.display = state.science?.unlocked ? "flex" : "none";
+      if (state.science?.unlocked && dom.railQuarks) {
+        setElText(dom.railQuarks, formatNumber(state.science?.quarks ?? 0, 2));
+      }
+    }
+    if (dom.tabScience) {
+      const showSci = activeTab === "science";
+      dom.tabScience.style.display = showSci ? "flex" : "none";
+    }
+    if (dom.tabParticles) {
+      const showPart = activeTab === "particles";
+      dom.tabParticles.style.display = showPart ? "flex" : "none";
+      if (showPart && dom.particlesSummary) {
+        setElText(
+          dom.particlesSummary,
+          `Syntheses: ${state.science?.synthesisCount ?? 0} · Total SP: ${state.science?.totalSp ?? 0} · Quarks: ${formatNumber(state.science?.quarks ?? 0, 2)}`
+        );
+      }
+    }
+
     if (activeTab === "energy") {
-      updateEnergyTab(
-        state,
-        config,
-        compLevel,
-        currentData,
-        reqData,
-        dataRatio,
-      );
+      updateEnergyTab(state, config, compLevel, currentData, reqData, dataRatio);
     } else if (activeTab === "devices") {
       updateDevicesFilterAndRows(state, config);
+    } else if (activeTab === "science") {
+      if (!scienceController) scienceController = createScienceController(engine, container);
+      scienceController.updateCycleBarOnly();
+      if (!scienceController.isPlanning()) {
+        // Avoid re-rendering the entire SVG graph every 50 ms frame
+        const sig = `${state.science?.totalSp ?? 0}:${(state.science?.activePerks ?? []).join(",")}`;
+        if (dom._lastSciSig !== sig) {
+          dom._lastSciSig = sig;
+          scienceController.render(true);
+        }
+      }
     }
 
     // 3. Render Active Drawers / Modals (only if open or closed)
@@ -14146,27 +17717,6 @@ function createRenderer(container, engine) {
       config,
       engine.statResolver,
     );
-    const stableCap = calculatePowerCellCapacity(
-      state.powerCells ?? 0,
-      state,
-      config,
-      engine.statResolver,
-    );
-    setElText(dom.energyCapacity, formatEnergy(stableCap));
-    const overflowDecay = calculateEnergyOverflowDecay(
-      state.energy,
-      stableCap,
-      config,
-    );
-    if (dom.energyDecayItem) {
-      if (overflowDecay.gt(0)) {
-        if (dom.energyDecayItem.style.display !== "flex")
-          dom.energyDecayItem.style.display = "flex";
-        setElText(dom.energyDecay, `-${formatEnergy(overflowDecay)}/s`);
-      } else if (dom.energyDecayItem.style.display !== "none") {
-        dom.energyDecayItem.style.display = "none";
-      }
-    }
 
     // Cosmic Radiation Condenser (CRC) displays GROSS Production
     setElText(dom.crcRate, formatRate(prodRate));
@@ -14191,13 +17741,14 @@ function createRenderer(container, engine) {
     }
 
     // Stored Energy displays NET Production: Gross - Decay (and any active device drain)
-    let totalDrain = overflowDecay;
+    let totalDrain = big(0);
     const hardDisks = state.devices?.hardDisks;
     if (hardDisks && hardDisks.owned > 0 && hardDisks.state === "active" && !hardDisks.dataPaused) {
       const hdDrain = calculateHardDiskEnergyDrain(
         hardDisks.owned,
         hardDisks.activeSeconds,
         config,
+        state,
       );
       totalDrain = totalDrain.add(hdDrain);
     }
@@ -14227,6 +17778,26 @@ function createRenderer(container, engine) {
       }
       if (dom.energyEraTrack) {
         dom.energyEraTrack.setAttribute("aria-valuenow", eraPercent.toFixed(1));
+      }
+      if (dom.energyEraLabel) {
+        if (state.science?.unlocked && !state.science?.milestone1e62Reached) {
+          const nextReq = calculateNextSpRequirement(state.science?.totalSp ?? 0, config);
+          setElText(dom.energyEraLabel, `Next SP: ${formatEnergy(nextReq)}`);
+        } else if (state.science?.milestone1e62Reached) {
+          setElText(dom.energyEraLabel, "100e60 J Milestone Reached");
+        } else {
+          setElText(dom.energyEraLabel, "Total Stored Energy Required");
+        }
+      }
+      if (dom.energySynthCta) {
+        const preview = calculateSynthesisPreview(state, config);
+        dom.energySynthCta.style.display = preview.canSynthesize ? "flex" : "none";
+        if (preview.canSynthesize && dom.energySynthPreview) {
+          setElText(
+            dom.energySynthPreview,
+            `Synthesis ready: +${preview.spGain} SP · +${formatNumber(preview.quarksGain, 2)} Q`,
+          );
+        }
       }
     }
 
@@ -14259,7 +17830,7 @@ function createRenderer(container, engine) {
 
       // 2. Install Transistor (Section 3)
       const totalT = state.devices?.transistorsPurchased ?? 0;
-      const tCost = calculateBulkDeviceCost("transistor", totalT, 1, config);
+      const tCost = calculateBulkDeviceCost("transistor", totalT, 1, config, state);
       const boardOwned = Boolean(state.devices?.transistorBoard?.owned || state.devMode);
       const studyUnlocked = target === "AImp" || Boolean(state.unlocks?.[target]);
       const canAfford = big(state.energy).gte(tCost);
@@ -14631,8 +18202,22 @@ function createRenderer(container, engine) {
 
     // Particle Synthesizer Teaser Visibility (Part 2.5)
     if (dom.synthTeaserCard) {
-      const showTeaser = Boolean(state.narrative?.synthTeaserUnlocked);
+      const preview = calculateSynthesisPreview(state, config);
+      const showTeaser = Boolean(preview.canSynthesize || state.narrative?.synthTeaserUnlocked || state.science?.unlocked);
       dom.synthTeaserCard.style.display = showTeaser ? "flex" : "none";
+      const synthBtn = dom.synthTeaserCard.querySelector("#btn-activate-synth");
+      if (synthBtn) {
+        synthBtn.disabled = !preview.canSynthesize;
+        synthBtn.textContent = preview.canSynthesize
+          ? `Activate (+${preview.spGain} SP)`
+          : `Needs ${formatEnergy(preview.threshold)}`;
+      }
+      const descEl = dom.synthTeaserCard.querySelector(".tes-synth-teaser-desc");
+      if (descEl) {
+        descEl.textContent = preview.canSynthesize
+          ? `Ready to synthesize: +${preview.spGain} SP and +${formatNumber(preview.quarksGain, 2)} Quarks. Opens Science planning.`
+          : `Reach ${formatEnergy(preview.threshold)} Stored Energy to initiate Particle Synthesis.`;
+      }
     }
 
     // Checkbox synchronization
@@ -14665,7 +18250,6 @@ function createRenderer(container, engine) {
       "overclocker",
       "crcGadget",
       "capacitor",
-      "powerCell",
       "hardDisk",
       "backpropagator",
       "statisticsDisplay",
@@ -15235,32 +18819,6 @@ function createRenderer(container, engine) {
         break;
       }
 
-      case "powerCell": {
-        const pill =
-          controls?.pill ||
-          row.querySelector('[data-field="powercell-data-pill"]');
-        const btn =
-          controls?.actionBtn ||
-          row.querySelector('[data-field="powercell-action-btn"]');
-        const pCells = state.powerCells ?? 0;
-        const cap = calculatePowerCellCapacity(
-          pCells,
-          state,
-          config,
-          engine.statResolver,
-        );
-        if (pill) {
-          const txt = `${formatEnergy(cap)} Cap (${formatInteger(pCells)} owned)`;
-          if (pill.textContent !== txt) pill.textContent = txt;
-        }
-        if (btn) {
-          const txt = cost ? `Add (${formatEnergy(cost)})` : "Add";
-          if (btn.textContent !== txt) btn.textContent = txt;
-          const disabled = !canClick;
-          if (btn.disabled !== disabled) btn.disabled = disabled;
-        }
-        break;
-      }
 
       case "hardDisk": {
         const badge =
@@ -15733,27 +19291,26 @@ function createRenderer(container, engine) {
       }
 
       case "overclock": {
-        const mTarget = state.devices?.microprocessor?.target ?? "AImp";
-        const tCount = state.devices?.transistorAllocations?.[mTarget] ?? 0;
-        const dur = calculateOverclockDuration(tCount, config);
-        const bonus = calculateOverclockBonusMultiplier(tCount, config);
+        const oc = state.devices?.overclocker;
+        const mTarget = oc?.active && oc?.target ? oc.target : (state.devices?.microprocessor?.target ?? "AImp");
+        const prev = calculateOverclockPreview(mTarget, state, config);
+        const dur = oc?.active ? (oc.duration ?? 0) : prev.duration;
+        const bonus = oc?.active ? (oc.frozenOverclockBonus ?? 1) : prev.bonusMult;
+        const rem = oc?.active ? Math.max(0, oc.remainingDuration ?? 0) : dur;
+        const cons = oc?.active ? (oc.consumedTransistors ?? 0) : 0;
+        const resv = oc?.active ? (oc.reservedTransistors ?? 0) : 0;
+        const initT = oc?.active ? (oc.initialTransistors ?? 0) : prev.T0;
 
-        setElText(
-          containerEl.querySelector('[data-field="modal-overclock-target"]'),
-          mTarget,
-        );
-        setElText(
-          containerEl.querySelector('[data-field="modal-overclock-burn"]'),
-          `${tCount} T`,
-        );
-        setElText(
-          containerEl.querySelector('[data-field="modal-overclock-dur"]'),
-          `${dur.toFixed(1)}s`,
-        );
-        setElText(
-          containerEl.querySelector('[data-field="modal-overclock-bonus"]'),
-          `${bonus.toFixed(2)}x`,
-        );
+        setElText(containerEl.querySelector('[data-field="modal-overclock-target"]'), mTarget);
+        setElText(containerEl.querySelector('[data-field="modal-overclock-burn"]'), `${formatInteger(initT)} T`);
+        setElText(containerEl.querySelector('[data-field="modal-overclock-dur"]'), `${rem.toFixed(2)}s / ${dur.toFixed(2)}s`);
+        setElText(containerEl.querySelector('[data-field="modal-overclock-bonus"]'), `${bonus.toFixed(2)}x`);
+        setElText(containerEl.querySelector('[data-field="modal-overclock-consumed"]'), `${formatInteger(cons)} / ${formatInteger(initT)} (${formatInteger(resv)} reserved)`);
+        const fill = containerEl.querySelector('[data-field="modal-overclock-progress"]');
+        if (fill) {
+          const pct = dur > 0 && oc?.active ? Math.min(100, ((oc.activeSeconds ?? 0) / dur) * 100) : 0;
+          fill.style.width = `${pct.toFixed(1)}%`;
+        }
         break;
       }
 
@@ -15772,6 +19329,7 @@ function createRenderer(container, engine) {
                 hds,
                 state.devices?.hardDisks?.activeSeconds ?? 0,
                 config,
+                state,
               )
             : big(0);
 
@@ -16258,12 +19816,14 @@ function createRenderer(container, engine) {
         break;
       }
 
-      // 3. Overclock Modal (Section 7.9)
+      // 3. Overclock Modal (Gradual Reservation & Consumption)
       case "overclock": {
-        const mTarget = state.devices?.microprocessor?.target ?? "AImp";
-        const tCount = state.devices?.transistorAllocations?.[mTarget] ?? 0;
-        const dur = calculateOverclockDuration(tCount, config);
-        const bonus = calculateOverclockBonusMultiplier(tCount, config);
+        const oc = state.devices?.overclocker;
+        const mTarget = oc?.active && oc?.target ? oc.target : (state.devices?.microprocessor?.target ?? "AImp");
+        const prev = calculateOverclockPreview(mTarget, state, config);
+        const dur = oc?.active ? (oc.duration ?? 0) : prev.duration;
+        const bonus = oc?.active ? (oc.frozenOverclockBonus ?? 1) : prev.bonusMult;
+        const pct = dur > 0 && oc?.active ? Math.min(100, ((oc.activeSeconds ?? 0) / dur) * 100) : 0;
 
         containerEl.innerHTML = `
           <div class="tes-modal-overlay" data-action="close-drawer">
@@ -16271,26 +19831,27 @@ function createRenderer(container, engine) {
               <div class="tes-modal-header">
                 <div style="display: flex; align-items: center; gap: 8px;">
                   <img src="${tesIconPath("overclocker")}" alt="" style="width: 24px; height: 24px;" />
-                  <h3 class="tes-modal-title" style="color: var(--tes-danger);">Activate Overclocker</h3>
+                  <h3 class="tes-modal-title" style="color: var(--tes-danger);">${oc?.active ? "Overclocker Active" : "Activate Overclocker"}</h3>
                 </div>
                 <button class="btn-icon-only" data-action="close-drawer" aria-label="Close modal">&times;</button>
               </div>
-
               <div>
                 <p style="margin-bottom: 14px;">
-                  <strong style="color: var(--tes-danger);">Warning:</strong> This operation will permanently <strong>burn all ${formatInteger(tCount)} Transistors</strong> allocated to <strong>${mTarget}</strong> to supercharge Microprocessor performance temporarily!
+                  ${oc?.active
+                    ? `Target <strong>${mTarget}</strong> is locked while reserved Transistors are gradually consumed over the boost duration.`
+                    : `Reserves all <strong>${formatInteger(prev.T0)} Transistors</strong> on <strong>${mTarget}</strong> and gradually consumes them as the boost progresses. Cannot be canceled.`}
                 </p>
-
                 <div style="background: rgba(255,105,139,0.1); border: 1px solid rgba(255,105,139,0.3); border-radius: 8px; padding: 12px; margin-bottom: 16px;">
                   <div>Target Algorithm: <strong data-field="modal-overclock-target">${mTarget}</strong></div>
-                  <div>Transistors to Burn: <strong data-field="modal-overclock-burn" style="color: var(--tes-danger);">${formatInteger(tCount)} T</strong></div>
-                  <div>Active Boost Duration: <strong data-field="modal-overclock-dur">${dur.toFixed(1)}s</strong></div>
-                  <div>Microprocessor Bonus: <strong data-field="modal-overclock-bonus" style="color: var(--tes-teal);">${bonus.toFixed(2)}x</strong></div>
+                  <div>Initial Reserved (T0): <strong data-field="modal-overclock-burn" style="color: var(--tes-danger);">${formatInteger(oc?.active ? oc.initialTransistors : prev.T0)} T</strong></div>
+                  <div>Consumed / Reserved: <strong data-field="modal-overclock-consumed" class="tabular">${oc?.active ? `${oc.consumedTransistors} / ${oc.initialTransistors} (${oc.reservedTransistors} reserved)` : `0 / ${prev.T0}`}</strong></div>
+                  <div>Duration: <strong data-field="modal-overclock-dur" class="tabular">${(oc?.active ? oc.remainingDuration : dur).toFixed(2)}s / ${dur.toFixed(2)}s</strong></div>
+                  <div>Overclock Bonus: <strong data-field="modal-overclock-bonus" style="color: var(--tes-teal);">${bonus.toFixed(2)}x</strong>${prev.hasOverdrive ? " (Overdrive)" : ""}</div>
+                  <div class="sci-cycle-bar" style="margin-top:8px;"><div class="sci-cycle-bar-fill" data-field="modal-overclock-progress" style="width:${pct.toFixed(1)}%; background: var(--tes-danger);"></div></div>
                 </div>
-
                 <div style="display: flex; justify-content: flex-end; gap: 8px;">
-                  <button class="btn-secondary" data-action="close-drawer">Cancel</button>
-                  <button class="btn-danger" data-action="activate-overclock">Burn Transistors & Overclock</button>
+                  <button class="btn-secondary" data-action="close-drawer">Close</button>
+                  ${oc?.active ? "" : `<button class="btn-danger" data-action="activate-overclock" ${prev.eligible ? "" : "disabled"}>Reserve & Overclock</button>`}
                 </div>
               </div>
             </div>
@@ -16656,6 +20217,90 @@ function createRenderer(container, engine) {
                 </div>
               </div>
 
+              <div class="tes-stats-section" style="margin-top: 16px;">
+                <div class="tes-section-header">
+                  <span class="tes-section-title">OVERCLOCKER</span>
+                  <div class="tes-section-line"></div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px;">
+                  <div class="tes-stat-box"><span class="muted">Activations:</span><strong class="tabular">${formatInteger(state.stats?.overclocker?.totalActivations ?? 0)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Active Time:</span><strong class="tabular">${formatDuration(state.stats?.overclocker?.totalActiveSeconds ?? 0)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Transistors Burned:</span><strong class="tabular">${formatInteger(state.stats?.overclocker?.totalTransistorsConsumed ?? 0)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Current Reserved:</span><strong class="tabular">${state.devices?.overclocker?.active ? `${state.devices.overclocker.reservedTransistors} / ${state.devices.overclocker.initialTransistors}` : "0"}</strong></div>
+                </div>
+              </div>
+
+              ${state.science?.unlocked ? `
+              <div class="tes-stats-section" style="margin-top: 16px;">
+                <div class="tes-section-header">
+                  <span class="tes-section-title">SCIENCE & QUARKS</span>
+                  <div class="tes-section-line"></div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px;">
+                  <div class="tes-stat-box"><span class="muted">Syntheses:</span><strong class="tabular">${formatInteger(state.science.synthesisCount ?? 0)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">SP (Free / Total):</span><strong class="tabular">${Math.max(0, (state.science.totalSp ?? 0) - computeBuildCost(state.science.activePerks ?? []))} / ${state.science.totalSp ?? 0}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Next SP Req:</span><strong class="tabular">${formatEnergy(calculateNextSpRequirement(state.science.totalSp ?? 0, config))}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">SP If Now:</span><strong class="tabular">+${calculateSynthesisPreview(state, config).spGain} SP</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Current Quarks:</span><strong class="tabular">${formatNumber(state.science.quarks ?? 0, 2)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Lifetime Quarks:</span><strong class="tabular">${formatNumber(state.science.lifetimeQuarks ?? 0, 2)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Best SP / Synthesis:</span><strong class="tabular">${state.science.records?.highestSpSingleSynthesis ?? 0} SP</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Fastest Synthesis:</span><strong class="tabular">${state.science.records?.fastestSynthesisTime != null ? formatDuration(state.science.records.fastestSynthesisTime) : "—"}</strong></div>
+                </div>
+              </div>
+
+              <div class="tes-stats-section" style="margin-top: 16px;">
+                <div class="tes-section-header">
+                  <span class="tes-section-title">RECORDS & ACHIEVEMENTS</span>
+                  <div class="tes-section-line"></div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px;">
+                  <div class="tes-stat-box"><span class="muted">100e60 J Reached:</span><strong>${state.science.milestone1e62Reached ? formatDuration(state.science.milestone1e62Time ?? 0) : "—"}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Particle Generator:</span><strong>${state.science.particlesUnlocked ? "Unlocked ✓" : "—"}</strong></div>
+                  <div class="tes-stat-box" style="grid-column: 1 / -1;">
+                    <span class="muted">I Am Speed (&lt; 1s to 100e9 J):</span>
+                    <strong style="color: ${state.science.records?.iAmSpeedUnlocked ? "var(--tes-teal)" : "var(--tes-text-tertiary)"};">${state.science.records?.iAmSpeedUnlocked ? `Unlocked (${(state.science.records.iAmSpeedTime ?? 0).toFixed(3)}s)` : "Locked"}</strong>
+                  </div>
+                </div>
+              </div>
+              ` : ""}
+
+              ${hasSciencePerk(state, "a1") ? `
+              <div class="tes-stats-section" style="margin-top: 16px;">
+                <div class="tes-section-header">
+                  <span class="tes-section-title">AUTOMATION</span>
+                  <div class="tes-section-line"></div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px;">
+                  <div class="tes-stat-box"><span class="muted">Interval:</span><strong class="tabular">${getAutomationIntervalSources(state, config).intervalMs} ms</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Cycles Executed:</span><strong class="tabular">${formatInteger(state.stats?.automation?.cyclesExecuted ?? 0)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Auto-Buy Actions / Units:</span><strong class="tabular">${formatInteger(state.stats?.automation?.autoBuyActions ?? 0)} / ${formatInteger(state.stats?.automation?.autoBuyUnits ?? 0)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Auto ML / SO:</span><strong class="tabular">${formatInteger(state.stats?.automation?.autoMlCount ?? 0)} / ${formatInteger(state.stats?.automation?.autoSoCount ?? 0)}</strong></div>
+                </div>
+              </div>
+              ` : ""}
+
+              ${(state.science?.history?.length ?? 0) > 0 ? `
+              <div class="tes-stats-section" style="margin-top: 16px;">
+                <div class="tes-section-header">
+                  <span class="tes-section-title">SYNTHESIS HISTORY (LAST ${state.science.history.length})</span>
+                  <div class="tes-section-line"></div>
+                </div>
+                <div class="sci-history-list">
+                  ${state.science.history.map((h, i) => `
+                    <details class="sci-history-item">
+                      <summary class="tabular">#${state.science.synthesisCount - i} · +${h.spGained} SP · +${formatNumber(h.quarksGained, 2)} Q · ${formatDuration(h.duration)}</summary>
+                      <div class="sci-history-detail tabular">
+                        <div>Final E: ${formatEnergy(h.finalEnergy)} · Peak: ${formatEnergy(h.peakEnergy)} · 100e9 J: ${h.timeTo100e9 != null ? formatDuration(h.timeTo100e9) : "—"}</div>
+                        <div>ML: ${h.mlCount} · SO: ${h.soCount} · Ruleset: ${h.rulesetVersion}</div>
+                        <div>Old Build: ${h.previousBuild.length > 0 ? h.previousBuild.join(", ") : "None"}</div>
+                        <div>New Build: ${h.newBuild.join(", ")}</div>
+                      </div>
+                    </details>
+                  `).join("")}
+                </div>
+              </div>
+              ` : ""}
+
               <div class="tes-rail-divider" style="margin: 16px 0;"></div>
               <div style="display: flex; justify-content: flex-end;">
                 <button class="btn-primary" data-action="close-drawer">Close</button>
@@ -16973,6 +20618,16 @@ function createRenderer(container, engine) {
   // Public methods on renderer
   render.render = render;
   render.getActiveDrawer = () => activeDrawer;
+  render.openSynthesisPlanning = () => {
+    if (!scienceController) scienceController = createScienceController(engine, container);
+    const res = scienceController.enterPlanningMode();
+    if (res.ok) render();
+    return res;
+  };
+  render.getScienceController = () => {
+    if (!scienceController) scienceController = createScienceController(engine, container);
+    return scienceController;
+  };
   render.openDrawer = (drawerName) => {
     if (activeDrawer !== drawerName) {
       activeDrawer = drawerName;
@@ -17168,9 +20823,15 @@ function bindActions(app, engine, saveActions, config, renderer) {
         break;
       }
       case "activate-synth-teaser": {
-        if (renderer?.showNarrativeModal) {
-          renderer.showNarrativeModal("coming-soon", false);
+        if (renderer?.openSynthesisPlanning) {
+          renderer.openSynthesisPlanning();
         }
+        break;
+      }
+      case "open-synthesis-from-modal": {
+        if (renderer?.closeNarrativeModal) renderer.closeNarrativeModal("energy100e9");
+        if (renderer?.openSynthesisPlanning) renderer.openSynthesisPlanning();
+        if (renderer?.render) renderer.render();
         break;
       }
 
@@ -17291,7 +20952,7 @@ function bindActions(app, engine, saveActions, config, renderer) {
       // 12. Overclocker Activation
       case "activate-overclock": {
         engine.activateOverclocker();
-        if (renderer?.closeDrawer) renderer.closeDrawer();
+        if (renderer?.refreshDrawer) renderer.refreshDrawer();
         break;
       }
 
@@ -17444,21 +21105,22 @@ async function start() {
       state.devices.transistorsPurchased = 4;
       state.devices.transistorAllocations = { AImp: 2, AUpg: 2, ARec: 0 };
       state.devices.overclocker.owned = 1;
-      state.powerCells = 2;
-      state.powerCellCharge = big("1.8e-3");
       state.unlocks.chips = true;
       state.unlocks.transistorBoard = true;
       state.unlocks.crcGadget = true;
       state.unlocks.microprocessor = true;
       state.unlocks.overclocker = true;
       state.unlocks.capacitor = true;
-      state.unlocks.powerCell = true;
+      if (query.get("skipIntro") === "1") {
+        state.narrative.introCompleted = true;
+      }
 
       // Study Improves initial demo state
       state.studyImproves = {
         AImp: { completions: 40, claimed: 0 },
         AUpg: { completions: 0, claimed: 0 },
         ARec: { completions: 0, claimed: 0 },
+        ARed: { completions: 0, claimed: 0 },
       };
 
       const scenario = query.get("scenario");
@@ -17469,7 +21131,7 @@ async function start() {
         state.energy = big("0");
       } else if (scenario === "data-cap") {
         state.algorithms.AImp = { owned: 10000, produced: 10000 };
-        state.devices.hardDisks = { owned: 1, active: true, buffer: 25, dataPaused: true };
+        state.devices.hardDisks = { owned: 1, state: "active", buffer: 25, dataPaused: true, activeSeconds: 0 };
         state.unlocks.hardDisk = true;
       } else if (scenario === "energy-advanced") {
         state.energy = big("50e9");
@@ -17481,6 +21143,114 @@ async function start() {
         setTimeout(() => {
           if (renderer?.openDrawer) renderer.openDrawer("fo-confirm");
         }, 80);
+      } else if (scenario === "synth-ready") {
+        state.narrative.introCompleted = true;
+        state.narrative.energy100e9Completed = true;
+        state.narrative.synthTeaserUnlocked = true;
+        state.narrative.iAmSpeedNotified = true;
+        state.science.records.devTaintedRun = true;
+        state.energy = big("5e13");
+        state.peakEnergy = big("5e13");
+      } else if (scenario === "science-readonly") {
+        state.narrative.introCompleted = true;
+        state.narrative.energy100e9Completed = true;
+        state.narrative.synthTeaserUnlocked = true;
+        state.science.unlocked = true;
+        state.science.totalSp = 15;
+        state.science.synthesisCount = 3;
+        state.science.quarks = big("2500");
+        state.science.lifetimeQuarks = big("2500");
+        state.science.activePerks = ["root", "a1", "a2", "a3", "s1", "s2", "e1", "e2", "q1", "q2"];
+        state.ui.activeTab = "science";
+      } else if (scenario === "science-planning") {
+        state.narrative.introCompleted = true;
+        state.narrative.energy100e9Completed = true;
+        state.narrative.synthTeaserUnlocked = true;
+        state.narrative.iAmSpeedNotified = true;
+        state.science.records.devTaintedRun = true;
+        state.energy = big("1e22");
+        state.peakEnergy = big("1e22");
+        state.science.unlocked = true;
+        state.science.totalSp = 10;
+        state.science.synthesisCount = 2;
+        state.science.quarks = big("500");
+        state.science.lifetimeQuarks = big("500");
+        state.science.activePerks = ["root", "s1", "e1", "a1"];
+        setTimeout(() => {
+          renderer?.openSynthesisPlanning?.();
+        }, 80);
+      } else if (scenario === "science-automation") {
+        state.narrative.introCompleted = true;
+        state.science.unlocked = true;
+        state.science.totalSp = 25;
+        state.science.synthesisCount = 4;
+        state.science.quarks = big("1e8");
+        state.science.lifetimeQuarks = big("1e8");
+        state.science.activePerks = ["root", "a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "a10", "a11", "a12", "s12"];
+        state.devices.transistorsPurchased = 10;
+        state.devices.transistorAllocations = { AImp: 4, AUpg: 3, ARec: 2, ARed: 1 };
+        state.unlocks.ARec = true;
+        state.unlocks.ARed = true;
+        state.ui.activeTab = "science";
+        setTimeout(() => {
+          renderer?.getScienceController?.()?.setSubtab("automation");
+        }, 80);
+      } else if (scenario === "overclock-active") {
+        state.narrative.introCompleted = true;
+        state.devices.microprocessor.owned = 1;
+        state.devices.overclocker.owned = 1;
+        state.devices.transistorsPurchased = 10;
+        state.devices.transistorAllocations = { AImp: 10, AUpg: 0, ARec: 0, ARed: 0 };
+        setTimeout(() => {
+          engine.activateOverclocker("AImp");
+          engine.tick(1.5);
+          renderer?.openDrawer?.("overclock");
+        }, 80);
+      } else if (scenario === "stats-science") {
+        state.narrative.introCompleted = true;
+        state.devices.statisticsDisplay.owned = 1;
+        state.science.unlocked = true;
+        state.science.totalSp = 25;
+        state.science.synthesisCount = 2;
+        state.science.quarks = big("1.2e12");
+        state.science.lifetimeQuarks = big("1.5e12");
+        state.science.activePerks = ["root", "a1", "s1", "e1", "q1", "q2"];
+        state.science.history = [
+          {
+            id: "syn-2",
+            atGameTime: 420,
+            duration: 185,
+            timeTo100e9: 12.4,
+            finalEnergy: "5e18",
+            peakEnergy: "6e18",
+            mlCount: 14,
+            soCount: 4,
+            spGained: 12,
+            quarksGained: "5e7",
+            previousBuild: ["root", "s1", "e1"],
+            newBuild: ["root", "a1", "s1", "e1", "q1", "q2"],
+            rulesetVersion: "science-era-v1",
+          },
+        ];
+        state.stats.automation.cyclesExecuted = 412;
+        state.stats.automation.autoBuyActions = 58;
+        state.stats.automation.autoBuyUnits = 114;
+        state.stats.overclocker.totalActivations = 3;
+        state.stats.overclocker.totalActiveSeconds = 22.5;
+        state.stats.overclocker.totalTransistorsConsumed = 24;
+        setTimeout(() => {
+          renderer?.openDrawer?.("stats");
+        }, 80);
+      } else if (scenario === "particles-unlocked") {
+        state.narrative.introCompleted = true;
+        state.science.unlocked = true;
+        state.science.totalSp = 45;
+        state.science.synthesisCount = 6;
+        state.science.milestone1e62Reached = true;
+        state.science.milestone1e62Time = 1840;
+        state.science.particlesUnlocked = true;
+        state.science.activePerks = ["root", "q1", "q2", "gen"];
+        state.ui.activeTab = "particles";
       }
     }
 

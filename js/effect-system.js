@@ -80,7 +80,7 @@ export function createStandardEffects(config = {}) {
           ? context.resolve("devices.globalMultiplier")
           : 1.0;
         const caps = context.state?.devices?.capacitors ?? 0;
-        return calculateCapacitorMultiplier(caps, context.config ?? config, devMult);
+        return calculateCapacitorMultiplier(caps, context.config ?? config, devMult, context.state);
       },
     },
 

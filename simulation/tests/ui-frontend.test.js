@@ -20,7 +20,7 @@ import {
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const config = JSON.parse(await readFile(path.join(root, "config/game-config.json"), "utf8"));
 
-test("§UI.1: All 11 devices exist with correct categories, lanes, and icons", () => {
+test("§UI.1: All 10 active devices exist with correct categories, lanes, and icons (Power Cell removed in Science Era v1)", () => {
   const devices = [
     { id: "autoCalculator_AImp", cat: "automation", lane: "efficiency", icon: "auto-calculator-imp", unique: true },
     { id: "autoCalculator_AUpg", cat: "automation", lane: "efficiency", icon: "auto-calculator-upg", unique: true },
@@ -31,9 +31,10 @@ test("§UI.1: All 11 devices exist with correct categories, lanes, and icons", (
     { id: "overclocker", cat: "computation", lane: "efficiency", icon: "overclocker", unique: true },
     { id: "crcGadget", cat: "energy", lane: "resources", icon: "crc-gadget", unique: true },
     { id: "capacitor", cat: "energy", lane: "resources", icon: "capacitor", unique: false },
-    { id: "powerCell", cat: "energy", lane: "resources", icon: "power-cell", unique: false },
     { id: "hardDisk", cat: "learning", lane: "resources", icon: "hard-disk", unique: false },
   ];
+
+  assert.equal(getElement("powerCell"), null, "powerCell must be removed in Science Era v1");
 
   for (const d of devices) {
     const el = getElement(d.id);
@@ -133,10 +134,10 @@ test("§UI.4: Machine Learning progress ratio and required data display values",
 
 test("§UI.5: Filter bar category grouping logic", () => {
   const categories = {
-    all: ["autoCalculator_AImp", "autoCalculator_AUpg", "transistorBoard", "microprocessor", "overclocker", "crcGadget", "capacitor", "powerCell"],
+    all: ["autoCalculator_AImp", "autoCalculator_AUpg", "transistorBoard", "microprocessor", "overclocker", "crcGadget", "capacitor"],
     automation: ["autoCalculator_AImp", "autoCalculator_AUpg"],
     computation: ["transistorBoard", "microprocessor", "overclocker"],
-    energy: ["crcGadget", "capacitor", "powerCell"],
+    energy: ["crcGadget", "capacitor"],
     learning: [],
   };
 

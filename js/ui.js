@@ -11,6 +11,10 @@
 
 import { formatEnergy, formatRate, formatInteger, formatNumber, formatDuration, formatStudyDuration, getEnergyEquivalenceText, big } from "./numeric.js";
 import { getTooltipContent } from "./ui-tooltip-content.js";
+import { createScienceController } from "./ui-science.js";
+import { SCIENCE_NODE_MAP, hasSciencePerk, computeBuildCost, computeBranchCosts } from "./science-tree.js";
+import { calculateSynthesisPreview, calculateNextSpRequirement } from "./science-economy.js";
+import { getAutomationIntervalSources } from "./automation-controller.js";
 import {
   getElement,
   evaluateElement,
@@ -34,10 +38,10 @@ import {
   calculateComputerPerformanceMultiplier,
   calculateEnergyProduction,
   calculateBackpropagatorMultiplier,
-  calculateEnergyOverflowDecay,
   calculateEffectiveStudyDuration,
   calculateEffectiveStudySpeed,
-  calculatePowerCellCapacity,
+  calculateOverclockPreview,
+  calculateEffectiveConversionFactor,
   calculateBulkDeviceCost,
   calculateHardDiskXpRate,
   calculateHardDiskEnergyDrain,
@@ -137,7 +141,8 @@ class CrcGrowthTracker {
 
 export function createRenderer(container, engine) {
   let isMounted = false;
-  let activeDrawer = null; // 'dev' | 'transistor' | 'microprocessor' | 'harddisk' | 'settings' | 'stats' | 'overclock'
+  let activeDrawer = null;
+  let scienceController = null; // 'dev' | 'transistor' | 'microprocessor' | 'harddisk' | 'settings' | 'stats' | 'overclock'
   let activePopover = null; // { title, content, x, y }
   let newsIndex = 0;
   let newsTimer = null;
@@ -271,7 +276,32 @@ export function createRenderer(container, engine) {
           <p>And just a little dangerous.</p>
         `;
         actionsEl.innerHTML = `
-          <button class="btn-primary tes-pulse-btn" data-action="transition-narrative-coming-soon">Activate</button>
+          <button class="btn-primary tes-pulse-btn" data-action="open-synthesis-from-modal">Activate Synthesizer</button>
+          <button class="btn-secondary" data-action="close-narrative" data-milestone="energy100e9">Later</button>
+        `;
+        break;
+      }
+      case "particle-generator": {
+        titleEl.textContent = "PARTICLE GENERATOR ONLINE";
+        bodyEl.innerHTML = `
+          <p>A deep hum resonates through the floor as the Particle Generator synchronizes with your research.</p>
+          <p>Beyond the heavy doors, a new chamber illuminates on the main terminal.</p>
+          <p><strong style="color: var(--tes-cyan); letter-spacing: 1px;">PARTICLES ERA UNLOCKED</strong></p>
+          <p>This marks the current playable boundary of the Science Era. Industrial Particle production, Matter, and Entropy systems are not yet ready.</p>
+        `;
+        actionsEl.innerHTML = `
+          <button class="btn-primary" data-action="close-narrative" data-milestone="particle-generator">Continue</button>
+        `;
+        break;
+      }
+      case "i-am-speed": {
+        titleEl.textContent = "ACHIEVEMENT UNLOCKED: I AM SPEED";
+        bodyEl.innerHTML = `
+          <p>Stored Energy crossed <strong>100 GJ (1e11 J)</strong> in under <strong>1.000 second</strong> of a single run.</p>
+          <p>Recorded time: <strong style="color: var(--tes-teal);">${(engine.state.science?.records?.iAmSpeedTime ?? 0).toFixed(3)}s</strong></p>
+        `;
+        actionsEl.innerHTML = `
+          <button class="btn-primary" data-action="close-narrative" data-milestone="i-am-speed">Awesome</button>
         `;
         break;
       }
@@ -331,6 +361,8 @@ export function createRenderer(container, engine) {
       if (targetMilestone === "intro") engine.state.narrative.introCompleted = true;
       else if (targetMilestone === "so1") engine.state.narrative.so1Completed = true;
       else if (targetMilestone === "so2") engine.state.narrative.so2Completed = true;
+      else if (targetMilestone === "particle-generator") engine.state.narrative.particleGeneratorCompleted = true;
+      else if (targetMilestone === "i-am-speed") engine.state.narrative.iAmSpeedNotified = true;
       else if (targetMilestone === "energy100e9" || targetMilestone === "coming-soon") {
         engine.state.narrative.energy100e9Completed = true;
         engine.state.narrative.synthTeaserUnlocked = true;
@@ -355,6 +387,10 @@ export function createRenderer(container, engine) {
     }
     if ((state.facilityOptimizations ?? 0) >= 2 && !state.narrative.so2Completed) {
       showNarrativeModal("so2");
+      return;
+    }
+    if (state.science?.records?.iAmSpeedUnlocked && !state.narrative.iAmSpeedNotified) {
+      showNarrativeModal("i-am-speed");
       return;
     }
     if (big(state.energy ?? 0).gte(100e9) && !state.narrative.energy100e9Completed) {
@@ -426,13 +462,13 @@ export function createRenderer(container, engine) {
               <img src="${tesIconPath("nav-devices")}" alt="" class="tes-nav-icon" aria-hidden="true" />
               <span>Devices</span>
             </button>
-            <button class="tes-nav-tab tes-nav-tab--disabled" disabled aria-label="Unknown locked system" title="Locked">
+            <button class="tes-nav-tab tes-nav-tab--disabled" id="nav-tab-science" data-action="set-tab" data-tab="science" disabled aria-label="Unknown locked system" title="Unlock via Particle Synthesis">
               <img src="${tesIconPath("nav-science")}" alt="" class="tes-nav-icon" aria-hidden="true" />
-              <span>???</span>
+              <span data-field="nav-science-label">???</span>
             </button>
-            <button class="tes-nav-tab tes-nav-tab--disabled" disabled aria-label="Unknown locked system" title="Locked">
+            <button class="tes-nav-tab tes-nav-tab--disabled" id="nav-tab-particles" data-action="set-tab" data-tab="particles" disabled aria-label="Unknown locked system" title="Locked">
               <img src="${tesIconPath("nav-particles")}" alt="" class="tes-nav-icon" aria-hidden="true" />
-              <span>???</span>
+              <span data-field="nav-particles-label">???</span>
             </button>
             <button class="tes-nav-tab" data-action="open-drawer" data-drawer="settings" title="More Options">
               <img src="${tesIconPath("nav-more")}" alt="" class="tes-nav-icon" aria-hidden="true" />
@@ -477,11 +513,18 @@ export function createRenderer(container, engine) {
                 </div>
               </div>
               <!-- Optional additional unlocked currencies -->
-              <div class="tes-rail-currency-item" id="rail-row-sp" style="display: none;">
+              <div class="tes-rail-currency-item" id="rail-row-sp" style="display: none; cursor: pointer;" data-action="show-info" data-topic="science-sp">
                 <img src="${tesIconPath("resource-science-points")}" alt="" class="tes-rail-currency-icon" aria-hidden="true" />
                 <div class="tes-rail-currency-details">
                   <span class="tes-rail-currency-label">Science Points</span>
-                  <span class="tes-rail-currency-val" data-field="rail-sp" style="color: var(--tes-purple-light);">0 SP</span>
+                  <span class="tes-rail-currency-val tabular" data-field="rail-sp" style="color: var(--tes-purple-light);">0 SP</span>
+                </div>
+              </div>
+              <div class="tes-rail-currency-item" id="rail-row-quarks" style="display: none; cursor: pointer;" data-action="show-info" data-topic="science-quarks">
+                <img src="${tesIconPath("nav-particles")}" alt="" class="tes-rail-currency-icon" aria-hidden="true" />
+                <div class="tes-rail-currency-details">
+                  <span class="tes-rail-currency-label">Quarks</span>
+                  <span class="tes-rail-currency-val tabular" data-field="rail-quarks" style="color: var(--tes-cyan);">0</span>
                 </div>
               </div>
             </div>
@@ -498,7 +541,7 @@ export function createRenderer(container, engine) {
                     <img src="${tesIconPath("stored-energy")}" alt="" class="tes-card-icon-mini" aria-hidden="true" />
                     <span>Stored Energy</span>
                   </div>
-                  <button class="btn-icon-only" data-action="show-info" data-topic="energy-summary" aria-label="Energy Telemetry details" title="Energy Dynamics: Learn about Stable Capacity, Overflow Decay, and Net Production">
+                  <button class="btn-icon-only" data-action="show-info" data-topic="energy-summary" aria-label="Energy Telemetry details" title="Energy Dynamics: Learn about Gross Production, Active Drain, and Net Production">
                     <img src="${tesIconPath("icon-info")}" alt="" />
                   </button>
                 </div>
@@ -507,17 +550,9 @@ export function createRenderer(container, engine) {
 
                 <!-- Telemetry Row: Net, Capacity, Overflow Decay -->
                 <div class="tes-energy-telemetry-row">
-                  <div class="telemetry-item" id="energy-net-item" data-action="show-info" data-topic="energy-summary" style="cursor: pointer;" title="Net Production = Gross Production (CRC) - Overflow Decay. Click or hover for details.">
+                  <div class="telemetry-item" id="energy-net-item" data-action="show-info" data-topic="energy-summary" style="cursor: pointer;" title="Net Production = Gross Production − Active Drain (Hard Disks). Click for details.">
                     <span class="telemetry-label">Net:</span>
                     <span class="telemetry-val--net tabular" data-field="energy-net">+0.00 pJ/s</span>
-                  </div>
-                  <div class="telemetry-item" id="energy-capacity-item" data-action="show-info" data-topic="device-powercell" style="cursor: pointer;" title="Stable Capacity provided by Power Cells. Energy below this threshold never decays. Click for details.">
-                    <span class="telemetry-label">Capacity:</span>
-                    <span class="telemetry-val--cap tabular" data-field="energy-capacity">0.00 pJ</span>
-                  </div>
-                  <div class="telemetry-item" id="energy-decay-item" style="display: none; cursor: pointer;" data-action="show-info" data-topic="energy-summary" title="Overflow Decay: Energy dissipating per second due to exceeding Stable Capacity. Click for details.">
-                    <span class="telemetry-label">Decay:</span>
-                    <span class="telemetry-val--decay tabular" data-field="energy-decay">-0.00 pJ/s</span>
                   </div>
                 </div>
 
@@ -529,6 +564,10 @@ export function createRenderer(container, engine) {
                   </div>
                   <div class="tes-energy-era-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Total Stored Energy Required">
                     <div class="tes-energy-era-fill" data-field="energy-era-fill" style="width: 0%;"></div>
+                  </div>
+                  <div class="tes-synth-energy-cta" id="energy-synth-cta" style="display: none; margin-top: 8px; justify-content: space-between; align-items: center; gap: 8px;">
+                    <span class="tabular" data-field="energy-synth-preview" style="font-size: 12px; color: var(--tes-purple-light);">Ready for synthesis</span>
+                    <button type="button" class="btn-primary tes-pulse-btn sci-btn-xs" data-action="activate-synth-teaser">Synthesize</button>
                   </div>
                 </div>
               </article>
@@ -847,7 +886,7 @@ export function createRenderer(container, engine) {
               <div class="tes-filter-bar">
                 <div class="tes-category-pills">
                   <button class="tes-filter-pill tes-filter-pill--active" data-action="set-device-filter" data-filter="all" data-field="filter-all-btn">
-                    All (11)
+                    All (10)
                   </button>
                   <button class="tes-filter-pill" data-action="set-device-filter" data-filter="automation" data-field="filter-automation-btn">
                     Automation (3)
@@ -856,7 +895,7 @@ export function createRenderer(container, engine) {
                     Computation (4)
                   </button>
                   <button class="tes-filter-pill" data-action="set-device-filter" data-filter="energy" data-field="filter-energy-btn">
-                    Energy (3)
+                    Energy (2)
                   </button>
                   <button class="tes-filter-pill" data-action="set-device-filter" data-filter="learning" data-field="filter-learning-btn">
                     Learning (1)
@@ -1152,28 +1191,6 @@ export function createRenderer(container, engine) {
                         </button>
                       </div>
                     </article>
-
-                    <!-- Power Cell -->
-                    <article class="tes-device-row" data-device-id="powerCell">
-                      <div class="tes-device-row-left">
-                        <img src="${tesIconPath("power-cell")}" alt="" class="tes-device-icon" aria-hidden="true" />
-                        <div class="tes-device-main-info">
-                          <div class="tes-device-title-line">
-                            <span class="tes-device-name">Power Cell</span>
-                            <span class="tes-device-data-pill" data-field="powercell-data-pill">0.00 pJ Cap</span>
-                          </div>
-                          <span class="tes-device-desc">Expands the facility's operational energy capacity.</span>
-                        </div>
-                      </div>
-                      <div class="tes-device-row-right">
-                        <button class="btn-primary" data-action="buy-element" data-element-id="powerCell" data-count="1" data-field="powercell-action-btn">
-                          Add
-                        </button>
-                        <button class="btn-icon-only" data-action="show-info" data-topic="device-powercell" aria-label="Power Cell info">
-                          <img src="${tesIconPath("icon-info")}" alt="" />
-                        </button>
-                      </div>
-                    </article>
                   </div>
 
                   <!-- Section 2: LEARNING INFRASTRUCTURE -->
@@ -1232,6 +1249,21 @@ export function createRenderer(container, engine) {
                   </div>
                 </div>
               </div>
+            </section>
+
+            <!-- TAB 3: SCIENCE -->
+            <section class="tes-science-tab" id="tab-science" style="display: none;"></section>
+
+            <!-- TAB 4: PARTICLES (End-of-Science-Era presentation boundary) -->
+            <section class="tes-particles-tab" id="tab-particles" style="display: none;">
+              <article class="sci-particles-boundary">
+                <img src="${tesIconPath("nav-particles")}" alt="" class="sci-particles-icon" aria-hidden="true" />
+                <p class="eyebrow" style="color: var(--tes-cyan);">PARTICLE GENERATOR ONLINE</p>
+                <h2>Particles Era Unlocked</h2>
+                <p class="muted">You have reached 100e60 J (1e62 J) and activated the Particle Generator. This is the current playable limit of the Science Era build.</p>
+                <p class="muted">Industrial Particle production, Matter, and Entropy systems are deferred to the next era update.</p>
+                <div class="sci-particles-summary tabular" data-field="particles-era-summary"></div>
+              </article>
             </section>
           </div>
         </main>
@@ -1313,6 +1345,20 @@ export function createRenderer(container, engine) {
       navTabs: Array.from(container.querySelectorAll(".tes-nav-tab")),
       tabEnergy: container.querySelector("#tab-energy"),
       tabDevices: container.querySelector("#tab-devices"),
+      tabScience: container.querySelector("#tab-science"),
+      tabParticles: container.querySelector("#tab-particles"),
+      navTabScience: container.querySelector("#nav-tab-science"),
+      navScienceLabel: container.querySelector('[data-field="nav-science-label"]'),
+      navTabParticles: container.querySelector("#nav-tab-particles"),
+      navParticlesLabel: container.querySelector('[data-field="nav-particles-label"]'),
+      railRowSp: container.querySelector("#rail-row-sp"),
+      railSp: container.querySelector('[data-field="rail-sp"]'),
+      railRowQuarks: container.querySelector("#rail-row-quarks"),
+      railQuarks: container.querySelector('[data-field="rail-quarks"]'),
+      energySynthCta: container.querySelector("#energy-synth-cta"),
+      energySynthPreview: container.querySelector('[data-field="energy-synth-preview"]'),
+      energyEraLabel: container.querySelector(".tes-energy-era-label"),
+      particlesSummary: container.querySelector('[data-field="particles-era-summary"]'),
 
       railFacilityLevel: container.querySelector(
         '[data-field="rail-facility-level"]',
@@ -1335,10 +1381,6 @@ export function createRenderer(container, engine) {
       ),
       energyNetItem: container.querySelector("#energy-net-item"),
       energyNet: container.querySelector('[data-field="energy-net"]'),
-      energyCapacityItem: container.querySelector("#energy-capacity-item"),
-      energyCapacity: container.querySelector('[data-field="energy-capacity"]'),
-      energyDecayItem: container.querySelector("#energy-decay-item"),
-      energyDecay: container.querySelector('[data-field="energy-decay"]'),
       crcRate: container.querySelector('[data-field="crc-rate"]'),
       crcGrowth: container.querySelector('[data-field="crc-growth"]'),
       crcLevelMult: container.querySelector('[data-field="crc-level-mult"]'),
@@ -1457,7 +1499,6 @@ export function createRenderer(container, engine) {
       "overclocker",
       "crcGadget",
       "capacitor",
-      "powerCell",
       "hardDisk",
       "backpropagator",
       "statisticsDisplay",
@@ -1545,15 +1586,7 @@ export function createRenderer(container, engine) {
               ),
             };
             break;
-          case "powerCell":
-            dom.deviceControls[id] = {
-              pill: row.querySelector('[data-field="powercell-data-pill"]'),
-              actionBtn: row.querySelector(
-                '[data-field="powercell-action-btn"]',
-              ),
-            };
-            break;
-          case "hardDisk":
+            case "hardDisk":
             dom.deviceControls[id] = {
               badge: row.querySelector('[data-field="harddisk-status-badge"]'),
               actionBtn: row.querySelector(
@@ -1671,17 +1704,65 @@ export function createRenderer(container, engine) {
     });
 
     // 2. Tab-Conditional Execution: Only update active tab to prevent lag!
+    // Update Science / Particles nav tabs & rail currencies
+    const sciUnlocked = Boolean(state.science?.unlocked || scienceController?.isPlanning?.());
+    if (dom.navTabScience) {
+      dom.navTabScience.disabled = !sciUnlocked;
+      dom.navTabScience.classList.toggle("tes-nav-tab--disabled", !sciUnlocked);
+      if (dom.navScienceLabel) setElText(dom.navScienceLabel, sciUnlocked ? "Science" : "???");
+      dom.navTabScience.title = sciUnlocked ? "Science Tree & Automation" : "Unlock via Particle Synthesis (100e9 J)";
+    }
+    const partUnlocked = Boolean(state.science?.particlesUnlocked);
+    if (dom.navTabParticles) {
+      dom.navTabParticles.disabled = !partUnlocked;
+      dom.navTabParticles.classList.toggle("tes-nav-tab--disabled", !partUnlocked);
+      if (dom.navParticlesLabel) setElText(dom.navParticlesLabel, partUnlocked ? "Particles" : "???");
+      dom.navTabParticles.title = partUnlocked ? "Particles Era" : "Locked";
+    }
+    if (dom.railRowSp) {
+      dom.railRowSp.style.display = state.science?.unlocked ? "flex" : "none";
+      if (state.science?.unlocked && dom.railSp) {
+        const usedSp = computeBuildCost(state.science?.activePerks ?? []);
+        const freeSp = Math.max(0, (state.science?.totalSp ?? 0) - usedSp);
+        setElText(dom.railSp, `${freeSp} SP`);
+      }
+    }
+    if (dom.railRowQuarks) {
+      dom.railRowQuarks.style.display = state.science?.unlocked ? "flex" : "none";
+      if (state.science?.unlocked && dom.railQuarks) {
+        setElText(dom.railQuarks, formatNumber(state.science?.quarks ?? 0, 2));
+      }
+    }
+    if (dom.tabScience) {
+      const showSci = activeTab === "science";
+      dom.tabScience.style.display = showSci ? "flex" : "none";
+    }
+    if (dom.tabParticles) {
+      const showPart = activeTab === "particles";
+      dom.tabParticles.style.display = showPart ? "flex" : "none";
+      if (showPart && dom.particlesSummary) {
+        setElText(
+          dom.particlesSummary,
+          `Syntheses: ${state.science?.synthesisCount ?? 0} · Total SP: ${state.science?.totalSp ?? 0} · Quarks: ${formatNumber(state.science?.quarks ?? 0, 2)}`
+        );
+      }
+    }
+
     if (activeTab === "energy") {
-      updateEnergyTab(
-        state,
-        config,
-        compLevel,
-        currentData,
-        reqData,
-        dataRatio,
-      );
+      updateEnergyTab(state, config, compLevel, currentData, reqData, dataRatio);
     } else if (activeTab === "devices") {
       updateDevicesFilterAndRows(state, config);
+    } else if (activeTab === "science") {
+      if (!scienceController) scienceController = createScienceController(engine, container);
+      scienceController.updateCycleBarOnly();
+      if (!scienceController.isPlanning()) {
+        // Avoid re-rendering the entire SVG graph every 50 ms frame
+        const sig = `${state.science?.totalSp ?? 0}:${(state.science?.activePerks ?? []).join(",")}`;
+        if (dom._lastSciSig !== sig) {
+          dom._lastSciSig = sig;
+          scienceController.render(true);
+        }
+      }
     }
 
     // 3. Render Active Drawers / Modals (only if open or closed)
@@ -1703,27 +1784,6 @@ export function createRenderer(container, engine) {
       config,
       engine.statResolver,
     );
-    const stableCap = calculatePowerCellCapacity(
-      state.powerCells ?? 0,
-      state,
-      config,
-      engine.statResolver,
-    );
-    setElText(dom.energyCapacity, formatEnergy(stableCap));
-    const overflowDecay = calculateEnergyOverflowDecay(
-      state.energy,
-      stableCap,
-      config,
-    );
-    if (dom.energyDecayItem) {
-      if (overflowDecay.gt(0)) {
-        if (dom.energyDecayItem.style.display !== "flex")
-          dom.energyDecayItem.style.display = "flex";
-        setElText(dom.energyDecay, `-${formatEnergy(overflowDecay)}/s`);
-      } else if (dom.energyDecayItem.style.display !== "none") {
-        dom.energyDecayItem.style.display = "none";
-      }
-    }
 
     // Cosmic Radiation Condenser (CRC) displays GROSS Production
     setElText(dom.crcRate, formatRate(prodRate));
@@ -1748,13 +1808,14 @@ export function createRenderer(container, engine) {
     }
 
     // Stored Energy displays NET Production: Gross - Decay (and any active device drain)
-    let totalDrain = overflowDecay;
+    let totalDrain = big(0);
     const hardDisks = state.devices?.hardDisks;
     if (hardDisks && hardDisks.owned > 0 && hardDisks.state === "active" && !hardDisks.dataPaused) {
       const hdDrain = calculateHardDiskEnergyDrain(
         hardDisks.owned,
         hardDisks.activeSeconds,
         config,
+        state,
       );
       totalDrain = totalDrain.add(hdDrain);
     }
@@ -1784,6 +1845,26 @@ export function createRenderer(container, engine) {
       }
       if (dom.energyEraTrack) {
         dom.energyEraTrack.setAttribute("aria-valuenow", eraPercent.toFixed(1));
+      }
+      if (dom.energyEraLabel) {
+        if (state.science?.unlocked && !state.science?.milestone1e62Reached) {
+          const nextReq = calculateNextSpRequirement(state.science?.totalSp ?? 0, config);
+          setElText(dom.energyEraLabel, `Next SP: ${formatEnergy(nextReq)}`);
+        } else if (state.science?.milestone1e62Reached) {
+          setElText(dom.energyEraLabel, "100e60 J Milestone Reached");
+        } else {
+          setElText(dom.energyEraLabel, "Total Stored Energy Required");
+        }
+      }
+      if (dom.energySynthCta) {
+        const preview = calculateSynthesisPreview(state, config);
+        dom.energySynthCta.style.display = preview.canSynthesize ? "flex" : "none";
+        if (preview.canSynthesize && dom.energySynthPreview) {
+          setElText(
+            dom.energySynthPreview,
+            `Synthesis ready: +${preview.spGain} SP · +${formatNumber(preview.quarksGain, 2)} Q`,
+          );
+        }
       }
     }
 
@@ -1816,7 +1897,7 @@ export function createRenderer(container, engine) {
 
       // 2. Install Transistor (Section 3)
       const totalT = state.devices?.transistorsPurchased ?? 0;
-      const tCost = calculateBulkDeviceCost("transistor", totalT, 1, config);
+      const tCost = calculateBulkDeviceCost("transistor", totalT, 1, config, state);
       const boardOwned = Boolean(state.devices?.transistorBoard?.owned || state.devMode);
       const studyUnlocked = target === "AImp" || Boolean(state.unlocks?.[target]);
       const canAfford = big(state.energy).gte(tCost);
@@ -2188,8 +2269,22 @@ export function createRenderer(container, engine) {
 
     // Particle Synthesizer Teaser Visibility (Part 2.5)
     if (dom.synthTeaserCard) {
-      const showTeaser = Boolean(state.narrative?.synthTeaserUnlocked);
+      const preview = calculateSynthesisPreview(state, config);
+      const showTeaser = Boolean(preview.canSynthesize || state.narrative?.synthTeaserUnlocked || state.science?.unlocked);
       dom.synthTeaserCard.style.display = showTeaser ? "flex" : "none";
+      const synthBtn = dom.synthTeaserCard.querySelector("#btn-activate-synth");
+      if (synthBtn) {
+        synthBtn.disabled = !preview.canSynthesize;
+        synthBtn.textContent = preview.canSynthesize
+          ? `Activate (+${preview.spGain} SP)`
+          : `Needs ${formatEnergy(preview.threshold)}`;
+      }
+      const descEl = dom.synthTeaserCard.querySelector(".tes-synth-teaser-desc");
+      if (descEl) {
+        descEl.textContent = preview.canSynthesize
+          ? `Ready to synthesize: +${preview.spGain} SP and +${formatNumber(preview.quarksGain, 2)} Quarks. Opens Science planning.`
+          : `Reach ${formatEnergy(preview.threshold)} Stored Energy to initiate Particle Synthesis.`;
+      }
     }
 
     // Checkbox synchronization
@@ -2222,7 +2317,6 @@ export function createRenderer(container, engine) {
       "overclocker",
       "crcGadget",
       "capacitor",
-      "powerCell",
       "hardDisk",
       "backpropagator",
       "statisticsDisplay",
@@ -2792,32 +2886,6 @@ export function createRenderer(container, engine) {
         break;
       }
 
-      case "powerCell": {
-        const pill =
-          controls?.pill ||
-          row.querySelector('[data-field="powercell-data-pill"]');
-        const btn =
-          controls?.actionBtn ||
-          row.querySelector('[data-field="powercell-action-btn"]');
-        const pCells = state.powerCells ?? 0;
-        const cap = calculatePowerCellCapacity(
-          pCells,
-          state,
-          config,
-          engine.statResolver,
-        );
-        if (pill) {
-          const txt = `${formatEnergy(cap)} Cap (${formatInteger(pCells)} owned)`;
-          if (pill.textContent !== txt) pill.textContent = txt;
-        }
-        if (btn) {
-          const txt = cost ? `Add (${formatEnergy(cost)})` : "Add";
-          if (btn.textContent !== txt) btn.textContent = txt;
-          const disabled = !canClick;
-          if (btn.disabled !== disabled) btn.disabled = disabled;
-        }
-        break;
-      }
 
       case "hardDisk": {
         const badge =
@@ -3290,27 +3358,26 @@ export function createRenderer(container, engine) {
       }
 
       case "overclock": {
-        const mTarget = state.devices?.microprocessor?.target ?? "AImp";
-        const tCount = state.devices?.transistorAllocations?.[mTarget] ?? 0;
-        const dur = calculateOverclockDuration(tCount, config);
-        const bonus = calculateOverclockBonusMultiplier(tCount, config);
+        const oc = state.devices?.overclocker;
+        const mTarget = oc?.active && oc?.target ? oc.target : (state.devices?.microprocessor?.target ?? "AImp");
+        const prev = calculateOverclockPreview(mTarget, state, config);
+        const dur = oc?.active ? (oc.duration ?? 0) : prev.duration;
+        const bonus = oc?.active ? (oc.frozenOverclockBonus ?? 1) : prev.bonusMult;
+        const rem = oc?.active ? Math.max(0, oc.remainingDuration ?? 0) : dur;
+        const cons = oc?.active ? (oc.consumedTransistors ?? 0) : 0;
+        const resv = oc?.active ? (oc.reservedTransistors ?? 0) : 0;
+        const initT = oc?.active ? (oc.initialTransistors ?? 0) : prev.T0;
 
-        setElText(
-          containerEl.querySelector('[data-field="modal-overclock-target"]'),
-          mTarget,
-        );
-        setElText(
-          containerEl.querySelector('[data-field="modal-overclock-burn"]'),
-          `${tCount} T`,
-        );
-        setElText(
-          containerEl.querySelector('[data-field="modal-overclock-dur"]'),
-          `${dur.toFixed(1)}s`,
-        );
-        setElText(
-          containerEl.querySelector('[data-field="modal-overclock-bonus"]'),
-          `${bonus.toFixed(2)}x`,
-        );
+        setElText(containerEl.querySelector('[data-field="modal-overclock-target"]'), mTarget);
+        setElText(containerEl.querySelector('[data-field="modal-overclock-burn"]'), `${formatInteger(initT)} T`);
+        setElText(containerEl.querySelector('[data-field="modal-overclock-dur"]'), `${rem.toFixed(2)}s / ${dur.toFixed(2)}s`);
+        setElText(containerEl.querySelector('[data-field="modal-overclock-bonus"]'), `${bonus.toFixed(2)}x`);
+        setElText(containerEl.querySelector('[data-field="modal-overclock-consumed"]'), `${formatInteger(cons)} / ${formatInteger(initT)} (${formatInteger(resv)} reserved)`);
+        const fill = containerEl.querySelector('[data-field="modal-overclock-progress"]');
+        if (fill) {
+          const pct = dur > 0 && oc?.active ? Math.min(100, ((oc.activeSeconds ?? 0) / dur) * 100) : 0;
+          fill.style.width = `${pct.toFixed(1)}%`;
+        }
         break;
       }
 
@@ -3329,6 +3396,7 @@ export function createRenderer(container, engine) {
                 hds,
                 state.devices?.hardDisks?.activeSeconds ?? 0,
                 config,
+                state,
               )
             : big(0);
 
@@ -3815,12 +3883,14 @@ export function createRenderer(container, engine) {
         break;
       }
 
-      // 3. Overclock Modal (Section 7.9)
+      // 3. Overclock Modal (Gradual Reservation & Consumption)
       case "overclock": {
-        const mTarget = state.devices?.microprocessor?.target ?? "AImp";
-        const tCount = state.devices?.transistorAllocations?.[mTarget] ?? 0;
-        const dur = calculateOverclockDuration(tCount, config);
-        const bonus = calculateOverclockBonusMultiplier(tCount, config);
+        const oc = state.devices?.overclocker;
+        const mTarget = oc?.active && oc?.target ? oc.target : (state.devices?.microprocessor?.target ?? "AImp");
+        const prev = calculateOverclockPreview(mTarget, state, config);
+        const dur = oc?.active ? (oc.duration ?? 0) : prev.duration;
+        const bonus = oc?.active ? (oc.frozenOverclockBonus ?? 1) : prev.bonusMult;
+        const pct = dur > 0 && oc?.active ? Math.min(100, ((oc.activeSeconds ?? 0) / dur) * 100) : 0;
 
         containerEl.innerHTML = `
           <div class="tes-modal-overlay" data-action="close-drawer">
@@ -3828,26 +3898,27 @@ export function createRenderer(container, engine) {
               <div class="tes-modal-header">
                 <div style="display: flex; align-items: center; gap: 8px;">
                   <img src="${tesIconPath("overclocker")}" alt="" style="width: 24px; height: 24px;" />
-                  <h3 class="tes-modal-title" style="color: var(--tes-danger);">Activate Overclocker</h3>
+                  <h3 class="tes-modal-title" style="color: var(--tes-danger);">${oc?.active ? "Overclocker Active" : "Activate Overclocker"}</h3>
                 </div>
                 <button class="btn-icon-only" data-action="close-drawer" aria-label="Close modal">&times;</button>
               </div>
-
               <div>
                 <p style="margin-bottom: 14px;">
-                  <strong style="color: var(--tes-danger);">Warning:</strong> This operation will permanently <strong>burn all ${formatInteger(tCount)} Transistors</strong> allocated to <strong>${mTarget}</strong> to supercharge Microprocessor performance temporarily!
+                  ${oc?.active
+                    ? `Target <strong>${mTarget}</strong> is locked while reserved Transistors are gradually consumed over the boost duration.`
+                    : `Reserves all <strong>${formatInteger(prev.T0)} Transistors</strong> on <strong>${mTarget}</strong> and gradually consumes them as the boost progresses. Cannot be canceled.`}
                 </p>
-
                 <div style="background: rgba(255,105,139,0.1); border: 1px solid rgba(255,105,139,0.3); border-radius: 8px; padding: 12px; margin-bottom: 16px;">
                   <div>Target Algorithm: <strong data-field="modal-overclock-target">${mTarget}</strong></div>
-                  <div>Transistors to Burn: <strong data-field="modal-overclock-burn" style="color: var(--tes-danger);">${formatInteger(tCount)} T</strong></div>
-                  <div>Active Boost Duration: <strong data-field="modal-overclock-dur">${dur.toFixed(1)}s</strong></div>
-                  <div>Microprocessor Bonus: <strong data-field="modal-overclock-bonus" style="color: var(--tes-teal);">${bonus.toFixed(2)}x</strong></div>
+                  <div>Initial Reserved (T0): <strong data-field="modal-overclock-burn" style="color: var(--tes-danger);">${formatInteger(oc?.active ? oc.initialTransistors : prev.T0)} T</strong></div>
+                  <div>Consumed / Reserved: <strong data-field="modal-overclock-consumed" class="tabular">${oc?.active ? `${oc.consumedTransistors} / ${oc.initialTransistors} (${oc.reservedTransistors} reserved)` : `0 / ${prev.T0}`}</strong></div>
+                  <div>Duration: <strong data-field="modal-overclock-dur" class="tabular">${(oc?.active ? oc.remainingDuration : dur).toFixed(2)}s / ${dur.toFixed(2)}s</strong></div>
+                  <div>Overclock Bonus: <strong data-field="modal-overclock-bonus" style="color: var(--tes-teal);">${bonus.toFixed(2)}x</strong>${prev.hasOverdrive ? " (Overdrive)" : ""}</div>
+                  <div class="sci-cycle-bar" style="margin-top:8px;"><div class="sci-cycle-bar-fill" data-field="modal-overclock-progress" style="width:${pct.toFixed(1)}%; background: var(--tes-danger);"></div></div>
                 </div>
-
                 <div style="display: flex; justify-content: flex-end; gap: 8px;">
-                  <button class="btn-secondary" data-action="close-drawer">Cancel</button>
-                  <button class="btn-danger" data-action="activate-overclock">Burn Transistors & Overclock</button>
+                  <button class="btn-secondary" data-action="close-drawer">Close</button>
+                  ${oc?.active ? "" : `<button class="btn-danger" data-action="activate-overclock" ${prev.eligible ? "" : "disabled"}>Reserve & Overclock</button>`}
                 </div>
               </div>
             </div>
@@ -4213,6 +4284,90 @@ export function createRenderer(container, engine) {
                 </div>
               </div>
 
+              <div class="tes-stats-section" style="margin-top: 16px;">
+                <div class="tes-section-header">
+                  <span class="tes-section-title">OVERCLOCKER</span>
+                  <div class="tes-section-line"></div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px;">
+                  <div class="tes-stat-box"><span class="muted">Activations:</span><strong class="tabular">${formatInteger(state.stats?.overclocker?.totalActivations ?? 0)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Active Time:</span><strong class="tabular">${formatDuration(state.stats?.overclocker?.totalActiveSeconds ?? 0)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Transistors Burned:</span><strong class="tabular">${formatInteger(state.stats?.overclocker?.totalTransistorsConsumed ?? 0)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Current Reserved:</span><strong class="tabular">${state.devices?.overclocker?.active ? `${state.devices.overclocker.reservedTransistors} / ${state.devices.overclocker.initialTransistors}` : "0"}</strong></div>
+                </div>
+              </div>
+
+              ${state.science?.unlocked ? `
+              <div class="tes-stats-section" style="margin-top: 16px;">
+                <div class="tes-section-header">
+                  <span class="tes-section-title">SCIENCE & QUARKS</span>
+                  <div class="tes-section-line"></div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px;">
+                  <div class="tes-stat-box"><span class="muted">Syntheses:</span><strong class="tabular">${formatInteger(state.science.synthesisCount ?? 0)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">SP (Free / Total):</span><strong class="tabular">${Math.max(0, (state.science.totalSp ?? 0) - computeBuildCost(state.science.activePerks ?? []))} / ${state.science.totalSp ?? 0}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Next SP Req:</span><strong class="tabular">${formatEnergy(calculateNextSpRequirement(state.science.totalSp ?? 0, config))}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">SP If Now:</span><strong class="tabular">+${calculateSynthesisPreview(state, config).spGain} SP</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Current Quarks:</span><strong class="tabular">${formatNumber(state.science.quarks ?? 0, 2)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Lifetime Quarks:</span><strong class="tabular">${formatNumber(state.science.lifetimeQuarks ?? 0, 2)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Best SP / Synthesis:</span><strong class="tabular">${state.science.records?.highestSpSingleSynthesis ?? 0} SP</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Fastest Synthesis:</span><strong class="tabular">${state.science.records?.fastestSynthesisTime != null ? formatDuration(state.science.records.fastestSynthesisTime) : "—"}</strong></div>
+                </div>
+              </div>
+
+              <div class="tes-stats-section" style="margin-top: 16px;">
+                <div class="tes-section-header">
+                  <span class="tes-section-title">RECORDS & ACHIEVEMENTS</span>
+                  <div class="tes-section-line"></div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px;">
+                  <div class="tes-stat-box"><span class="muted">100e60 J Reached:</span><strong>${state.science.milestone1e62Reached ? formatDuration(state.science.milestone1e62Time ?? 0) : "—"}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Particle Generator:</span><strong>${state.science.particlesUnlocked ? "Unlocked ✓" : "—"}</strong></div>
+                  <div class="tes-stat-box" style="grid-column: 1 / -1;">
+                    <span class="muted">I Am Speed (&lt; 1s to 100e9 J):</span>
+                    <strong style="color: ${state.science.records?.iAmSpeedUnlocked ? "var(--tes-teal)" : "var(--tes-text-tertiary)"};">${state.science.records?.iAmSpeedUnlocked ? `Unlocked (${(state.science.records.iAmSpeedTime ?? 0).toFixed(3)}s)` : "Locked"}</strong>
+                  </div>
+                </div>
+              </div>
+              ` : ""}
+
+              ${hasSciencePerk(state, "a1") ? `
+              <div class="tes-stats-section" style="margin-top: 16px;">
+                <div class="tes-section-header">
+                  <span class="tes-section-title">AUTOMATION</span>
+                  <div class="tes-section-line"></div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px;">
+                  <div class="tes-stat-box"><span class="muted">Interval:</span><strong class="tabular">${getAutomationIntervalSources(state, config).intervalMs} ms</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Cycles Executed:</span><strong class="tabular">${formatInteger(state.stats?.automation?.cyclesExecuted ?? 0)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Auto-Buy Actions / Units:</span><strong class="tabular">${formatInteger(state.stats?.automation?.autoBuyActions ?? 0)} / ${formatInteger(state.stats?.automation?.autoBuyUnits ?? 0)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Auto ML / SO:</span><strong class="tabular">${formatInteger(state.stats?.automation?.autoMlCount ?? 0)} / ${formatInteger(state.stats?.automation?.autoSoCount ?? 0)}</strong></div>
+                </div>
+              </div>
+              ` : ""}
+
+              ${(state.science?.history?.length ?? 0) > 0 ? `
+              <div class="tes-stats-section" style="margin-top: 16px;">
+                <div class="tes-section-header">
+                  <span class="tes-section-title">SYNTHESIS HISTORY (LAST ${state.science.history.length})</span>
+                  <div class="tes-section-line"></div>
+                </div>
+                <div class="sci-history-list">
+                  ${state.science.history.map((h, i) => `
+                    <details class="sci-history-item">
+                      <summary class="tabular">#${state.science.synthesisCount - i} · +${h.spGained} SP · +${formatNumber(h.quarksGained, 2)} Q · ${formatDuration(h.duration)}</summary>
+                      <div class="sci-history-detail tabular">
+                        <div>Final E: ${formatEnergy(h.finalEnergy)} · Peak: ${formatEnergy(h.peakEnergy)} · 100e9 J: ${h.timeTo100e9 != null ? formatDuration(h.timeTo100e9) : "—"}</div>
+                        <div>ML: ${h.mlCount} · SO: ${h.soCount} · Ruleset: ${h.rulesetVersion}</div>
+                        <div>Old Build: ${h.previousBuild.length > 0 ? h.previousBuild.join(", ") : "None"}</div>
+                        <div>New Build: ${h.newBuild.join(", ")}</div>
+                      </div>
+                    </details>
+                  `).join("")}
+                </div>
+              </div>
+              ` : ""}
+
               <div class="tes-rail-divider" style="margin: 16px 0;"></div>
               <div style="display: flex; justify-content: flex-end;">
                 <button class="btn-primary" data-action="close-drawer">Close</button>
@@ -4530,6 +4685,16 @@ export function createRenderer(container, engine) {
   // Public methods on renderer
   render.render = render;
   render.getActiveDrawer = () => activeDrawer;
+  render.openSynthesisPlanning = () => {
+    if (!scienceController) scienceController = createScienceController(engine, container);
+    const res = scienceController.enterPlanningMode();
+    if (res.ok) render();
+    return res;
+  };
+  render.getScienceController = () => {
+    if (!scienceController) scienceController = createScienceController(engine, container);
+    return scienceController;
+  };
   render.openDrawer = (drawerName) => {
     if (activeDrawer !== drawerName) {
       activeDrawer = drawerName;

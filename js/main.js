@@ -164,9 +164,15 @@ function bindActions(app, engine, saveActions, config, renderer) {
         break;
       }
       case "activate-synth-teaser": {
-        if (renderer?.showNarrativeModal) {
-          renderer.showNarrativeModal("coming-soon", false);
+        if (renderer?.openSynthesisPlanning) {
+          renderer.openSynthesisPlanning();
         }
+        break;
+      }
+      case "open-synthesis-from-modal": {
+        if (renderer?.closeNarrativeModal) renderer.closeNarrativeModal("energy100e9");
+        if (renderer?.openSynthesisPlanning) renderer.openSynthesisPlanning();
+        if (renderer?.render) renderer.render();
         break;
       }
 
@@ -287,7 +293,7 @@ function bindActions(app, engine, saveActions, config, renderer) {
       // 12. Overclocker Activation
       case "activate-overclock": {
         engine.activateOverclocker();
-        if (renderer?.closeDrawer) renderer.closeDrawer();
+        if (renderer?.refreshDrawer) renderer.refreshDrawer();
         break;
       }
 
@@ -440,21 +446,22 @@ async function start() {
       state.devices.transistorsPurchased = 4;
       state.devices.transistorAllocations = { AImp: 2, AUpg: 2, ARec: 0 };
       state.devices.overclocker.owned = 1;
-      state.powerCells = 2;
-      state.powerCellCharge = big("1.8e-3");
       state.unlocks.chips = true;
       state.unlocks.transistorBoard = true;
       state.unlocks.crcGadget = true;
       state.unlocks.microprocessor = true;
       state.unlocks.overclocker = true;
       state.unlocks.capacitor = true;
-      state.unlocks.powerCell = true;
+      if (query.get("skipIntro") === "1") {
+        state.narrative.introCompleted = true;
+      }
 
       // Study Improves initial demo state
       state.studyImproves = {
         AImp: { completions: 40, claimed: 0 },
         AUpg: { completions: 0, claimed: 0 },
         ARec: { completions: 0, claimed: 0 },
+        ARed: { completions: 0, claimed: 0 },
       };
 
       const scenario = query.get("scenario");
@@ -465,7 +472,7 @@ async function start() {
         state.energy = big("0");
       } else if (scenario === "data-cap") {
         state.algorithms.AImp = { owned: 10000, produced: 10000 };
-        state.devices.hardDisks = { owned: 1, active: true, buffer: 25, dataPaused: true };
+        state.devices.hardDisks = { owned: 1, state: "active", buffer: 25, dataPaused: true, activeSeconds: 0 };
         state.unlocks.hardDisk = true;
       } else if (scenario === "energy-advanced") {
         state.energy = big("50e9");
@@ -477,6 +484,114 @@ async function start() {
         setTimeout(() => {
           if (renderer?.openDrawer) renderer.openDrawer("fo-confirm");
         }, 80);
+      } else if (scenario === "synth-ready") {
+        state.narrative.introCompleted = true;
+        state.narrative.energy100e9Completed = true;
+        state.narrative.synthTeaserUnlocked = true;
+        state.narrative.iAmSpeedNotified = true;
+        state.science.records.devTaintedRun = true;
+        state.energy = big("5e13");
+        state.peakEnergy = big("5e13");
+      } else if (scenario === "science-readonly") {
+        state.narrative.introCompleted = true;
+        state.narrative.energy100e9Completed = true;
+        state.narrative.synthTeaserUnlocked = true;
+        state.science.unlocked = true;
+        state.science.totalSp = 15;
+        state.science.synthesisCount = 3;
+        state.science.quarks = big("2500");
+        state.science.lifetimeQuarks = big("2500");
+        state.science.activePerks = ["root", "a1", "a2", "a3", "s1", "s2", "e1", "e2", "q1", "q2"];
+        state.ui.activeTab = "science";
+      } else if (scenario === "science-planning") {
+        state.narrative.introCompleted = true;
+        state.narrative.energy100e9Completed = true;
+        state.narrative.synthTeaserUnlocked = true;
+        state.narrative.iAmSpeedNotified = true;
+        state.science.records.devTaintedRun = true;
+        state.energy = big("1e22");
+        state.peakEnergy = big("1e22");
+        state.science.unlocked = true;
+        state.science.totalSp = 10;
+        state.science.synthesisCount = 2;
+        state.science.quarks = big("500");
+        state.science.lifetimeQuarks = big("500");
+        state.science.activePerks = ["root", "s1", "e1", "a1"];
+        setTimeout(() => {
+          renderer?.openSynthesisPlanning?.();
+        }, 80);
+      } else if (scenario === "science-automation") {
+        state.narrative.introCompleted = true;
+        state.science.unlocked = true;
+        state.science.totalSp = 25;
+        state.science.synthesisCount = 4;
+        state.science.quarks = big("1e8");
+        state.science.lifetimeQuarks = big("1e8");
+        state.science.activePerks = ["root", "a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "a10", "a11", "a12", "s12"];
+        state.devices.transistorsPurchased = 10;
+        state.devices.transistorAllocations = { AImp: 4, AUpg: 3, ARec: 2, ARed: 1 };
+        state.unlocks.ARec = true;
+        state.unlocks.ARed = true;
+        state.ui.activeTab = "science";
+        setTimeout(() => {
+          renderer?.getScienceController?.()?.setSubtab("automation");
+        }, 80);
+      } else if (scenario === "overclock-active") {
+        state.narrative.introCompleted = true;
+        state.devices.microprocessor.owned = 1;
+        state.devices.overclocker.owned = 1;
+        state.devices.transistorsPurchased = 10;
+        state.devices.transistorAllocations = { AImp: 10, AUpg: 0, ARec: 0, ARed: 0 };
+        setTimeout(() => {
+          engine.activateOverclocker("AImp");
+          engine.tick(1.5);
+          renderer?.openDrawer?.("overclock");
+        }, 80);
+      } else if (scenario === "stats-science") {
+        state.narrative.introCompleted = true;
+        state.devices.statisticsDisplay.owned = 1;
+        state.science.unlocked = true;
+        state.science.totalSp = 25;
+        state.science.synthesisCount = 2;
+        state.science.quarks = big("1.2e12");
+        state.science.lifetimeQuarks = big("1.5e12");
+        state.science.activePerks = ["root", "a1", "s1", "e1", "q1", "q2"];
+        state.science.history = [
+          {
+            id: "syn-2",
+            atGameTime: 420,
+            duration: 185,
+            timeTo100e9: 12.4,
+            finalEnergy: "5e18",
+            peakEnergy: "6e18",
+            mlCount: 14,
+            soCount: 4,
+            spGained: 12,
+            quarksGained: "5e7",
+            previousBuild: ["root", "s1", "e1"],
+            newBuild: ["root", "a1", "s1", "e1", "q1", "q2"],
+            rulesetVersion: "science-era-v1",
+          },
+        ];
+        state.stats.automation.cyclesExecuted = 412;
+        state.stats.automation.autoBuyActions = 58;
+        state.stats.automation.autoBuyUnits = 114;
+        state.stats.overclocker.totalActivations = 3;
+        state.stats.overclocker.totalActiveSeconds = 22.5;
+        state.stats.overclocker.totalTransistorsConsumed = 24;
+        setTimeout(() => {
+          renderer?.openDrawer?.("stats");
+        }, 80);
+      } else if (scenario === "particles-unlocked") {
+        state.narrative.introCompleted = true;
+        state.science.unlocked = true;
+        state.science.totalSp = 45;
+        state.science.synthesisCount = 6;
+        state.science.milestone1e62Reached = true;
+        state.science.milestone1e62Time = 1840;
+        state.science.particlesUnlocked = true;
+        state.science.activePerks = ["root", "q1", "q2", "gen"];
+        state.ui.activeTab = "particles";
       }
     }
 

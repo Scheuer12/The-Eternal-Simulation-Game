@@ -9,12 +9,14 @@
  */
 
 import { formatEnergy, formatRate, formatInteger, formatNumber, big } from "./numeric.js";
+import { SCIENCE_NODE_MAP } from "./science-tree.js";
 import {
   calculateAlgorithmStrengths,
   calculateDeviceCost,
   calculateEffectiveStudySpeed,
   calculateEffectiveStudyDuration,
-  calculatePowerCellCapacity,
+  calculateEffectiveConversionFactor,
+  calculateOverclockPreview,
   calculateHardDiskXpRate,
   calculateRequiredDataForNextComputerLevel,
   calculateAvailableData,
@@ -47,7 +49,7 @@ export function getTooltipContent(topic, context = {}) {
   const resolver = statResolver || engine?.statResolver || null;
   const compLevel = state.computerLevel ?? 1;
   const baseStrength = config.economy?.algorithmBaseStrength ?? 1e-15;
-  const conversionFactor = config.economy?.algorithmConversionFactor ?? 12;
+  const conversionFactor = calculateEffectiveConversionFactor(state, config);
   const deviceMult = resolver
     ? resolver.resolve("devices.globalMultiplier", { state, config })
     : calculateTotalDeviceMultiplier(state, config);
@@ -74,18 +76,14 @@ export function getTooltipContent(topic, context = {}) {
     // ------------------------------------------------------------------------
     case "energy-summary":
     case "stored_energy": {
-      const stableCap = calculatePowerCellCapacity(state.powerCells ?? 0, state, config, resolver);
-      const decayRate = config.decay?.overflowDecayRate ?? 0.009;
-      const decayPower = config.decay?.overflowDecayPower ?? 1.35;
-
       return {
-        title: "Energy Dynamics & Overflow Decay",
+        title: "Energy Dynamics",
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; line-height: 1.45;">
             <div><strong style="color: var(--tes-cyan);">⚡ Gross Production:</strong> Cosmic radiation condensed into Energy per second.</div>
-            <div><strong style="color: var(--tes-teal);">🛡️ Stable Capacity:</strong> ${formatEnergy(stableCap)} (safe threshold provided by Power Cells; energy below never decays).</div>
-            <div><strong style="color: var(--tes-danger);">🔥 Overflow Decay:</strong> Excess energy decays superlinearly (${decayRate} × ΔE<sup>${decayPower}</sup> J/s).</div>
-            <div><strong style="color: #60a5fa;">📊 Net Production:</strong> Gross Production - Overflow Decay.</div>
+            <div><strong style="color: var(--tes-text-secondary);">💾 Active Drain:</strong> Legitimate consumption from active Hard Disks and purchases.</div>
+            <div><strong style="color: #60a5fa;">📊 Net Production:</strong> Gross Production − Active Drain.</div>
+            <div><strong style="color: var(--tes-teal);">∞ Storage:</strong> Stored Energy currently accumulates without an artificial cap.</div>
             ${INFO_FOOTER}
           </div>
         `,
@@ -131,7 +129,7 @@ export function getTooltipContent(topic, context = {}) {
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
             <div>First-tier computational study generating baseline Energy and Data. Free to study.</div>
             <div><strong>Unit Strength:</strong> ${formatEnergy(unitStrength)}/s per unit (Base: ${formatEnergy(baseStrengths.AImp)}/s)</div>
-            ${caps > 0 ? `<div><strong>Capacitor Bonus:</strong> +${((capacitorMult - 1) * 100).toFixed(foMult > 1.0001 ? 1 : 0)}% (${capacitorMult.toFixed(2)}x${foMult > 1.0001 ? ` · ${foMult.toFixed(2)}x SO bonus` : ""})</div>` : ""}
+            ${caps > 0 ? `<div><strong>Capacitor Bonus:</strong> +${((big(capacitorMult).sub(1).mul(100)).toNumber()).toFixed(foMult > 1.0001 ? 1 : 0)}% (${formatNumber(capacitorMult, 2)}x${foMult > 1.0001 ? ` · ${foMult.toFixed(2)}x SO bonus` : ""})</div>` : ""}
             <div><strong>Owned Units:</strong> ${formatInteger(owned)} (${formatEnergy(totalContrib)}/s · 1 Data/unit)</div>
             ${INFO_FOOTER}
           </div>
@@ -154,7 +152,7 @@ export function getTooltipContent(topic, context = {}) {
             <div>Second-tier study converting lower-order algorithms into higher efficiency.</div>
             <div><strong>Conversion Cost:</strong> Consumes ${conversionFactor} A.Imp units per study.</div>
             <div><strong>Unit Strength:</strong> ${formatEnergy(unitStrength)}/s (${conversionRatio}x conversion efficiency)</div>
-            ${caps > 0 ? `<div><strong>Capacitor Cascade:</strong> +${((capacitorMult - 1) * 100).toFixed(foMult > 1.0001 ? 1 : 0)}% (${capacitorMult.toFixed(2)}x inherited${foMult > 1.0001 ? ` · ${foMult.toFixed(2)}x SO bonus` : ""})</div>` : ""}
+            ${caps > 0 ? `<div><strong>Capacitor Cascade:</strong> +${((big(capacitorMult).sub(1).mul(100)).toNumber()).toFixed(foMult > 1.0001 ? 1 : 0)}% (${formatNumber(capacitorMult, 2)}x inherited${foMult > 1.0001 ? ` · ${foMult.toFixed(2)}x SO bonus` : ""})</div>` : ""}
             <div><strong>Owned Units:</strong> ${formatInteger(owned)} (${formatEnergy(totalContrib)}/s · 9 Data/unit)</div>
             ${INFO_FOOTER}
           </div>
@@ -177,7 +175,7 @@ export function getTooltipContent(topic, context = {}) {
             <div>Third-tier masterwork computation unlocked in Setup Optimization 1.</div>
             <div><strong>Conversion Cost:</strong> Consumes ${conversionFactor} A.Upg units per study.</div>
             <div><strong>Unit Strength:</strong> ${formatEnergy(unitStrength)}/s (${conversionRatio}x conversion efficiency)</div>
-            ${caps > 0 ? `<div><strong>Capacitor Cascade:</strong> +${((capacitorMult - 1) * 100).toFixed(foMult > 1.0001 ? 1 : 0)}% (${capacitorMult.toFixed(2)}x inherited${foMult > 1.0001 ? ` · ${foMult.toFixed(2)}x SO bonus` : ""})</div>` : ""}
+            ${caps > 0 ? `<div><strong>Capacitor Cascade:</strong> +${((big(capacitorMult).sub(1).mul(100)).toNumber()).toFixed(foMult > 1.0001 ? 1 : 0)}% (${formatNumber(capacitorMult, 2)}x inherited${foMult > 1.0001 ? ` · ${foMult.toFixed(2)}x SO bonus` : ""})</div>` : ""}
             <div><strong>Owned Units:</strong> ${formatInteger(owned)} (${formatEnergy(totalContrib)}/s · 81 Data/unit)</div>
             ${INFO_FOOTER}
           </div>
@@ -200,7 +198,7 @@ export function getTooltipContent(topic, context = {}) {
             <div>Fourth-tier masterwork computation unlocked in Setup Optimization 2.</div>
             <div><strong>Conversion Cost:</strong> Consumes ${conversionFactor} A.Rec units per study.</div>
             <div><strong>Unit Strength:</strong> ${formatEnergy(unitStrength)}/s (${conversionRatio}x conversion efficiency)</div>
-            ${caps > 0 ? `<div><strong>Capacitor Cascade:</strong> +${((capacitorMult - 1) * 100).toFixed(foMult > 1.0001 ? 1 : 0)}% (${capacitorMult.toFixed(2)}x inherited${foMult > 1.0001 ? ` · ${foMult.toFixed(2)}x SO bonus` : ""})</div>` : ""}
+            ${caps > 0 ? `<div><strong>Capacitor Cascade:</strong> +${((big(capacitorMult).sub(1).mul(100)).toNumber()).toFixed(foMult > 1.0001 ? 1 : 0)}% (${formatNumber(capacitorMult, 2)}x inherited${foMult > 1.0001 ? ` · ${foMult.toFixed(2)}x SO bonus` : ""})</div>` : ""}
             <div><strong>Owned Units:</strong> ${formatInteger(owned)} (${formatEnergy(totalContrib)}/s · ${config.dataXP?.aRedData ?? 729} Data/unit)</div>
             ${INFO_FOOTER}
           </div>
@@ -224,7 +222,7 @@ export function getTooltipContent(topic, context = {}) {
             <div>Advances Computer Level to increase algorithmic strength and conversion efficiency.</div>
             <div><strong>Progress:</strong> ${formatInteger(currentData)} / ${formatInteger(reqData)} Available Data (XP)</div>
             <div><strong>Conversion Yield:</strong> Scales conversion yield to ${(compLevel + 2)}x per tier.</div>
-            <div><strong>Preservation:</strong> Retains all hardware devices, Power Cells, and Stored Energy.</div>
+            <div><strong>Preservation:</strong> Retains all hardware devices, Stored Energy, Science, and Quarks.</div>
             ${INFO_FOOTER}
           </div>
         `,
@@ -252,7 +250,7 @@ export function getTooltipContent(topic, context = {}) {
             <div>High-order prestige restructuring the facility for scalable throughput.</div>
             <div><strong>Requirement:</strong> Computer Level ${reqLevel} (Current: Level ${curLevel} · ${isEligible ? "<span style='color: #c084fc; font-weight: bold;'>Ready</span>" : "Locked"})</div>
             <div><strong>Logarithmic SO Bonus:</strong> ${curBonus.toFixed(2)}× &rarr; Next: <strong style="color: #c084fc;">${nextBonus.toFixed(2)}×</strong> on eligible devices.</div>
-            <div><strong>Preserves:</strong> Computer Level, Power Cells, and Permanent Multipliers.</div>
+            <div><strong>Preserves:</strong> Computer Level, Science, Quarks, and Permanent Multipliers.</div>
             <div><strong>Milestone Unlocks:</strong> SO1 &rarr; A.Rec · SO2 &rarr; A.Red · SO3 &rarr; Backpropagator.</div>
             ${INFO_FOOTER}
           </div>
@@ -503,21 +501,18 @@ export function getTooltipContent(topic, context = {}) {
     case "device-overclocker":
     case "overclocker": {
       const isOwned = (state.devices?.overclocker?.owned ?? 0) >= 1;
-      const minT = config.devices?.overclocker?.minTransistors ?? 2;
       const target = state.devices?.microprocessor?.target ?? "AImp";
-      const allocatedT = state.devices?.transistorAllocations?.[target] ?? 0;
-      const durBase = config.devices?.overclocker?.durationBase ?? 1.5;
-      const bonusDiv = config.devices?.overclocker?.bonusDivisor ?? 3.0;
-      const hasPrestigeBonus = studySpeedMult > 1.0001;
+      const prev = calculateOverclockPreview(target, state, config);
+      const oc = state.devices?.overclocker;
 
       return {
         title: "Overclocker (Unique Device)",
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Unique device that temporarily supercharges the Microprocessor target.</div>
-            <div><strong>Status:</strong> ${isOwned ? "Installed" : "Uninstalled"}</div>
-            <div><strong>Activation Requirement:</strong> Requires ≥ ${minT} Transistors on target (currently ${formatInteger(allocatedT)} T on ${target}).</div>
-            <div><strong>Boost:</strong> Multiplies speed by (1 + T/${bonusDiv.toFixed(0)}) for ln(T)/ln(${durBase.toFixed(1)})s.${hasPrestigeBonus ? ` (${studySpeedMult.toFixed(2)}x prestige boost)` : ""}</div>
+            <div>Temporarily supercharges the Microprocessor target by reserving and gradually consuming its allocated Transistors (T0).</div>
+            <div><strong>Status:</strong> ${oc?.active ? `Active on ${oc.target} (${oc.consumedTransistors}/${oc.initialTransistors} consumed)` : isOwned ? "Installed" : "Uninstalled"}</div>
+            <div><strong>Requirement:</strong> ≥ ${prev.minT} Transistors on target (currently ${formatInteger(prev.T0)} T on ${target}).</div>
+            <div><strong>Preview:</strong> ${prev.eligible || prev.T0 >= prev.minT ? `${prev.bonusMult.toFixed(2)}x OC bonus for ${prev.duration.toFixed(2)}s${prev.hasOverdrive ? " (Overdrive)" : ""}` : "Needs more Transistors"}</div>
             ${INFO_FOOTER}
           </div>
         `,
@@ -560,8 +555,8 @@ export function getTooltipContent(topic, context = {}) {
       const isOwned = (state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0) >= 1;
       const rOwned = state.algorithms?.ARed?.owned ?? 0;
       const devConfig = config.devices?.backpropagator ?? {};
-      const q = devConfig.resonanceBase ?? 8.5;
-      const rSoft = devConfig.softcapStart ?? 100;
+      const q = state.science?.activePerks?.includes('e7') ? (config.science?.perks?.e7BackpropagatorBase ?? 3.75) : (devConfig.resonanceBase ?? 3.39);
+      const rSoft = state.science?.activePerks?.includes('e9') ? (config.science?.perks?.e9BackpropagatorSoftcapStart ?? 120) : (devConfig.softcapStart ?? 63);
       const rHard = devConfig.hardcapStart ?? 1000;
       const cost = devConfig.initialCost ?? 1;
       const resMult = calculateBackpropagatorMultiplier(state, config, resolver);
@@ -589,7 +584,7 @@ export function getTooltipContent(topic, context = {}) {
       const hasPrestigeBonus = deviceMult > 1.0001;
       const effectivePerUnit = capBonusPerUnit * deviceMult * 100;
       const basePerUnit = capBonusPerUnit * 100;
-      const totalBonusPct = ((capacitorMult - 1) * 100).toFixed(hasPrestigeBonus ? 1 : 0);
+      const totalBonusPct = formatNumber(big(capacitorMult).sub(1).mul(100), hasPrestigeBonus ? 1 : 0);
 
       return {
         title: "Capacitor",
@@ -602,31 +597,7 @@ export function getTooltipContent(topic, context = {}) {
             ` : `
               <div><strong>Unit Cascade Bonus:</strong> +${basePerUnit.toFixed(0)}% per unit</div>
             `}
-            <div><strong>Effective Multiplier:</strong> ${capacitorMult.toFixed(2)}x (+${totalBonusPct}% total cascade bonus across all tiers)</div>
-            ${INFO_FOOTER}
-          </div>
-        `,
-      };
-    }
-
-    // ------------------------------------------------------------------------
-    // 12. Power Cell
-    // ------------------------------------------------------------------------
-    case "device-powercell":
-    case "powerCell":
-    case "power_cell": {
-      const owned = state.powerCells ?? 0;
-      const baseCap = config.devices?.powerCell?.baseCapacity ?? 1e-3;
-      const totalCap = calculatePowerCellCapacity(owned, state, config, resolver);
-
-      return {
-        title: "Power Cell",
-        body: `
-          <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Expands loss-free Stable Capacity to shield stored energy from Overflow Decay.</div>
-            <div><strong>Base Capacity:</strong> ${formatEnergy(baseCap)} per cell (${formatEnergy(totalCap)} total stable storage)</div>
-            <div><strong>Prestige Multiplier:</strong> 1.00x (Exempt from Setup Optimization and Processor bonuses)</div>
-            <div><strong>Persistence:</strong> Owned Power Cells persist across all resets.</div>
+            <div><strong>Effective Multiplier:</strong> ${formatNumber(capacitorMult, 2)}x (+${totalBonusPct}% total cascade bonus across all tiers)</div>
             ${INFO_FOOTER}
           </div>
         `,
@@ -686,6 +657,38 @@ export function getTooltipContent(topic, context = {}) {
     }
 
     // Default fallback
+        case "science-sp": {
+      const total = state.science?.totalSp ?? 0;
+      const used = (state.science?.activePerks ?? []).reduce((s, id) => {
+        const n = typeof SCIENCE_NODE_MAP !== "undefined" ? SCIENCE_NODE_MAP.get(id) : null;
+        return s + (n?.cost ?? 0);
+      }, 0);
+      const free = Math.max(0, total - used);
+      return {
+        title: "Science Points (SP)",
+        body: `
+          <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
+            <div>Earned through Particle Synthesis. Reallocate freely inside the synthesis planning window.</div>
+            <div><strong>Available:</strong> ${free} SP · <strong>Invested:</strong> ${used} SP · <strong>Historical Total:</strong> ${total} SP</div>
+            <div><strong>Note:</strong> Edit perks only during Particle Synthesis.</div>
+          </div>
+        `,
+      };
+    }
+    case "science-quarks": {
+      const q = big(state.science?.quarks ?? 0);
+      const life = big(state.science?.lifetimeQuarks ?? 0);
+      return {
+        title: "Quarks",
+        body: `
+          <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
+            <div>Condensed on Particle Synthesis at floor(Stored Energy / 100 GJ).</div>
+            <div><strong>Current Balance:</strong> ${formatNumber(q, 2)} (used by all Quantum perks)</div>
+            <div><strong>Lifetime Earned:</strong> ${formatNumber(life, 2)} (statistics only)</div>
+          </div>
+        `,
+      };
+    }
     default: {
       return {
         title: "Telemetry Information",

@@ -40,7 +40,7 @@ registerElement({
   description: "Automates studies of one selected A-Feature. Independent worker respecting conversion costs and duration.",
   unique: false,
   getCost: (state, config, count = 1) =>
-    calculateBulkDeviceCost("chip", state.devices?.chips?.owned ?? 0, count, config),
+    calculateBulkDeviceCost("chip", state.devices?.chips?.owned ?? 0, count, config, state),
   getOwned: (state) => state.devices?.chips?.owned ?? 0,
   isRevealed: (state) => Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0,
   isUnlocked: (state, config) => {
@@ -53,7 +53,7 @@ registerElement({
       (state.algorithms?.AUpg?.produced ?? 0) > 0 ||
       (state.algorithms?.AUpg?.owned ?? 0) > 0;
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateBulkDeviceCost("chip", state.devices?.chips?.owned ?? 0, count, config);
+    const cost = calculateBulkDeviceCost("chip", state.devices?.chips?.owned ?? 0, count, config, state);
     const canAfford = big(state.energy).gte(cost);
     const reasons = [];
     if (!strictUnlocked) reasons.push("Requires completing your first A.Upgrade study");
@@ -69,7 +69,7 @@ registerElement({
   },
   applyPurchase: (state, config, { count = 1, isForced = false } = {}) => {
     const k = Math.max(1, Math.floor(count ?? 1));
-    const cost = calculateBulkDeviceCost("chip", state.devices?.chips?.owned ?? 0, k, config);
+    const cost = calculateBulkDeviceCost("chip", state.devices?.chips?.owned ?? 0, k, config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: state.devices?.chips?.owned ?? 0, cost: big(0), count: 0 };
     }
@@ -94,14 +94,14 @@ registerElement({
   icon: "auto-calculator-imp",
   description: "Automates Algorithm Improvement studies continuously.",
   unique: true,
-  getCost: (state, config) => calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config),
+  getCost: (state, config) => calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state),
   getOwned: (state) => (state.devices?.chips?.allocations?.AImp > 0 ? 1 : 0),
   isRevealed: (state) => Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0,
   isUnlocked: (state) => Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0,
   isEligible: (state, config) => {
     const strictUnlocked = Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0;
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config);
+    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = (state.devices?.chips?.allocations?.AImp ?? 0) === 0;
     const reasons = [];
@@ -118,7 +118,7 @@ registerElement({
     };
   },
   applyPurchase: (state, config, { isForced = false } = {}) => {
-    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config);
+    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: (state.devices?.chips?.allocations?.AImp ?? 0), cost: big(0), count: 0 };
     }
@@ -127,7 +127,7 @@ registerElement({
     }
     state.devices.chips.owned = (state.devices.chips.owned ?? 0) + 1;
     state.devices.chips.allocations.AImp = (state.devices.chips.allocations.AImp ?? 0) + 1;
-    if (!state.devices.chips.enabled) state.devices.chips.enabled = { AImp: true, AUpg: true, ARec: true };
+    if (!state.devices.chips.enabled) state.devices.chips.enabled = { AImp: true, AUpg: true, ARec: true, ARed: true };
     state.devices.chips.enabled.AImp = true;
     state.unlocks.chips = true;
     state.unlocks.transistorBoard = true;
@@ -144,14 +144,14 @@ registerElement({
   icon: "auto-calculator-upg",
   description: "Automates Algorithm Upgrade studies continuously.",
   unique: true,
-  getCost: (state, config) => calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config),
+  getCost: (state, config) => calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state),
   getOwned: (state) => (state.devices?.chips?.allocations?.AUpg > 0 ? 1 : 0),
   isRevealed: (state) => Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0,
   isUnlocked: (state) => Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0,
   isEligible: (state, config) => {
     const strictUnlocked = Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0;
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config);
+    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = (state.devices?.chips?.allocations?.AUpg ?? 0) === 0;
     const reasons = [];
@@ -168,7 +168,7 @@ registerElement({
     };
   },
   applyPurchase: (state, config, { isForced = false } = {}) => {
-    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config);
+    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: (state.devices?.chips?.allocations?.AUpg ?? 0), cost: big(0), count: 0 };
     }
@@ -177,7 +177,7 @@ registerElement({
     }
     state.devices.chips.owned = (state.devices.chips.owned ?? 0) + 1;
     state.devices.chips.allocations.AUpg = (state.devices.chips.allocations.AUpg ?? 0) + 1;
-    if (!state.devices.chips.enabled) state.devices.chips.enabled = { AImp: true, AUpg: true, ARec: true };
+    if (!state.devices.chips.enabled) state.devices.chips.enabled = { AImp: true, AUpg: true, ARec: true, ARed: true };
     state.devices.chips.enabled.AUpg = true;
     state.unlocks.chips = true;
     state.unlocks.transistorBoard = true;
@@ -194,14 +194,14 @@ registerElement({
   icon: "auto-calculator-rec",
   description: "Automates Algorithm Recalculation studies continuously.",
   unique: true,
-  getCost: (state, config) => calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config),
+  getCost: (state, config) => calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state),
   getOwned: (state) => (state.devices?.chips?.allocations?.ARec > 0 ? 1 : 0),
   isRevealed: (state) => Boolean(state.unlocks?.ARec),
   isUnlocked: (state) => Boolean(state.unlocks?.ARec),
   isEligible: (state, config) => {
     const strictUnlocked = Boolean(state.unlocks?.ARec);
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config);
+    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = (state.devices?.chips?.allocations?.ARec ?? 0) === 0;
     const reasons = [];
@@ -218,7 +218,7 @@ registerElement({
     };
   },
   applyPurchase: (state, config, { isForced = false } = {}) => {
-    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config);
+    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: (state.devices?.chips?.allocations?.ARec ?? 0), cost: big(0), count: 0 };
     }
@@ -227,7 +227,7 @@ registerElement({
     }
     state.devices.chips.owned = (state.devices.chips.owned ?? 0) + 1;
     state.devices.chips.allocations.ARec = (state.devices.chips.allocations.ARec ?? 0) + 1;
-    if (!state.devices.chips.enabled) state.devices.chips.enabled = { AImp: true, AUpg: true, ARec: true };
+    if (!state.devices.chips.enabled) state.devices.chips.enabled = { AImp: true, AUpg: true, ARec: true, ARed: true };
     state.devices.chips.enabled.ARec = true;
     state.unlocks.chips = true;
     return { success: true, newCount: 1, cost, count: 1 };
@@ -243,14 +243,14 @@ registerElement({
   icon: "auto-calculator-red",
   description: "Automates Algorithm Redesign studies continuously.",
   unique: true,
-  getCost: (state, config) => calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config),
+  getCost: (state, config) => calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state),
   getOwned: (state) => (state.devices?.chips?.allocations?.ARed > 0 ? 1 : 0),
   isRevealed: (state) => Boolean(state.unlocks?.ARed && (state.facilityOptimizations ?? 0) >= 2),
   isUnlocked: (state) => Boolean(state.unlocks?.ARed && (state.facilityOptimizations ?? 0) >= 2),
   isEligible: (state, config) => {
     const strictUnlocked = Boolean(state.unlocks?.ARed && (state.facilityOptimizations ?? 0) >= 2);
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config);
+    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = (state.devices?.chips?.allocations?.ARed ?? 0) === 0;
     const reasons = [];
@@ -267,7 +267,7 @@ registerElement({
     };
   },
   applyPurchase: (state, config, { isForced = false } = {}) => {
-    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config);
+    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: (state.devices?.chips?.allocations?.ARed ?? 0), cost: big(0), count: 0 };
     }
@@ -295,7 +295,7 @@ registerElement({
   icon: "transistor-board",
   description: "Distributes computational resources between studies.",
   unique: true,
-  getCost: (state, config) => calculateDeviceCost("transistorBoard", 0, config),
+  getCost: (state, config) => calculateDeviceCost("transistorBoard", 0, config, state),
   getOwned: (state) => (state.devices?.transistorBoard?.owned ? 1 : 0),
   isRevealed: (state) => Boolean(state.unlocks?.transistorBoard) || (state.devices?.chips?.owned ?? 0) >= 1,
   isUnlocked: (state, config) => {
@@ -305,7 +305,7 @@ registerElement({
   isEligible: (state, config) => {
     const strictUnlocked = (state.unlocks?.transistorBoard) || (state.devices?.chips?.owned ?? 0) >= 1;
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateDeviceCost("transistorBoard", 0, config);
+    const cost = calculateDeviceCost("transistorBoard", 0, config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = !state.devices?.transistorBoard?.owned;
     const reasons = [];
@@ -322,7 +322,7 @@ registerElement({
     };
   },
   applyPurchase: (state, config, { isForced = false } = {}) => {
-    const cost = calculateDeviceCost("transistorBoard", 0, config);
+    const cost = calculateDeviceCost("transistorBoard", 0, config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: 0, cost: big(0), count: 0 };
     }
@@ -351,14 +351,14 @@ registerElement({
   description: "Accelerates study speed when allocated.",
   unique: false,
   getCost: (state, config, count = 1) =>
-    calculateBulkDeviceCost("transistor", state.devices?.transistorsPurchased ?? 0, count, config),
+    calculateBulkDeviceCost("transistor", state.devices?.transistorsPurchased ?? 0, count, config, state),
   getOwned: (state) => state.devices?.transistorsPurchased ?? 0,
   isRevealed: (state) => Boolean(state.devices?.transistorBoard?.owned),
   isUnlocked: (state, config) => Boolean(state.devices?.transistorBoard?.owned),
   isEligible: (state, config, count = 1) => {
     const strictUnlocked = Boolean(state.devices?.transistorBoard?.owned);
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateBulkDeviceCost("transistor", state.devices?.transistorsPurchased ?? 0, count, config);
+    const cost = calculateBulkDeviceCost("transistor", state.devices?.transistorsPurchased ?? 0, count, config, state);
     const canAfford = big(state.energy).gte(cost);
     const reasons = [];
     if (!strictUnlocked) reasons.push("Requires Transistor Board");
@@ -374,7 +374,7 @@ registerElement({
   },
   applyPurchase: (state, config, { count = 1, isForced = false, target = "AImp" } = {}) => {
     const k = Math.max(1, Math.floor(count ?? 1));
-    const cost = calculateBulkDeviceCost("transistor", state.devices?.transistorsPurchased ?? 0, k, config);
+    const cost = calculateBulkDeviceCost("transistor", state.devices?.transistorsPurchased ?? 0, k, config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: state.devices?.transistorsPurchased ?? 0, cost: big(0), count: 0 };
     }
@@ -382,7 +382,7 @@ registerElement({
       state.energy = big(state.energy).sub(cost);
     }
     state.devices.transistorsPurchased = (state.devices.transistorsPurchased ?? 0) + k;
-    const dest = ["AImp", "AUpg", "ARec"].includes(target) ? target : "AImp";
+    const dest = ["AImp", "AUpg", "ARec", "ARed"].includes(target) ? target : "AImp";
     state.devices.transistorAllocations[dest] = (state.devices.transistorAllocations[dest] ?? 0) + k;
 
     // Check Microprocessor unlock: Board + required Transistors
@@ -406,7 +406,7 @@ registerElement({
   icon: "microprocessor",
   description: "Amplifies the speed of the selected study.",
   unique: true,
-  getCost: (state, config) => calculateDeviceCost("microprocessor", 0, config),
+  getCost: (state, config) => calculateDeviceCost("microprocessor", 0, config, state),
   getOwned: (state) => state.devices?.microprocessor?.owned ?? 0,
   isRevealed: (state, config) => Boolean(state.devices?.transistorBoard?.owned),
   isUnlocked: (state, config) => {
@@ -421,7 +421,7 @@ registerElement({
     const hasTransistors = (state.devices?.transistorsPurchased ?? 0) >= reqT;
     const strictUnlocked = (state.unlocks?.microprocessor) || (hasBoard && hasTransistors);
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateDeviceCost("microprocessor", 0, config);
+    const cost = calculateDeviceCost("microprocessor", 0, config, state);
     const canAfford = big(state.energy).gte(cost);
     const reasons = [];
     if (isOwned) reasons.push("Microprocessor is already installed (Unique device)");
@@ -442,7 +442,7 @@ registerElement({
     if (isOwned && !isForced) {
       return { success: false, newCount: 1, cost: big(0), count: 0 };
     }
-    const cost = calculateDeviceCost("microprocessor", 0, config);
+    const cost = calculateDeviceCost("microprocessor", 0, config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: state.devices?.microprocessor?.owned ?? 0, cost: big(0), count: 0 };
     }
@@ -466,7 +466,7 @@ registerElement({
   icon: "overclocker",
   description: "Temporarily accelerates the selected computation.",
   unique: true,
-  getCost: (state, config) => calculateDeviceCost("overclocker", 0, config),
+  getCost: (state, config) => calculateDeviceCost("overclocker", 0, config, state),
   getOwned: (state) => state.devices?.overclocker?.owned ?? 0,
   isRevealed: (state) => (state.devices?.microprocessor?.owned ?? 0) > 0 || Boolean(state.unlocks?.overclocker),
   isUnlocked: (state, config) => {
@@ -482,7 +482,7 @@ registerElement({
     const tCount = state.devices?.transistorAllocations?.[target] ?? 0;
     const strictUnlocked = (state.unlocks?.overclocker) || (microOwned && tCount >= 2);
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateDeviceCost("overclocker", 0, config);
+    const cost = calculateDeviceCost("overclocker", 0, config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = (state.devices?.overclocker?.owned ?? 0) === 0;
     const reasons = [];
@@ -499,7 +499,7 @@ registerElement({
     };
   },
   applyPurchase: (state, config, { isForced = false } = {}) => {
-    const cost = calculateDeviceCost("overclocker", 0, config);
+    const cost = calculateDeviceCost("overclocker", 0, config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: 0, cost: big(0), count: 0 };
     }
@@ -523,12 +523,12 @@ registerElement({
   icon: "crc-gadget",
   description: "Amplifies Cosmic Radiation Condenser energy output.",
   unique: true,
-  getCost: (state, config) => calculateDeviceCost("crcGadget", 0, config),
+  getCost: (state, config) => calculateDeviceCost("crcGadget", 0, config, state),
   getOwned: (state) => state.devices?.crcGadget?.owned ?? 0,
   isRevealed: () => true,
   isUnlocked: () => true,
   isEligible: (state, config) => {
-    const cost = calculateDeviceCost("crcGadget", 0, config);
+    const cost = calculateDeviceCost("crcGadget", 0, config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = (state.devices?.crcGadget?.owned ?? 0) === 0;
     const reasons = [];
@@ -544,7 +544,7 @@ registerElement({
     };
   },
   applyPurchase: (state, config, { isForced = false } = {}) => {
-    const cost = calculateDeviceCost("crcGadget", 0, config);
+    const cost = calculateDeviceCost("crcGadget", 0, config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: 0, cost: big(0), count: 0 };
     }
@@ -568,7 +568,7 @@ registerElement({
   description: "Amplifies the energy contribution of the entire Algorithm Feature chain.",
   unique: false,
   getCost: (state, config, count = 1) =>
-    calculateBulkDeviceCost("capacitor", state.devices?.capacitors ?? 0, count, config),
+    calculateBulkDeviceCost("capacitor", state.devices?.capacitors ?? 0, count, config, state),
   getOwned: (state) => state.devices?.capacitors ?? 0,
   isRevealed: (state) => (state.computerLevel ?? 1) >= 2 || Boolean(state.unlocks?.capacitor),
   isUnlocked: (state, config) => {
@@ -578,7 +578,7 @@ registerElement({
   isEligible: (state, config, count = 1) => {
     const strictUnlocked = (state.unlocks?.capacitor) || (state.computerLevel ?? 1) >= 2;
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateBulkDeviceCost("capacitor", state.devices?.capacitors ?? 0, count, config);
+    const cost = calculateBulkDeviceCost("capacitor", state.devices?.capacitors ?? 0, count, config, state);
     const canAfford = big(state.energy).gte(cost);
     const reasons = [];
     if (!strictUnlocked) reasons.push("Requires completing your first Machine Learning operation (Computer Level 2)");
@@ -594,7 +594,7 @@ registerElement({
   },
   applyPurchase: (state, config, { count = 1, isForced = false } = {}) => {
     const k = Math.max(1, Math.floor(count ?? 1));
-    const cost = calculateBulkDeviceCost("capacitor", state.devices?.capacitors ?? 0, k, config);
+    const cost = calculateBulkDeviceCost("capacitor", state.devices?.capacitors ?? 0, k, config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: (state.devices?.capacitors ?? 0), cost: big(0), count: 0 };
     }
@@ -619,14 +619,14 @@ registerElement({
   description: "Improves the effectiveness of study speed-efficiency devices (+5% per unit).",
   unique: false,
   getCost: (state, config, count = 1) =>
-    calculateBulkDeviceCost("processor", state.devices?.processors ?? 0, count, config),
+    calculateBulkDeviceCost("processor", state.devices?.processors ?? 0, count, config, state),
   getOwned: (state) => state.devices?.processors ?? 0,
   isRevealed: (state) => Boolean(state.unlocks?.processor) || big(state.energy).gte(1e-6) || big(state.peakEnergy ?? 0).gte(1e-6),
   isUnlocked: (state, config) => Boolean(state.unlocks?.processor) || big(state.energy).gte(1e-6) || big(state.peakEnergy ?? 0).gte(1e-6),
   isEligible: (state, config, count = 1) => {
     const strictUnlocked = Boolean(state.unlocks?.processor) || big(state.energy).gte(1e-6) || big(state.peakEnergy ?? 0).gte(1e-6);
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateBulkDeviceCost("processor", state.devices?.processors ?? 0, count, config);
+    const cost = calculateBulkDeviceCost("processor", state.devices?.processors ?? 0, count, config, state);
     const canAfford = big(state.energy).gte(cost);
     const reasons = [];
     if (!strictUnlocked) reasons.push("Requires reaching 1 µJ (1e-6 J) stored energy");
@@ -642,7 +642,7 @@ registerElement({
   },
   applyPurchase: (state, config, { count = 1, isForced = false } = {}) => {
     const k = Math.max(1, Math.floor(count ?? 1));
-    const cost = calculateBulkDeviceCost("processor", state.devices?.processors ?? 0, k, config);
+    const cost = calculateBulkDeviceCost("processor", state.devices?.processors ?? 0, k, config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: (state.devices?.processors ?? 0), cost: big(0), count: 0 };
     }
@@ -667,7 +667,7 @@ registerElement({
   description: "Consumes Energy to generate temporary Data.",
   unique: false,
   getCost: (state, config, count = 1) =>
-    calculateBulkDeviceCost("hardDisk", state.devices?.hardDisks?.owned ?? 0, count, config),
+    calculateBulkDeviceCost("hardDisk", state.devices?.hardDisks?.owned ?? 0, count, config, state),
   getOwned: (state) => state.devices?.hardDisks?.owned ?? 0,
   isRevealed: (state) => Boolean(state.unlocks?.hardDisk),
   isUnlocked: (state, config) => {
@@ -677,7 +677,7 @@ registerElement({
   isEligible: (state, config, count = 1) => {
     const strictUnlocked = (state.unlocks?.hardDisk) || (state.facilityOptimizations ?? 0) >= 1;
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateBulkDeviceCost("hardDisk", state.devices?.hardDisks?.owned ?? 0, count, config);
+    const cost = calculateBulkDeviceCost("hardDisk", state.devices?.hardDisks?.owned ?? 0, count, config, state);
     const canAfford = big(state.energy).gte(cost);
     const reasons = [];
     if (!strictUnlocked) reasons.push("Unlocked only after the first Facility Optimization");
@@ -693,7 +693,7 @@ registerElement({
   },
   applyPurchase: (state, config, { count = 1, isForced = false } = {}) => {
     const k = Math.max(1, Math.floor(count ?? 1));
-    const cost = calculateBulkDeviceCost("hardDisk", state.devices?.hardDisks?.owned ?? 0, k, config);
+    const cost = calculateBulkDeviceCost("hardDisk", state.devices?.hardDisks?.owned ?? 0, k, config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: (state.devices?.hardDisks?.owned ?? 0), cost: big(0), count: 0 };
     }
@@ -720,13 +720,13 @@ registerElement({
   icon: "icon-statistics",
   description: "Unlocks advanced facility statistics and energy production records.",
   unique: true,
-  getCost: (state, config) => calculateDeviceCost("statisticsDisplay", 0, config),
+  getCost: (state, config) => calculateDeviceCost("statisticsDisplay", 0, config, state),
   getOwned: (state) => (((state.devices?.statisticsDisplay?.owned ?? state.devices?.statisticsDisplay) ?? 0) >= 1 ? 1 : 0),
   isRevealed: () => true,
   isUnlocked: () => true,
   isEligible: (state, config) => {
     const isOwned = ((state.devices?.statisticsDisplay?.owned ?? state.devices?.statisticsDisplay ?? 0) >= 1);
-    const cost = calculateDeviceCost("statisticsDisplay", 0, config);
+    const cost = calculateDeviceCost("statisticsDisplay", 0, config, state);
     const canAfford = big(state.energy).gte(cost);
     const reasons = [];
     if (isOwned) reasons.push("Statistics Display is already installed (Unique device)");
@@ -745,7 +745,7 @@ registerElement({
     if (isOwned && !isForced) {
       return { success: false, newCount: 1, cost: big(0), count: 0 };
     }
-    const cost = calculateDeviceCost("statisticsDisplay", 0, config);
+    const cost = calculateDeviceCost("statisticsDisplay", 0, config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: 0, cost: big(0), count: 0 };
     }
@@ -763,51 +763,6 @@ registerElement({
 });
 
 // ----------------------------------------------------------------------------
-// 10. Power Cell
-// ----------------------------------------------------------------------------
-registerElement({
-  id: "powerCell",
-  name: "Power Cell",
-  category: "energy",
-  lane: "resources",
-  icon: "power-cell",
-  description: "Expands the facility's operational energy capacity.",
-  unique: false,
-  getCost: (state, config, count = 1) =>
-    calculateBulkDeviceCost("powerCell", state.powerCells ?? 0, count, config),
-  getOwned: (state) => state.powerCells ?? 0,
-  isRevealed: () => true,
-  isUnlocked: () => true,
-  isEligible: (state, config, count = 1) => {
-    const cost = calculateBulkDeviceCost("powerCell", state.powerCells ?? 0, count, config);
-    const canAfford = big(state.energy).gte(cost);
-    const reasons = [];
-    if (!canAfford) reasons.push("Insufficient energy");
-    return {
-      eligible: canAfford,
-      isUnlocked: true,
-      strictUnlocked: true,
-      canAfford,
-      cost,
-      reasons,
-    };
-  },
-  applyPurchase: (state, config, { count = 1, isForced = false } = {}) => {
-    const k = Math.max(1, Math.floor(count ?? 1));
-    const cost = calculateBulkDeviceCost("powerCell", state.powerCells ?? 0, k, config);
-    if (!big(state.energy).gte(cost) && !isForced) {
-      return { success: false, newCount: (state.powerCells ?? 0), cost: big(0), count: 0 };
-    }
-    if (big(state.energy).gte(cost)) {
-      state.energy = big(state.energy).sub(cost);
-    }
-    state.powerCells = (state.powerCells ?? 0) + k;
-    state.unlocks.powerCell = true;
-    return { success: true, newCount: state.powerCells, cost, count: k };
-  },
-});
-
-// ----------------------------------------------------------------------------
 // 10b. Backpropagator (Unique Energy Device, unlocked at SO3)
 // ----------------------------------------------------------------------------
 registerElement({
@@ -818,10 +773,7 @@ registerElement({
   icon: "backpropagator",
   description: "Improves global Energy production based on the amount of Algorithm Redesigns owned.",
   unique: true,
-  getCost: (state, config) => {
-    const cost = config.devices?.backpropagator?.initialCost ?? 1;
-    return big(cost);
-  },
+  getCost: (state, config) => calculateDeviceCost("backpropagator", 0, config, state),
   getOwned: (state) => {
     const val = state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0;
     return val > 0 ? 1 : 0;
@@ -863,7 +815,7 @@ registerElement({
     const discovered = validThreshold && (cur.gte(numThreshold) || peak.gte(numThreshold) || owned || Boolean(state.unlocks?.backpropagator));
     const strictUnlocked = soEligible && discovered;
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = big(config.devices?.backpropagator?.initialCost ?? 1);
+    const cost = calculateDeviceCost("backpropagator", 0, config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = !owned;
     const reasons = [];
@@ -882,7 +834,7 @@ registerElement({
     };
   },
   applyPurchase: (state, config, { isForced = false } = {}) => {
-    const cost = big(config.devices?.backpropagator?.initialCost ?? 1);
+    const cost = calculateDeviceCost("backpropagator", 0, config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: 0, cost: big(0), count: 0 };
     }
@@ -913,7 +865,7 @@ registerElement({
   isUnlocked: () => true,
   isEligible: (state, config) => {
     const rawData = calculateAvailableData(state, config);
-    const requiredData = calculateRequiredDataForNextComputerLevel(state.computerLevel ?? 1, config);
+    const requiredData = calculateRequiredDataForNextComputerLevel(state.computerLevel ?? 1, config, state);
     const currentData = Math.min(Math.max(0, rawData), requiredData);
     const naturallyEligible = currentData >= requiredData;
     const eligible = naturallyEligible || Boolean(state.devMode);
@@ -975,9 +927,8 @@ registerElement({
     // Clear accumulated Hard Disk data buffer
     state.devices.hardDisks.buffer = 0;
 
-    // Cancel temporary overclocker
-    state.devices.overclocker.active = false;
-    state.devices.overclocker.remainingDuration = 0;
+    // Preserve active Overclocker and its transistor reservation coherently across ML
+    state.stats.totalMachineLearningsEra = (state.stats.totalMachineLearningsEra ?? 0) + 1;
 
     // Check unlocks (e.g. Capacitor unlocks after 1st ML)
     if (state.computerLevel >= 2) {
@@ -1080,10 +1031,18 @@ registerElement({
     state.devices.transistorAllocations = { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 };
     state.devices.microprocessor.owned = 0;
     state.devices.microprocessor.target = "AImp";
+    state.devices.microprocessor.secondaryTarget = null;
     state.devices.overclocker.owned = 0;
     state.devices.overclocker.active = false;
     state.devices.overclocker.remainingDuration = 0;
+    state.devices.overclocker.target = null;
+    state.devices.overclocker.initialTransistors = 0;
+    state.devices.overclocker.reservedTransistors = 0;
     state.devices.overclocker.consumedTransistors = 0;
+    state.devices.overclocker.duration = 0;
+    state.devices.overclocker.activeSeconds = 0;
+    state.devices.overclocker.frozenOverclockBonus = 1;
+    state.devices.overclocker.legacyPreDebited = false;
     state.devices.crcGadget.owned = 0;
     state.devices.capacitors = 0;
     state.devices.processors = 0;
@@ -1092,8 +1051,7 @@ registerElement({
     state.devices.hardDisks.activeSeconds = 0;
     state.devices.backpropagator = { owned: 0 };
 
-    // 6. Reset Power Cell charge to zero (owned Power Cells are PRESERVED as the sole exception!)
-    state.powerCellCharge = big(0);
+    // 6. Power Cells removed temporarily in Science Era v1
 
     // 7. Tech unlocks:
     // ARec is unlocked permanently across facility optimizations!

@@ -1,7 +1,13 @@
 /**
  * engine.js
- * GameEngine / CommandEngine for The Eternal Simulation (Rebuild specification).
- * Deterministic simulation runner, event dispatch, action execution, and audit logging.
+ * GameEngine / CommandEngine for The Eternal Simulation (Energy Era + Science Era v1).
+ * Features:
+ *  - No Power Cells or Energy Overflow Decay (unbounded Stored Energy accumulation)
+ *  - Overclocker gradual reservation & cumulative consumption with exact event splitting
+ *  - Particle Synthesizer preview/confirm atomic transaction (reentrancy-guarded)
+ *  - Science Tree perks (45 nodes), Quarks (current balance Q), milestone 1e62 J
+ *  - Deterministic sub-tick Science Automation cycles & Transistor Presets
+ *  - Strict I Am Speed achievement (< 1.0 s real simulated time in a single Energy Era)
  */
 
 import { big, bigMax, bigMin, toFiniteNumber, setGlobalNotation } from "./numeric.js";
@@ -14,22 +20,42 @@ import { recordPurchaseAudit, exportAuditLogsAsJSON, exportAuditLogsAsCSV } from
 import { quicksaveState, loadQuicksaveState, hasQuicksaveState, saveState } from "./save-system.js";
 import {
   calculateEnergyProduction,
-  calculateEnergyOverflowDecay,
-  integrateEnergyStep,
   calculateEffectiveStudyDuration,
   calculateEffectiveStudySpeed,
   calculateAvailableData,
   calculateDataFromAlgorithms,
   calculateRequiredDataForNextComputerLevel,
   calculateFacilityOptimizationRequirement,
+  calculateEffectiveMicroBase,
   calculateOverclockDuration,
+  calculateOverclockBonusMultiplier,
+  calculateOverclockPreview,
   calculateHardDiskEnergyDrain,
   calculateHardDiskXpRate,
-  calculatePowerCellCapacity,
   calculateStudyImproveMilestone,
   calculateStudyImproveMultiplier,
   calculateBulkDeviceCost,
+  calculateEffectiveConversionFactor,
 } from "./formulas.js";
+import {
+  SCIENCE_NODE_MAP,
+  hasSciencePerk,
+  getActivePerkSet,
+  validateScienceBuild,
+} from "./science-tree.js";
+import {
+  calculateSynthesisPreview,
+  calculateSpGainFromEnergy,
+  calculateQuarksGain,
+} from "./science-economy.js";
+import {
+  AUTOMATION_DEVICE_ORDER,
+  STUDY_TIE_BREAK,
+  getAutomationIntervalSeconds,
+  isAnyAutomationPerkOwned,
+  computePresetAllocation,
+  executeAutomationCycle,
+} from "./automation-controller.js";
 
 export class GameEngine {
   constructor({
@@ -46,11 +72,12 @@ export class GameEngine {
     this.developmentMode = developmentMode;
     this.enableAutosave = Boolean(enableAutosave);
 
-    // Register standard effects
     registerStandardEffects(this.effectRegistry, this.config);
 
     this.state = state ? normalizeState(state, this.config) : createInitialState(this.config);
-    if (developmentMode !== undefined) {
+    if (developmentMode && state === null) {
+      this.state.devMode = true;
+    } else if (developmentMode !== undefined && state === null) {
       this.state.devMode = Boolean(developmentMode);
     }
     setGlobalNotation(this.state.settings?.notation ?? "engineering");
@@ -59,6 +86,8 @@ export class GameEngine {
     this.autoSaveTimer = 0;
     this.heldHotkeys = new Set();
     this.continuousStudyTargets = new Set();
+    this._synthesizing = false;
+    this._synthesisSnapshot = null;
     this.chipTimers = {
       AImp: Number(this.state.devices?.chips?.timers?.AImp ?? 0),
       AUpg: Number(this.state.devices?.chips?.timers?.AUpg ?? 0),
@@ -95,63 +124,147 @@ export class GameEngine {
   }
 
   // ==========================================================================
-  // TICK / SIMULATION RUNNER
+  // TICK / SIMULATION RUNNER (with exact sub-tick event splitting)
   // ==========================================================================
 
   tick(deltaSeconds = 0.05) {
-    const delta = Math.max(0, deltaSeconds * (this.state.gameSpeed ?? 1.0));
-    if (delta <= 0) return;
+    const rawDelta = Math.max(0, Number(deltaSeconds) || 0);
+    const totalDelta = rawDelta * (this.state.gameSpeed ?? 1.0);
+    if (totalDelta <= 0) return;
 
-    this.state.stats.gameTime = (this.state.stats.gameTime ?? 0) + delta;
+    const autoState = this.state.scienceAutomation;
+    const autoActive = Boolean(autoState?.masterEnabled && isAnyAutomationPerkOwned(this.state));
+    const interval = autoActive ? getAutomationIntervalSeconds(this.state, this.config) : Infinity;
 
-    // 1. Energy Production & Overflow Decay (Bounded Monotonic Implicit Integration)
-    const stableCap = calculatePowerCellCapacity(this.state.powerCells ?? 0, this.state, this.config, this.statResolver);
-    const production = calculateEnergyProduction(this.state, this.config, this.statResolver);
-    const decay = calculateEnergyOverflowDecay(this.state.energy, stableCap, this.config);
+    let remaining = totalDelta;
+    let safety = 0;
+    const maxSubsteps = 50000;
 
-    this.state.energy = integrateEnergyStep(this.state.energy, production, stableCap, delta, this.config);
+    while (remaining > 1e-12 && safety < maxSubsteps) {
+      safety += 1;
+      let dtStep = remaining;
 
-    if (production.gt(0)) {
-      this.state.stats.totalEnergyProduced = big(this.state.stats.totalEnergyProduced).add(production.mul(delta));
-      if (!this.state.stats.totalEnergyProducedEra) {
-        this.state.stats.totalEnergyProducedEra = big(this.state.stats.totalEnergyProduced);
-      } else {
-        this.state.stats.totalEnergyProducedEra = big(this.state.stats.totalEnergyProducedEra).add(production.mul(delta));
+      const oc = this.state.devices?.overclocker;
+      if (oc?.active && oc.remainingDuration > 0) {
+        dtStep = Math.min(dtStep, oc.remainingDuration);
+      }
+      if (autoActive && Number.isFinite(interval) && interval > 0) {
+        const untilCycle = Math.max(0, interval - (autoState.cycleAccumulator ?? 0));
+        if (untilCycle > 0) {
+          dtStep = Math.min(dtStep, untilCycle);
+        }
+      }
+
+      if (dtStep <= 0) break;
+
+      this._advanceContinuousStep(dtStep);
+      remaining -= dtStep;
+
+      if (autoActive && Number.isFinite(interval) && interval > 0) {
+        autoState.cycleAccumulator = (autoState.cycleAccumulator ?? 0) + dtStep;
+        if (autoState.cycleAccumulator >= interval - 1e-11) {
+          autoState.cycleAccumulator = Math.max(0, autoState.cycleAccumulator - interval);
+          executeAutomationCycle(this);
+        }
       }
     }
-    if (this.state.energy.gt(this.state.peakEnergy)) {
-      this.state.peakEnergy = this.state.energy;
+
+    // 7. Auto-save every 5 seconds (when autosave is enabled)
+    if (this.enableAutosave) {
+      this.autoSaveTimer += rawDelta;
+      if (this.autoSaveTimer >= 5.0) {
+        this.autoSaveTimer = 0;
+        this.save();
+      }
     }
+  }
+
+  _advanceContinuousStep(delta) {
+    if (delta <= 0) return;
+
+    const eraTimeBefore = this.state.stats?.timeInCurrentEra ?? 0;
+    const energyBefore = big(this.state.energy ?? 0);
+
+    // 1. Energy Production (NO Power Cells, NO Overflow Decay in Science Era v1)
+    const production = calculateEnergyProduction(this.state, this.config, this.statResolver);
+    const gained = production.gt(0) ? production.mul(delta) : big(0);
+    const energyAfter = energyBefore.add(gained);
+    this.state.energy = energyAfter;
+
+    if (production.gt(0)) {
+      this.state.stats.totalEnergyProduced = big(this.state.stats.totalEnergyProduced ?? 0).add(gained);
+      this.state.stats.totalEnergyProducedEra = big(this.state.stats.totalEnergyProducedEra ?? 0).add(gained);
+    }
+
+    if (energyAfter.gt(this.state.peakEnergy ?? 0)) {
+      this.state.peakEnergy = energyAfter;
+    }
+
+    // Advance clocks ONCE per simulated step (fixes previous duplicate gameTime increment)
     if (this.state.stats) {
       this.state.stats.gameTime = (this.state.stats.gameTime ?? 0) + delta;
-      this.state.stats.timeInCurrentEra = (this.state.stats.timeInCurrentEra ?? 0) + delta;
+      this.state.stats.timeInCurrentEra = eraTimeBefore + delta;
       this.state.stats.timeSinceLastSO = (this.state.stats.timeSinceLastSO ?? 0) + delta;
+
       const compLevel = this.state.computerLevel ?? 1;
       if (compLevel > (this.state.stats.highestComputerLevel ?? 1)) {
         this.state.stats.highestComputerLevel = compLevel;
       }
-      if (this.state.energy.gt(this.state.stats.highestStoredEnergy ?? 0)) {
-        this.state.stats.highestStoredEnergy = this.state.energy;
+      if (energyAfter.gt(this.state.stats.highestStoredEnergy ?? 0)) {
+        this.state.stats.highestStoredEnergy = energyAfter;
       }
       if (production.gt(this.state.stats.highestGrossEnergyRate ?? 0)) {
         this.state.stats.highestGrossEnergyRate = production;
       }
-      if (this.state.energy.gte(100e9) && this.state.stats.fastest100e9Time == null) {
-        this.state.stats.fastest100e9Time = this.state.stats.timeInCurrentEra;
+
+      // First crossing of 100e9 J in this Energy Era (interpolated cleanly inside step)
+      const synthThresh = big(this.config.science?.synthesisEnergyThreshold ?? 1e11);
+      if (this.state.stats.run100e9Time == null && energyAfter.gte(synthThresh)) {
+        let crossTime = this.state.stats.timeInCurrentEra;
+        if (energyBefore.lt(synthThresh) && gained.gt(0)) {
+          const frac = synthThresh.sub(energyBefore).div(gained).toNumber();
+          if (Number.isFinite(frac) && frac >= 0 && frac <= 1) {
+            crossTime = eraTimeBefore + delta * frac;
+          }
+        }
+        this.state.stats.run100e9Time = crossTime;
+        if (this.state.stats.fastest100e9Time == null || crossTime < this.state.stats.fastest100e9Time) {
+          this.state.stats.fastest100e9Time = crossTime;
+        }
+        // Strict I Am Speed check: t < 1.0 s, not dev-tainted, not disqualified
+        const speedLimit = this.config.science?.iAmSpeedSeconds ?? 1.0;
+        const recs = this.state.science?.records;
+        if (
+          recs &&
+          !recs.iAmSpeedUnlocked &&
+          !recs.devTaintedRun &&
+          !recs.iAmSpeedDisqualified &&
+          crossTime < speedLimit
+        ) {
+          recs.iAmSpeedUnlocked = true;
+          recs.iAmSpeedTime = crossTime;
+          recs.iAmSpeedUnlockedAt = Date.now();
+        }
+      }
+
+      // Permanent 100e60 J (1e62 J) milestone tracking
+      const genThresh = big(this.config.science?.generatorEnergyThreshold ?? 1e62);
+      if (this.state.science && !this.state.science.milestone1e62Reached && energyAfter.gte(genThresh)) {
+        this.state.science.milestone1e62Reached = true;
+        this.state.science.milestone1e62Time = this.state.stats.gameTime;
       }
     }
 
-    // 2. Hard Disk Operation (Section 4.6 Available Data Cap integration)
+    // 2. Hard Disk Operation
     const hardDisks = this.state.devices?.hardDisks;
     if (hardDisks && hardDisks.owned > 0) {
       if (hardDisks.state === "active") {
-        const xpRequired = calculateRequiredDataForNextComputerLevel(this.state.computerLevel ?? 1, this.config);
+        const xpRequired = calculateRequiredDataForNextComputerLevel(this.state.computerLevel ?? 1, this.config, this.state);
         const dataFromAlgorithms = calculateDataFromAlgorithms(this.state, this.config);
         const currentBuffer = hardDisks.buffer ?? 0;
         const usefulCapacity = Math.max(0, xpRequired - dataFromAlgorithms - currentBuffer);
 
         if (usefulCapacity <= 0) {
-          // Data limit reached: pause generation and energy drain without clearing buffer
           hardDisks.dataPaused = true;
         } else {
           hardDisks.dataPaused = false;
@@ -161,7 +274,7 @@ export class GameEngine {
           const effectiveFraction = potentialData > 0 ? (actualData / potentialData) : 1.0;
           const activeDelta = delta * effectiveFraction;
 
-          const drainPerSec = calculateHardDiskEnergyDrain(hardDisks.owned, hardDisks.activeSeconds, this.config);
+          const drainPerSec = calculateHardDiskEnergyDrain(hardDisks.owned, hardDisks.activeSeconds, this.config, this.state);
           const energyRequired = drainPerSec.mul(activeDelta);
 
           if (this.state.energy.gte(energyRequired)) {
@@ -172,15 +285,13 @@ export class GameEngine {
               hardDisks.dataPaused = true;
             }
           } else {
-            // Insufficient energy -> enter standby! (preserves buffer, stops consumption)
             hardDisks.state = "standby";
             hardDisks.dataPaused = false;
           }
         }
       } else if (hardDisks.state === "standby") {
         hardDisks.dataPaused = false;
-        // Check if sufficient energy exists to resume
-        const drainPerSec = calculateHardDiskEnergyDrain(hardDisks.owned, hardDisks.activeSeconds, this.config);
+        const drainPerSec = calculateHardDiskEnergyDrain(hardDisks.owned, hardDisks.activeSeconds, this.config, this.state);
         if (this.state.energy.gte(drainPerSec.mul(delta))) {
           hardDisks.state = "active";
         }
@@ -189,38 +300,75 @@ export class GameEngine {
       }
     }
 
-    // 3. Overclocker Timer
-    const overclock = this.state.devices?.overclocker;
-    if (overclock && overclock.active) {
-      overclock.remainingDuration -= delta;
-      overclock.activeSeconds += delta;
-      if (overclock.remainingDuration <= 0) {
-        overclock.active = false;
-        overclock.remainingDuration = 0;
-        overclock.target = null;
-        this.statResolver.invalidateCache();
-      }
-    }
-
-    // 4. Hotkeys Continuous Execution (Held Keys)
+    // 3. Hotkeys Continuous Execution
     this._tickHotkeys(delta);
 
-    // 5. Study Workers: Manual Study
+    // 4. Study Workers: Manual Study & AutoCalculator Chips (run while Overclock snapshot is still active)
     this._tickManualStudy(delta);
-
-    // 6. Study Workers: AutoCalculator Chips
     this._tickAutoChips(delta);
 
-    // 7. Check Technological Unlock Milestones
-    this._evaluateUnlocks();
+    // 5. Overclocker gradual reservation & cumulative consumption
+    this._tickOverclocker(delta);
 
-    // 8. Auto-save every 5 seconds (when autosave is enabled)
-    if (this.enableAutosave) {
-      this.autoSaveTimer += delta;
-      if (this.autoSaveTimer >= 5.0) {
-        this.autoSaveTimer = 0;
-        this.save();
+    // 6. Check Technological Unlock Milestones
+    this._evaluateUnlocks();
+  }
+
+  _tickOverclocker(delta) {
+    const oc = this.state.devices?.overclocker;
+    if (!oc || !oc.active) return;
+
+    const D = Number(oc.duration || 0);
+    const T0 = Math.max(0, Math.floor(oc.initialTransistors || oc.consumedTransistors || 0));
+    const target = oc.target;
+
+    oc.activeSeconds = (oc.activeSeconds ?? 0) + delta;
+    const t = oc.activeSeconds;
+    const clampedT = D > 0 ? Math.min(1, Math.max(0, t / D)) : 1;
+    const ended = D <= 0 || t >= D - 1e-12;
+
+    if (this.state.stats?.overclocker) {
+      this.state.stats.overclocker.totalActiveSeconds =
+        (this.state.stats.overclocker.totalActiveSeconds ?? 0) + delta;
+    }
+
+    const desiredConsumed = ended ? T0 : Math.floor(T0 * clampedT);
+    const alreadyConsumed = Math.max(0, Math.floor(oc.consumedTransistors ?? 0));
+    const toDebit = Math.max(0, desiredConsumed - alreadyConsumed);
+
+    if (toDebit > 0) {
+      if (!oc.legacyPreDebited) {
+        const currentReserved = Math.max(0, Math.floor(oc.reservedTransistors ?? 0));
+        const actualDebit = Math.min(toDebit, currentReserved);
+        oc.reservedTransistors = Math.max(0, currentReserved - actualDebit);
+        this.state.devices.transistorsPurchased = Math.max(
+          0,
+          (this.state.devices.transistorsPurchased ?? 0) - actualDebit,
+        );
+        if (target && this.state.devices.transistorAllocations) {
+          this.state.devices.transistorAllocations[target] = Math.max(
+            0,
+            (this.state.devices.transistorAllocations[target] ?? 0) - actualDebit,
+          );
+        }
+        if (this.state.stats?.overclocker) {
+          this.state.stats.overclocker.totalTransistorsConsumed =
+            (this.state.stats.overclocker.totalTransistorsConsumed ?? 0) + actualDebit;
+        }
       }
+      oc.consumedTransistors = alreadyConsumed + toDebit;
+    }
+
+    if (ended) {
+      oc.active = false;
+      oc.remainingDuration = 0;
+      oc.activeSeconds = D;
+      oc.target = null;
+      oc.reservedTransistors = 0;
+      oc.legacyPreDebited = false;
+      this.statResolver.invalidateCache();
+    } else {
+      oc.remainingDuration = Math.max(0, D - t);
     }
   }
 
@@ -239,8 +387,6 @@ export class GameEngine {
     }
 
     const targets = ["AImp", "AUpg", "ARec", "ARed"];
-    let lastActiveTarget = this.state.manualStudy?.target || null;
-
     for (const target of targets) {
       const study = this.state.manualStudies[target];
       if (!study || !study.active) continue;
@@ -267,7 +413,9 @@ export class GameEngine {
         continue;
       }
 
-      while (study.elapsed >= effectiveDur) {
+      let guard = 0;
+      while (study.elapsed >= effectiveDur && guard < 10000) {
+        guard += 1;
         const success = this._executeSingleStudyCompletion(target);
         if (success) {
           study.elapsed -= effectiveDur;
@@ -280,7 +428,6 @@ export class GameEngine {
             break;
           }
         } else {
-          // Waits for required units at 100% progress
           study.elapsed = effectiveDur;
           break;
         }
@@ -305,6 +452,8 @@ export class GameEngine {
   _tickAutoChips(delta) {
     const chips = this.state.devices?.chips;
     if (!chips || chips.owned <= 0) return;
+
+    const factor = calculateEffectiveConversionFactor(this.state, this.config);
 
     for (const target of ["AImp", "AUpg", "ARec", "ARed"]) {
       if (chips.enabled && chips.enabled[target] === false) continue;
@@ -334,63 +483,22 @@ export class GameEngine {
           }
           this.chipTimers[target] -= fullCycles * effectiveDur;
           this.statResolver.invalidateCache();
-        } else if (target === "AUpg") {
-          const factor = this.config.economy?.algorithmConversionFactor ?? 12;
-          const availableAImp = this.state.algorithms.AImp.owned;
-          const maxAffordable = Math.min(desiredUnits, Math.floor(availableAImp / factor));
+        } else {
+          const inputMap = { AUpg: "AImp", ARec: "AUpg", ARed: "ARec" };
+          const inputKey = inputMap[target];
+          const availableInput = this.state.algorithms[inputKey]?.owned ?? 0;
+          const maxAffordable = Math.min(desiredUnits, Math.floor(availableInput / factor));
 
           if (maxAffordable > 0) {
-            this.state.algorithms.AImp.owned -= maxAffordable * factor;
-            this.state.algorithms.AUpg.owned += maxAffordable;
-            this.state.algorithms.AUpg.produced += maxAffordable;
+            this.state.algorithms[inputKey].owned -= maxAffordable * factor;
+            this.state.algorithms[target].owned += maxAffordable;
+            this.state.algorithms[target].produced += maxAffordable;
             if (this.state.stats?.studiesCompleted) {
-              this.state.stats.studiesCompleted.AUpg = (this.state.stats.studiesCompleted.AUpg ?? 0) + maxAffordable;
+              this.state.stats.studiesCompleted[target] =
+                (this.state.stats.studiesCompleted[target] ?? 0) + maxAffordable;
             }
-            if (this.state.studyImproves?.AUpg) {
-              this.state.studyImproves.AUpg.completions += maxAffordable;
-            }
-            const executedCycles = Math.min(fullCycles, Math.ceil(maxAffordable / workerCount));
-            this.chipTimers[target] -= executedCycles * effectiveDur;
-            this.statResolver.invalidateCache();
-          } else {
-            // Insufficient input units: worker waits without consuming or losing timer
-            this.chipTimers[target] = Math.min(this.chipTimers[target], effectiveDur);
-          }
-        } else if (target === "ARec") {
-          const factor = this.config.economy?.algorithmConversionFactor ?? 12;
-          const availableAUpg = this.state.algorithms.AUpg.owned;
-          const maxAffordable = Math.min(desiredUnits, Math.floor(availableAUpg / factor));
-
-          if (maxAffordable > 0) {
-            this.state.algorithms.AUpg.owned -= maxAffordable * factor;
-            this.state.algorithms.ARec.owned += maxAffordable;
-            this.state.algorithms.ARec.produced += maxAffordable;
-            if (this.state.stats?.studiesCompleted) {
-              this.state.stats.studiesCompleted.ARec = (this.state.stats.studiesCompleted.ARec ?? 0) + maxAffordable;
-            }
-            if (this.state.studyImproves?.ARec) {
-              this.state.studyImproves.ARec.completions += maxAffordable;
-            }
-            const executedCycles = Math.min(fullCycles, Math.ceil(maxAffordable / workerCount));
-            this.chipTimers[target] -= executedCycles * effectiveDur;
-            this.statResolver.invalidateCache();
-          } else {
-            this.chipTimers[target] = Math.min(this.chipTimers[target], effectiveDur);
-          }
-        } else if (target === "ARed") {
-          const factor = this.config.economy?.algorithmConversionFactor ?? 12;
-          const availableARec = this.state.algorithms.ARec.owned;
-          const maxAffordable = Math.min(desiredUnits, Math.floor(availableARec / factor));
-
-          if (maxAffordable > 0) {
-            this.state.algorithms.ARec.owned -= maxAffordable * factor;
-            this.state.algorithms.ARed.owned += maxAffordable;
-            this.state.algorithms.ARed.produced += maxAffordable;
-            if (this.state.stats?.studiesCompleted) {
-              this.state.stats.studiesCompleted.ARed = (this.state.stats.studiesCompleted.ARed ?? 0) + maxAffordable;
-            }
-            if (this.state.studyImproves?.ARed) {
-              this.state.studyImproves.ARed.completions += maxAffordable;
+            if (this.state.studyImproves?.[target]) {
+              this.state.studyImproves[target].completions += maxAffordable;
             }
             const executedCycles = Math.min(fullCycles, Math.ceil(maxAffordable / workerCount));
             this.chipTimers[target] -= executedCycles * effectiveDur;
@@ -404,7 +512,7 @@ export class GameEngine {
   }
 
   _executeSingleStudyCompletion(target) {
-    const factor = this.config.economy?.algorithmConversionFactor ?? 12;
+    const factor = calculateEffectiveConversionFactor(this.state, this.config);
 
     if (target === "AImp") {
       this.state.algorithms.AImp.owned += 1;
@@ -419,57 +527,24 @@ export class GameEngine {
       return true;
     }
 
-    if (target === "AUpg") {
-      if (this.state.algorithms.AImp.owned >= factor) {
-        this.state.algorithms.AImp.owned -= factor;
-        this.state.algorithms.AUpg.owned += 1;
-        this.state.algorithms.AUpg.produced += 1;
-        if (this.state.stats?.studiesCompleted) {
-          this.state.stats.studiesCompleted.AUpg = (this.state.stats.studiesCompleted.AUpg ?? 0) + 1;
-        }
-        if (this.state.studyImproves?.AUpg) {
-          this.state.studyImproves.AUpg.completions += 1;
-        }
-        this.statResolver.invalidateCache();
-        return true;
-      }
-      return false;
-    }
+    const inputMap = { AUpg: "AImp", ARec: "AUpg", ARed: "ARec" };
+    const inputKey = inputMap[target];
+    if (!inputKey) return false;
 
-    if (target === "ARec") {
-      if (this.state.algorithms.AUpg.owned >= factor) {
-        this.state.algorithms.AUpg.owned -= factor;
-        this.state.algorithms.ARec.owned += 1;
-        this.state.algorithms.ARec.produced += 1;
-        if (this.state.stats?.studiesCompleted) {
-          this.state.stats.studiesCompleted.ARec = (this.state.stats.studiesCompleted.ARec ?? 0) + 1;
-        }
-        if (this.state.studyImproves?.ARec) {
-          this.state.studyImproves.ARec.completions += 1;
-        }
-        this.statResolver.invalidateCache();
-        return true;
+    if ((this.state.algorithms[inputKey]?.owned ?? 0) >= factor) {
+      this.state.algorithms[inputKey].owned -= factor;
+      this.state.algorithms[target].owned += 1;
+      this.state.algorithms[target].produced += 1;
+      if (this.state.stats?.studiesCompleted) {
+        this.state.stats.studiesCompleted[target] =
+          (this.state.stats.studiesCompleted[target] ?? 0) + 1;
       }
-      return false;
-    }
-
-    if (target === "ARed") {
-      if (this.state.algorithms.ARec.owned >= factor) {
-        this.state.algorithms.ARec.owned -= factor;
-        this.state.algorithms.ARed.owned += 1;
-        this.state.algorithms.ARed.produced += 1;
-        if (this.state.stats?.studiesCompleted) {
-          this.state.stats.studiesCompleted.ARed = (this.state.stats.studiesCompleted.ARed ?? 0) + 1;
-        }
-        if (this.state.studyImproves?.ARed) {
-          this.state.studyImproves.ARed.completions += 1;
-        }
-        this.statResolver.invalidateCache();
-        return true;
+      if (this.state.studyImproves?.[target]) {
+        this.state.studyImproves[target].completions += 1;
       }
-      return false;
+      this.statResolver.invalidateCache();
+      return true;
     }
-
     return false;
   }
 
@@ -478,35 +553,24 @@ export class GameEngine {
     const d = this.state.devices;
     const u = this.state.unlocks;
 
-    // AutoCalculator Chips reveal after first completed AUpg
     if (!u.chips && ((a.AUpg?.produced ?? 0) > 0 || (a.AUpg?.owned ?? 0) > 0)) {
       u.chips = true;
     }
-
-    // Transistor Board reveals after first Chip
     if (!u.transistorBoard && (d.chips?.owned ?? 0) > 0) {
       u.transistorBoard = true;
     }
-
-    // Microprocessor reveals after Board + required Transistors
     const reqT = this.config.devices?.microprocessor?.transistorsRequiredToUnlock ?? 0;
     if (!u.microprocessor && d.transistorBoard?.owned && (d.transistorsPurchased ?? 0) >= reqT) {
       u.microprocessor = true;
     }
-
-    // Overclocker reveals when Microprocessor exists + 2 Transistors allocated on target
     const microTarget = d.microprocessor?.target ?? "AImp";
     const tOnTarget = d.transistorAllocations?.[microTarget] ?? 0;
     if (!u.overclocker && (d.microprocessor?.owned ?? 0) > 0 && tOnTarget >= 2) {
       u.overclocker = true;
     }
-
-    // Capacitor unlocks after 1st Machine Learning
     if (!u.capacitor && (this.state.computerLevel ?? 1) >= 2) {
       u.capacitor = true;
     }
-
-    // Processor reveals only when player reaches 1e-6 J (1 uJ) stored energy
     if (!u.processor && (big(this.state.energy).gte(1e-6) || big(this.state.peakEnergy ?? 0).gte(1e-6))) {
       u.processor = true;
     }
@@ -639,59 +703,28 @@ export class GameEngine {
   }
 
   _handleHotkeyPress(k) {
-    if (k === "A") {
-      this.startContinuousStudy("AImp");
-    } else if (k === "U") {
-      if (this.state.unlocks?.AUpg) {
-        this.startContinuousStudy("AUpg");
-      }
-    } else if (k === "R") {
-      if (this.state.unlocks?.ARec) {
-        this.startContinuousStudy("ARec");
-      }
-    } else if (k === "G") {
-      if (this.state.unlocks?.ARed) {
-        this.startContinuousStudy("ARed");
-      }
-    } else if (k === "T") {
-      this.installTransistor("AImp");
-    } else if (k === "M") {
-      this.runMachineLearning();
-    }
+    if (k === "A") this.startContinuousStudy("AImp");
+    else if (k === "U" && this.state.unlocks?.AUpg) this.startContinuousStudy("AUpg");
+    else if (k === "R" && this.state.unlocks?.ARec) this.startContinuousStudy("ARec");
+    else if (k === "G" && this.state.unlocks?.ARed) this.startContinuousStudy("ARed");
+    else if (k === "T") this.installTransistor("AImp");
+    else if (k === "M") this.runMachineLearning();
   }
 
   _handleHotkeyRelease(k) {
-    if (k === "A") {
-      this.stopContinuousStudy("AImp");
-    } else if (k === "U") {
-      this.stopContinuousStudy("AUpg");
-    } else if (k === "R") {
-      this.stopContinuousStudy("ARec");
-    } else if (k === "G") {
-      this.stopContinuousStudy("ARed");
-    }
+    if (k === "A") this.stopContinuousStudy("AImp");
+    else if (k === "U") this.stopContinuousStudy("AUpg");
+    else if (k === "R") this.stopContinuousStudy("ARec");
+    else if (k === "G") this.stopContinuousStudy("ARed");
   }
 
-  _tickHotkeys(delta) {
-    if (this.heldHotkeys.has("T")) {
-      this.installTransistor("AImp");
-    }
-    if (this.heldHotkeys.has("M")) {
-      this.runMachineLearning();
-    }
-    // Maintain all held study hotkeys in continuous parallel execution
-    if (this.heldHotkeys.has("A")) {
-      if (!this.continuousStudyTargets.has("AImp")) this.startContinuousStudy("AImp");
-    }
-    if (this.heldHotkeys.has("U") && this.state.unlocks?.AUpg) {
-      if (!this.continuousStudyTargets.has("AUpg")) this.startContinuousStudy("AUpg");
-    }
-    if (this.heldHotkeys.has("R") && this.state.unlocks?.ARec) {
-      if (!this.continuousStudyTargets.has("ARec")) this.startContinuousStudy("ARec");
-    }
-    if (this.heldHotkeys.has("G") && this.state.unlocks?.ARed) {
-      if (!this.continuousStudyTargets.has("ARed")) this.startContinuousStudy("ARed");
-    }
+  _tickHotkeys() {
+    if (this.heldHotkeys.has("T")) this.installTransistor("AImp");
+    if (this.heldHotkeys.has("M")) this.runMachineLearning();
+    if (this.heldHotkeys.has("A") && !this.continuousStudyTargets.has("AImp")) this.startContinuousStudy("AImp");
+    if (this.heldHotkeys.has("U") && this.state.unlocks?.AUpg && !this.continuousStudyTargets.has("AUpg")) this.startContinuousStudy("AUpg");
+    if (this.heldHotkeys.has("R") && this.state.unlocks?.ARec && !this.continuousStudyTargets.has("ARec")) this.startContinuousStudy("ARec");
+    if (this.heldHotkeys.has("G") && this.state.unlocks?.ARed && !this.continuousStudyTargets.has("ARed")) this.startContinuousStudy("ARed");
   }
 
   toggleAutoStudy(target) {
@@ -731,7 +764,10 @@ export class GameEngine {
     if (toTarget === "ARec" && !this.state.unlocks.ARec) return false;
     if (toTarget === "ARed" && !this.state.unlocks.ARed) return false;
 
-    const available = allocations[fromTarget] ?? 0;
+    // Exclude Overclocker-reserved transistors from redistribution
+    const oc = this.state.devices?.overclocker;
+    const reserved = oc?.active && oc.target === fromTarget ? Math.max(0, Math.floor(oc.reservedTransistors ?? 0)) : 0;
+    const available = Math.max(0, (allocations[fromTarget] ?? 0) - reserved);
     const moveCount = Math.min(available, Math.max(1, Math.floor(count ?? 1)));
     if (moveCount <= 0) return false;
 
@@ -744,58 +780,119 @@ export class GameEngine {
   rebalanceTransistors() {
     const allocations = this.state.devices?.transistorAllocations;
     if (!allocations) return false;
+
+    const oc = this.state.devices?.overclocker;
+    const lockedTarget = oc?.active && oc.target ? oc.target : null;
+    const lockedHeld = lockedTarget ? Math.max(oc.reservedTransistors ?? 0, allocations[lockedTarget] ?? 0) : 0;
+
     const targets = ["AImp", "AUpg"];
     if (this.state.unlocks?.ARec) targets.push("ARec");
     if (this.state.unlocks?.ARed) targets.push("ARed");
+    const eligible = targets.filter((t) => t !== lockedTarget);
+    if (eligible.length === 0) return false;
 
     const total = this.state.devices.transistorsPurchased ?? 0;
+    const distributable = Math.max(0, total - lockedHeld);
     if (total <= 0) return false;
 
-    const countPerTarget = Math.floor(total / targets.length);
-    let remainder = total % targets.length;
+    const countPerTarget = Math.floor(distributable / eligible.length);
+    const remainder = distributable % eligible.length;
 
-    for (const t of targets) {
+    for (const t of eligible) {
       allocations[t] = countPerTarget;
     }
     const preferred = this.state.devices?.microprocessor?.target || "AImp";
-    if (targets.includes(preferred)) {
+    if (eligible.includes(preferred)) {
       allocations[preferred] += remainder;
     } else {
-      allocations["AImp"] += remainder;
+      allocations[eligible[0]] += remainder;
     }
+    if (lockedTarget) allocations[lockedTarget] = lockedHeld;
     this.notify();
     return true;
   }
 
-  setMicroprocessorTarget(target) {
+  setMicroprocessorTarget(target, { skipNotify = false } = {}) {
     if (!["AImp", "AUpg", "ARec", "ARed"].includes(target)) return false;
     if (target === "ARec" && !this.state.unlocks.ARec) return false;
     if (target === "ARed" && !this.state.unlocks.ARed) return false;
+
+    // Block switching primary target away from an active Overclocker target
+    const oc = this.state.devices?.overclocker;
+    if (oc?.active && oc.target && oc.target === this.state.devices.microprocessor.target && target !== oc.target) {
+      return false;
+    }
     this.state.devices.microprocessor.target = target;
-    this.notify();
+    if (this.state.devices.microprocessor.secondaryTarget === target) {
+      this.state.devices.microprocessor.secondaryTarget = null;
+    }
+    if (!skipNotify) this.notify();
+    return true;
+  }
+
+  setMicroprocessorSecondaryTarget(target, { skipNotify = false } = {}) {
+    if (!hasSciencePerk(this.state, "s12")) return false;
+    if (target === null || target === "") {
+      this.state.devices.microprocessor.secondaryTarget = null;
+      if (!skipNotify) this.notify();
+      return true;
+    }
+    if (!["AImp", "AUpg", "ARec", "ARed"].includes(target)) return false;
+    if (target === "ARec" && !this.state.unlocks.ARec) return false;
+    if (target === "ARed" && !this.state.unlocks.ARed) return false;
+    if (target === this.state.devices.microprocessor.target) return false;
+    this.state.devices.microprocessor.secondaryTarget = target;
+    if (!skipNotify) this.notify();
     return true;
   }
 
   activateOverclocker(target = null) {
     const selectedTarget = target || this.state.devices?.microprocessor?.target || "AImp";
-    const microOwned = (this.state.devices?.microprocessor?.owned ?? 0) > 0;
-    const overclockerOwned = (this.state.devices?.overclocker?.owned ?? 0) > 0;
-    if (!microOwned || !overclockerOwned) return false;
+    const micro = this.state.devices?.microprocessor;
+    const oc = this.state.devices?.overclocker;
+    if (!micro || !oc) return false;
+    if ((micro.owned ?? 0) <= 0 || (oc.owned ?? 0) <= 0) return false;
+    if (oc.active) return false; // Block reactivation during active overclock
 
-    const T = this.state.devices?.transistorAllocations?.[selectedTarget] ?? 0;
-    if (T < 2 && !this.state.devMode) return false;
+    // Validate unlocked study
+    if (!["AImp", "AUpg", "ARec", "ARed"].includes(selectedTarget)) return false;
+    if (selectedTarget === "ARec" && !this.state.unlocks?.ARec) return false;
+    if (selectedTarget === "ARed" && !this.state.unlocks?.ARed) return false;
 
-    const consumedT = Math.max(2, T);
-    // Atomically consume all T transistors allocated to selected study
-    this.state.devices.transistorAllocations[selectedTarget] = 0;
-    this.state.devices.transistorsPurchased = Math.max(0, (this.state.devices.transistorsPurchased ?? 0) - consumedT);
+    // Must be an eligible microprocessor target
+    const validTargets = [micro.target];
+    if (hasSciencePerk(this.state, "s12") && micro.secondaryTarget) validTargets.push(micro.secondaryTarget);
+    if (!validTargets.includes(selectedTarget)) {
+      if (target === null) return false;
+      // Allow explicit activation on primary target only when already matching
+      return false;
+    }
 
-    const duration = calculateOverclockDuration(consumedT, this.config);
-    this.state.devices.overclocker.active = true;
-    this.state.devices.overclocker.remainingDuration = duration;
-    this.state.devices.overclocker.activeSeconds = 0;
-    this.state.devices.overclocker.target = selectedTarget;
-    this.state.devices.overclocker.consumedTransistors = consumedT;
+    const minT = this.config.devices?.overclocker?.minTransistors ?? 2;
+    const T0 = Math.max(0, Math.floor(this.state.devices?.transistorAllocations?.[selectedTarget] ?? 0));
+    // NEVER create fake transistors, even in Dev Mode
+    if (T0 < minT) return false;
+
+    const preview = calculateOverclockPreview(selectedTarget, this.state, this.config);
+
+    // Reserve T0 WITHOUT debiting physical inventory or allocation at t = 0
+    oc.active = true;
+    oc.target = selectedTarget;
+    oc.initialTransistors = T0;
+    oc.reservedTransistors = T0;
+    oc.consumedTransistors = 0;
+    oc.duration = preview.duration;
+    oc.activeSeconds = 0;
+    oc.remainingDuration = preview.duration;
+    oc.frozenMicroBase = preview.microBase;
+    oc.frozenOverdrive = preview.hasOverdrive;
+    oc.frozenOverclockBonus = preview.bonusMult;
+    oc.legacyPreDebited = false;
+
+    if (this.state.stats?.overclocker) {
+      this.state.stats.overclocker.totalActivations =
+        (this.state.stats.overclocker.totalActivations ?? 0) + 1;
+    }
 
     this.notify();
     return true;
@@ -808,7 +905,7 @@ export class GameEngine {
 
     if (newState === "off") {
       hd.state = "off";
-      hd.buffer = 0; // Explicitly turning off loses accumulated buffer!
+      hd.buffer = 0;
       hd.activeSeconds = 0;
     } else {
       hd.state = newState;
@@ -835,14 +932,13 @@ export class GameEngine {
     const k = Math.max(1, Math.floor(count ?? 1));
     const evalResult = evaluateElement(element, this.state, this.config, k);
 
-    // Unless explicitly forced by an admin cheat tool, currency and validity are mandatory!
     if (!isForced) {
       if (!evalResult.canAfford) {
-        console.warn(`Purchase blocked for '${elementId}': Insufficient currency.`);
+        if (!options.automated) console.warn(`Purchase blocked for '${elementId}': Insufficient currency.`);
         return false;
       }
       if (!evalResult.canClick) {
-        console.warn(`Purchase blocked for '${elementId}': Requirements not met.`);
+        if (!options.automated) console.warn(`Purchase blocked for '${elementId}': Requirements not met.`);
         return false;
       }
     }
@@ -851,6 +947,10 @@ export class GameEngine {
     const nominalCost = evalResult.cost;
 
     const forceApply = Boolean(isForced || (this.state.devMode && !evalResult.strictUnlocked && evalResult.canAfford));
+    if (forceApply && this.state.science?.records) {
+      this.state.science.records.devTaintedRun = true;
+    }
+
     const result = element.applyPurchase(this.state, this.config, {
       count: k,
       isForced: forceApply,
@@ -858,7 +958,7 @@ export class GameEngine {
     });
 
     if (result && result.success === false) {
-      console.warn(`Purchase failed for '${elementId}'.`);
+      if (!options.automated) console.warn(`Purchase failed for '${elementId}'.`);
       return false;
     }
 
@@ -866,34 +966,33 @@ export class GameEngine {
     const debited = energyBefore.sub(energyAfter);
     this.state.stats.totalPurchases = (this.state.stats.totalPurchases ?? 0) + k;
 
-    // Log the transaction
-    recordPurchaseAudit(this.state, this.config, {
-      actionType: "PURCHASE",
-      itemKey: element.id,
-      itemName: element.name,
-      requestedQuantity: k,
-      purchasedQuantity: k,
-      nominalCost,
-      currencyDebited: debited,
-      isForced: forceApply,
-      isBypassed: forceApply,
-      energyBefore,
-      energyAfter,
-      metadata: evalResult.meta ?? {},
-    });
+    if (!options.automated) {
+      recordPurchaseAudit(this.state, this.config, {
+        actionType: "PURCHASE",
+        itemKey: element.id,
+        itemName: element.name,
+        requestedQuantity: k,
+        purchasedQuantity: k,
+        nominalCost,
+        currencyDebited: debited,
+        isForced: forceApply,
+        isBypassed: forceApply,
+        energyBefore,
+        energyAfter,
+        metadata: evalResult.meta ?? {},
+      });
+    }
 
-    this.save();
-    this.notify();
+    if (!options.skipSave) this.save();
+    if (!options.skipNotify) this.notify();
     return true;
   }
 
   runMachineLearning() {
-    const element = getElement("machineLearning");
     return this.purchaseElement("machineLearning", 1);
   }
 
   performFacilityOptimization() {
-    const element = getElement("facilityOptimization");
     return this.purchaseElement("facilityOptimization", 1);
   }
 
@@ -920,9 +1019,7 @@ export class GameEngine {
     const nextMilestone = calculateStudyImproveMilestone(current.claimed, this.config);
     const currentStudies = this.state.algorithms?.[target]?.owned ?? 0;
 
-    if (currentStudies < nextMilestone) {
-      return false;
-    }
+    if (currentStudies < nextMilestone) return false;
 
     current.claimed += 1;
     this.statResolver.invalidateCache();
@@ -943,13 +1040,296 @@ export class GameEngine {
       return false;
     }
 
-    const cost = calculateBulkDeviceCost("transistor", this.state.devices?.transistorsPurchased ?? 0, 1, this.config);
-    if (!big(this.state.energy).gte(cost) && !this.state.devMode) {
+    const cost = calculateBulkDeviceCost("transistor", this.state.devices?.transistorsPurchased ?? 0, 1, this.config, this.state);
+    if (!big(this.state.energy).gte(cost)) {
       console.warn(`Install Transistor blocked for '${target}': Insufficient energy.`);
       return false;
     }
 
     return this.purchaseElement("transistor", 1, false, { target });
+  }
+
+  // ==========================================================================
+  // PARTICLE SYNTHESIZER & SCIENCE TREE TRANSACTIONS
+  // ==========================================================================
+
+  getSynthesisPreview() {
+    return calculateSynthesisPreview(this.state, this.config);
+  }
+
+  openSynthesisPlanning() {
+    const preview = this.getSynthesisPreview();
+    if (!preview.canSynthesize) return { ok: false, reason: "Requires 100e9 J (1e11 J) Stored Energy." };
+    this._synthesisSnapshot = preview;
+    return { ok: true, preview };
+  }
+
+  cancelSynthesisPlanning() {
+    this._synthesisSnapshot = null;
+    return true;
+  }
+
+  /**
+   * Atomic Particle Synthesis confirmation transaction.
+   * Revalidates energy threshold, dependencies, budget, and reentrancy inside the engine.
+   * Editing Science perks outside this transaction is forbidden.
+   */
+  confirmParticleSynthesis(draftPerkIds = null) {
+    if (this._synthesizing) {
+      return { ok: false, reason: "Synthesis already in progress." };
+    }
+    this._synthesizing = true;
+    try {
+      const E = big(this.state.energy ?? 0);
+      const threshold = big(this.config.science?.synthesisEnergyThreshold ?? 1e11);
+      if (E.lt(threshold)) {
+        return { ok: false, reason: "Requires at least 100e9 J (1e11 J) Stored Energy." };
+      }
+
+      const oldSc = this.state.science;
+      const previousBuild = Array.from(getActivePerkSet(this.state));
+      const oldTotalSp = Math.max(0, Math.floor(oldSc.totalSp ?? 0));
+      const spGain = calculateSpGainFromEnergy(E, oldTotalSp, this.config);
+      const newTotalSp = oldTotalSp + spGain;
+      const quarksGain = calculateQuarksGain(E, this.config);
+
+      // Update permanent 1e62 J milestone if reached at confirmation
+      const genThresh = big(this.config.science?.generatorEnergyThreshold ?? 1e62);
+      const milestone1e62 = Boolean(oldSc.milestone1e62Reached || E.gte(genThresh) || big(this.state.peakEnergy ?? 0).gte(genThresh));
+
+      // Default draft keeps existing build (with root required)
+      const requestedBuild = Array.isArray(draftPerkIds)
+        ? draftPerkIds
+        : previousBuild.length > 0
+          ? previousBuild
+          : ["root"];
+
+      const validation = validateScienceBuild(requestedBuild, newTotalSp, {
+        milestone1e62,
+        requireRoot: true,
+        config: this.config,
+      });
+      if (!validation.valid) {
+        return { ok: false, reason: validation.errors.join(" "), errors: validation.errors };
+      }
+
+      // Backup current state before applying reset
+      const backupRaw = serializeState(this.state);
+
+      // Record completed run BEFORE wiping run counters
+      const runDuration = Math.max(0, Number(this.state.stats?.timeInCurrentEra ?? 0));
+      const run100e9Time = this.state.stats?.run100e9Time ?? null;
+      const runPeak = big(this.state.peakEnergy ?? 0);
+      const runMl = this.state.stats?.totalMachineLearningsEra ?? 0;
+      const runSo = this.state.facilityOptimizations ?? 0;
+      const historyLimit = this.config.science?.historyLimit ?? 20;
+
+      const historyEntry = {
+        id: `syn-${Date.now()}-${oldSc.synthesisCount + 1}`,
+        atGameTime: Number(this.state.stats?.gameTime ?? 0),
+        duration: runDuration,
+        timeTo100e9: run100e9Time,
+        finalEnergy: E.toString(),
+        peakEnergy: runPeak.toString(),
+        mlCount: runMl,
+        soCount: runSo,
+        spGained: spGain,
+        quarksGained: quarksGain.toString(),
+        previousBuild,
+        newBuild: validation.perks,
+        rulesetVersion: this.config.science?.rulesetVersion ?? "science-era-v1",
+      };
+
+      const newQuarks = big(oldSc.quarks ?? 0).add(quarksGain);
+      const newLifetimeQuarks = big(oldSc.lifetimeQuarks ?? 0).add(quarksGain);
+      const durationMinutes = runDuration > 0 ? runDuration / 60 : 0;
+      const qPerMin = durationMinutes > 0 ? quarksGain.div(durationMinutes) : big(0);
+      const spPerMin = durationMinutes > 0 ? spGain / durationMinutes : 0;
+
+      const unlockedGenNow = validation.perks.includes("gen") && !oldSc.particlesUnlocked;
+
+      // Build fresh Energy Era state with explicit persistence policy
+      const fresh = createInitialState(this.config);
+
+      // Persistent Science state
+      fresh.science = {
+        unlocked: true,
+        totalSp: newTotalSp,
+        activePerks: validation.perks,
+        synthesisCount: (oldSc.synthesisCount ?? 0) + 1,
+        quarks: newQuarks,
+        lifetimeQuarks: newLifetimeQuarks,
+        milestone1e62Reached: milestone1e62,
+        milestone1e62Time: oldSc.milestone1e62Time ?? (milestone1e62 ? Number(this.state.stats?.gameTime ?? 0) : null),
+        particlesUnlocked: Boolean(oldSc.particlesUnlocked || validation.perks.includes("gen")),
+        generatorUnlockedAt: oldSc.generatorUnlockedAt ?? (unlockedGenNow ? Date.now() : null),
+        history: [historyEntry, ...(oldSc.history ?? [])].slice(0, historyLimit),
+        records: {
+          fastestSynthesisTime:
+            oldSc.records.fastestSynthesisTime == null || runDuration < oldSc.records.fastestSynthesisTime
+              ? runDuration
+              : oldSc.records.fastestSynthesisTime,
+          highestSpSingleSynthesis: Math.max(oldSc.records.highestSpSingleSynthesis ?? 0, spGain),
+          highestQuarksPerMin: qPerMin.gt(oldSc.records.highestQuarksPerMin ?? 0)
+            ? qPerMin
+            : big(oldSc.records.highestQuarksPerMin ?? 0),
+          highestSpPerMin: Math.max(oldSc.records.highestSpPerMin ?? 0, spPerMin),
+          iAmSpeedUnlocked: Boolean(oldSc.records.iAmSpeedUnlocked),
+          iAmSpeedTime: oldSc.records.iAmSpeedTime,
+          iAmSpeedUnlockedAt: oldSc.records.iAmSpeedUnlockedAt,
+          iAmSpeedDisqualified: false,
+          devTaintedRun: Boolean(this.state.devMode), // fresh run tainted only if dev cheats used during run
+        },
+        rulesetVersion: this.config.science?.rulesetVersion ?? "science-era-v1",
+      };
+      // Note: Do not disqualify players merely for having devMode visible; clear devTaintedRun on clean start
+      fresh.science.records.devTaintedRun = false;
+
+      // Preserve Automation rules & presets (but reset cycleAccumulator cleanly)
+      fresh.scienceAutomation = {
+        ...this.state.scienceAutomation,
+        cycleAccumulator: 0,
+        lastRoutedSo: null,
+      };
+
+      // Preserve Statistics Display ownership if acquired
+      const hasStatsDisplay = (this.state.devices?.statisticsDisplay?.owned ?? 0) >= 1;
+      fresh.devices.statisticsDisplay.owned = hasStatsDisplay ? 1 : 0;
+      fresh.unlocks.statisticsDisplay = true;
+
+      // Preserve lifetime stats, records, narrative, settings, UI preferences, logs
+      fresh.stats.gameTime = this.state.stats?.gameTime ?? 0;
+      fresh.stats.totalEnergyProduced = big(this.state.stats?.totalEnergyProduced ?? 0);
+      fresh.stats.totalEnergyProducedEra = big(0);
+      fresh.stats.timeInCurrentEra = 0;
+      fresh.stats.timeSinceLastSO = 0;
+      fresh.stats.run100e9Time = null;
+      fresh.stats.highestComputerLevel = Math.max(this.state.stats?.highestComputerLevel ?? 1, this.state.computerLevel ?? 1);
+      fresh.stats.highestStoredEnergy = big(this.state.stats?.highestStoredEnergy ?? 0).gt(E)
+        ? big(this.state.stats.highestStoredEnergy)
+        : E;
+      fresh.stats.highestGrossEnergyRate = big(this.state.stats?.highestGrossEnergyRate ?? 0);
+      fresh.stats.totalPurchases = this.state.stats?.totalPurchases ?? 0;
+      fresh.stats.totalMachineLearnings = this.state.stats?.totalMachineLearnings ?? 0;
+      fresh.stats.totalMachineLearningsEra = 0;
+      fresh.stats.totalFacilityOptimizations = this.state.stats?.totalFacilityOptimizations ?? 0;
+      fresh.stats.fastest100e9Time = this.state.stats?.fastest100e9Time ?? null;
+      fresh.stats.overclocker = { ...(this.state.stats?.overclocker ?? fresh.stats.overclocker) };
+      fresh.stats.automation = { ...(this.state.stats?.automation ?? fresh.stats.automation) };
+
+      fresh.narrative = {
+        ...this.state.narrative,
+        introCompleted: true,
+        energy100e9Completed: true,
+        synthTeaserUnlocked: true,
+        particleGeneratorCompleted: Boolean(this.state.narrative?.particleGeneratorCompleted),
+      };
+      fresh.settings = { ...(this.state.settings ?? fresh.settings) };
+      fresh.ui = {
+        ...this.state.ui,
+        activeTab: unlockedGenNow ? "science" : "energy",
+      };
+      fresh.devMode = Boolean(this.state.devMode);
+      fresh.gameSpeed = this.state.gameSpeed ?? 1.0;
+      fresh.log = [
+        {
+          id: historyEntry.id,
+          message: `Particle Synthesis #${fresh.science.synthesisCount}: +${spGain} SP, +${quarksGain.toString()} Quarks.`,
+          tone: "discovery",
+          at: fresh.stats.gameTime,
+        },
+        ...(this.state.log ?? []),
+      ].slice(0, 60);
+      fresh.quicksaveSnapshot = backupRaw;
+
+      // Reset runtime timers & continuous study state
+      this.chipTimers = { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 };
+      this.continuousStudyTargets.clear();
+      this.heldHotkeys.clear();
+      this._synthesisSnapshot = null;
+
+      this.state = fresh;
+      this.statResolver.invalidateCache();
+      this.save();
+      this.notify();
+
+      return {
+        ok: true,
+        spGain,
+        quarksGain,
+        newTotalSp,
+        activePerks: validation.perks,
+        unlockedGeneratorNow: unlockedGenNow,
+        historyEntry,
+      };
+    } finally {
+      this._synthesizing = false;
+    }
+  }
+
+  // ==========================================================================
+  // TRANSISTOR PRESETS & AUTOMATION COMMANDS
+  // ==========================================================================
+
+  saveTransistorPreset(index, name, weights) {
+    const auto = this.state.scienceAutomation;
+    if (!auto || index < 0 || index > 2) return false;
+    const cleanWeights = {
+      AImp: Math.max(0, Math.floor(Number(weights?.AImp ?? 0) || 0)),
+      AUpg: Math.max(0, Math.floor(Number(weights?.AUpg ?? 0) || 0)),
+      ARec: Math.max(0, Math.floor(Number(weights?.ARec ?? 0) || 0)),
+      ARed: Math.max(0, Math.floor(Number(weights?.ARed ?? 0) || 0)),
+    };
+    auto.presets[index] = {
+      name: typeof name === "string" && name.trim() ? name.trim().slice(0, 32) : `Preset ${index + 1}`,
+      weights: cleanWeights,
+    };
+    this.save();
+    this.notify();
+    return true;
+  }
+
+  applyTransistorPreset(index = null, { skipNotify = false } = {}) {
+    if (!hasSciencePerk(this.state, "a3")) {
+      return { ok: false, reason: "Requires Transistor Presets (a3)." };
+    }
+    const auto = this.state.scienceAutomation;
+    const idx = index !== null ? index : (auto?.activePresetIndex ?? 0);
+    const preset = auto?.presets?.[idx];
+    if (!preset) return { ok: false, reason: "Preset not found." };
+
+    const plan = computePresetAllocation(preset.weights, this.state);
+    if (!plan.ok) return plan;
+
+    this.state.devices.transistorAllocations = { ...plan.allocations };
+    auto.activePresetIndex = idx;
+    if (!skipNotify) this.notify();
+    return { ok: true, allocations: plan.allocations, plan };
+  }
+
+  setAutomationConfig(patch = {}) {
+    const auto = this.state.scienceAutomation;
+    if (!auto || !patch || typeof patch !== "object") return false;
+    Object.assign(auto, patch);
+    this.save();
+    this.notify();
+    return true;
+  }
+
+  moveAutomationDevice(deviceId, direction) {
+    const auto = this.state.scienceAutomation;
+    if (!auto || !Array.isArray(auto.buyOrder)) return false;
+    const idx = auto.buyOrder.indexOf(deviceId);
+    if (idx === -1) return false;
+    const nextIdx = idx + (direction < 0 ? -1 : 1);
+    if (nextIdx < 0 || nextIdx >= auto.buyOrder.length) return false;
+    const copy = [...auto.buyOrder];
+    const [item] = copy.splice(idx, 1);
+    copy.splice(nextIdx, 0, item);
+    auto.buyOrder = copy;
+    this.save();
+    this.notify();
+    return true;
   }
 
   // ==========================================================================
@@ -972,6 +1352,9 @@ export class GameEngine {
     if (this.state.energy.gt(this.state.peakEnergy)) {
       this.state.peakEnergy = this.state.energy;
     }
+    if (this.state.science?.records) {
+      this.state.science.records.devTaintedRun = true;
+    }
     this.notify();
   }
 
@@ -979,6 +1362,9 @@ export class GameEngine {
     this.state.energy = big(amount);
     if (this.state.energy.gt(this.state.peakEnergy)) {
       this.state.peakEnergy = this.state.energy;
+    }
+    if (this.state.science?.records) {
+      this.state.science.records.devTaintedRun = true;
     }
     this.notify();
   }
@@ -988,11 +1374,17 @@ export class GameEngine {
     const k = Math.max(1, Math.floor(count ?? 1));
     this.state.algorithms[featureId].owned += k;
     this.state.algorithms[featureId].produced += k;
+    if (this.state.science?.records) {
+      this.state.science.records.devTaintedRun = true;
+    }
     this.notify();
   }
 
   addComputerLevel(count = 1) {
     this.state.computerLevel = Math.max(1, (this.state.computerLevel ?? 1) + count);
+    if (this.state.science?.records) {
+      this.state.science.records.devTaintedRun = true;
+    }
     this.notify();
   }
 
@@ -1019,6 +1411,13 @@ export class GameEngine {
     const restored = loadQuicksaveState(this.config);
     if (!restored) return false;
     this.state = restored;
+    this.chipTimers = {
+      AImp: Number(this.state.devices?.chips?.timers?.AImp ?? 0),
+      AUpg: Number(this.state.devices?.chips?.timers?.AUpg ?? 0),
+      ARec: Number(this.state.devices?.chips?.timers?.ARec ?? 0),
+      ARed: Number(this.state.devices?.chips?.timers?.ARed ?? 0),
+    };
+    this.statResolver.invalidateCache();
     this.save();
     this.notify();
     return true;
@@ -1030,11 +1429,11 @@ export class GameEngine {
 
   resetCurrentRun() {
     const initial = createInitialState(this.config);
-    // Preserves completed Facility Optimizations and Tech Unlocks
     initial.facilityOptimizations = this.state.facilityOptimizations;
     initial.computerLevel = this.state.computerLevel;
-    initial.powerCells = this.state.powerCells;
     initial.unlocks = { ...this.state.unlocks };
+    initial.science = this.state.science;
+    initial.scienceAutomation = this.state.scienceAutomation;
     this.state = initial;
     this.save();
     this.notify();
@@ -1042,6 +1441,10 @@ export class GameEngine {
 
   resetAllProgress() {
     this.state = createInitialState(this.config);
+    this.chipTimers = { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 };
+    this.continuousStudyTargets.clear();
+    this.heldHotkeys.clear();
+    this._synthesisSnapshot = null;
     this.save();
     this.notify();
   }
