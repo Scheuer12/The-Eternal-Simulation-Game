@@ -503,8 +503,10 @@ test("§28.1: Capacitor purchase: strictly requires Computer Level 2, succeeds i
   assert.equal(engineStrict.state.devices.capacitors, 1);
   assertBigClose(engineStrict.state.energy, big("9e-8"), 1e-12); // 100 nJ - 10 nJ = 90 nJ
 
-  // 3. Dev Mode at Level 1 bypasses lock and allows purchasing
-  const engineDev = new GameEngine({ config, developmentMode: true });
+  // 3. Dev Mode at Level 1 bypasses lock and allows purchasing (requires unlock password)
+  const engineDev = new GameEngine({ config, developmentMode: false });
+  engineDev.unlockDevMode("didyoujusthackdevmode?1");
+  engineDev.toggleDevMode();
   engineDev.state.computerLevel = 1;
   engineDev.state.energy = big("1e-7");
   const devResult = engineDev.purchaseElement("capacitor", 1);
@@ -2500,65 +2502,65 @@ test("§46.6: Backpropagator discovery at configured ML11 gate with energytoUnlo
   engine.state.energy = big(0.1);
   assert.equal(bpElement.isRevealed(engine.state, config), true);
 
-  // Purchase Backpropagator
-  engine.state.energy = big(10);
+  // Purchase Backpropagator Lv. 1 and upgrade to Lv. 2 (no longer unique!)
+  engine.state.energy = big(10000);
   const buyRes = engine.purchaseElement("backpropagator", 1);
   assert.equal(buyRes, true);
   assert.equal(bpElement.getOwned(engine.state), 1);
 
-  // Enforces unique device: cannot buy a second time
   const buySecond = engine.purchaseElement("backpropagator", 1);
-  assert.equal(buySecond, false);
+  assert.equal(buySecond, true);
+  assert.equal(bpElement.getOwned(engine.state), 2);
 });
 
-test("§46.7: Backpropagator Resonance Multiplier softcap and hardcap, unowned = 1, R=0 = 1", () => {
+test("§46.7: Backpropagator upgradeable level-N cap M = min(q^sqrt(R_eff), 10^N) with R = max(0, ARed - 1000)", () => {
   const engine = new GameEngine({ config, developmentMode: false });
-  engine.state.facilityOptimizations = 3;
+  engine.state.computerLevel = 11;
   const devConfig = config.devices?.backpropagator ?? {};
-  const q = Number(devConfig.resonanceBase ?? 8.5);
-  const Rsoft = Number(devConfig.softcapStart ?? 100);
-  const Rhard = Number(devConfig.hardcapStart ?? 1000);
+  const q = Number(devConfig.resonanceBase ?? 3.39);
+  const offset = Number(devConfig.redesignOffset ?? 1000);
+  const Rsoft = Number(devConfig.softcapStart ?? 63);
+  const Rhard = Number(devConfig.hardcapStart ?? 999);
 
-  // 1. Unowned device gives no bonus
+  // 1. Level 0 gives 1.0 regardless of ARed
   engine.state.devices.backpropagator = { owned: 0 };
-  engine.state.algorithms.ARed.owned = 50;
+  engine.state.algorithms.ARed.owned = offset + 50;
   assert.equal(Number(calculateBackpropagatorMultiplier(engine.state, config)), 1.0);
 
-  // 2. Owned device with 0 ARed gives no bonus
-  engine.state.devices.backpropagator = { owned: 1 };
+  // 2. ARed <= 1000 gives R = 0 => 1.0
+  engine.state.devices.backpropagator = { owned: 5 };
   engine.state.algorithms.ARed.owned = 0;
   assert.equal(Number(calculateBackpropagatorMultiplier(engine.state, config)), 1.0);
+  engine.state.algorithms.ARed.owned = offset;
+  assert.equal(Number(calculateBackpropagatorMultiplier(engine.state, config)), 1.0);
 
-  // 3. Normal curve up to softcap R = Rsoft
-  engine.state.algorithms.ARed.owned = 1;
-  assertClose(Number(calculateBackpropagatorMultiplier(engine.state, config)), q ** 1, 1e-4);
-
-  engine.state.algorithms.ARed.owned = Rsoft;
+  // 3. Capped at 10^N when potential exceeds cap
+  engine.state.algorithms.ARed.owned = offset + Rsoft; // potential = 3.39^sqrt(63) ~ 16133
   const expectedSoft = q ** Math.sqrt(Rsoft);
-  assertClose(Number(calculateBackpropagatorMultiplier(engine.state, config)), expectedSoft, 1e2);
+  engine.state.devices.backpropagator = { owned: 1 }; // cap 10^1 = 10
+  assertBigClose(calculateBackpropagatorMultiplier(engine.state, config), big(10), 1e-12);
+  engine.state.devices.backpropagator = { owned: 3 }; // cap 10^3 = 1000
+  assertBigClose(calculateBackpropagatorMultiplier(engine.state, config), big(1000), 1e-12);
+  engine.state.devices.backpropagator = { owned: 5 }; // cap 10^5 > potential
+  assertClose(Number(calculateBackpropagatorMultiplier(engine.state, config)), expectedSoft, 1e-2);
 
-  // 4. Softcap above Rsoft with diminishing returns
-  engine.state.algorithms.ARed.owned = Rsoft + 200;
+  // 4. High level uncovers softcap and hardcap identically on R = max(0, ARed - 1000)
+  engine.state.devices.backpropagator = { owned: 50 };
+  engine.state.algorithms.ARed.owned = offset + Rsoft + 200;
   const multAbove = calculateBackpropagatorMultiplier(engine.state, config);
   assert.ok(multAbove.gt(expectedSoft));
 
-  // 5. Hardcap at Rhard: mult(Rhard + 1) === mult(Rhard)
-  engine.state.algorithms.ARed.owned = Rhard;
+  engine.state.algorithms.ARed.owned = offset + Rhard;
   const multHard = calculateBackpropagatorMultiplier(engine.state, config);
-
-  engine.state.algorithms.ARed.owned = Rhard + 1;
+  engine.state.algorithms.ARed.owned = offset + Rhard + 1;
   const multHardPlus1 = calculateBackpropagatorMultiplier(engine.state, config);
   assertBigEqual(multHardPlus1, multHard);
 
-  engine.state.algorithms.ARed.owned = Rhard + 4000;
-  const multFarAbove = calculateBackpropagatorMultiplier(engine.state, config);
-  assertBigEqual(multFarAbove, multHard);
-
-  // 6. Ordinary ARed AP continues increasing beyond Rhard
+  // 5. Ordinary ARed AP continues increasing beyond offset + Rhard
   const s = calculateAlgorithmStrengths(engine.state.computerLevel, config);
-  engine.state.algorithms.ARed.owned = Rhard;
+  engine.state.algorithms.ARed.owned = offset + Rhard;
   const apHard = calculateAlgorithmPerformance(engine.state, config);
-  engine.state.algorithms.ARed.owned = Rhard + 1;
+  engine.state.algorithms.ARed.owned = offset + Rhard + 1;
   const apHardPlus1 = calculateAlgorithmPerformance(engine.state, config);
   assertBigClose(apHardPlus1.sub(apHard), s.ARed, 1e-18);
 });

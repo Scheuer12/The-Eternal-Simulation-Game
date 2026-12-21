@@ -60,6 +60,115 @@ import {
   executeAutomationCycle,
 } from "./automation-controller.js";
 
+const DEV_MODE_PASSWORD_HASH = "8565d54e0d9f4309a2a6c76cd53e6460fa7d9a77cb044896cdb5c5c8d5e025af";
+const DEV_SESSION_KEY = "the-eternal-simulation.dev-unlocked";
+const DEV_CONFIG_OVERRIDES_KEY = "the-eternal-simulation.dev-config-overrides";
+
+// Compact synchronous SHA-256 (works on http://, https://, file://, and Node)
+function tesSha256Hex(ascii) {
+  function rrot(v, n) { return (v >>> n) | (v << (32 - n)); }
+  const mathPow = Math.pow;
+  const maxWord = mathPow(2, 32);
+  let result = "";
+  const words = [];
+  const asciiBitLength = ascii.length * 8;
+  const hash = [];
+  const k = [];
+  let primeCounter = 0;
+  const isComposite = {};
+  for (let candidate = 2; primeCounter < 64; candidate += 1) {
+    if (!isComposite[candidate]) {
+      for (let i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+      hash[primeCounter] = (mathPow(candidate, 0.5) * maxWord) | 0;
+      k[primeCounter] = (mathPow(candidate, 1 / 3) * maxWord) | 0;
+      primeCounter += 1;
+    }
+  }
+  let s = ascii + "\x80";
+  while ((s.length % 64) - 56) s += "\x00";
+  for (let i = 0; i < s.length; i += 1) {
+    const j = s.charCodeAt(i);
+    if (j >> 8) return "";
+    words[i >> 2] |= j << (((3 - i) % 4) * 8);
+  }
+  words[words.length] = (asciiBitLength / maxWord) | 0;
+  words[words.length] = asciiBitLength;
+  for (let j = 0; j < words.length;) {
+    const w = words.slice(j, (j += 16));
+    const oldHash = hash.slice(0);
+    for (let i = 0; i < 64; i += 1) {
+      const w15 = w[i - 15];
+      const w2 = w[i - 2];
+      const a = hash[0];
+      const e = hash[4];
+      const temp1 = hash[7]
+        + (rrot(e, 6) ^ rrot(e, 11) ^ rrot(e, 25))
+        + ((e & hash[5]) ^ (~e & hash[6]))
+        + k[i]
+        + (w[i] = i < 16 ? w[i] : (
+          w[i - 16]
+          + (rrot(w15, 7) ^ rrot(w15, 18) ^ (w15 >>> 3))
+          + w[i - 7]
+          + (rrot(w2, 17) ^ rrot(w2, 19) ^ (w2 >>> 10))
+        ) | 0);
+      const temp2 = (rrot(a, 2) ^ rrot(a, 13) ^ rrot(a, 22))
+        + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+      hash.unshift((temp1 + temp2) | 0);
+      hash[4] = (hash[4] + temp1) | 0;
+      hash.length = 8;
+    }
+    for (let i = 0; i < 8; i += 1) hash[i] = (hash[i] + oldHash[i]) | 0;
+  }
+  for (let i = 0; i < 8; i += 1) {
+    for (let j = 3; j + 1; j -= 1) {
+      const b = (hash[i] >> (j * 8)) & 255;
+      result += (b < 16 ? "0" : "") + b.toString(16);
+    }
+  }
+  return result;
+}
+
+function deepCloneConfig(obj) {
+  try {
+    return JSON.parse(JSON.stringify(obj ?? {}));
+  } catch {
+    return { ...(obj ?? {}) };
+  }
+}
+
+function setConfigPath(targetObj, pathStr, val) {
+  const parts = String(pathStr).split(".");
+  let cur = targetObj;
+  for (let i = 0; i < parts.length - 1; i += 1) {
+    const k = parts[i];
+    if (!cur[k] || typeof cur[k] !== "object") cur[k] = {};
+    cur = cur[k];
+  }
+  cur[parts[parts.length - 1]] = val;
+}
+
+function getConfigPath(targetObj, pathStr, fallback = undefined) {
+  const parts = String(pathStr).split(".");
+  let cur = targetObj;
+  for (const k of parts) {
+    if (cur == null || typeof cur !== "object" || !(k in cur)) return fallback;
+    cur = cur[k];
+  }
+  return cur;
+}
+
+function loadSavedDevConfigOverrides() {
+  try {
+    if (typeof localStorage === "undefined") return {};
+    const raw = localStorage.getItem(DEV_CONFIG_OVERRIDES_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
 export class GameEngine {
   constructor({
     state = null,
@@ -69,16 +178,35 @@ export class GameEngine {
     developmentMode = false,
     enableAutosave = true,
   } = {}) {
-    this.config = config;
+    this.baseConfig = deepCloneConfig(config);
+    this.config = deepCloneConfig(config);
+    this.devConfigOverrides = loadSavedDevConfigOverrides();
+    for (const [pathStr, val] of Object.entries(this.devConfigOverrides)) {
+      if (typeof val === "number" && Number.isFinite(val)) {
+        setConfigPath(this.config, pathStr, val);
+      } else if (typeof val === "boolean") {
+        setConfigPath(this.config, pathStr, val);
+      }
+    }
     this.statResolver = statResolver;
     this.effectRegistry = effectRegistry;
     this.developmentMode = developmentMode;
     this.enableAutosave = Boolean(enableAutosave);
+    this.devUnlocked = false;
+    try {
+      if (typeof sessionStorage !== "undefined" && sessionStorage.getItem(DEV_SESSION_KEY) === "1") {
+        this.devUnlocked = true;
+      }
+    } catch {
+      this.devUnlocked = false;
+    }
 
     registerStandardEffects(this.effectRegistry, this.config);
 
     this.state = state ? normalizeState(state, this.config) : createInitialState(this.config);
-    if (developmentMode && state === null) {
+    if (!this.devUnlocked) {
+      this.state.devMode = false;
+    } else if (developmentMode && state === null) {
       this.state.devMode = true;
     } else if (developmentMode !== undefined && state === null) {
       this.state.devMode = Boolean(developmentMode);
@@ -741,11 +869,21 @@ export class GameEngine {
     return true;
   }
 
+  setTransistorMoveMode(mode) {
+    const valid = mode === "max" || mode === "Max" ? "max" : Number(mode) === 10 ? 10 : 1;
+    if (!this.state.ui) this.state.ui = {};
+    this.state.ui.transistorMoveMode = valid;
+    this.save();
+    this.notify();
+    return valid;
+  }
+
   reassignTransistors(fromTarget, toTarget, count = 1) {
     const allocations = this.state.devices?.transistorAllocations;
     if (!allocations) return false;
     if (!["AImp", "AUpg", "ARec", "ARed"].includes(fromTarget)) return false;
     if (!["AImp", "AUpg", "ARec", "ARed"].includes(toTarget)) return false;
+    if (fromTarget === toTarget) return false;
     if (toTarget === "ARec" && !this.state.unlocks.ARec) return false;
     if (toTarget === "ARed" && !this.state.unlocks.ARed) return false;
 
@@ -753,7 +891,9 @@ export class GameEngine {
     const oc = this.state.devices?.overclocker;
     const reserved = oc?.active && oc.target === fromTarget ? Math.max(0, Math.floor(oc.reservedTransistors ?? 0)) : 0;
     const available = Math.max(0, (allocations[fromTarget] ?? 0) - reserved);
-    const moveCount = Math.min(available, Math.max(1, Math.floor(count ?? 1)));
+    const isMax = count === "max" || count === "Max" || count === Infinity;
+    const requested = isMax ? available : Math.max(1, Math.floor(Number(count) || 1));
+    const moveCount = Math.min(available, requested);
     if (moveCount <= 0) return false;
 
     allocations[fromTarget] -= moveCount;
@@ -1423,20 +1563,100 @@ export class GameEngine {
   }
 
   // ==========================================================================
-  // DEVELOPER CONTROLS & UTILITIES
+  // DEVELOPER CONTROLS & UTILITIES (Password-Gated)
   // ==========================================================================
 
+  unlockDevMode(password) {
+    const candidate = typeof password === "string" ? password : "";
+    if (tesSha256Hex(candidate) !== DEV_MODE_PASSWORD_HASH) {
+      return { ok: false, reason: "Incorrect password." };
+    }
+    this.devUnlocked = true;
+    try {
+      if (typeof sessionStorage !== "undefined") sessionStorage.setItem(DEV_SESSION_KEY, "1");
+    } catch {
+      // sessionStorage may be blocked in restricted contexts
+    }
+    this.notify();
+    return { ok: true };
+  }
+
+  lockDevMode() {
+    this.devUnlocked = false;
+    this.state.devMode = false;
+    try {
+      if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(DEV_SESSION_KEY);
+    } catch {
+      // ignore
+    }
+    this.notify();
+    return true;
+  }
+
   toggleDevMode() {
+    if (!this.devUnlocked) return false;
     this.state.devMode = !this.state.devMode;
     this.notify();
+    return true;
+  }
+
+  applyDevConfigOverrides(patchMap = {}) {
+    if (!this.devUnlocked) return { ok: false, reason: "Dev Mode is locked." };
+    if (!patchMap || typeof patchMap !== "object") return { ok: false, reason: "Invalid config patch." };
+    const nextOverrides = { ...(this.devConfigOverrides ?? {}) };
+    for (const [pathStr, rawVal] of Object.entries(patchMap)) {
+      if (typeof rawVal === "boolean") {
+        setConfigPath(this.config, pathStr, rawVal);
+        nextOverrides[pathStr] = rawVal;
+      } else {
+        const num = Number(rawVal);
+        if (!Number.isFinite(num)) continue;
+        setConfigPath(this.config, pathStr, num);
+        nextOverrides[pathStr] = num;
+      }
+    }
+    this.devConfigOverrides = nextOverrides;
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem(DEV_CONFIG_OVERRIDES_KEY, JSON.stringify(nextOverrides));
+      }
+    } catch {
+      // ignore storage quota errors
+    }
+    this.statResolver.invalidateCache();
+    this.notify();
+    return { ok: true, count: Object.keys(nextOverrides).length };
+  }
+
+  resetDevConfigOverrides() {
+    if (!this.devUnlocked) return { ok: false, reason: "Dev Mode is locked." };
+    this.config = deepCloneConfig(this.baseConfig);
+    this.devConfigOverrides = {};
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.removeItem(DEV_CONFIG_OVERRIDES_KEY);
+      }
+    } catch {
+      // ignore
+    }
+    this.statResolver.invalidateCache();
+    this.notify();
+    return { ok: true };
+  }
+
+  getDevConfigValue(pathStr, fallback = undefined) {
+    return getConfigPath(this.config, pathStr, fallback);
   }
 
   setGameSpeed(speed = 1.0) {
+    if (!this.devUnlocked) return false;
     this.state.gameSpeed = Math.max(0.1, Math.min(100.0, speed));
     this.notify();
+    return true;
   }
 
   addEnergy(amount) {
+    if (!this.devUnlocked) return false;
     const val = big(amount);
     this.state.energy = big(this.state.energy).add(val);
     if (this.state.energy.gt(this.state.peakEnergy)) {
@@ -1446,9 +1666,11 @@ export class GameEngine {
       this.state.science.records.devTaintedRun = true;
     }
     this.notify();
+    return true;
   }
 
   setEnergy(amount) {
+    if (!this.devUnlocked) return false;
     this.state.energy = big(amount);
     if (this.state.energy.gt(this.state.peakEnergy)) {
       this.state.peakEnergy = this.state.energy;
@@ -1457,10 +1679,12 @@ export class GameEngine {
       this.state.science.records.devTaintedRun = true;
     }
     this.notify();
+    return true;
   }
 
   addAFeature(featureId, count = 1) {
-    if (!["AImp", "AUpg", "ARec", "ARed"].includes(featureId)) return;
+    if (!this.devUnlocked) return false;
+    if (!["AImp", "AUpg", "ARec", "ARed"].includes(featureId)) return false;
     const k = Math.max(1, Math.floor(count ?? 1));
     this.state.algorithms[featureId].owned += k;
     this.state.algorithms[featureId].produced += k;
@@ -1468,14 +1692,17 @@ export class GameEngine {
       this.state.science.records.devTaintedRun = true;
     }
     this.notify();
+    return true;
   }
 
   addComputerLevel(count = 1) {
+    if (!this.devUnlocked) return false;
     this.state.computerLevel = Math.max(1, (this.state.computerLevel ?? 1) + count);
     if (this.state.science?.records) {
       this.state.science.records.devTaintedRun = true;
     }
     this.notify();
+    return true;
   }
 
   setNotation(notation) {

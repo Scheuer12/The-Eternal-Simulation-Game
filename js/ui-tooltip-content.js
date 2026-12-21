@@ -35,6 +35,7 @@ import {
   calculateStudyImproveMilestone,
   calculateStudyImproveMultiplier,
   calculateBulkDeviceCost,
+  calculateBackpropagatorDetails,
   calculateBackpropagatorMultiplier,
 } from "./formulas.js";
 
@@ -555,27 +556,28 @@ export function getTooltipContent(topic, context = {}) {
     }
 
     // ------------------------------------------------------------------------
-    // 10b. Backpropagator (Unique Device)
+    // 10b. Backpropagator (Upgradeable Level-N Device)
     // ------------------------------------------------------------------------
     case "device-backpropagator":
     case "backpropagator": {
-      const isOwned = (state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0) >= 1;
-      const rOwned = state.algorithms?.ARed?.owned ?? 0;
-      const devConfig = config.devices?.backpropagator ?? {};
-      const q = state.science?.activePerks?.includes('e7') ? (config.science?.perks?.e7BackpropagatorBase ?? 3.75) : (devConfig.resonanceBase ?? 3.39);
-      const rSoft = state.science?.activePerks?.includes('e9') ? (config.science?.perks?.e9BackpropagatorSoftcapStart ?? 120) : (devConfig.softcapStart ?? 63);
-      const rHard = devConfig.hardcapStart ?? 1000;
-      const cost = devConfig.initialCost ?? 1;
-      const resMult = calculateBackpropagatorMultiplier(state, config, resolver);
+      const bp = calculateBackpropagatorDetails(state, config, resolver);
+      const nextCost = calculateDeviceCost("backpropagator", bp.level, config, state);
+      const capStatus = bp.level <= 0
+        ? "Not built (Lv. 0)"
+        : bp.isCapped
+          ? `<span style="color: #fbbf24; font-weight: 600;">CAPPED at ${formatNumber(bp.capMult, 0)}x (Lv. ${bp.level})</span>`
+          : `<span style="color: var(--tes-teal); font-weight: 600;">Lv. ${bp.level} (Cap: ${formatNumber(bp.capMult, 0)}x)</span>`;
 
       return {
-        title: "Backpropagator (Unique Device)",
+        title: "Backpropagator (Upgradeable)",
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Unique device scaling global Energy production based on owned Algorithm Redesigns.</div>
-            <div><strong>Status:</strong> ${isOwned ? `<span style="color: var(--tes-teal); font-weight: 600;">Installed (1 of 1)</span>` : `Uninstalled (Cost: ${formatEnergy(cost)})`}</div>
-            <div><strong>Scaling:</strong> q = ${q} across ${formatInteger(rOwned)} A.Red (Softcap: ${formatInteger(rSoft)}, Hardcap: ${formatInteger(rHard)})</div>
-            <div><strong>Active Resonance Multiplier:</strong> <span style="color: var(--tes-teal); font-weight: 600;">${isOwned ? `${formatNumber(resMult, 2)}x` : "1.00x (Requires Installation)"}</span></div>
+            <div>Each level raises the resonance capacity cap of your <strong>A.Redesigns</strong>: <code>M = min(${bp.resonanceBase}^&radic;R_eff, ${bp.capBase}^N)</code></div>
+            <div><strong>Status:</strong> ${capStatus}</div>
+            <div><strong>Next Level Cost:</strong> ${formatEnergy(nextCost)} (Cap &rarr; ${formatNumber(bp.nextCapMult, 0)}x)</div>
+            <div><strong>R = max(0, A.Red &minus; ${formatInteger(bp.offset)}):</strong> ${formatInteger(bp.rawR)} (A.Red: ${formatInteger(bp.aRed)}${bp.rawR > bp.softcapStart ? `, R_eff: ${bp.effectiveR.toFixed(1)}` : ""})</div>
+            <div><strong>Uncapped Potential:</strong> ${formatNumber(bp.uncappedMult, 2)}x</div>
+            <div><strong>Active Multiplier:</strong> <span style="color: var(--tes-teal); font-weight: 600;">${bp.level > 0 ? `${formatNumber(bp.activeMult, 2)}x` : "1.00x (Build Lv. 1)"}</span></div>
             ${INFO_FOOTER}
           </div>
         `,

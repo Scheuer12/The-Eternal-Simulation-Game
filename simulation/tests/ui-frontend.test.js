@@ -220,7 +220,7 @@ test("§UI.8: formatNumber handles options objects, integer bounds, and prevents
   engine.state.devices.backpropagator = { owned: 1 };
   const tooltipOwned = getTooltipContent("device-backpropagator", { state: engine.state, config, statResolver: engine.statResolver });
   assert.ok(tooltipOwned.title.includes("Backpropagator"));
-  assert.ok(tooltipOwned.body.includes("Installed (1 of 1)"));
+  assert.ok(tooltipOwned.body.includes("Lv. 1"));
 });
 
 test("§UI.9: Statistics Display device registration, purchasing, and SO persistence", () => {

@@ -368,9 +368,9 @@ test("§SCI.9: Energy branch interactions (e2+e6+e8 Flyback, e4, e7+e9+q4, e10+e
   const pLow = calculateEnergyProduction(stLow, config);
   assert.ok(pLow.lt(1));
 
-  // e7 + e9 Backpropagator
-  st.devices.backpropagator.owned = 1;
-  st.algorithms.ARed.owned = 120;
+  // e7 + e9 Backpropagator (level-N cap with R = max(0, ARed - 1000))
+  st.devices.backpropagator.owned = 20;
+  st.algorithms.ARed.owned = 1120; // R = 120 above offset 1000
   st.science.activePerks.push("e7", "e9", "q4");
   const bpMult = calculateBackpropagatorMultiplier(st, config);
   assertBigClose(bpMult, big(3.75).pow(Math.sqrt(120)), 1e-6);
@@ -449,8 +449,8 @@ test("§SCI.12: Singularity (a14) runs 5 chronological cycles inside a 50 ms tic
 test("§SCI.13: I Am Speed enforces strict t < 1.000s (0.999s unlocks, 1.000s & 1.001s do not)", () => {
   const makeEngine = (startTime, energyStart) => {
     const e = new GameEngine({ config, developmentMode: false });
-    e.state.algorithms.ARed.owned = 100;
-    e.state.devices.backpropagator.owned = 1;
+    e.state.algorithms.ARed.owned = 1100;
+    e.state.devices.backpropagator.owned = 20;
     e.state.facilityOptimizations = 15;
     e.state.science.activePerks = ["root", "e1", "e10", "e11", "e12"];
     e.state.science.totalSp = 45;
