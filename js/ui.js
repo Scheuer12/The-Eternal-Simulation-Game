@@ -10,6 +10,7 @@
  */
 
 import { formatEnergy, formatRate, formatInteger, formatNumber, formatDuration, formatStudyDuration, getEnergyEquivalenceText, big } from "./numeric.js";
+import { selectNextNews } from "./news.js";
 import { getTooltipContent } from "./ui-tooltip-content.js";
 import { createScienceController } from "./ui-science.js";
 import { SCIENCE_NODE_MAP, hasSciencePerk, computeBuildCost, computeBranchCosts } from "./science-tree.js";
@@ -144,7 +145,8 @@ export function createRenderer(container, engine) {
   let activeDrawer = null;
   let scienceController = null; // 'dev' | 'transistor' | 'microprocessor' | 'harddisk' | 'settings' | 'stats' | 'overclock'
   let activePopover = null; // { title, content, x, y }
-  let newsIndex = 0;
+  let currentNewsItem = null;
+  let newsHistory = [];
   let newsTimer = null;
   let isNewsPaused = false;
   let batchPopoverTarget = null; // target feature id or device id for batch menu
@@ -152,13 +154,29 @@ export function createRenderer(container, engine) {
   let activeNarrativeMilestone = null;
   let isNarrativePreview = false;
 
-  // Default news items if __TES_NEWS__ is missing or empty
+  // Fallback news items if __TES_NEWS__ is missing or empty
   const defaultNews = [
-    "The universe keeps expanding, and somehow apartments on big cities keeps getting smaller...",
-    "PROCESSING NETWORK ONLINE // Additional computing cores detected in facility sub-grid.",
-    "A muon at rest lives only about 2.2 microseconds on average before decaying.",
-    "Cosmic radiation flux within expected parameters across all sectors.",
-    "Relativistic effects make satellite clocks run slightly faster before corrections.",
+    {
+      id: "fallback_clock",
+      text: "The lab bought a second clock. We now have two different times and a meeting about it.",
+      category: "EASTER EGG",
+      rarity: 1,
+      weight: 100,
+    },
+    {
+      id: "fallback_rainbow",
+      text: "A rainbow is a full circle. From the ground, the horizon usually hides the bottom half.",
+      category: "PHYSICS",
+      rarity: 1,
+      weight: 100,
+    },
+    {
+      id: "fallback_sunlight",
+      text: "Sunlight takes about eight minutes to reach Earth. Moonlight makes the last leg in just 1.3 seconds.",
+      category: "ASTROPHYSICS",
+      rarity: 1,
+      weight: 100,
+    },
   ];
 
   function getNewsList() {
@@ -167,22 +185,40 @@ export function createRenderer(container, engine) {
       Array.isArray(globalThis.__TES_NEWS__) &&
       globalThis.__TES_NEWS__.length > 0
     ) {
-      return globalThis.__TES_NEWS__.map((item) =>
-        typeof item === "string" ? item : item.text,
+      return globalThis.__TES_NEWS__.map((item, idx) =>
+        typeof item === "string"
+          ? { id: `news_${idx}`, text: item, weight: 1 }
+          : {
+              ...item,
+              id: item.id ?? `news_${idx}`,
+              weight: Number.isFinite(Number(item.weight)) && Number(item.weight) > 0 ? Number(item.weight) : 1,
+            },
       );
     }
     return defaultNews;
   }
 
+  function advanceWeightedNews() {
+    const list = getNewsList();
+    if (currentNewsItem) {
+      newsHistory.push(currentNewsItem);
+      if (newsHistory.length > 30) newsHistory.shift();
+    }
+    currentNewsItem = selectNextNews(list, currentNewsItem?.id ?? null);
+    updateNewsDisplay();
+  }
+
   function startNewsCarousel() {
     if (newsTimer) clearInterval(newsTimer);
+    if (!currentNewsItem) {
+      currentNewsItem = selectNextNews(getNewsList(), null);
+      updateNewsDisplay();
+    }
     newsTimer = setInterval(() => {
       if (!isNewsPaused) {
-        const list = getNewsList();
-        newsIndex = (newsIndex + 1) % list.length;
-        updateNewsDisplay();
+        advanceWeightedNews();
       }
-    }, 10000);
+    }, 15000);
   }
 
   const setText = (field, val) => {
@@ -192,10 +228,11 @@ export function createRenderer(container, engine) {
 
   function updateNewsDisplay() {
     const el = container.querySelector('[data-field="news-content"]');
-    if (el) {
-      const list = getNewsList();
-      el.textContent = list[newsIndex % list.length] || list[0];
+    if (!el) return;
+    if (!currentNewsItem) {
+      currentNewsItem = selectNextNews(getNewsList(), null);
     }
+    el.textContent = currentNewsItem?.text ?? "";
   }
 
   function isNarrativeModalOpen() {
@@ -4119,23 +4156,23 @@ export function createRenderer(container, engine) {
 
                 <!-- Number Notation Setting -->
                 <div style="display: flex; flex-direction: column; gap: 8px;">
-                  <span style="font-size: 13px; font-weight: 600; color: var(--tes-text); text-transform: uppercase; letter-spacing: 0.5px;">Notação de Engenharia</span>
-                  <div style="display: flex; flex-direction: column; gap: 8px;" role="radiogroup" aria-label="Notação de Engenharia">
+                  <span style="font-size: 13px; font-weight: 600; color: var(--tes-text); text-transform: uppercase; letter-spacing: 0.5px;">Engineering Notation</span>
+                  <div style="display: flex; flex-direction: column; gap: 8px;" role="radiogroup" aria-label="Engineering Notation">
                     
                     <label class="tes-setting-option" style="display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 6px; cursor: pointer; transition: all 0.15s ease; background: ${curNotation === 'engineering' ? 'rgba(0, 229, 255, 0.08)' : 'rgba(255, 255, 255, 0.02)'}; border: 1px solid ${curNotation === 'engineering' ? 'var(--tes-cyan)' : 'var(--tes-border)'};">
                       <div style="display: flex; align-items: center; gap: 10px;">
                         <input type="radio" name="tes-notation" value="engineering" data-action="set-notation" ${curNotation === 'engineering' ? 'checked' : ''} style="cursor: pointer; accent-color: var(--tes-cyan);" />
-                        <span style="font-size: 14px; font-weight: 600; color: ${curNotation === 'engineering' ? 'var(--tes-cyan)' : 'var(--tes-text)'};">Engenharia (m, u, n, p, K, M, G, T)</span>
+                        <span style="font-size: 14px; font-weight: 600; color: ${curNotation === 'engineering' ? 'var(--tes-cyan)' : 'var(--tes-text)'};">Engineering (m, u, n, p, K, M, G, T)</span>
                       </div>
-                      <div style="font-size: 11px; color: var(--tes-text-dim); padding-left: 24px;">Exemplo: 30.00 pJ · 4.00 nJ · 1.50 J · 2.50 KJ · 10.00 MJ</div>
+                      <div style="font-size: 11px; color: var(--tes-text-dim); padding-left: 24px;">Example: 30.00 pJ · 4.00 nJ · 1.50 J · 2.50 KJ · 10.00 MJ</div>
                     </label>
 
                     <label class="tes-setting-option" style="display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 6px; cursor: pointer; transition: all 0.15s ease; background: ${curNotation === 'engineering_num' ? 'rgba(0, 229, 255, 0.08)' : 'rgba(255, 255, 255, 0.02)'}; border: 1px solid ${curNotation === 'engineering_num' ? 'var(--tes-cyan)' : 'var(--tes-border)'};">
                       <div style="display: flex; align-items: center; gap: 10px;">
                         <input type="radio" name="tes-notation" value="engineering_num" data-action="set-notation" ${curNotation === 'engineering_num' ? 'checked' : ''} style="cursor: pointer; accent-color: var(--tes-cyan);" />
-                        <span style="font-size: 14px; font-weight: 600; color: ${curNotation === 'engineering_num' ? 'var(--tes-cyan)' : 'var(--tes-text)'};">Engenharia Num (-3, -6, -9, ...)</span>
+                        <span style="font-size: 14px; font-weight: 600; color: ${curNotation === 'engineering_num' ? 'var(--tes-cyan)' : 'var(--tes-text)'};">Engineering Numeric (-3, -6, -9, ...)</span>
                       </div>
-                      <div style="font-size: 11px; color: var(--tes-text-dim); padding-left: 24px;">Exemplo: 30.00e-12 J · 4.00e-9 J · 1.50 J · 2.50e3 J · 10.00e6 J</div>
+                      <div style="font-size: 11px; color: var(--tes-text-dim); padding-left: 24px;">Example: 30.00e-12 J · 4.00e-9 J · 1.50 J · 2.50e3 J · 10.00e6 J</div>
                     </label>
 
                     <label class="tes-setting-option" style="display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 6px; cursor: pointer; transition: all 0.15s ease; background: ${curNotation === 'alpha' ? 'rgba(0, 229, 255, 0.08)' : 'rgba(255, 255, 255, 0.02)'}; border: 1px solid ${curNotation === 'alpha' ? 'var(--tes-cyan)' : 'var(--tes-border)'};">
@@ -4143,7 +4180,7 @@ export function createRenderer(container, engine) {
                         <input type="radio" name="tes-notation" value="alpha" data-action="set-notation" ${curNotation === 'alpha' ? 'checked' : ''} style="cursor: pointer; accent-color: var(--tes-cyan);" />
                         <span style="font-size: 14px; font-weight: 600; color: ${curNotation === 'alpha' ? 'var(--tes-cyan)' : 'var(--tes-text)'};">Alpha (c, b, a, A, B, C)</span>
                       </div>
-                      <div style="font-size: 11px; color: var(--tes-text-dim); padding-left: 24px;">Exemplo: 30.00 dJ · 4.00 cJ · 1.50 J · 2.50 AJ · 10.00 BJ</div>
+                      <div style="font-size: 11px; color: var(--tes-text-dim); padding-left: 24px;">Example: 30.00 dJ · 4.00 cJ · 1.50 J · 2.50 AJ · 10.00 BJ</div>
                     </label>
 
                   </div>
@@ -4199,6 +4236,7 @@ export function createRenderer(container, engine) {
                   <div style="font-size: 20px; font-weight: 700; color: #fff; margin: 4px 0 8px 0;" data-field="stat-era-energy">
                     ${formatEnergy(totalEnergyProducedEra)}
                   </div>
+                  <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tes-text-tertiary); margin-bottom: 4px;">Energy in perspective</div>
                   <div style="font-size: 13px; font-style: italic; color: #94a3b8; line-height: 1.45;" data-field="stat-equivalence">
                     ${getEnergyEquivalenceText(totalEnergyProducedEra)}
                   </div>
@@ -4537,8 +4575,8 @@ export function createRenderer(container, engine) {
                   <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: rgba(168, 85, 247, 0.12); border: 1px solid rgba(168, 85, 247, 0.4); border-radius: 8px;">
                     <img src="${tesIconPath("algorithm-recalculation")}" alt="" style="width: 28px; height: 28px;" />
                     <div style="font-size: 13px; line-height: 1.4;">
-                      <strong style="color: #e9d5ff; display: block; margin-bottom: 2px;">Nova Descoberta Científica (SO1)!</strong>
-                      <span style="color: #f3e8ff;">Uma nova forma de melhoria de algoritmo foi descoberta: <strong>Algorithm Recalculation (ARec)</strong>!</span>
+                      <strong style="color: #e9d5ff; display: block; margin-bottom: 2px;">New Scientific Discovery (SO1)!</strong>
+                      <span style="color: #f3e8ff;">A new algorithm improvement tier has been discovered: <strong>Algorithm Recalculation (ARec)</strong>!</span>
                     </div>
                   </div>
                 `
@@ -4547,8 +4585,8 @@ export function createRenderer(container, engine) {
                   <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.4); border-radius: 8px;">
                     <img src="${tesIconPath("algorithm-redesign")}" alt="" style="width: 28px; height: 28px;" />
                     <div style="font-size: 13px; line-height: 1.4;">
-                      <strong style="color: #bae6fd; display: block; margin-bottom: 2px;">Nova Descoberta Científica (SO2)!</strong>
-                      <span style="color: #f0f9ff;">O quarto nível de computação será desbloqueado: <strong>Algorithm Redesign (ARed)</strong>!</span>
+                      <strong style="color: #bae6fd; display: block; margin-bottom: 2px;">New Scientific Discovery (SO2)!</strong>
+                      <span style="color: #f0f9ff;">The fourth computation tier will be unlocked: <strong>Algorithm Redesign (ARed)</strong>!</span>
                     </div>
                   </div>
                 `
@@ -4557,8 +4595,8 @@ export function createRenderer(container, engine) {
                   <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: rgba(234, 179, 8, 0.12); border: 1px solid rgba(234, 179, 8, 0.4); border-radius: 8px;">
                     <img src="${tesIconPath("backpropagator")}" alt="" style="width: 28px; height: 28px;" />
                     <div style="font-size: 13px; line-height: 1.4;">
-                      <strong style="color: #fde047; display: block; margin-bottom: 2px;">Marco Computacional Superior (SO3)!</strong>
-                      <span style="color: #fef08a;">Novo dispositivo quântico disponível após atingir energia suficiente: <strong>Backpropagator</strong>!</span>
+                      <strong style="color: #fde047; display: block; margin-bottom: 2px;">Major Computational Milestone (SO3)!</strong>
+                      <span style="color: #fef08a;">New quantum device available once sufficient energy is reached: <strong>Backpropagator</strong>!</span>
                     </div>
                   </div>
                 `
@@ -4566,29 +4604,29 @@ export function createRenderer(container, engine) {
                 }
 
                 <p style="margin: 0; font-size: 13px; line-height: 1.45; color: var(--tes-text-secondary);">
-                  Executar o <strong>Setup Optimization</strong> realiza uma reestruturação profunda da infraestrutura computacional (<strong>HARD RESET na camada de Energy</strong>).
+                  Performing <strong>Setup Optimization</strong> executes a deep restructuring of the facility infrastructure (<strong>HARD RESET of the Energy layer</strong>).
                 </p>
 
                 <div style="display: flex; flex-direction: column; gap: 8px; font-size: 12.5px;">
                   <div style="padding: 10px 12px; background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.25); border-radius: 6px;">
-                    <strong style="color: #fca5a5; display: block; margin-bottom: 4px;">⚠ O que será reiniciado (HARD RESET):</strong>
+                    <strong style="color: #fca5a5; display: block; margin-bottom: 4px;">⚠ What will be reset (HARD RESET):</strong>
                     <ul style="margin: 0; padding-left: 18px; color: var(--tes-text-secondary); line-height: 1.5;">
-                      <li><strong>Stored Energy:</strong> Zerada completamente.</li>
-                      <li><strong>Study Improvements:</strong> Todas as melhorias e milestones de estudos são zerados.</li>
-                      <li><strong>Algoritmos & Inventários:</strong> AImp, AUpg, ARec e ARed zerados.</li>
-                      <li><strong>Hardware Convencional:</strong> Chips, Transistores, Microprocessor, Capacitores, Processors, Hard Disks e Backpropagator removidos.</li>
+                      <li><strong>Stored Energy:</strong> Reset completely to zero.</li>
+                      <li><strong>Study Improvements:</strong> All study improvements and milestones are reset.</li>
+                      <li><strong>Algorithms & Inventories:</strong> AImp, AUpg, ARec, and ARed reset to zero.</li>
+                      <li><strong>Conventional Hardware:</strong> Chips, Transistors, Microprocessor, Overclocker, Capacitors, Processors, Hard Disks, and Backpropagator removed.</li>
                     </ul>
                   </div>
 
                   <div style="padding: 10px 12px; background: rgba(52, 211, 153, 0.08); border: 1px solid rgba(52, 211, 153, 0.25); border-radius: 6px;">
-                    <strong style="color: #6ee7b7; display: block; margin-bottom: 4px;">✓ O que é PRESERVADO:</strong>
+                    <strong style="color: #6ee7b7; display: block; margin-bottom: 4px;">✓ What is PRESERVED:</strong>
                     <ul style="margin: 0; padding-left: 18px; color: var(--tes-text-secondary); line-height: 1.5;">
-                      <li><strong>Computer Level & MLs:</strong> <span style="color: #a7f3d0; font-weight: 600;">Preservados</span> (não são reiniciados).</li>
-                      <li><strong>Power Cells:</strong> <span style="color: #a7f3d0; font-weight: 600;">Preservadas intactas</span> (única exceção de hardware!).</li>
-                      <li><strong>Multiplicador Permanente:</strong> Bônus logarítmico (de ${(curBonus).toFixed(2)}× para <strong style="color: #c084fc;">${(nextBonus).toFixed(2)}×</strong>) em hardware operacional.</li>
-                      <li><strong>Algorithm Recalculation (ARec):</strong> Desbloqueado permanentemente.</li>
-                      ${foCount >= 1 ? `<li><strong>Algorithm Redesign (ARed):</strong> Desbloqueado permanentemente.</li>` : ""}
-                      ${foCount >= 2 ? `<li><strong>Backpropagator:</strong> Apto para descoberta no SO3.</li>` : ""}
+                      <li><strong>Computer Level & MLs:</strong> <span style="color: #a7f3d0; font-weight: 600;">Preserved</span> (not reset).</li>
+                      <li><strong>Permanent Multiplier:</strong> Logarithmic bonus (from ${(curBonus).toFixed(2)}× to <strong style="color: #c084fc;">${(nextBonus).toFixed(2)}×</strong>) on operational hardware.</li>
+                      <li><strong>Science, Quarks & Statistics Display:</strong> <span style="color: #a7f3d0; font-weight: 600;">Preserved</span>.</li>
+                      <li><strong>Algorithm Recalculation (ARec):</strong> Permanently unlocked.</li>
+                      ${foCount >= 1 ? `<li><strong>Algorithm Redesign (ARed):</strong> Permanently unlocked.</li>` : ""}
+                      ${foCount >= 2 ? `<li><strong>Backpropagator:</strong> Eligible for discovery at SO3.</li>` : ""}
                     </ul>
                   </div>
                 </div>
@@ -4596,9 +4634,9 @@ export function createRenderer(container, engine) {
                 <div class="tes-rail-divider"></div>
 
                 <div style="display: flex; justify-content: flex-end; gap: 10px;">
-                  <button class="btn-secondary" data-action="close-drawer">Cancelar</button>
+                  <button class="btn-secondary" data-action="close-drawer">Cancel</button>
                   <button class="btn-primary btn-primary--purple" data-action="perform-facility-optimization">
-                    Confirmar Restruturação (Lv. ${curLevel})
+                    Confirm Restructuring (Lv. ${curLevel})
                   </button>
                 </div>
               </div>
@@ -4719,14 +4757,18 @@ export function createRenderer(container, engine) {
   render.transitionNarrativeComingSoon = transitionNarrativeComingSoon;
   render.closeNarrativeModal = closeNarrativeModal;
   render.nextNews = () => {
-    const list = getNewsList();
-    newsIndex = (newsIndex + 1) % list.length;
-    updateNewsDisplay();
+    advanceWeightedNews();
+    startNewsCarousel();
   };
   render.prevNews = () => {
-    const list = getNewsList();
-    newsIndex = (newsIndex - 1 + list.length) % list.length;
-    updateNewsDisplay();
+    if (newsHistory.length > 0) {
+      currentNewsItem = newsHistory.pop();
+      updateNewsDisplay();
+      startNewsCarousel();
+    } else {
+      advanceWeightedNews();
+      startNewsCarousel();
+    }
   };
 
   return render;

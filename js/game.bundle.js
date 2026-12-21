@@ -5896,1059 +5896,1052 @@
 };
   globalThis.__TES_NEWS__ = [
   {
-    "id": "processing_network_online",
-    "text": "PROCESSING NETWORK ONLINE // Additional computing cores detected in facility sub-grid.",
-    "category": "NETWORK",
-    "rarity": 1,
-    "weight": 80
-  },
-  {
-    "id": "muon_lifetime",
-    "text": "A muon at rest lives only about 2.2 microseconds on average before decaying.",
-    "category": "PARTICLE PHYSICS",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "universe_apartments",
-    "text": "The universe keeps expanding, and somehow apartments on big cities keeps getting smaller...",
-    "category": "COSMOLOGY",
-    "rarity": 1,
-    "weight": 100
-  },
-  {
-    "id": "jupiter_rest_energy",
-    "text": "Jupiter's mass corresponds to roughly 1.7e44 joules of rest energy, using E = mc².",
-    "category": "ENERGY",
-    "rarity": 2,
-    "weight": 45
-  },
-  {
-    "id": "gps_microseconds",
-    "text": "Relativistic effects make GPS satellite clocks run about 38 microseconds faster per day than clocks on Earth's surface before corrections.",
-    "category": "RELATIVITY",
-    "rarity": 4,
-    "weight": 6
-  },
-  {
-    "id": "cosmic_muons_ground",
-    "text": "Many muons created high in Earth's atmosphere reach the ground because relativistic time dilation extends their journey.",
-    "category": "RELATIVITY",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "sunlight_travel_time",
-    "text": "Sunlight takes about 8 minutes and 20 seconds to reach Earth.",
-    "category": "ASTROPHYSICS",
-    "rarity": 1,
-    "weight": 100
-  },
-  {
-    "id": "sun_rest_energy",
-    "text": "The Sun's mass corresponds to about 1.8e47 joules of rest energy.",
-    "category": "ENERGY",
-    "rarity": 2,
-    "weight": 45
-  },
-  {
-    "id": "fellowship_energy",
-    "text": "Welcome to the Fellowship of the Energy. One CRC to rule them all, one Algorithm Upgrade to reset them.",
+    "id": "tes_news_001",
+    "text": "The lab bought a second clock. We now have two different times and a meeting about it.",
     "category": "EASTER EGG",
-    "rarity": 5,
-    "weight": 1
-  },
-  {
-    "id": "free_neutron_lifetime",
-    "text": "A free neutron lasts about 15 minutes on average before decaying; bound neutrons can remain stable.",
-    "category": "PARTICLE PHYSICS",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "ligo_precision",
-    "text": "Gravitational waves detected at Earth can change distances by a fractional amount of order 1e-21.",
-    "category": "RELATIVITY",
-    "rarity": 4,
-    "weight": 6
-  },
-  {
-    "id": "light_speed_vacuum",
-    "text": "Light travels at exactly 299,792,458 meters per second in a vacuum.",
-    "category": "RELATIVITY",
     "rarity": 1,
     "weight": 100
   },
   {
-    "id": "observable_atoms",
-    "text": "A common order-of-magnitude estimate puts the number of atoms in the observable universe near 1e80.",
-    "category": "COSMOLOGY",
-    "rarity": 2,
-    "weight": 45
-  },
-  {
-    "id": "top_quark_short_life",
-    "text": "The top quark decays so quickly that it usually never forms a bound hadron.",
-    "category": "PARTICLE PHYSICS",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "tau_lepton_lifetime",
-    "text": "The tau lepton survives for roughly 3e-13 seconds on average.",
-    "category": "PARTICLE PHYSICS",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "moon_moves_away",
-    "text": "The Moon is drifting away from Earth by about 3.8 centimeters per year.",
-    "category": "ASTROPHYSICS",
-    "rarity": 1,
-    "weight": 100
-  },
-  {
-    "id": "observable_baryonic_rest_energy",
-    "text": "Ordinary matter in the observable universe contains roughly 1e70 joules of rest energy. That is a lot of batteries.",
-    "category": "COSMOLOGY",
-    "rarity": 2,
-    "weight": 45
-  },
-  {
-    "id": "gravitational_redshift",
-    "text": "Light climbing out of a gravitational well loses frequency, a phenomenon called gravitational redshift.",
-    "category": "RELATIVITY",
-    "rarity": 4,
-    "weight": 6
-  },
-  {
-    "id": "strong_force_confinement",
-    "text": "Quarks are confined inside composite particles under ordinary conditions. Pulling them apart creates new particles instead.",
-    "category": "PARTICLE PHYSICS",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "earth_orbital_speed",
-    "text": "Earth travels around the Sun at roughly 30 kilometers per second.",
-    "category": "ASTROPHYSICS",
-    "rarity": 1,
-    "weight": 100
-  },
-  {
-    "id": "chess_positions_and_atoms",
-    "text": "Estimated legal chess positions: roughly 4.8e44. Estimated atoms in the observable universe: about 1e80.",
-    "category": "MATHEMATICS",
-    "rarity": 2,
-    "weight": 45
-  },
-  {
-    "id": "anti_matter_energy",
-    "text": "Annihilating 1 gram of antimatter with 1 gram of matter would release roughly 1.8e14 joules.",
-    "category": "ENERGY",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "frame_dragging",
-    "text": "Rotating masses slightly drag spacetime around them. Earth does it too, and the effect has been measured.",
-    "category": "RELATIVITY",
-    "rarity": 4,
-    "weight": 6
-  },
-  {
-    "id": "solar_granules",
-    "text": "The Sun's visible surface boils with convection cells called granules, often around a thousand kilometers wide.",
-    "category": "ASTROPHYSICS",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "one_light_year",
-    "text": "One light-year is a distance, not a time: about 9.46 trillion kilometers.",
-    "category": "ASTROPHYSICS",
-    "rarity": 1,
-    "weight": 100
-  },
-  {
-    "id": "shannon_chess_games",
-    "text": "Possible chess games are often estimated on the order of 1e120, far more than the number of legal board positions.",
-    "category": "MATHEMATICS",
-    "rarity": 2,
-    "weight": 45
-  },
-  {
-    "id": "solar_corona_hotter",
-    "text": "The Sun's corona reaches millions of kelvin, far hotter than the visible surface below it.",
-    "category": "ASTROPHYSICS",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "proxima_distance",
-    "text": "The nearest star beyond the Sun, Proxima Centauri, is about 4.24 light-years away.",
-    "category": "ASTROPHYSICS",
-    "rarity": 1,
-    "weight": 100
-  },
-  {
-    "id": "crab_pulsar_spin",
-    "text": "The pulsar inside the Crab Nebula rotates about 30 times per second.",
-    "category": "ASTROPHYSICS",
-    "rarity": 2,
-    "weight": 45
-  },
-  {
-    "id": "answer_is_42",
-    "text": "The answer is 42. We are still working on the question.",
-    "category": "EASTER EGG",
-    "rarity": 5,
-    "weight": 1
-  },
-  {
-    "id": "solar_cycle",
-    "text": "Solar magnetic activity follows a cycle averaging roughly 11 years, though individual cycles vary.",
-    "category": "ASTROPHYSICS",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "light_deflection_eclipse",
-    "text": "The 1919 solar-eclipse expedition helped make Einstein famous by testing gravitational light deflection.",
-    "category": "RELATIVITY",
-    "rarity": 4,
-    "weight": 6
-  },
-  {
-    "id": "magnetar_fields",
-    "text": "Magnetars can have magnetic fields around 1e10 to 1e11 tesla, vastly stronger than Earth's.",
-    "category": "ASTROPHYSICS",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "solar_core_heat",
-    "text": "Temperatures at the Sun's core reach roughly 15 million kelvin.",
-    "category": "ASTROPHYSICS",
-    "rarity": 1,
-    "weight": 100
-  },
-  {
-    "id": "fastest_pulsar",
-    "text": "One of the fastest known pulsars spins around 716 times each second.",
-    "category": "ASTROPHYSICS",
-    "rarity": 2,
-    "weight": 45
-  },
-  {
-    "id": "white_dwarf_crystallization",
-    "text": "As white dwarfs cool, portions of their dense interiors can crystallize.",
-    "category": "ASTROPHYSICS",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "space_time_not_universal",
-    "text": "There is no single universal 'now' shared by all observers in special relativity.",
-    "category": "RELATIVITY",
-    "rarity": 4,
-    "weight": 6
-  },
-  {
-    "id": "solar_power_output",
-    "text": "The Sun radiates about 3.8e26 joules every second.",
-    "category": "ENERGY",
-    "rarity": 1,
-    "weight": 100
-  },
-  {
-    "id": "sagittarius_a_mass",
-    "text": "Sagittarius A*, the black hole at our galaxy's center, has a mass of about four million Suns.",
-    "category": "ASTROPHYSICS",
-    "rarity": 2,
-    "weight": 45
-  },
-  {
-    "id": "white_dwarf_electron_pressure",
-    "text": "Electron degeneracy pressure helps support white dwarfs against gravity.",
-    "category": "ASTROPHYSICS",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "light_carries_momentum",
-    "text": "Photons have no rest mass, yet they carry energy and momentum.",
-    "category": "QUANTUM",
-    "rarity": 1,
-    "weight": 100
-  },
-  {
-    "id": "m87_black_hole_mass",
-    "text": "The black hole imaged in M87 has a mass of roughly 6.5 billion Suns.",
-    "category": "ASTROPHYSICS",
-    "rarity": 2,
-    "weight": 45
-  },
-  {
-    "id": "neutron_star_neutron_pressure",
-    "text": "Neutron stars resist collapse through dense-matter physics, including degeneracy pressure and nuclear interactions.",
-    "category": "ASTROPHYSICS",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "redshift_lookback",
-    "text": "Looking far into space is looking back in time: the most distant galaxies are seen as they were long ago.",
-    "category": "COSMOLOGY",
-    "rarity": 4,
-    "weight": 6
-  },
-  {
-    "id": "neutron_star_teaspoon",
-    "text": "A teaspoon of neutron-star-density matter could have a mass of billions of tonnes. The teaspoon would not survive.",
-    "category": "ASTROPHYSICS",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "quantum_observer_myth",
-    "text": "Quantum measurement is a physical interaction. Consciousness is not a required ingredient.",
-    "category": "QUANTUM",
-    "rarity": 1,
-    "weight": 100
-  },
-  {
-    "id": "black_hole_earth_size",
-    "text": "If Earth's mass formed a non-rotating black hole, its Schwarzschild radius would be about 9 millimeters.",
-    "category": "ASTROPHYSICS",
-    "rarity": 2,
-    "weight": 45
-  },
-  {
-    "id": "tidal_disruption",
-    "text": "Stars passing too close to supermassive black holes can be torn apart by tidal forces.",
-    "category": "ASTROPHYSICS",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "reionization",
-    "text": "Early ultraviolet starlight helped reionize intergalactic hydrogen during the universe's first billion years.",
-    "category": "COSMOLOGY",
-    "rarity": 4,
-    "weight": 6
-  },
-  {
-    "id": "electron_clouds",
-    "text": "Electrons in atoms are described by quantum states, not tiny planetary orbits.",
-    "category": "QUANTUM",
-    "rarity": 1,
-    "weight": 100
-  },
-  {
-    "id": "solar_mass_loss",
-    "text": "Solar fusion converts around four million tonnes of mass into emitted energy every second.",
-    "category": "ENERGY",
-    "rarity": 2,
-    "weight": 45
-  },
-  {
-    "id": "black_hole_accretion",
-    "text": "Glowing matter around some black holes can outshine entire galaxies before crossing the event horizon.",
-    "category": "ASTROPHYSICS",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "schrodinger_customer_support",
-    "text": "Schrodinger's cat contacted customer support. Ticket status: OPEN / CLOSED.",
-    "category": "EASTER EGG",
-    "rarity": 5,
-    "weight": 1
-  },
-  {
-    "id": "black_hole_ringdown",
-    "text": "After two black holes merge, the remnant can ring in gravitational waves as spacetime settles down.",
-    "category": "RELATIVITY",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "pauli_exclusion",
-    "text": "Identical electrons cannot occupy the same quantum state in one system.",
-    "category": "QUANTUM",
-    "rarity": 1,
-    "weight": 100
-  },
-  {
-    "id": "blackbody_sun",
-    "text": "The Sun's visible surface is about 5,800 kelvin, much cooler than its core.",
-    "category": "ASTROPHYSICS",
-    "rarity": 2,
-    "weight": 45
-  },
-  {
-    "id": "primordial_hydrogen_helium",
-    "text": "Most primordial helium was produced in the universe's first few minutes, not inside stars.",
-    "category": "COSMOLOGY",
-    "rarity": 4,
-    "weight": 6
-  },
-  {
-    "id": "supermassive_vs_small_tides",
-    "text": "Tidal forces at an event horizon can be milder for a supermassive black hole than for a stellar-mass one.",
-    "category": "RELATIVITY",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "uncertainty_not_bad_tools",
-    "text": "The uncertainty principle is built into quantum mechanics; it is not just a problem with measuring devices.",
-    "category": "QUANTUM",
-    "rarity": 1,
-    "weight": 100
-  },
-  {
-    "id": "lightning_temperature",
-    "text": "A lightning channel can briefly reach temperatures hotter than the Sun's visible surface.",
-    "category": "PHYSICS",
-    "rarity": 2,
-    "weight": 45
-  },
-  {
-    "id": "black_hole_shadow",
-    "text": "The dark region in a black-hole image is larger than the event horizon because gravity bends nearby light.",
-    "category": "ASTROPHYSICS",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "primordial_neutrino_background",
-    "text": "The Big Bang predicts a relic neutrino background; its effects are inferred, but individual relic neutrinos remain undetected.",
-    "category": "COSMOLOGY",
-    "rarity": 4,
-    "weight": 6
-  },
-  {
-    "id": "space_not_empty",
-    "text": "The cosmic voids contain far fewer galaxies than filaments, but they are not perfectly empty.",
-    "category": "COSMOLOGY",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "quantum_tunneling_intro",
-    "text": "Quantum tunneling allows particles to cross barriers that classical physics would forbid.",
-    "category": "QUANTUM",
-    "rarity": 1,
-    "weight": 100
-  },
-  {
-    "id": "solar_neutrinos",
-    "text": "Trillions of neutrinos from the Sun pass through your body every second.",
-    "category": "PARTICLE PHYSICS",
-    "rarity": 2,
-    "weight": 45
-  },
-  {
-    "id": "cmb_first_atoms",
-    "text": "The cosmic microwave background was released when the universe became transparent, around 380,000 years after the Big Bang.",
-    "category": "COSMOLOGY",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "entanglement_no_faster_messages",
-    "text": "Entanglement creates correlations, but it cannot send usable messages faster than light.",
-    "category": "QUANTUM",
-    "rarity": 1,
-    "weight": 100
-  },
-  {
-    "id": "neutrino_flavors",
-    "text": "Neutrinos come in three known flavors: electron, muon, and tau.",
-    "category": "PARTICLE PHYSICS",
-    "rarity": 2,
-    "weight": 45
-  },
-  {
-    "id": "cmb_photon_density",
-    "text": "Even now, each cubic centimeter of space contains roughly 400 cosmic microwave background photons.",
-    "category": "COSMOLOGY",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "black_hole_evaporation",
-    "text": "Hawking's theory predicts black-hole evaporation, but direct detection of Hawking radiation from astrophysical black holes remains elusive.",
-    "category": "QUANTUM",
-    "rarity": 4,
-    "weight": 6
-  },
-  {
-    "id": "wave_particle_interference",
-    "text": "Even single electrons can build up an interference pattern when sent through a double slit.",
-    "category": "QUANTUM",
-    "rarity": 1,
-    "weight": 100
-  },
-  {
-    "id": "neutrino_oscillation",
-    "text": "Neutrinos can change flavor while traveling. Their oscillations show that neutrinos have mass.",
-    "category": "PARTICLE PHYSICS",
-    "rarity": 2,
-    "weight": 45
-  },
-  {
-    "id": "dark_matter_fraction",
-    "text": "Dark matter accounts for roughly 27% of the universe's energy budget in the standard cosmological model.",
-    "category": "COSMOLOGY",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "chess_vs_universe",
-    "text": "There may be more possible chess games than atoms in the observable universe. Still no excuse for hanging your queen.",
-    "category": "EASTER EGG",
-    "rarity": 5,
-    "weight": 1
-  },
-  {
-    "id": "dark_energy_fraction",
-    "text": "Dark energy accounts for roughly 68% of the universe's energy budget in the standard cosmological model.",
-    "category": "COSMOLOGY",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "small_black_hole_evaporation",
-    "text": "Smaller black holes should emit Hawking radiation more intensely than larger ones.",
-    "category": "QUANTUM",
-    "rarity": 4,
-    "weight": 6
-  },
-  {
-    "id": "sound_needs_matter",
-    "text": "Sound needs a medium. In the vacuum of space, an ordinary scream makes no sound.",
+    "id": "tes_news_002",
+    "text": "A rainbow is a full circle. From the ground, the horizon usually hides the bottom half.",
     "category": "PHYSICS",
     "rarity": 1,
     "weight": 100
   },
   {
-    "id": "quarks_fractional_charge",
-    "text": "Quarks carry fractional electric charges, such as +2/3 or -1/3 of the proton's charge.",
-    "category": "PARTICLE PHYSICS",
-    "rarity": 2,
-    "weight": 45
-  },
-  {
-    "id": "dark_matter_lensing",
-    "text": "Astronomers can map dark matter indirectly from the gravitational lensing it produces.",
-    "category": "COSMOLOGY",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "black_hole_gravity",
-    "text": "A black hole does not pull from afar more strongly than any other object with the same mass.",
+    "id": "tes_news_003",
+    "text": "Sunlight takes about eight minutes to reach Earth. Moonlight makes the last leg in just 1.3 seconds.",
     "category": "ASTROPHYSICS",
     "rarity": 1,
     "weight": 100
   },
   {
-    "id": "proton_mass_origin",
-    "text": "Most of the proton's mass comes from strong-interaction energy, not directly from the Higgs mechanism.",
-    "category": "PARTICLE PHYSICS",
+    "id": "tes_news_004",
+    "text": "Your breath fogs a window because water vapor cools into tiny liquid drops on the glass.",
+    "category": "THERMODYNAMICS",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_005",
+    "text": "A guitar string barely moves any air. The big wooden body does most of the work of making it loud.",
+    "category": "PHYSICS",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_081",
+    "text": "The vacuum chamber is back from repair. We paid extra to have it shipped empty.",
+    "category": "EASTER EGG",
     "rarity": 2,
     "weight": 45
   },
   {
-    "id": "cosmic_expansion_superluminal",
-    "text": "Space can expand so that very distant galaxies recede faster than light without violating local relativity.",
-    "category": "COSMOLOGY",
+    "id": "tes_news_082",
+    "text": "Even a laser beam spreads out. A tiny angle at launch can mean kilometers of extra width at the Moon.",
+    "category": "PHYSICS",
+    "rarity": 2,
+    "weight": 45
+  },
+  {
+    "id": "tes_news_083",
+    "text": "A pressure cooker traps steam, raising the boiling point so food can cook in hotter water.",
+    "category": "THERMODYNAMICS",
+    "rarity": 2,
+    "weight": 45
+  },
+  {
+    "id": "tes_news_084",
+    "text": "Saturn's rings look solid from far away. Up close, they're countless icy pieces in separate orbits.",
+    "category": "ASTROPHYSICS",
+    "rarity": 2,
+    "weight": 45
+  },
+  {
+    "id": "tes_news_085",
+    "text": "Two identical speakers playing the same tone can make a quiet spot where their sound waves cancel.",
+    "category": "PHYSICS",
+    "rarity": 2,
+    "weight": 45
+  },
+  {
+    "id": "tes_news_031",
+    "text": "A year on Mercury lasts 88 Earth days. Sunrise to sunrise takes twice that long.",
+    "category": "ASTROPHYSICS",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_032",
+    "text": "Shake a rope once and a wave runs down it. The rope itself mostly stays where you left it.",
+    "category": "PHYSICS",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_033",
+    "text": "A drop of water acts like a tiny lens. That's why it can magnify the pixels on your phone.",
+    "category": "PHYSICS",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_034",
+    "text": "Our new telescope can see billions of years into the past. Still no sign of who took my lunch.",
+    "category": "EASTER EGG",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_035",
+    "text": "Salt melts ice by lowering the temperature at which the water around it freezes.",
+    "category": "THERMODYNAMICS",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_111",
+    "text": "Sound can bend back toward the ground on a cool night. That's one reason distant traffic can sound unusually close.",
+    "category": "PHYSICS",
     "rarity": 3,
     "weight": 18
   },
   {
-    "id": "black_hole_information",
-    "text": "Whether black-hole evaporation preserves information is one of the deepest questions in quantum gravity.",
+    "id": "tes_news_112",
+    "text": "Gold gets some of its color from relativity. Fast electrons change which colors the metal absorbs.",
+    "category": "RELATIVITY",
+    "rarity": 3,
+    "weight": 18
+  },
+  {
+    "id": "tes_news_113",
+    "text": "A white dwarf can squeeze a Sun's worth of mass into a ball about the size of Earth.",
+    "category": "ASTROPHYSICS",
+    "rarity": 3,
+    "weight": 18
+  },
+  {
+    "id": "tes_news_114",
+    "text": "Budget cuts have reduced our double-slit experiment to one slit. We still expect some diffraction.",
+    "category": "EASTER EGG",
+    "rarity": 3,
+    "weight": 18
+  },
+  {
+    "id": "tes_news_115",
+    "text": "Drop a stretched spring toy. The bottom hangs in place until a wave from the top reaches it.",
+    "category": "PHYSICS",
+    "rarity": 3,
+    "weight": 18
+  },
+  {
+    "id": "tes_news_091",
+    "text": "A nonspinning black hole with Earth's mass would have a point of no return just 9 mm from its center.",
+    "category": "ASTROPHYSICS",
+    "rarity": 3,
+    "weight": 18
+  },
+  {
+    "id": "tes_news_092",
+    "text": "A magnet falls slowly through a copper pipe. Its motion creates electric currents that push back.",
+    "category": "PHYSICS",
+    "rarity": 3,
+    "weight": 18
+  },
+  {
+    "id": "tes_news_093",
+    "text": "The time machine passed its first test. The warranty expired halfway through the second one.",
+    "category": "EASTER EGG",
+    "rarity": 3,
+    "weight": 18
+  },
+  {
+    "id": "tes_news_094",
+    "text": "Send electrons through two slits one at a time and their dots build up a striped pattern, like overlapping waves.",
+    "category": "QUANTUM",
+    "rarity": 3,
+    "weight": 18
+  },
+  {
+    "id": "tes_news_095",
+    "text": "A drop on a very hot pan can skate on a cushion of its own steam. That's the Leidenfrost effect.",
+    "category": "THERMODYNAMICS",
+    "rarity": 3,
+    "weight": 18
+  },
+  {
+    "id": "tes_news_051",
+    "text": "If the Sun became a black hole of the same mass, Earth's orbit would barely change. Daylight would.",
+    "category": "ASTROPHYSICS",
+    "rarity": 2,
+    "weight": 45
+  },
+  {
+    "id": "tes_news_052",
+    "text": "Maintenance found the source of the mysterious hum. The technician didn't know he was doing it.",
+    "category": "EASTER EGG",
+    "rarity": 2,
+    "weight": 45
+  },
+  {
+    "id": "tes_news_053",
+    "text": "A glass can shatter when a loud note matches the rate at which the glass naturally vibrates.",
+    "category": "PHYSICS",
+    "rarity": 2,
+    "weight": 45
+  },
+  {
+    "id": "tes_news_054",
+    "text": "An astronaut who flies fast enough could return to Earth younger than their identical twin.",
+    "category": "RELATIVITY",
+    "rarity": 2,
+    "weight": 45
+  },
+  {
+    "id": "tes_news_055",
+    "text": "A fridge with its door open warms a closed room. The motor adds heat to everything it moves around.",
+    "category": "THERMODYNAMICS",
+    "rarity": 2,
+    "weight": 45
+  },
+  {
+    "id": "tes_news_136",
+    "text": "A huge steel ship floats because its hollow hull pushes aside enough water to match the ship's weight.",
+    "category": "PHYSICS",
+    "rarity": 4,
+    "weight": 6
+  },
+  {
+    "id": "tes_news_137",
+    "text": "An atom can absorb a photon and later glow a different color if it gives up some of the energy another way.",
     "category": "QUANTUM",
     "rarity": 4,
     "weight": 6
   },
   {
-    "id": "cosmic_horizon_not_edge",
-    "text": "The observable universe has a horizon, but that horizon is not necessarily the edge of the entire universe.",
-    "category": "COSMOLOGY",
-    "rarity": 3,
-    "weight": 18
+    "id": "tes_news_138",
+    "text": "We hired a second observer for the quantum experiment. Now we have two people asking what counts as an observer.",
+    "category": "EASTER EGG",
+    "rarity": 4,
+    "weight": 6
   },
   {
-    "id": "black_hole_horizon",
-    "text": "An event horizon is a boundary in spacetime, not a solid shell around a black hole.",
+    "id": "tes_news_139",
+    "text": "Black holes can light up a galaxy. Gas gets incredibly hot and bright on its way in.",
+    "category": "ASTROPHYSICS",
+    "rarity": 4,
+    "weight": 6
+  },
+  {
+    "id": "tes_news_140",
+    "text": "A tuning fork can make a second matching fork sing across a room. Air carries the tiny pushes between them.",
+    "category": "PHYSICS",
+    "rarity": 4,
+    "weight": 6
+  },
+  {
+    "id": "tes_news_036",
+    "text": "The red in a sunset is what's left after a long trip through air scatters much of the blue light away.",
+    "category": "PHYSICS",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_037",
+    "text": "The night shift put googly eyes on the Cosmic Radiation Condenser. Productivity is up. Morale is complicated.",
+    "category": "EASTER EGG",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_038",
+    "text": "In the second it takes to say “Earth,” our planet travels about 30 km around the Sun.",
     "category": "ASTROPHYSICS",
     "rarity": 1,
     "weight": 100
   },
   {
-    "id": "higgs_discovery",
-    "text": "The Higgs boson was discovered at CERN in 2012, decades after it was predicted.",
-    "category": "PARTICLE PHYSICS",
+    "id": "tes_news_039",
+    "text": "A ball bouncing off a wall pushes the wall too. That's how a stream of tiny gas molecules creates pressure.",
+    "category": "PHYSICS",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_040",
+    "text": "A swinging door is easier to push near the handle because the same force gets more leverage there.",
+    "category": "PHYSICS",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_061",
+    "text": "Someone set the motion sensor to detect atoms. The lights have been on since Tuesday.",
+    "category": "EASTER EGG",
     "rarity": 2,
     "weight": 45
   },
   {
-    "id": "space_flatness",
-    "text": "Observations indicate that the universe is very close to spatially flat on large scales.",
-    "category": "COSMOLOGY",
-    "rarity": 3,
-    "weight": 18
+    "id": "tes_news_062",
+    "text": "Tides are slowly braking Earth's spin. Some of that spin goes into pushing the Moon farther away.",
+    "category": "ASTROPHYSICS",
+    "rarity": 2,
+    "weight": 45
   },
   {
-    "id": "event_horizon_local",
-    "text": "An astronaut crossing a sufficiently large black hole's event horizon need not notice anything special at that exact boundary.",
+    "id": "tes_news_063",
+    "text": "Light comes in packets called photons. A blue photon carries more energy than a red one.",
+    "category": "QUANTUM",
+    "rarity": 2,
+    "weight": 45
+  },
+  {
+    "id": "tes_news_064",
+    "text": "Your ears pop on a flight when air pressure finally balances on both sides of your eardrums.",
+    "category": "PHYSICS",
+    "rarity": 2,
+    "weight": 45
+  },
+  {
+    "id": "tes_news_065",
+    "text": "Fog and clouds are made of tiny drops or ice crystals. Water vapor itself is invisible.",
+    "category": "THERMODYNAMICS",
+    "rarity": 2,
+    "weight": 45
+  },
+  {
+    "id": "tes_news_121",
+    "text": "Clocks just a millimeter apart in height can tick at measurably different rates. The higher one runs faster.",
     "category": "RELATIVITY",
     "rarity": 4,
     "weight": 6
   },
   {
-    "id": "night_sky_dark",
-    "text": "The night sky is dark partly because the universe has a finite age and cosmic light is redshifted.",
-    "category": "COSMOLOGY",
-    "rarity": 1,
-    "weight": 100
-  },
-  {
-    "id": "quantum_spin",
-    "text": "Electron spin is intrinsic quantum angular momentum, not a tiny sphere literally spinning in space.",
-    "category": "QUANTUM",
-    "rarity": 2,
-    "weight": 45
-  },
-  {
-    "id": "cosmic_inflation",
-    "text": "Cosmic inflation is a leading hypothesis for an extremely rapid expansion in the universe's earliest moments.",
-    "category": "COSMOLOGY",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "quantum_hall",
-    "text": "The quantum Hall effect produces extraordinarily precise steps in electrical conductance.",
-    "category": "CONDENSED MATTER",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "cosmic_background_temp",
-    "text": "The cosmic microwave background fills space at a temperature of about 2.725 kelvin.",
-    "category": "COSMOLOGY",
-    "rarity": 1,
-    "weight": 100
-  },
-  {
-    "id": "quantum_teleportation",
-    "text": "Quantum teleportation transfers a quantum state using entanglement and classical communication. It does not teleport matter.",
-    "category": "QUANTUM",
-    "rarity": 2,
-    "weight": 45
-  },
-  {
-    "id": "architect_coffee",
-    "text": "The architect of the simulation requested one coffee. The request spawned twelve additional universes.",
-    "category": "DEEP LORE",
-    "rarity": 5,
-    "weight": 1
-  },
-  {
-    "id": "negative_absolute_temperature",
-    "text": "Special systems with bounded energies can have negative absolute temperatures; they are hotter than any positive temperature.",
-    "category": "THERMODYNAMICS",
+    "id": "tes_news_122",
+    "text": "Our new supercomputer finished a six-month calculation in four seconds. We forgot to ask it to save the result.",
+    "category": "EASTER EGG",
     "rarity": 4,
     "weight": 6
   },
   {
-    "id": "casimir_force",
-    "text": "Conducting surfaces placed very close together can experience a measurable Casimir force.",
-    "category": "QUANTUM",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "universe_age",
-    "text": "The universe is approximately 13.8 billion years old.",
-    "category": "COSMOLOGY",
-    "rarity": 1,
-    "weight": 100
-  },
-  {
-    "id": "quantum_decoherence",
-    "text": "Interactions with the environment can suppress quantum interference through decoherence.",
-    "category": "QUANTUM",
-    "rarity": 2,
-    "weight": 45
-  },
-  {
-    "id": "lamb_shift",
-    "text": "Tiny shifts in hydrogen's energy levels helped reveal the importance of quantum electrodynamics.",
-    "category": "QUANTUM",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "boltzmann_entropy",
-    "text": "Boltzmann's equation S = k ln W links thermodynamic entropy to the number of microscopic arrangements.",
-    "category": "THERMODYNAMICS",
+    "id": "tes_news_123",
+    "text": "Two clean, flat metal surfaces can bond in a vacuum without melting. The trick is getting their atoms close enough.",
+    "category": "PHYSICS",
     "rarity": 4,
     "weight": 6
   },
   {
-    "id": "earth_age",
-    "text": "Earth formed around 4.54 billion years ago, long after the earliest stars.",
+    "id": "tes_news_124",
+    "text": "From parts of Mercury, you could watch the Sun rise, set and rise again all in the same morning.",
+    "category": "ASTROPHYSICS",
+    "rarity": 4,
+    "weight": 6
+  },
+  {
+    "id": "tes_news_125",
+    "text": "Most of a proton's mass comes from the energy inside it. Its three main quarks weigh very little on their own.",
+    "category": "PHYSICS",
+    "rarity": 4,
+    "weight": 6
+  },
+  {
+    "id": "tes_news_076",
+    "text": "Earth's shadow is round even when the Moon crosses it at different angles. Ancient observers noticed.",
+    "category": "ASTROPHYSICS",
+    "rarity": 2,
+    "weight": 45
+  },
+  {
+    "id": "tes_news_077",
+    "text": "A cracked bell sounds different because the crack changes the ways the metal can vibrate.",
+    "category": "PHYSICS",
+    "rarity": 2,
+    "weight": 45
+  },
+  {
+    "id": "tes_news_078",
+    "text": "Someone added a “Buy Max” button to the vending machine. The entire facility now shares one very long receipt.",
+    "category": "EASTER EGG",
+    "rarity": 2,
+    "weight": 45
+  },
+  {
+    "id": "tes_news_079",
+    "text": "A fly can walk on a ceiling partly because tiny liquid bridges help the hairs on its feet stick.",
+    "category": "PHYSICS",
+    "rarity": 2,
+    "weight": 45
+  },
+  {
+    "id": "tes_news_080",
+    "text": "A fast-moving ball can curve because its spin changes how air flows past each side.",
+    "category": "PHYSICS",
+    "rarity": 2,
+    "weight": 45
+  },
+  {
+    "id": "tes_news_046",
+    "text": "A straw works because you lower the pressure inside it. Air pressing on the drink pushes the liquid up.",
+    "category": "PHYSICS",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_047",
+    "text": "Water boils at a lower temperature on a mountain. That's why pasta can take longer to cook up there.",
+    "category": "THERMODYNAMICS",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_048",
+    "text": "The Moon has a daytime sky that's black. There's barely any air to scatter sunlight across it.",
     "category": "ASTROPHYSICS",
     "rarity": 1,
     "weight": 100
   },
   {
-    "id": "superconductors",
-    "text": "Below a critical temperature, superconductors can carry steady electric current without electrical resistance.",
-    "category": "CONDENSED MATTER",
-    "rarity": 2,
-    "weight": 45
-  },
-  {
-    "id": "quantum_zeno",
-    "text": "Under suitable conditions, repeated quantum measurements can inhibit a system's evolution: the quantum Zeno effect.",
-    "category": "QUANTUM",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "quantum_eraser",
-    "text": "Quantum-eraser experiments probe how available which-path information affects interference, without changing the past.",
-    "category": "QUANTUM",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "observable_universe_width",
-    "text": "The observable universe is about 92 billion light-years across, despite being only 13.8 billion years old.",
-    "category": "COSMOLOGY",
+    "id": "tes_news_049",
+    "text": "A falling raindrop is round or flattened underneath. The classic pointy teardrop shape belongs on a faucet.",
+    "category": "PHYSICS",
     "rarity": 1,
     "weight": 100
   },
   {
-    "id": "meissner_effect",
-    "text": "Superconductors expel magnetic fields from their interior in the Meissner effect.",
-    "category": "CONDENSED MATTER",
+    "id": "tes_news_050",
+    "text": "The emergency stop button now asks if you're sure. The committee is reviewing the word “emergency.”",
+    "category": "EASTER EGG",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_086",
+    "text": "Some stars are invisible to us simply because their light hasn't had time to get here yet.",
+    "category": "ASTROPHYSICS",
     "rarity": 2,
     "weight": 45
   },
   {
-    "id": "bell_inequalities",
-    "text": "Experiments violating Bell inequalities challenge local hidden-variable explanations under Bell's assumptions.",
-    "category": "QUANTUM",
-    "rarity": 3,
-    "weight": 18
+    "id": "tes_news_087",
+    "text": "I asked the AI to reduce unnecessary calculations. It closed the spreadsheet tracking its performance.",
+    "category": "EASTER EGG",
+    "rarity": 2,
+    "weight": 45
   },
   {
-    "id": "maxwell_demon",
-    "text": "Maxwell's demon challenges thermodynamics with a sorting trick. Information processing brings the entropy bill back.",
+    "id": "tes_news_088",
+    "text": "The Sun loses about four million metric tons of mass each second as fusion turns mass into energy.",
+    "category": "ASTROPHYSICS",
+    "rarity": 2,
+    "weight": 45
+  },
+  {
+    "id": "tes_news_089",
+    "text": "A puddle on a dry highway can be a mirage. Layers of hot air bend light from the sky into your eyes.",
+    "category": "PHYSICS",
+    "rarity": 2,
+    "weight": 45
+  },
+  {
+    "id": "tes_news_090",
+    "text": "GPS satellites carry clocks that need corrections for both their speed and Earth's gravity.",
+    "category": "RELATIVITY",
+    "rarity": 2,
+    "weight": 45
+  },
+  {
+    "id": "tes_news_071",
+    "text": "Water is densest near 4°C. Colder water floats up, helping lakes freeze from the top down.",
     "category": "THERMODYNAMICS",
-    "rarity": 4,
-    "weight": 6
-  },
-  {
-    "id": "ordinary_matter_fraction",
-    "text": "Ordinary matter makes up only about 5% of the universe's total energy budget.",
-    "category": "COSMOLOGY",
-    "rarity": 1,
-    "weight": 100
-  },
-  {
-    "id": "helium_superfluid",
-    "text": "Superfluid helium can creep along surfaces in an astonishingly thin film.",
-    "category": "CONDENSED MATTER",
     "rarity": 2,
     "weight": 45
   },
   {
-    "id": "no_cloning",
-    "text": "The no-cloning theorem says an arbitrary unknown quantum state cannot be copied perfectly.",
-    "category": "QUANTUM",
-    "rarity": 3,
-    "weight": 18
+    "id": "tes_news_072",
+    "text": "A helicopter needs a way to stop its body spinning opposite the main rotor. That's the tail rotor's job.",
+    "category": "PHYSICS",
+    "rarity": 2,
+    "weight": 45
   },
   {
-    "id": "spin_half_rotation",
-    "text": "A spin-1/2 state can require a 720-degree rotation to return to its original quantum phase.",
-    "category": "QUANTUM",
-    "rarity": 3,
-    "weight": 18
+    "id": "tes_news_073",
+    "text": "An eclipse can sweep a shadow across Earth faster than sound travels through air.",
+    "category": "ASTROPHYSICS",
+    "rarity": 2,
+    "weight": 45
   },
   {
-    "id": "neutron_star_size",
-    "text": "A neutron star can pack more than the Sun's mass into a sphere roughly 20 kilometers across.",
+    "id": "tes_news_074",
+    "text": "Some noise-canceling headphones play a carefully timed sound wave that cancels part of the noise at your ear.",
+    "category": "PHYSICS",
+    "rarity": 2,
+    "weight": 45
+  },
+  {
+    "id": "tes_news_075",
+    "text": "The department of theoretical physics has requested a theoretical budget increase. Accounting has approved it.",
+    "category": "EASTER EGG",
+    "rarity": 2,
+    "weight": 45
+  },
+  {
+    "id": "tes_news_021",
+    "text": "Astronauts in orbit float because they and their spacecraft are falling around Earth together.",
     "category": "ASTROPHYSICS",
     "rarity": 1,
     "weight": 100
   },
   {
-    "id": "bec_intro",
-    "text": "In a Bose-Einstein condensate, many atoms can occupy the same quantum state.",
-    "category": "QUANTUM",
-    "rarity": 2,
-    "weight": 45
-  },
-  {
-    "id": "landauer_limit",
-    "text": "Erasing one bit of information has a minimum heat cost of kT ln 2 in an idealized irreversible operation.",
+    "id": "tes_news_022",
+    "text": "Sweat cools you as it evaporates. On humid days, the air has less room for more water vapor.",
     "category": "THERMODYNAMICS",
-    "rarity": 4,
-    "weight": 6
+    "rarity": 1,
+    "weight": 100
   },
   {
-    "id": "cosmic_winter_joke",
-    "text": "The universe is expanding. Does that mean winter is... going?",
+    "id": "tes_news_023",
+    "text": "Your voice sounds deeper to you because some of the sound reaches your ears through your skull.",
+    "category": "PHYSICS",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_024",
+    "text": "A soap bubble gets its colors when light bouncing off the two sides of its thin skin overlaps.",
+    "category": "PHYSICS",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_025",
+    "text": "The simulation ran perfectly all night. Then the developer sat down to demonstrate it.",
+    "category": "EASTER EGG",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_146",
+    "text": "We finally located the edge of the simulation. Someone had dragged it onto the second monitor.",
     "category": "EASTER EGG",
     "rarity": 5,
     "weight": 1
   },
   {
-    "id": "quantum_vacuum",
-    "text": "Even a quantum field's lowest-energy state can have nonzero fluctuations.",
-    "category": "QUANTUM",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "white_dwarf_future",
-    "text": "The Sun is expected to finish its stellar life as a white dwarf.",
+    "id": "tes_news_147",
+    "text": "For its first 380,000 years, the universe was a glowing fog. We can still see the light that escaped as it cleared.",
     "category": "ASTROPHYSICS",
-    "rarity": 1,
-    "weight": 100
+    "rarity": 5,
+    "weight": 1
   },
   {
-    "id": "first_gravitational_waves",
-    "text": "The first direct gravitational-wave detection came from merging black holes in 2015.",
+    "id": "tes_news_148",
+    "text": "An electron has a tiny magnetic field of its own. Even a lone electron acts a little like a bar magnet.",
+    "category": "QUANTUM",
+    "rarity": 5,
+    "weight": 1
+  },
+  {
+    "id": "tes_news_149",
+    "text": "Even the center of a round shadow can glow. Light waves bend around the edges and meet in step.",
+    "category": "PHYSICS",
+    "rarity": 5,
+    "weight": 1
+  },
+  {
+    "id": "tes_news_150",
+    "text": "Muons are short-lived particles born high in the sky. At high speeds, time slows for them enough to reach us.",
     "category": "RELATIVITY",
+    "rarity": 5,
+    "weight": 1
+  },
+  {
+    "id": "tes_news_056",
+    "text": "A fully charged battery weighs a tiny bit more than the same battery when empty. Stored energy adds mass.",
+    "category": "PHYSICS",
     "rarity": 2,
     "weight": 45
   },
   {
-    "id": "uncertainty_energy_time",
-    "text": "Energy-time uncertainty is subtler than position-momentum uncertainty: time is usually a parameter, not an operator.",
-    "category": "QUANTUM",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "false_vacuum",
-    "text": "Vacuum metastability is a theoretical possibility in quantum field theory; it is not an observed countdown to catastrophe.",
-    "category": "QUANTUM",
-    "rarity": 4,
-    "weight": 6
-  },
-  {
-    "id": "photon_frequency_energy",
-    "text": "A photon's energy is proportional to its frequency: E = h f.",
-    "category": "QUANTUM",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "stars_blue_hotter",
-    "text": "Blue stars are generally hotter at the surface than red stars.",
+    "id": "tes_news_057",
+    "text": "The Sun's outer atmosphere is far hotter than its visible surface. How it gets so hot is still under study.",
     "category": "ASTROPHYSICS",
-    "rarity": 1,
-    "weight": 100
-  },
-  {
-    "id": "gravitational_lens",
-    "text": "Gravity bends light. A massive galaxy can act like a giant lens for objects behind it.",
-    "category": "RELATIVITY",
     "rarity": 2,
     "weight": 45
   },
   {
-    "id": "planck_constant",
-    "text": "The Planck constant is exactly 6.62607015e-34 joule-seconds in the modern SI definition.",
-    "category": "QUANTUM",
+    "id": "tes_news_058",
+    "text": "A compass needle lines up with the local magnetic field. Near a strong magnet, north can be across the desk.",
+    "category": "PHYSICS",
+    "rarity": 2,
+    "weight": 45
+  },
+  {
+    "id": "tes_news_059",
+    "text": "We labeled the cables at both ends. Unfortunately, the labels say “this end” and “the other end.”",
+    "category": "EASTER EGG",
+    "rarity": 2,
+    "weight": 45
+  },
+  {
+    "id": "tes_news_060",
+    "text": "A plane's sonic boom follows it along its flight path. People miles apart hear it at different times.",
+    "category": "PHYSICS",
+    "rarity": 2,
+    "weight": 45
+  },
+  {
+    "id": "tes_news_101",
+    "text": "A physicist just won hide-and-seek by publishing the exact location of his hiding spot in the appendix.",
+    "category": "EASTER EGG",
     "rarity": 3,
     "weight": 18
   },
   {
-    "id": "the_moon_rotates",
-    "text": "The Moon rotates once per orbit, which is why nearly the same face points toward Earth.",
+    "id": "tes_news_102",
+    "text": "The far side of the Moon gets sunlight too. During a new moon, most of that side is in daylight.",
     "category": "ASTROPHYSICS",
-    "rarity": 1,
-    "weight": 100
+    "rarity": 3,
+    "weight": 18
   },
   {
-    "id": "mercury_precession",
-    "text": "General relativity explains an extra 43 arcseconds per century in Mercury's orbital precession.",
+    "id": "tes_news_103",
+    "text": "Underwater, a bubble rises as the water around it falls. In free fall, bubbles lose that sense of up.",
+    "category": "PHYSICS",
+    "rarity": 3,
+    "weight": 18
+  },
+  {
+    "id": "tes_news_104",
+    "text": "Electrons can cross a gap they lack the energy to climb over. This trick, called tunneling, lets us map atoms.",
+    "category": "QUANTUM",
+    "rarity": 3,
+    "weight": 18
+  },
+  {
+    "id": "tes_news_105",
+    "text": "The faster a spaceship travels relative to Earth, the slower its onboard clock ticks as measured from Earth.",
     "category": "RELATIVITY",
-    "rarity": 2,
-    "weight": 45
-  },
-  {
-    "id": "quantum_fields_all_space",
-    "text": "In quantum field theory, fields extend through spacetime; particles are excitations of those fields.",
-    "category": "QUANTUM",
-    "rarity": 4,
-    "weight": 6
-  },
-  {
-    "id": "elementary_charge",
-    "text": "The magnitude of an electron's charge is exactly 1.602176634e-19 coulombs in the modern SI definition.",
-    "category": "PARTICLE PHYSICS",
     "rarity": 3,
     "weight": 18
   },
   {
-    "id": "carbon_fourteen",
-    "text": "Carbon-14 has a half-life of about 5,730 years, making it useful for dating once-living material.",
-    "category": "NUCLEAR PHYSICS",
-    "rarity": 1,
-    "weight": 100
-  },
-  {
-    "id": "hubble_tension",
-    "text": "Different methods of estimating the universe's expansion rate still give results in tension.",
-    "category": "COSMOLOGY",
-    "rarity": 2,
-    "weight": 45
-  },
-  {
-    "id": "bohr_radius",
-    "text": "The Bohr radius is about 5.29e-11 meters, a useful atomic length scale despite the limits of the Bohr model.",
-    "category": "QUANTUM",
+    "id": "tes_news_116",
+    "text": "A soap film can look black just before it pops. When it's extremely thin, reflected light waves nearly cancel.",
+    "category": "PHYSICS",
     "rarity": 3,
     "weight": 18
   },
   {
-    "id": "entropy_time_arrow",
-    "text": "The thermodynamic arrow of time is tied to the growth of entropy in macroscopic systems.",
+    "id": "tes_news_117",
+    "text": "The Sun rings with waves. Scientists use the vibrations on its surface to map flows hidden deep inside.",
+    "category": "ASTROPHYSICS",
+    "rarity": 3,
+    "weight": 18
+  },
+  {
+    "id": "tes_news_118",
+    "text": "Our particle detector just found a sandwich. We're investigating how it got past the two “No Food” signs.",
+    "category": "EASTER EGG",
+    "rarity": 3,
+    "weight": 18
+  },
+  {
+    "id": "tes_news_119",
+    "text": "As metal heats up, more of its glow shifts into the visible range. Red-hot can turn white-hot.",
     "category": "THERMODYNAMICS",
-    "rarity": 4,
-    "weight": 6
-  },
-  {
-    "id": "hydrogen_spectral_lines",
-    "text": "Hydrogen emits specific spectral lines because its electronic energy levels are quantized.",
-    "category": "QUANTUM",
     "rarity": 3,
     "weight": 18
   },
   {
-    "id": "absolute_zero",
-    "text": "Absolute zero is 0 kelvin, equivalent to -273.15 degrees Celsius.",
+    "id": "tes_news_120",
+    "text": "A year on the International Space Station includes thousands of sunrises. One orbit takes about 90 minutes.",
+    "category": "ASTROPHYSICS",
+    "rarity": 3,
+    "weight": 18
+  },
+  {
+    "id": "tes_news_096",
+    "text": "The hole in a metal washer gets larger when you heat the whole washer evenly. Even the empty space expands.",
+    "category": "PHYSICS",
+    "rarity": 3,
+    "weight": 18
+  },
+  {
+    "id": "tes_news_097",
+    "text": "Some dead stars sweep beams past Earth like lighthouses. Each flash marks a turn of one of these pulsars.",
+    "category": "ASTROPHYSICS",
+    "rarity": 3,
+    "weight": 18
+  },
+  {
+    "id": "tes_news_098",
+    "text": "A spinning wheel fights a change in its tilt. That's why a gyroscope can turn sideways instead of tipping over.",
+    "category": "PHYSICS",
+    "rarity": 3,
+    "weight": 18
+  },
+  {
+    "id": "tes_news_099",
+    "text": "The lab cat has learned to open automatic doors. Our first fully autonomous experiment is now in the parking lot.",
+    "category": "EASTER EGG",
+    "rarity": 3,
+    "weight": 18
+  },
+  {
+    "id": "tes_news_100",
+    "text": "Gravity can bend light enough for a single distant galaxy to appear in several places in the sky.",
+    "category": "RELATIVITY",
+    "rarity": 3,
+    "weight": 18
+  },
+  {
+    "id": "tes_news_016",
+    "text": "A violin and a flute can play the same note. The quieter notes riding on top give each its own sound.",
+    "category": "PHYSICS",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_017",
+    "text": "On Mars, fine dust can turn the sky blue right around the setting Sun.",
+    "category": "ASTROPHYSICS",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_018",
+    "text": "The acoustics team wants a bigger budget. The acoustics team wants a bigger budget. Sorry, wrong room.",
+    "category": "EASTER EGG",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_019",
+    "text": "A tiny fridge magnet can lift a paper clip against the gravitational pull of the entire Earth.",
+    "category": "PHYSICS",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_020",
+    "text": "When you jump, Earth moves the other way. Its share of the motion is just too small to notice.",
+    "category": "PHYSICS",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_011",
+    "text": "Look at a star just off to one side. The edges of your vision are better at picking up faint light.",
+    "category": "PHYSICS",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_012",
+    "text": "One spin of Venus takes longer than a whole trip around the Sun.",
+    "category": "ASTROPHYSICS",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_013",
+    "text": "A straw looks bent in water because light changes direction as it crosses into air.",
+    "category": "PHYSICS",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_014",
+    "text": "The printer works in a vacuum. We've narrowed the problem down to the office.",
+    "category": "EASTER EGG",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_015",
+    "text": "Ice floats because freezing locks water molecules into a pattern that takes up more room.",
     "category": "THERMODYNAMICS",
     "rarity": 1,
     "weight": 100
   },
   {
-    "id": "cosmic_web",
-    "text": "Galaxies trace a cosmic web of filaments, clusters, and enormous voids.",
-    "category": "COSMOLOGY",
-    "rarity": 2,
-    "weight": 45
+    "id": "tes_news_141",
+    "text": "Very cold liquid helium can creep up the walls and out of a cup. This strange state is called a superfluid.",
+    "category": "QUANTUM",
+    "rarity": 5,
+    "weight": 1
   },
   {
-    "id": "entropy_no_refunds",
-    "text": "Entropy always increases. Terms and conditions apply. No refunds.",
+    "id": "tes_news_142",
+    "text": "Light climbing away from Earth loses a little energy. Up high, the same light looks a tiny bit redder.",
+    "category": "RELATIVITY",
+    "rarity": 5,
+    "weight": 1
+  },
+  {
+    "id": "tes_news_143",
+    "text": "A gravitational wave stretches space one way as it squeezes it the other. Even the ruler stretches.",
+    "category": "RELATIVITY",
+    "rarity": 5,
+    "weight": 1
+  },
+  {
+    "id": "tes_news_144",
+    "text": "On a vibrating pool, a drop can bounce for minutes. A thin film of air keeps it from merging with the pool.",
+    "category": "PHYSICS",
+    "rarity": 5,
+    "weight": 1
+  },
+  {
+    "id": "tes_news_145",
+    "text": "First contact! The message reads, “We've been trying to reach you about your planet's extended warranty.”",
     "category": "EASTER EGG",
     "rarity": 5,
     "weight": 1
   },
   {
-    "id": "nuclear_binding_iron",
-    "text": "Fusion of light nuclei generally releases energy, but fusing nuclei beyond the iron region no longer helps power ordinary stars.",
-    "category": "NUCLEAR PHYSICS",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "energy_mass_equivalence",
-    "text": "E = mc² means even a small amount of mass corresponds to an enormous amount of energy.",
-    "category": "RELATIVITY",
+    "id": "tes_news_026",
+    "text": "Lab safety has asked us to stop referring to the blast shield as “the front row.”",
+    "category": "EASTER EGG",
     "rarity": 1,
     "weight": 100
   },
   {
-    "id": "rogue_planets",
-    "text": "Some planets drift through the galaxy without orbiting any star.",
+    "id": "tes_news_027",
+    "text": "A bicycle pump warms up because squeezing air quickly puts energy into it.",
+    "category": "PHYSICS",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_028",
+    "text": "The Moon turns once per orbit. That's why the same side keeps facing us.",
     "category": "ASTROPHYSICS",
-    "rarity": 2,
-    "weight": 45
+    "rarity": 1,
+    "weight": 100
   },
   {
-    "id": "nuclear_decay_random",
-    "text": "Radioactive decay is unpredictable for any one nucleus, yet statistically reliable across enormous populations.",
-    "category": "NUCLEAR PHYSICS",
-    "rarity": 3,
-    "weight": 18
+    "id": "tes_news_029",
+    "text": "Thunder rolls because sound from different parts of a lightning bolt reaches you at different times.",
+    "category": "PHYSICS",
+    "rarity": 1,
+    "weight": 100
   },
   {
-    "id": "baryogenesis_unknown",
-    "text": "Physics has not yet fully explained why the observable universe contains so much more matter than antimatter.",
-    "category": "COSMOLOGY",
+    "id": "tes_news_030",
+    "text": "A wet shirt looks darker because water lets light travel deeper into the fabric, where more gets absorbed.",
+    "category": "PHYSICS",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_006",
+    "text": "The Moon drifts about 3.8 cm farther away each year. Lasers bounced off lunar mirrors let us measure it.",
+    "category": "ASTROPHYSICS",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_007",
+    "text": "I gave the Auto Buyer a budget. It bought the exact number of Transistors required to leave me broke.",
+    "category": "EASTER EGG",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_008",
+    "text": "You can hear a train through a steel rail sooner than through air. Sound travels much faster in steel.",
+    "category": "PHYSICS",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_009",
+    "text": "Tiles feel colder than a rug at the same temperature because they pull heat out of your feet faster.",
+    "category": "THERMODYNAMICS",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_010",
+    "text": "A spinning skater speeds up by pulling in their arms. The same trick helps collapsing stars spin faster.",
+    "category": "PHYSICS",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_126",
+    "text": "Our parallel universe has the same lab, the same staff and one more parking space. Negotiations have begun.",
+    "category": "EASTER EGG",
     "rarity": 4,
     "weight": 6
   },
   {
-    "id": "neutron_moderation",
-    "text": "Water can slow fast neutrons in certain nuclear reactors, changing how likely they are to trigger fission.",
-    "category": "NUCLEAR PHYSICS",
-    "rarity": 3,
-    "weight": 18
+    "id": "tes_news_127",
+    "text": "Put two prisms almost in contact and light can cross the tiny gap where it would normally reflect.",
+    "category": "PHYSICS",
+    "rarity": 4,
+    "weight": 6
   },
   {
-    "id": "gps_relativistic",
-    "text": "GPS satellites must correct for relativity or their timing would drift far too quickly.",
-    "category": "RELATIVITY",
-    "rarity": 1,
-    "weight": 100
-  },
-  {
-    "id": "exoplanet_transit",
-    "text": "An exoplanet passing in front of its star can cause a tiny, measurable dip in starlight.",
-    "category": "ASTROPHYSICS",
-    "rarity": 2,
-    "weight": 45
-  },
-  {
-    "id": "fermi_dirac_vs_bose",
-    "text": "Fermions obey exclusion rules, while bosons can share quantum states in large numbers.",
-    "category": "QUANTUM",
-    "rarity": 3,
-    "weight": 18
-  },
-  {
-    "id": "cosmic_rays_extreme",
-    "text": "The most energetic cosmic rays detected carry particle energies around 1e20 electronvolts.",
+    "id": "tes_news_128",
+    "text": "Some white dwarfs are slowly freezing from the inside out. Their dense cores can form enormous crystals.",
     "category": "ASTROPHYSICS",
     "rarity": 4,
     "weight": 6
   },
   {
-    "id": "space_is_expanding",
-    "text": "Cosmic expansion increases distances between many distant galaxies, not the size of atoms or your coffee cup.",
-    "category": "COSMOLOGY",
-    "rarity": 1,
-    "weight": 100
+    "id": "tes_news_129",
+    "text": "A particle of light can turn into an electron and its antimatter twin near a nucleus, given enough energy.",
+    "category": "QUANTUM",
+    "rarity": 4,
+    "weight": 6
   },
   {
-    "id": "science_clock_height",
-    "text": "A clock at higher altitude ticks slightly faster than a similar clock deeper in Earth's gravitational field.",
+    "id": "tes_news_130",
+    "text": "When two black holes merge, the new one briefly rings like a bell. The ripples travel through space itself.",
     "category": "RELATIVITY",
+    "rarity": 4,
+    "weight": 6
+  },
+  {
+    "id": "tes_news_066",
+    "text": "Polarized sunglasses cut glare by blocking much of the light vibrating in one direction off a shiny surface.",
+    "category": "PHYSICS",
     "rarity": 2,
     "weight": 45
   },
   {
-    "id": "quantum_computing_limits",
-    "text": "Quantum computers exploit interference and entanglement; they do not simply try every answer and read out the best one.",
+    "id": "tes_news_067",
+    "text": "Stars twinkle as pockets of moving air bend their light. A telescope in space skips that shimmer.",
+    "category": "ASTROPHYSICS",
+    "rarity": 2,
+    "weight": 45
+  },
+  {
+    "id": "tes_news_068",
+    "text": "I optimized the loading screen. You can now read “Please wait” at 240 frames per second.",
+    "category": "EASTER EGG",
+    "rarity": 2,
+    "weight": 45
+  },
+  {
+    "id": "tes_news_069",
+    "text": "A wineglass sings when a wet finger slips and grips around the rim, setting the glass vibrating.",
+    "category": "PHYSICS",
+    "rarity": 2,
+    "weight": 45
+  },
+  {
+    "id": "tes_news_070",
+    "text": "A giant star can be cooler at its surface than the Sun yet shine brighter just by being much bigger.",
+    "category": "ASTROPHYSICS",
+    "rarity": 2,
+    "weight": 45
+  },
+  {
+    "id": "tes_news_041",
+    "text": "Your reflection in the bowl of a spoon flips upside down if you move far enough away.",
+    "category": "PHYSICS",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_042",
+    "text": "The Sun looks yellow near the horizon. Above our atmosphere, its light looks white to human eyes.",
+    "category": "ASTROPHYSICS",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_043",
+    "text": "The lab's first self-cleaning robot has filed a complaint about the lab's second self-cleaning robot.",
+    "category": "EASTER EGG",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_044",
+    "text": "A metal lid often loosens under hot water because it expands more than the glass jar.",
+    "category": "THERMODYNAMICS",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_045",
+    "text": "You can see the beam of a flashlight in fog because droplets scatter some of its light toward you.",
+    "category": "PHYSICS",
+    "rarity": 1,
+    "weight": 100
+  },
+  {
+    "id": "tes_news_131",
+    "text": "Some dead stars spin so fast that a spot on the equator moves at over a tenth of the speed of light.",
+    "category": "ASTROPHYSICS",
+    "rarity": 4,
+    "weight": 6
+  },
+  {
+    "id": "tes_news_132",
+    "text": "A superconducting loop can carry an electric current for years without a battery keeping it going.",
     "category": "QUANTUM",
+    "rarity": 4,
+    "weight": 6
+  },
+  {
+    "id": "tes_news_133",
+    "text": "In a whispering gallery, curved walls guide sound so a whisper can reach someone far across the room.",
+    "category": "PHYSICS",
+    "rarity": 4,
+    "weight": 6
+  },
+  {
+    "id": "tes_news_134",
+    "text": "The facility's first teleportation test sent a mug across the room. The coffee took the stairs.",
+    "category": "EASTER EGG",
+    "rarity": 4,
+    "weight": 6
+  },
+  {
+    "id": "tes_news_135",
+    "text": "At one special temperature and pressure, water can exist as ice, liquid and vapor together. That's its triple point.",
+    "category": "THERMODYNAMICS",
+    "rarity": 4,
+    "weight": 6
+  },
+  {
+    "id": "tes_news_106",
+    "text": "A stretched rubber band can warm up. Pulling its tangled molecules into line changes how they store energy.",
+    "category": "THERMODYNAMICS",
+    "rarity": 3,
+    "weight": 18
+  },
+  {
+    "id": "tes_news_107",
+    "text": "The backup generator has a backup generator. Both are plugged into the same power strip.",
+    "category": "EASTER EGG",
+    "rarity": 3,
+    "weight": 18
+  },
+  {
+    "id": "tes_news_108",
+    "text": "The faint glow left over from the early universe is still here. Expansion has stretched its light into microwaves.",
+    "category": "ASTROPHYSICS",
+    "rarity": 3,
+    "weight": 18
+  },
+  {
+    "id": "tes_news_109",
+    "text": "Some crystals turn a squeeze into a voltage. A push-button grill lighter uses this trick to make a spark.",
+    "category": "PHYSICS",
+    "rarity": 3,
+    "weight": 18
+  },
+  {
+    "id": "tes_news_110",
+    "text": "A black hole can stretch a star into a noodle by pulling harder on the near side. We call it spaghettification.",
+    "category": "ASTROPHYSICS",
     "rarity": 3,
     "weight": 18
   }
@@ -7323,72 +7316,160 @@ function formatStudyDuration(seconds, notation = currentNotation) {
   return `${s.toFixed(2)}s`;
 }
 
-function getEnergyEquivalenceText(value, notation = currentNotation) {
-  const e = big(value ?? 0);
-  if (!e.isFinite() || e.lt(2.25e-7)) {
-    return "Even a flea is still waiting for launch.";
+// The Eternal Simulation | Statistics • Energy equivalents
+// Source anchors: NIST SP 330 (SI), NASA Sun/Earth energy budgets, USGS
+// log10(E/J) ~ 1.5 M + 4.8 (seismic waves). All other comparisons are
+// illustrative models with stated inputs. Not actionable conversion efficiencies.
+const tesEnergyRefs = (() => {
+  const a = [], g=9.81, c2=299792458**2, sun=3.828e26, earth=1.74e17, yr=31557600;
+  const ref=(j,phrase)=>a.push([Math.log10(j),phrase]);
+  const power=(w,what)=>{for(const [d,u] of [[1,'seconds'],[60,'minutes'],[3600,'hours'],[86400,'days'],[yr,'years']])ref(w*d,'Run '+what+' for # '+u+'.')};
+  const mass=(kg,what)=>ref(kg*c2,'The energy in the mass of '+what+', by E = mc².');
+  ref(6.62607015e-25,'The energy of # photons from a 1 GHz radio signal.');
+  ref(6.62607015e-22,'The energy of # infrared photons at 1 terahertz.');
+  ref(1.602176634e-19,'Move # electrons across a one-volt difference.');
+  ref(6.62607015e-34*299792458/530e-9,'The energy of # photons of green light at 530 nm.');
+  ref(13.6*1.602176634e-19,'Strip the electron from # hydrogen atoms in their lowest energy state.');
+  ref(1.602176634e-16,'The energy of # X-ray photons at 1,000 electron volts each.');
+  ref(9.10938e-31*c2,'The energy in the mass of # electrons.');
+  ref(1e-12,'Keep a one-watt light on for # trillionths of a second.');
+  ref(1.67262e-27*c2,'The energy in the mass of # protons.');
+  ref(1e-9,'Run a one-watt light for # nanoseconds. Blink and you’ll miss it.');
+  ref(1e-6*g*.001,'Lift a 1 mg grain of sand # millimeters.');
+  ref(2.25e-7,'Launch a flea # times. No countdown required.');
+  ref(1e-6*g,'Lift a 1 mg speck of dust # meters.');
+  ref(.00005*g,'Lift a tiny 50 mg raindrop # meters.');
+  ref(.001*g,'Lift a 1 g paper clip # meters.');
+  ref(.0027*9/2,'Serve # ping-pong balls at 3 m/s.');
+  ref(.005*g*2,'Lift # five-gram dice to the top of a 2 m shelf.');
+  ref(.1*g,'Lift # small 100 g apples one meter.');
+  ref(4.184,'Warm # grams of water by 1°C.');
+  ref(.057*20**2/2,'Hit # tennis balls at 72 km/h.');
+  ref(.43*20**2/2,'Kick # soccer balls at 72 km/h.');
+  ref(.145*40**2/2,'Throw # baseballs at 144 km/h.');
+  ref(75*g*.5,'Give a 75 kg player # half-meter jumps. Landing sold separately.');
+  ref(.25*4184,'Warm # mugs of water by 1°C. Each holds 250 mL.');
+  ref(4184,'About # food Calories. Your reactor has a nutrition label now.');
+  ref(75*g*30,'Lift # people weighing 75 kg each up ten 3 m floors.');
+  ref(15*3600,'Fill # phone batteries rated at 15 Wh.');
+  ref(.25*4184*80,'Heat # mugs of water from 20°C to 100°C. Tea is back on.');
+  ref(1500*(100/3.6)**2/2,'The motion of # family cars at 100 km/h, at 1.5 tonnes each.');
+  ref(3.6e6,'About # kilowatt-hours. Finally a unit the electric company recognizes.');
+  ref(1000*g*1000,'Lift # metric tons one kilometer above the ground.');
+  ref(60*3.6e6,'Fill # electric car batteries rated at 60 kWh.');
+  ref(.5*400000*80**2,'The motion of # loaded 400-tonne trains at 288 km/h.');
+  ref(2.5e6*4184,'Warm # Olympic-size pools by 1°C, assuming 2.5 million liters each.');
+  ref(1e11,'Run # billion 100-watt light bulbs for one second. Anyone got a dimmer?');
+  ref(1e6*3600*24,'Run # one-megawatt data centers for a full day.');
+  ref(1e9*3600,'One hour of output from # one-gigawatt power stations.');
+  ref(1e9*86400,'A full day of output from # one-gigawatt power stations.');
+  for(let m=6;m<=9;m++)ref(10**(1.5*m+4.8),'Roughly the seismic waves from # magnitude '+m+' earthquakes.');
+  ref(1e9*yr,'A year of output from # one-gigawatt power stations.');
+  for(const [w,t] of [[10,'a 10 W LED'],[350,'a 350 W gaming PC'],[1500,'a 1,500 W kettle'],[1e6,'a 1 MW server farm'],[1e9,'a 1 GW city grid']])power(w,t);
+  for(const [seconds,unit] of [[1,'seconds'],[60,'minutes'],[3600,'hours'],[86400,'days'],[yr,'years']]){
+    ref(earth*seconds,'All the sunlight that hits Earth in # '+unit+'.');
+    ref(sun*seconds,'The Sun’s entire light output for # '+unit+'. Every direction included.');
   }
+  ref(1.4e21*4184,'About # times the heat needed to warm 1.4 billion cubic kilometers of water by 1°C.');
+  ref(earth*yr*1000,'About # millennia of sunlight falling on Earth at today’s rate.');
+  ref(earth*yr*1e6,'About # million years of sunlight reaching Earth at today’s rate.');
+  ref(sun*yr*1e3,'About # thousand years of sunshine from the entire Sun.');
+  ref(sun*yr*1e6,'About # million years of the Sun’s total output at today’s rate.');
+  ref(sun*yr*1e9,'About # billion years of the Sun’s output at today’s rate.');
+  ref(3.84e28,'About # times the energy in the Moon’s motion around Earth.');
+  ref(2.14e29,'About # times the energy in Earth’s daily spin.');
+  ref(2.65e33,'About # times the energy in Earth’s motion around the Sun.');
+  ref(1.62e35,'About # times the energy in Jupiter’s motion around the Sun.');
+  ref(1e44,'About # typical supernova blasts, counting the motion of the ejected gas.');
+  for(const [kg,thing] of [[.001,'# grams of matter'],[1,'# kilograms of matter'],[1500,'# family cars of 1.5 tonnes each'],[4e8,'# skyscrapers weighing 400,000 tonnes each'],[1e12,'# trillion kilograms of rock'],[1e15,'# quadrillion kilograms of ice'],[1.4e21,'# sets of Earth’s oceans'],[7.342e22,'# Moons'],[5.972e24,'# Earths'],[1.898e27,'# Jupiters'],[1.989e30,'# Suns']])mass(kg,thing);
+  ref(3*1.989e30*c2,'About # times the energy radiated as gravitational waves in the first black hole merger LIGO detected.');
+  ref(4e6*1.989e30*c2,'The mass-energy of # copies of the black hole at the center of our galaxy.');
+  for(const [mult,thing] of [[1e3,'a cluster of 1,000 Suns'],[1e5,'100,000 Suns'],[1e8,'100 million Suns'],[1e11,'100 billion Suns'],[1e14,'a thousand galaxies of 100 billion Suns each'],[1e17,'a million galaxies of 100 billion Suns each'],[1e20,'a billion galaxies of 100 billion Suns each'],[1e22,'a hundred billion galaxies of 100 billion Suns each']])ref(mult*1.989e30*c2,'About # times the mass-energy of '+thing+'.');
+  ref(6.62607015e-23,'The energy of # photons at 100 GHz, in the microwave band.');
+  ref(6.62607015e-21,'The energy of # infrared photons at 10 terahertz.');
+  ref(1.602176634e-14,'The energy of # X-ray photons at 100,000 electron volts each.');
+  ref(1e-11,'Keep a ten-watt LED on for # trillionths of a second.');
+  ref(earth*86400*30,'Earth catches this much sunshine in about # months of 30 days.');
+  ref(1.74e17*86400*365.25*100,'About # centuries of sunlight falling on Earth.');
+  ref(1.989e30*c2/10,'The energy in the mass of # small stars, each a tenth of the Sun’s mass.');
+  ref(30*1.989e30*c2,'The energy in the mass of # giant stars, each as massive as 30 Suns.');
+  const deck=8.065817517094388e67;
+  ref(deck*1e-9,'Give every possible shuffle of a 52-card deck its own 1 W light for # nanoseconds.');
+  ref(deck*1e-6,'Every possible order of a 52-card deck gets a one-watt light for # microseconds.');
+  ref(deck*1e-3,'Give each possible shuffle of a 52-card deck its own tiny LED at 1 mW for # seconds.');
+  ref(deck*.981,'Lift a 100 g apple about # meters for every possible order of a 52-card deck.');
+  ref(deck*1e-8,'Run a 10 W LED for # nanoseconds for every possible shuffle of 52 cards.');
+  ref(deck*1e-5,'Run a 10 W LED for # microseconds for every possible shuffle of 52 cards.');
+  ref(deck*.01,'Give each possible order of a 52-card deck a 10 mW light for # seconds.');
+  ref(deck*100,'Power a 100 W lamp for # seconds for each possible shuffle of a 52-card deck.');
+  ref(1e21*1.989e30*c2,'About # times the mass-energy of ten billion galaxies of 100 billion Suns each.');
+  return a.sort((x,y)=>x[0]-y[0]);
+})();
 
-  // 1. Flea jumps: 2.25e-7 J to 1 J
-  if (e.lt(1)) {
-    const n = e.div(2.25e-7).floor();
-    if (n.lte(1)) {
-      return "Enough to make a flea jump 1 time.";
-    }
-    return `Enough to make a flea jump ${formatInteger(n, notation)} times.`;
-  }
+function tesDefaultEnergyView(L){
+  if(L<70)return 0;
+  return Math.floor(L)===33335?1:Math.floor(L)%3;
+}
 
-  // 2. Apples lifted: 1 J to 1000 J
-  if (e.lt(1000)) {
-    const n = e.div(1);
-    if (n.gte(0.995) && n.lt(1.005)) {
-      return "Enough to lift 1 small apple one meter.";
-    }
-    return `Enough to lift ${formatNumber(n, 1, notation)} small apples one meter.`;
+function tesScaleAtLog(L,view=0) {
+  if(!Number.isFinite(L))return L===-Infinity?'The flea is on the starting line.':'Energy reading unavailable.';
+  if(L < tesEnergyRefs[0][0])return 'Less energy than one photon from a 1 GHz radio signal.';
+  const digits=Math.floor(L)+1;
+  const fmt=v=>v.toLocaleString('en-US',{maximumFractionDigits:2});
+  if(L>=70 && view===1){
+    if(digits===33336)return '33,336 digits. Print the whole joules at 3 mm per digit and you’ll need 100.008 meters of paper. Bring a second roll.';
+    const alternatives=[
+      'At 3 mm per digit, the whole joules would stretch '+fmt(digits*.003)+' m in print.',
+      'Read one digit per second and the whole joules would take '+fmt(digits/3600)+' hours to read.',
+      'At 80 digits per line, the whole joules would fill '+fmt(Math.ceil(digits/80))+' lines, counting the last partial line.',
+      'Give each digit a 10 cm tile and the whole joules would cover '+fmt(digits/10)+' m of floor.',
+      'One key per digit at 5 keys a second. Typing the whole joules would take '+fmt(digits/300)+' minutes.'
+    ];
+    return fmt(digits)+' digits. '+alternatives[Math.floor(L/7)%5];
   }
+  // A fictional thought experiment: each level splits the total into 10^80 equal shares.
+  // Endgame 333e33333 = 3.33e33335 J -> 416 levels -> 3.33e55 J per share.
+  const depth=L>=70?Math.floor((L+10)/80):0;
+  const r=L-depth*80;
+  let lo=0,hi=tesEnergyRefs.length;
+  while(lo<hi){const mid=(lo+hi)>>1;if(tesEnergyRefs[mid][0]<=r+1e-12)lo=mid+1;else hi=mid}
+  let i=Math.max(0,lo-1);
+  if(view===1 && i>0 && r-tesEnergyRefs[i-1][0]<2)i--;
+  const [p,pattern]=tesEnergyRefs[i];
+  const ratio=10**(r-p);
+  let n=Number(ratio.toPrecision(3));
+  if(pattern.startsWith('Launch a flea'))n=Math.max(1,Math.floor(ratio+1e-10));
+  let sentence=pattern.replace('#',fmt(n));
+  if(n===1){
+    sentence=sentence.replace('1 times the','the').replace('1 centuries','one century').replace('1 months','one month').replace('1 small stars, each','one small star,').replace('1 giant stars, each','one giant star,').replace('1 microseconds','one microsecond').replace('1 times.','once.').replace('1 times,','once,')
+    .replace('1 small 100 g apples','one small 100 g apple').replace('1 five-gram dice','one five-gram die')
+    .replace('1 people weighing 75 kg each','one 75 kg person').replace('1 family cars','one family car')
+    .replace('1 loaded 400-tonne trains','one loaded 400-tonne train').replace('1 Olympic-size pools','one Olympic-size pool')
+    .replace('1 food Calories','one food Calorie').replace('1 infrared photons','one infrared photon').replace('1 X-ray photons','one X-ray photon')
+    .replace('1 hydrogen atoms in their lowest energy state','one hydrogen atom in its lowest energy state')
+    .replace('1 phone batteries','one phone battery').replace('1 electric car batteries','one electric car battery')
+    .replace('1 tennis balls','one tennis ball').replace('1 soccer balls','one soccer ball').replace('1 baseballs','one baseball')
+    .replace('1 half-meter jumps','one half-meter jump').replace('1 magnitude ','one magnitude ').replace(' earthquakes.',' earthquake.')
+    .replace('1 one-megawatt data centers','one 1 MW data center').replace('1 one-gigawatt power stations','one 1 GW power station')
+    .replace('1 copies','one copy').replace('1 sets','one set').replace('1 millennia','one millennium')
+    .replace('1 metric tons','one metric ton').replace('1 trillion kilograms','one trillion kilograms').replace('1 quadrillion kilograms','one quadrillion kilograms')
+    .replace('1 skyscrapers weighing 400,000 tonnes each','one 400,000-tonne skyscraper').replace('one family car of 1.5 tonnes each','one 1.5-tonne family car')
+    .replace(/\b1 (seconds|hours|days|years|minutes|kilowatt-hours|meters|millimeters|electrons|photons|protons|grams|kilograms|mugs|Moons|Earths|Jupiters|Suns|nanoseconds|trillionths)\b/g,(_,u)=>'one '+u.slice(0,-1));
+  }
+  if(n===1)sentence=sentence.replace('1 typical supernova blasts','one typical supernova blast').replace(' each.','.');
+  if(depth && view===2){
+    const doubles=Math.floor(L/Math.log10(2));
+    return 'Start with 1 joule. Double it every second. You’d pass this total after '+fmt(doubles+1)+' seconds ('+fmt((doubles+1)/3600)+' hours).';
+  }
+  if(depth)return 'Thought experiment: split the energy into 10⁸⁰ equal shares'+(depth===1?'':', '+depth+' levels deep')+'. Each final share: '+sentence;
+  return sentence;
+}
 
-  // 3. Cups of water: 1000 J to 3.6e6 J
-  if (e.lt(3.6e6)) {
-    const n = e.div(1000);
-    if (n.gte(0.995) && n.lt(1.005)) {
-      return "Enough to warm 1 cup of water by 1°C.";
-    }
-    return `Enough to warm ${formatNumber(n, 1, notation)} cups of water by 1°C.`;
-  }
-
-  // 4. 1-kW heater: 3.6e6 J to 4.184e9 J
-  if (e.lt(4.184e9)) {
-    const n = e.div(3.6e6);
-    if (n.gte(0.995) && n.lt(1.005)) {
-      return "Enough to run a 1-kW heater for 1 hour.";
-    }
-    return `Enough to run a 1-kW heater for ${formatNumber(n, 1, notation)} hours.`;
-  }
-
-  // 5. Tonnes of TNT: 4.184e9 J to 1.74e17 J
-  if (e.lt(1.74e17)) {
-    const n = e.div(4.184e9);
-    if (n.gte(0.995) && n.lt(1.005)) {
-      return "Equivalent to the energy of approximately 1 tonne of TNT.";
-    }
-    return `Equivalent to the energy of approximately ${formatNumber(n, 1, notation)} tonnes of TNT.`;
-  }
-
-  // 6. Sunlight on Earth: 1.74e17 J to 3.8e26 J
-  if (e.lt(3.8e26)) {
-    const n = e.div(1.74e17);
-    if (n.gte(0.995) && n.lt(1.005)) {
-      return "Comparable to 1 second of sunlight intercepted by Earth.";
-    }
-    return `Comparable to ${formatNumber(n, 1, notation)} seconds of sunlight intercepted by Earth.`;
-  }
-
-  // 7. Total Sun output: >= 3.8e26 J
-  const n = e.div(3.8e26);
-  if (n.gte(0.995) && n.lt(1.005)) {
-    return "Comparable to 1 second of the Sun's total energy output.";
-  }
-  return `Comparable to ${formatNumber(n, 1, notation)} seconds of the Sun's total energy output.`;
+function getEnergyEquivalenceText(value, notation = currentNotation, view = null) {
+  const e = typeof big === "function" ? big(value ?? 0) : value;
+  if (!e.isFinite() || e.lt(0)) return "Energy reading unavailable.";
+  const L = e.eq(0) ? -Infinity : e.log10().toNumber();
+  return tesScaleAtLog(L, view ?? tesDefaultEnergyView(L));
 }
 
 
@@ -14135,6 +14216,145 @@ function simulateOfflineProgress(
 }
 
 
+// ---- js/news.js ----
+const DEFAULT_NEWS = [
+  {
+    id: "processing_network_online",
+    text: "PROCESSING NETWORK ONLINE // Additional computing cores detected in facility sub-grid.",
+    category: "NETWORK",
+    rarity: 1,
+    weight: 80,
+  },
+  {
+    id: "solar_wind_shift",
+    text: "Solar wind velocity shifted by +0.04 AU/h. Background noise density stable.",
+    category: "TELEMETRY",
+    rarity: 1,
+    weight: 100,
+  },
+  {
+    id: "thermal_equilibrium",
+    text: "Cryo-containment manifold delta: 0.003 K. Thermal drift within nominal boundaries.",
+    category: "SYSTEM",
+    rarity: 1,
+    weight: 90,
+  },
+  {
+    id: "subspace_resonance",
+    text: "Secondary capacitor bank harmonics aligned with cosmic background radiation.",
+    category: "ENERGY",
+    rarity: 1,
+    weight: 85,
+  },
+  {
+    id: "clock_sync",
+    text: "Atomic reference clock synchronized with galactic pulsar beacon J0437-4715.",
+    category: "CHRONO",
+    rarity: 2,
+    weight: 50,
+  },
+  {
+    id: "packet_echo",
+    text: "Echo trace returned from Sub-Level 7. Round-trip latency: 12.4 picoseconds.",
+    category: "NETWORK",
+    rarity: 2,
+    weight: 45,
+  },
+  {
+    id: "stray_signal",
+    text: "Unidentified narrowband carrier signal detected on 1420 MHz. Signal decayed in 3s.",
+    category: "ANOMALY",
+    rarity: 3,
+    weight: 20,
+  },
+  {
+    id: "temporal_leak",
+    text: "Chronometer reported a timestamp dated 4,200 years in the future, then reverted.",
+    category: "ANOMALY",
+    rarity: 4,
+    weight: 6,
+  },
+  {
+    id: "simulation_breach",
+    text: "Warning: Memory address 0xDEADBEEF responded with conscious intent.",
+    category: "SYSTEM FAULT",
+    rarity: 5,
+    weight: 2,
+  },
+  {
+    id: "cosmic_whisper",
+    text: "The universe is not expanding. It is just making room for the next calculation.",
+    category: "TRANSMISSION",
+    rarity: 5,
+    weight: 1,
+  },
+];
+
+function getRarityLabel(rarity) {
+  switch (Number(rarity)) {
+    case 5:
+      return "LEGENDARY";
+    case 4:
+      return "VERY RARE";
+    case 3:
+      return "RARE";
+    case 2:
+      return "UNCOMMON";
+    case 1:
+    default:
+      return "COMMON";
+  }
+}
+
+function getRarityClass(rarity) {
+  switch (Number(rarity)) {
+    case 5:
+      return "news-rarity--legendary";
+    case 4:
+      return "news-rarity--very-rare";
+    case 3:
+      return "news-rarity--rare";
+    case 2:
+      return "news-rarity--uncommon";
+    case 1:
+    default:
+      return "news-rarity--common";
+  }
+}
+
+function selectNextNews(newsList, currentNewsId = null, randomFn = Math.random) {
+  const items = Array.isArray(newsList) && newsList.length > 0 ? newsList : DEFAULT_NEWS;
+  if (items.length === 1) return items[0];
+
+  const candidates = items.filter((item) => item.id !== currentNewsId);
+  const pool = candidates.length > 0 ? candidates : items;
+
+  let totalWeight = 0;
+  for (const item of pool) {
+    const w = Number.isFinite(item.weight) && item.weight > 0 ? item.weight : 1;
+    totalWeight += w;
+  }
+
+  const roll = randomFn() * totalWeight;
+  let accumulated = 0;
+  for (const item of pool) {
+    const w = Number.isFinite(item.weight) && item.weight > 0 ? item.weight : 1;
+    accumulated += w;
+    if (roll < accumulated) {
+      return item;
+    }
+  }
+
+  return pool[pool.length - 1];
+}
+
+function getNewsItem(newsList, id) {
+  const items = Array.isArray(newsList) && newsList.length > 0 ? newsList : DEFAULT_NEWS;
+  if (!id) return selectNextNews(items);
+  return items.find((item) => item.id === id) || items[0];
+}
+
+
 // ---- js/ui-tooltip-content.js ----
 /**
  * ui-tooltip-content.js
@@ -16077,7 +16297,8 @@ function createRenderer(container, engine) {
   let activeDrawer = null;
   let scienceController = null; // 'dev' | 'transistor' | 'microprocessor' | 'harddisk' | 'settings' | 'stats' | 'overclock'
   let activePopover = null; // { title, content, x, y }
-  let newsIndex = 0;
+  let currentNewsItem = null;
+  let newsHistory = [];
   let newsTimer = null;
   let isNewsPaused = false;
   let batchPopoverTarget = null; // target feature id or device id for batch menu
@@ -16085,13 +16306,29 @@ function createRenderer(container, engine) {
   let activeNarrativeMilestone = null;
   let isNarrativePreview = false;
 
-  // Default news items if __TES_NEWS__ is missing or empty
+  // Fallback news items if __TES_NEWS__ is missing or empty
   const defaultNews = [
-    "The universe keeps expanding, and somehow apartments on big cities keeps getting smaller...",
-    "PROCESSING NETWORK ONLINE // Additional computing cores detected in facility sub-grid.",
-    "A muon at rest lives only about 2.2 microseconds on average before decaying.",
-    "Cosmic radiation flux within expected parameters across all sectors.",
-    "Relativistic effects make satellite clocks run slightly faster before corrections.",
+    {
+      id: "fallback_clock",
+      text: "The lab bought a second clock. We now have two different times and a meeting about it.",
+      category: "EASTER EGG",
+      rarity: 1,
+      weight: 100,
+    },
+    {
+      id: "fallback_rainbow",
+      text: "A rainbow is a full circle. From the ground, the horizon usually hides the bottom half.",
+      category: "PHYSICS",
+      rarity: 1,
+      weight: 100,
+    },
+    {
+      id: "fallback_sunlight",
+      text: "Sunlight takes about eight minutes to reach Earth. Moonlight makes the last leg in just 1.3 seconds.",
+      category: "ASTROPHYSICS",
+      rarity: 1,
+      weight: 100,
+    },
   ];
 
   function getNewsList() {
@@ -16100,22 +16337,40 @@ function createRenderer(container, engine) {
       Array.isArray(globalThis.__TES_NEWS__) &&
       globalThis.__TES_NEWS__.length > 0
     ) {
-      return globalThis.__TES_NEWS__.map((item) =>
-        typeof item === "string" ? item : item.text,
+      return globalThis.__TES_NEWS__.map((item, idx) =>
+        typeof item === "string"
+          ? { id: `news_${idx}`, text: item, weight: 1 }
+          : {
+              ...item,
+              id: item.id ?? `news_${idx}`,
+              weight: Number.isFinite(Number(item.weight)) && Number(item.weight) > 0 ? Number(item.weight) : 1,
+            },
       );
     }
     return defaultNews;
   }
 
+  function advanceWeightedNews() {
+    const list = getNewsList();
+    if (currentNewsItem) {
+      newsHistory.push(currentNewsItem);
+      if (newsHistory.length > 30) newsHistory.shift();
+    }
+    currentNewsItem = selectNextNews(list, currentNewsItem?.id ?? null);
+    updateNewsDisplay();
+  }
+
   function startNewsCarousel() {
     if (newsTimer) clearInterval(newsTimer);
+    if (!currentNewsItem) {
+      currentNewsItem = selectNextNews(getNewsList(), null);
+      updateNewsDisplay();
+    }
     newsTimer = setInterval(() => {
       if (!isNewsPaused) {
-        const list = getNewsList();
-        newsIndex = (newsIndex + 1) % list.length;
-        updateNewsDisplay();
+        advanceWeightedNews();
       }
-    }, 10000);
+    }, 15000);
   }
 
   const setText = (field, val) => {
@@ -16125,10 +16380,11 @@ function createRenderer(container, engine) {
 
   function updateNewsDisplay() {
     const el = container.querySelector('[data-field="news-content"]');
-    if (el) {
-      const list = getNewsList();
-      el.textContent = list[newsIndex % list.length] || list[0];
+    if (!el) return;
+    if (!currentNewsItem) {
+      currentNewsItem = selectNextNews(getNewsList(), null);
     }
+    el.textContent = currentNewsItem?.text ?? "";
   }
 
   function isNarrativeModalOpen() {
@@ -20052,23 +20308,23 @@ function createRenderer(container, engine) {
 
                 <!-- Number Notation Setting -->
                 <div style="display: flex; flex-direction: column; gap: 8px;">
-                  <span style="font-size: 13px; font-weight: 600; color: var(--tes-text); text-transform: uppercase; letter-spacing: 0.5px;">Notação de Engenharia</span>
-                  <div style="display: flex; flex-direction: column; gap: 8px;" role="radiogroup" aria-label="Notação de Engenharia">
+                  <span style="font-size: 13px; font-weight: 600; color: var(--tes-text); text-transform: uppercase; letter-spacing: 0.5px;">Engineering Notation</span>
+                  <div style="display: flex; flex-direction: column; gap: 8px;" role="radiogroup" aria-label="Engineering Notation">
                     
                     <label class="tes-setting-option" style="display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 6px; cursor: pointer; transition: all 0.15s ease; background: ${curNotation === 'engineering' ? 'rgba(0, 229, 255, 0.08)' : 'rgba(255, 255, 255, 0.02)'}; border: 1px solid ${curNotation === 'engineering' ? 'var(--tes-cyan)' : 'var(--tes-border)'};">
                       <div style="display: flex; align-items: center; gap: 10px;">
                         <input type="radio" name="tes-notation" value="engineering" data-action="set-notation" ${curNotation === 'engineering' ? 'checked' : ''} style="cursor: pointer; accent-color: var(--tes-cyan);" />
-                        <span style="font-size: 14px; font-weight: 600; color: ${curNotation === 'engineering' ? 'var(--tes-cyan)' : 'var(--tes-text)'};">Engenharia (m, u, n, p, K, M, G, T)</span>
+                        <span style="font-size: 14px; font-weight: 600; color: ${curNotation === 'engineering' ? 'var(--tes-cyan)' : 'var(--tes-text)'};">Engineering (m, u, n, p, K, M, G, T)</span>
                       </div>
-                      <div style="font-size: 11px; color: var(--tes-text-dim); padding-left: 24px;">Exemplo: 30.00 pJ · 4.00 nJ · 1.50 J · 2.50 KJ · 10.00 MJ</div>
+                      <div style="font-size: 11px; color: var(--tes-text-dim); padding-left: 24px;">Example: 30.00 pJ · 4.00 nJ · 1.50 J · 2.50 KJ · 10.00 MJ</div>
                     </label>
 
                     <label class="tes-setting-option" style="display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 6px; cursor: pointer; transition: all 0.15s ease; background: ${curNotation === 'engineering_num' ? 'rgba(0, 229, 255, 0.08)' : 'rgba(255, 255, 255, 0.02)'}; border: 1px solid ${curNotation === 'engineering_num' ? 'var(--tes-cyan)' : 'var(--tes-border)'};">
                       <div style="display: flex; align-items: center; gap: 10px;">
                         <input type="radio" name="tes-notation" value="engineering_num" data-action="set-notation" ${curNotation === 'engineering_num' ? 'checked' : ''} style="cursor: pointer; accent-color: var(--tes-cyan);" />
-                        <span style="font-size: 14px; font-weight: 600; color: ${curNotation === 'engineering_num' ? 'var(--tes-cyan)' : 'var(--tes-text)'};">Engenharia Num (-3, -6, -9, ...)</span>
+                        <span style="font-size: 14px; font-weight: 600; color: ${curNotation === 'engineering_num' ? 'var(--tes-cyan)' : 'var(--tes-text)'};">Engineering Numeric (-3, -6, -9, ...)</span>
                       </div>
-                      <div style="font-size: 11px; color: var(--tes-text-dim); padding-left: 24px;">Exemplo: 30.00e-12 J · 4.00e-9 J · 1.50 J · 2.50e3 J · 10.00e6 J</div>
+                      <div style="font-size: 11px; color: var(--tes-text-dim); padding-left: 24px;">Example: 30.00e-12 J · 4.00e-9 J · 1.50 J · 2.50e3 J · 10.00e6 J</div>
                     </label>
 
                     <label class="tes-setting-option" style="display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 6px; cursor: pointer; transition: all 0.15s ease; background: ${curNotation === 'alpha' ? 'rgba(0, 229, 255, 0.08)' : 'rgba(255, 255, 255, 0.02)'}; border: 1px solid ${curNotation === 'alpha' ? 'var(--tes-cyan)' : 'var(--tes-border)'};">
@@ -20076,7 +20332,7 @@ function createRenderer(container, engine) {
                         <input type="radio" name="tes-notation" value="alpha" data-action="set-notation" ${curNotation === 'alpha' ? 'checked' : ''} style="cursor: pointer; accent-color: var(--tes-cyan);" />
                         <span style="font-size: 14px; font-weight: 600; color: ${curNotation === 'alpha' ? 'var(--tes-cyan)' : 'var(--tes-text)'};">Alpha (c, b, a, A, B, C)</span>
                       </div>
-                      <div style="font-size: 11px; color: var(--tes-text-dim); padding-left: 24px;">Exemplo: 30.00 dJ · 4.00 cJ · 1.50 J · 2.50 AJ · 10.00 BJ</div>
+                      <div style="font-size: 11px; color: var(--tes-text-dim); padding-left: 24px;">Example: 30.00 dJ · 4.00 cJ · 1.50 J · 2.50 AJ · 10.00 BJ</div>
                     </label>
 
                   </div>
@@ -20132,6 +20388,7 @@ function createRenderer(container, engine) {
                   <div style="font-size: 20px; font-weight: 700; color: #fff; margin: 4px 0 8px 0;" data-field="stat-era-energy">
                     ${formatEnergy(totalEnergyProducedEra)}
                   </div>
+                  <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tes-text-tertiary); margin-bottom: 4px;">Energy in perspective</div>
                   <div style="font-size: 13px; font-style: italic; color: #94a3b8; line-height: 1.45;" data-field="stat-equivalence">
                     ${getEnergyEquivalenceText(totalEnergyProducedEra)}
                   </div>
@@ -20470,8 +20727,8 @@ function createRenderer(container, engine) {
                   <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: rgba(168, 85, 247, 0.12); border: 1px solid rgba(168, 85, 247, 0.4); border-radius: 8px;">
                     <img src="${tesIconPath("algorithm-recalculation")}" alt="" style="width: 28px; height: 28px;" />
                     <div style="font-size: 13px; line-height: 1.4;">
-                      <strong style="color: #e9d5ff; display: block; margin-bottom: 2px;">Nova Descoberta Científica (SO1)!</strong>
-                      <span style="color: #f3e8ff;">Uma nova forma de melhoria de algoritmo foi descoberta: <strong>Algorithm Recalculation (ARec)</strong>!</span>
+                      <strong style="color: #e9d5ff; display: block; margin-bottom: 2px;">New Scientific Discovery (SO1)!</strong>
+                      <span style="color: #f3e8ff;">A new algorithm improvement tier has been discovered: <strong>Algorithm Recalculation (ARec)</strong>!</span>
                     </div>
                   </div>
                 `
@@ -20480,8 +20737,8 @@ function createRenderer(container, engine) {
                   <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.4); border-radius: 8px;">
                     <img src="${tesIconPath("algorithm-redesign")}" alt="" style="width: 28px; height: 28px;" />
                     <div style="font-size: 13px; line-height: 1.4;">
-                      <strong style="color: #bae6fd; display: block; margin-bottom: 2px;">Nova Descoberta Científica (SO2)!</strong>
-                      <span style="color: #f0f9ff;">O quarto nível de computação será desbloqueado: <strong>Algorithm Redesign (ARed)</strong>!</span>
+                      <strong style="color: #bae6fd; display: block; margin-bottom: 2px;">New Scientific Discovery (SO2)!</strong>
+                      <span style="color: #f0f9ff;">The fourth computation tier will be unlocked: <strong>Algorithm Redesign (ARed)</strong>!</span>
                     </div>
                   </div>
                 `
@@ -20490,8 +20747,8 @@ function createRenderer(container, engine) {
                   <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: rgba(234, 179, 8, 0.12); border: 1px solid rgba(234, 179, 8, 0.4); border-radius: 8px;">
                     <img src="${tesIconPath("backpropagator")}" alt="" style="width: 28px; height: 28px;" />
                     <div style="font-size: 13px; line-height: 1.4;">
-                      <strong style="color: #fde047; display: block; margin-bottom: 2px;">Marco Computacional Superior (SO3)!</strong>
-                      <span style="color: #fef08a;">Novo dispositivo quântico disponível após atingir energia suficiente: <strong>Backpropagator</strong>!</span>
+                      <strong style="color: #fde047; display: block; margin-bottom: 2px;">Major Computational Milestone (SO3)!</strong>
+                      <span style="color: #fef08a;">New quantum device available once sufficient energy is reached: <strong>Backpropagator</strong>!</span>
                     </div>
                   </div>
                 `
@@ -20499,29 +20756,29 @@ function createRenderer(container, engine) {
                 }
 
                 <p style="margin: 0; font-size: 13px; line-height: 1.45; color: var(--tes-text-secondary);">
-                  Executar o <strong>Setup Optimization</strong> realiza uma reestruturação profunda da infraestrutura computacional (<strong>HARD RESET na camada de Energy</strong>).
+                  Performing <strong>Setup Optimization</strong> executes a deep restructuring of the facility infrastructure (<strong>HARD RESET of the Energy layer</strong>).
                 </p>
 
                 <div style="display: flex; flex-direction: column; gap: 8px; font-size: 12.5px;">
                   <div style="padding: 10px 12px; background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.25); border-radius: 6px;">
-                    <strong style="color: #fca5a5; display: block; margin-bottom: 4px;">⚠ O que será reiniciado (HARD RESET):</strong>
+                    <strong style="color: #fca5a5; display: block; margin-bottom: 4px;">⚠ What will be reset (HARD RESET):</strong>
                     <ul style="margin: 0; padding-left: 18px; color: var(--tes-text-secondary); line-height: 1.5;">
-                      <li><strong>Stored Energy:</strong> Zerada completamente.</li>
-                      <li><strong>Study Improvements:</strong> Todas as melhorias e milestones de estudos são zerados.</li>
-                      <li><strong>Algoritmos & Inventários:</strong> AImp, AUpg, ARec e ARed zerados.</li>
-                      <li><strong>Hardware Convencional:</strong> Chips, Transistores, Microprocessor, Capacitores, Processors, Hard Disks e Backpropagator removidos.</li>
+                      <li><strong>Stored Energy:</strong> Reset completely to zero.</li>
+                      <li><strong>Study Improvements:</strong> All study improvements and milestones are reset.</li>
+                      <li><strong>Algorithms & Inventories:</strong> AImp, AUpg, ARec, and ARed reset to zero.</li>
+                      <li><strong>Conventional Hardware:</strong> Chips, Transistors, Microprocessor, Overclocker, Capacitors, Processors, Hard Disks, and Backpropagator removed.</li>
                     </ul>
                   </div>
 
                   <div style="padding: 10px 12px; background: rgba(52, 211, 153, 0.08); border: 1px solid rgba(52, 211, 153, 0.25); border-radius: 6px;">
-                    <strong style="color: #6ee7b7; display: block; margin-bottom: 4px;">✓ O que é PRESERVADO:</strong>
+                    <strong style="color: #6ee7b7; display: block; margin-bottom: 4px;">✓ What is PRESERVED:</strong>
                     <ul style="margin: 0; padding-left: 18px; color: var(--tes-text-secondary); line-height: 1.5;">
-                      <li><strong>Computer Level & MLs:</strong> <span style="color: #a7f3d0; font-weight: 600;">Preservados</span> (não são reiniciados).</li>
-                      <li><strong>Power Cells:</strong> <span style="color: #a7f3d0; font-weight: 600;">Preservadas intactas</span> (única exceção de hardware!).</li>
-                      <li><strong>Multiplicador Permanente:</strong> Bônus logarítmico (de ${(curBonus).toFixed(2)}× para <strong style="color: #c084fc;">${(nextBonus).toFixed(2)}×</strong>) em hardware operacional.</li>
-                      <li><strong>Algorithm Recalculation (ARec):</strong> Desbloqueado permanentemente.</li>
-                      ${foCount >= 1 ? `<li><strong>Algorithm Redesign (ARed):</strong> Desbloqueado permanentemente.</li>` : ""}
-                      ${foCount >= 2 ? `<li><strong>Backpropagator:</strong> Apto para descoberta no SO3.</li>` : ""}
+                      <li><strong>Computer Level & MLs:</strong> <span style="color: #a7f3d0; font-weight: 600;">Preserved</span> (not reset).</li>
+                      <li><strong>Permanent Multiplier:</strong> Logarithmic bonus (from ${(curBonus).toFixed(2)}× to <strong style="color: #c084fc;">${(nextBonus).toFixed(2)}×</strong>) on operational hardware.</li>
+                      <li><strong>Science, Quarks & Statistics Display:</strong> <span style="color: #a7f3d0; font-weight: 600;">Preserved</span>.</li>
+                      <li><strong>Algorithm Recalculation (ARec):</strong> Permanently unlocked.</li>
+                      ${foCount >= 1 ? `<li><strong>Algorithm Redesign (ARed):</strong> Permanently unlocked.</li>` : ""}
+                      ${foCount >= 2 ? `<li><strong>Backpropagator:</strong> Eligible for discovery at SO3.</li>` : ""}
                     </ul>
                   </div>
                 </div>
@@ -20529,9 +20786,9 @@ function createRenderer(container, engine) {
                 <div class="tes-rail-divider"></div>
 
                 <div style="display: flex; justify-content: flex-end; gap: 10px;">
-                  <button class="btn-secondary" data-action="close-drawer">Cancelar</button>
+                  <button class="btn-secondary" data-action="close-drawer">Cancel</button>
                   <button class="btn-primary btn-primary--purple" data-action="perform-facility-optimization">
-                    Confirmar Restruturação (Lv. ${curLevel})
+                    Confirm Restructuring (Lv. ${curLevel})
                   </button>
                 </div>
               </div>
@@ -20652,14 +20909,18 @@ function createRenderer(container, engine) {
   render.transitionNarrativeComingSoon = transitionNarrativeComingSoon;
   render.closeNarrativeModal = closeNarrativeModal;
   render.nextNews = () => {
-    const list = getNewsList();
-    newsIndex = (newsIndex + 1) % list.length;
-    updateNewsDisplay();
+    advanceWeightedNews();
+    startNewsCarousel();
   };
   render.prevNews = () => {
-    const list = getNewsList();
-    newsIndex = (newsIndex - 1 + list.length) % list.length;
-    updateNewsDisplay();
+    if (newsHistory.length > 0) {
+      currentNewsItem = newsHistory.pop();
+      updateNewsDisplay();
+      startNewsCarousel();
+    } else {
+      advanceWeightedNews();
+      startNewsCarousel();
+    }
   };
 
   return render;
