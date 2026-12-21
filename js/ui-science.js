@@ -7,7 +7,7 @@
  * Reuses TES design tokens and CSS classes. No external frameworks or remote fonts.
  */
 
-import { formatEnergy, formatNumber, formatInteger, formatDuration, big } from "./numeric.js";
+import { formatEnergy, formatNumber, formatInteger, formatDuration, formatRate, big } from "./numeric.js";
 import {
   SCIENCE_BRANCHES,
   SCIENCE_NODES,
@@ -21,13 +21,22 @@ import {
   computeCascadeRemoval,
   validateScienceBuild,
   getAncestorClosure,
+  getNodeMinQuarks,
+  getNodeDisplayInfo,
 } from "./science-tree.js";
 import {
   calculateNextSpRequirement,
   calculateQuantumBonuses,
   calculateSynthesisPreview,
   calculateEffectiveConversionFactor,
+  calculatePowerCellCapacity,
+  calculatePowerCellCost,
+  calculateBulkPowerCellCost,
+  calculateMaxAffordablePowerCells,
+  calculateOverflowDecayRate,
+  calculateOverflowEquilibrium,
 } from "./science-economy.js";
+import { calculateEnergyProduction } from "./formulas.js";
 import {
   AUTOMATION_DEVICE_ORDER,
   STUDY_TIE_BREAK,
@@ -177,11 +186,14 @@ export function createScienceController(engine, rootContainer) {
   let selectedId = "root";
   let planningMode = false;
   let planningPreview = null;
+  let plannedCellsToBuy = 0;
   let draftSet = new Set();
   let originalSet = new Set();
+  let removedSinceOpen = new Set();
   let undoStack = [];
   let pendingCascade = null; // { nodeId, removed, refund, nextSet }
   let confirmModalOpen = false;
+  let lastActionError = "";
   let mobileInspectorOpen = false;
 
   // Camera state (NEVER reset on ticks!)
@@ -198,6 +210,22 @@ export function createScienceController(engine, rootContainer) {
   let mounted = false;
   let hostEl = null;
 
+  function getProjectedQuarksAfterCells() {
+    const state = engine.state;
+    const curQ = big(state.science?.quarks ?? 0);
+    if (!planningMode) return curQ;
+    const preview = calculateSynthesisPreview(state, engine.config, { plannedCellsToBuy });
+    return preview.projectedQuarksAfterCells;
+  }
+
+  function getRetainedPerksForCheck() {
+    const retained = new Set();
+    for (const id of originalSet) {
+      if (!removedSinceOpen.has(id)) retained.add(id);
+    }
+    return retained;
+  }
+
   function getRevealContext() {
     const state = engine.state;
     const totalBudget = planningMode && planningPreview
@@ -208,7 +236,13 @@ export function createScienceController(engine, rootContainer) {
         (planningMode && planningPreview?.milestone1e62) ||
         big(state.energy ?? 0).gte(engine.config.science?.generatorEnergyThreshold ?? 1e62)
     );
-    return { totalSp: totalBudget, milestone1e62, config: engine.config };
+    return {
+      totalSp: totalBudget,
+      milestone1e62,
+      config: engine.config,
+      currentQuarks: getProjectedQuarksAfterCells(),
+      retainedPerks: planningMode ? getRetainedPerksForCheck() : originalSet,
+    };
   }
 
   function getBudgetInfo() {
@@ -277,8 +311,11 @@ export function createScienceController(engine, rootContainer) {
     if (!res.ok) return res;
     planningMode = true;
     planningPreview = res.preview;
+    plannedCellsToBuy = 0;
     originalSet = getActivePerkSet(engine.state);
+    removedSinceOpen = new Set();
     draftSet = new Set(originalSet);
+    lastActionError = "";
     // Root is mandatory from first synthesis; pre-select it by 1 SP clearly
     if (!draftSet.has("root") && planningPreview.projectedTotalSp >= 1) {
       draftSet.add("root");
@@ -296,6 +333,9 @@ export function createScienceController(engine, rootContainer) {
     engine.cancelSynthesisPlanning();
     planningMode = false;
     planningPreview = null;
+    plannedCellsToBuy = 0;
+    removedSinceOpen = new Set();
+    lastActionError = "";
     pendingCascade = null;
     confirmModalOpen = false;
     if (!engine.state.science?.unlocked && engine.state.ui.activeTab === "science") {
@@ -305,14 +345,14 @@ export function createScienceController(engine, rootContainer) {
   }
 
   function pushUndo() {
-    undoStack.push(new Set(draftSet));
+    undoStack.push({ draft: new Set(draftSet), removed: new Set(removedSinceOpen) });
     if (undoStack.length > 50) undoStack.shift();
   }
 
   function getProjectedEffectDelta(node) {
     const state = engine.state;
     const curQuarks = big(state.science?.quarks ?? 0);
-    const projQuarks = planningMode && planningPreview ? planningPreview.projectedQuarks : curQuarks;
+    const projQuarks = planningMode ? getProjectedQuarksAfterCells() : curQuarks;
     const activeNow = getActivePerkSet(state);
     const qNow = calculateQuantumBonuses(curQuarks, activeNow, engine.config);
     const qProj = calculateQuantumBonuses(projQuarks, planningMode ? draftSet : activeNow, engine.config);
@@ -349,7 +389,8 @@ export function createScienceController(engine, rootContainer) {
     const addedInDraft = planningMode && inDraft && !originalSet.has(node.id);
     const removedInDraft = planningMode && !inDraft && originalSet.has(node.id);
     const prereqsMet = areNodePrerequisitesMet(node, budget.activeSet);
-    const affordable = budget.free >= node.cost;
+    const minQ = getNodeMinQuarks(node, engine.config);
+    const addCheck = canAddNode(node.id, budget.activeSet, budget.total, revealCtx);
     const isDimmed = branchFilter !== "all" && node.branch !== branchFilter && node.id !== "root" && node.id !== "gen";
     const isSelected = selectedId === node.id;
 
@@ -367,17 +408,25 @@ export function createScienceController(engine, rootContainer) {
     } else if (inDraft || ownedInCurrent) {
       statusKey = "owned";
       statusText = "OWNED";
-    } else if (prereqsMet && affordable) {
+    } else if (addCheck.ok) {
       statusKey = "available";
       statusText = planningMode ? "AVAILABLE" : "UNLOCKED";
-    } else if (prereqsMet && !affordable) {
+    } else if (addCheck.blockType === "sp_and_quarks") {
+      statusKey = "nosp";
+      statusText = "SP + Q";
+    } else if (addCheck.blockType === "quarks") {
+      statusKey = "lowq";
+      statusText = "LOW Q";
+    } else if (prereqsMet && addCheck.blockType === "sp") {
       statusKey = "nosp";
       statusText = "NO SP";
     }
 
+    const displayInfo = getNodeDisplayInfo(node, engine.config);
     const title = revealed ? node.name : "???";
+    const qReqText = minQ > 0 ? ` · Hold ${formatNumber(minQ, 0)} Q` : "";
     const tip = revealed
-      ? `${node.name} (${node.cost} SP) — ${node.effectSummary}`
+      ? `${node.name} (${node.cost} SP${qReqText}) — ${displayInfo.effectSummary}`
       : `Hidden: ${node.revealCondition || "Conditions not met"}`;
 
     return `
@@ -392,7 +441,7 @@ export function createScienceController(engine, rootContainer) {
         aria-pressed="${isSelected ? "true" : "false"}"
       >
         <div class="sci-node-top">
-          <span class="sci-node-cost tabular">${revealed ? `${node.cost} SP` : "—"}</span>
+          <span class="sci-node-cost tabular">${revealed ? `${node.cost} SP${minQ > 0 ? ` · ${formatNumber(minQ, 0)}Q` : ""}` : "—"}</span>
           <span class="sci-node-badge">${statusText}</span>
         </div>
         <div class="sci-node-name">${escapeHtml(title)}</div>
@@ -406,6 +455,9 @@ export function createScienceController(engine, rootContainer) {
     const inDraft = budget.activeSet.has(node.id);
     const isOwnedNow = hasSciencePerk(engine.state, node.id);
     const addCheck = canAddNode(node.id, budget.activeSet, budget.total, revealCtx);
+    const displayInfo = getNodeDisplayInfo(node, engine.config);
+    const minQ = getNodeMinQuarks(node, engine.config);
+    const projQ = getProjectedQuarksAfterCells();
     const projDelta = revealed ? getProjectedEffectDelta(node) : "";
 
     const prereqHtml = node.requires.length === 0
@@ -473,11 +525,17 @@ export function createScienceController(engine, rootContainer) {
         </div>
 
         ${revealed ? `
-          <p class="sci-inspector-desc">${escapeHtml(node.effectSummary)}</p>
+          <p class="sci-inspector-desc">${escapeHtml(displayInfo.effectSummary)}</p>
           <div class="sci-inspector-block">
             <div class="sci-inspector-label">Formula</div>
-            <code class="sci-code">${escapeHtml(node.formulaText)}</code>
+            <code class="sci-code">${escapeHtml(displayInfo.formulaText)}</code>
           </div>
+          ${minQ > 0 ? `
+            <div class="sci-inspector-block">
+              <div class="sci-inspector-label">Quarks Held Requirement (not spent)</div>
+              <div class="tabular">Min: <strong>${formatNumber(minQ, 0)} Q</strong> · ${planningMode ? "Projected" : "Current"}: <strong style="color:${projQ.gte(minQ) ? "var(--tes-teal)" : "var(--tes-danger)"};">${formatNumber(projQ, 2)} Q</strong></div>
+            </div>
+          ` : ""}
           <div class="sci-inspector-block">
             <div class="sci-inspector-label">Target</div>
             <div>${escapeHtml(node.target)}</div>
@@ -737,16 +795,102 @@ export function createScienceController(engine, rootContainer) {
     `;
   }
 
+  function renderPowerCellsBar(budget, revealCtx) {
+    const state = engine.state;
+    const sc = state.science;
+    if (!sc?.unlocked && !planningMode) return "";
+
+    const owned = Math.max(0, Math.floor(sc?.powerCells ?? 0));
+    const maxCells = Math.max(0, Math.floor(Number(engine.config.science?.powerCells?.maxCells ?? 48) || 48));
+    const cap = calculatePowerCellCapacity(owned, engine.config);
+    const curE = big(state.energy ?? 0);
+    const excess = curE.gt(cap) ? curE.sub(cap) : big(0);
+    const prodRate = calculateEnergyProduction(state, engine.config, engine.statResolver);
+    const decayActive = Boolean(sc?.decayActive);
+    const decayRate = decayActive ? calculateOverflowDecayRate(curE, cap, engine.config) : big(0);
+    const netRate = prodRate.sub(decayRate);
+    const eq = calculateOverflowEquilibrium(prodRate, cap, engine.config);
+    const nextSpReq = calculateNextSpRequirement(budget.total, engine.config);
+    const eqWarning = decayActive && nextSpReq.gt(eq);
+
+    const curQ = big(sc?.quarks ?? 0);
+    const nextCost = owned < maxCells ? calculatePowerCellCost(owned, engine.config) : big(0);
+    const maxBuyLive = calculateMaxAffordablePowerCells(owned, curQ, engine.config);
+
+    // Affected perks summary when spending Q
+    const qPerks = ["q1", "q2", "q3", "q5"].filter((id) => hasSciencePerk(state, id));
+    const affectedText = qPerks.length > 0 ? `Q spend updates: ${qPerks.join(", ")}` : "Q spend lowers current Q (lifetime unchanged)";
+
+    if (planningMode && planningPreview) {
+      const planPreview = calculateSynthesisPreview(state, engine.config, { plannedCellsToBuy });
+      const maxPlan = calculateMaxAffordablePowerCells(owned, planPreview.projectedQuarks, engine.config);
+      const qAfter = planPreview.projectedQuarksAfterCells;
+      const projCap = planPreview.projectedCapacity;
+      const afterText = `${formatNumber(planPreview.projectedQuarks, 2)} → ${formatNumber(qAfter, 2)} Q`;
+      return `
+        <section class="sci-cells-bar sci-cells-bar--plan" aria-label="Power Cells planning">
+          <div class="sci-cells-meta tabular">
+            <div><strong>Power Cells</strong>: ${owned} ${plannedCellsToBuy > 0 ? `→ <strong>${owned + plannedCellsToBuy}</strong>` : ""} / ${maxCells}</div>
+            <div>Protected Cap: <strong>${formatEnergy(cap)}</strong>${plannedCellsToBuy > 0 ? ` → <strong style="color:var(--tes-teal);">${formatEnergy(projCap)}</strong>` : ""}</div>
+            <div>Cost: <strong>${formatNumber(planPreview.plannedCellsCost, 2)} Q</strong> · Balance: <strong>${afterText}</strong></div>
+            <div class="muted" style="font-size:11px;">${escapeHtml(affectedText)} · Permanent in Science Era</div>
+          </div>
+          <div class="sci-btn-row" style="flex-wrap:wrap;">
+            <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="plan-cells-sub" ${plannedCellsToBuy <= 0 ? "disabled" : ""}>−1</button>
+            <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="plan-cells-add" ${owned + plannedCellsToBuy >= maxCells || plannedCellsToBuy >= maxPlan ? "disabled" : ""}>+1</button>
+            <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="plan-cells-max" ${maxPlan <= plannedCellsToBuy ? "disabled" : ""}>Max (${maxPlan})</button>
+            <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="plan-cells-zero" ${plannedCellsToBuy <= 0 ? "disabled" : ""}>0</button>
+          </div>
+        </section>
+      `;
+    }
+
+    const eqNote = eqWarning
+      ? `<span class="sci-warn-text">⚠ Next SP (${formatEnergy(nextSpReq)}) exceeds est. equilibrium (${formatEnergy(eq)}) at constant P.</span>`
+      : `Est. equilibrium (const. P): <strong>${formatEnergy(eq)}</strong>`;
+
+    return `
+      <section class="sci-cells-bar" aria-label="Power Cells and Overflow Decay">
+        <div class="sci-cells-meta tabular">
+          <div>
+            <strong>Power Cells</strong>: ${owned} / ${maxCells} · Protected: <strong>${formatEnergy(cap)}</strong>
+            ${excess.gt(0) ? ` · Excess: <strong style="color:var(--tes-danger);">${formatEnergy(excess)}</strong>` : " · Excess: 0 J"}
+          </div>
+          <div>
+            Gross: <strong>${formatRate(prodRate)}</strong> · Decay: <strong style="color:${decayRate.gt(0) ? "var(--tes-danger)" : "var(--tes-text-secondary)"};">${decayRate.gt(0) ? formatRate(decayRate.neg()) : "0 J/s"}</strong> · Net: <strong>${formatRate(netRate)}</strong>
+          </div>
+          <div>${eqNote}</div>
+          <div class="muted" style="font-size:11px;">
+            Next Cell: ${owned >= maxCells ? "MAXED" : `${formatNumber(nextCost, 2)} Q (${formatNumber(curQ, 2)} → ${formatNumber(curQ.sub(nextCost), 2)} Q)`} · ${escapeHtml(affectedText)}
+          </div>
+        </div>
+        <div class="sci-btn-row" style="flex-wrap:wrap;">
+          <button type="button" class="btn-primary sci-btn-xs" data-sci-action="buy-cell-1" ${owned >= maxCells || curQ.lt(nextCost) ? "disabled" : ""}>Buy 1 Cell</button>
+          <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="buy-cell-max" ${maxBuyLive <= 0 ? "disabled" : ""}>Buy Max (${maxBuyLive})</button>
+          <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="go-energy">Energy Tab</button>
+        </div>
+      </section>
+    `;
+  }
+
   function renderConfirmModal(budget) {
     if (!confirmModalOpen || !planningMode || !planningPreview) return "";
+    const planPreview = calculateSynthesisPreview(engine.state, engine.config, { plannedCellsToBuy });
     const added = Array.from(draftSet).filter((id) => !originalSet.has(id));
     const removed = Array.from(originalSet).filter((id) => !draftSet.has(id));
-    const validation = validateScienceBuild(draftSet, planningPreview.projectedTotalSp, {
-      milestone1e62: planningPreview.milestone1e62,
+    const validation = validateScienceBuild(draftSet, planPreview.projectedTotalSp, {
+      milestone1e62: planPreview.milestone1e62,
       requireRoot: true,
       config: engine.config,
+      currentQuarks: planPreview.projectedQuarksAfterCells,
+      retainedPerks: getRetainedPerksForCheck(),
     });
     const unlocksGen = draftSet.has("gen") && !engine.state.science?.particlesUnlocked;
+    const allErrors = [...validation.errors];
+    if (!planPreview.cellsAffordable) {
+      allErrors.push("Insufficient Quarks for planned Power Cells.");
+    }
+    const isValid = validation.valid && planPreview.cellsAffordable;
 
     return `
       <div class="tes-modal-overlay tes-modal-overlay--active" data-sci-overlay="confirm">
@@ -757,22 +901,26 @@ export function createScienceController(engine, rootContainer) {
           </div>
           <div class="sci-confirm-body">
             <div class="sci-confirm-stats tabular">
-              <div><span>Stored Energy (will reset)</span><strong>${formatEnergy(planningPreview.energy)}</strong></div>
-              <div><span>SP Gained</span><strong style="color:var(--tes-cyan);">+${planningPreview.spGain} SP</strong></div>
-              <div><span>New Total / Free SP</span><strong>${planningPreview.projectedTotalSp} / ${budget.free}</strong></div>
-              <div><span>Quarks Gained</span><strong style="color:var(--tes-purple-light);">+${formatNumber(planningPreview.quarksGain, 2)}</strong></div>
+              <div><span>Stored Energy (will reset)</span><strong>${formatEnergy(planPreview.energy)}</strong></div>
+              <div><span>SP Gained</span><strong style="color:var(--tes-cyan);">+${planPreview.spGain} SP</strong></div>
+              <div><span>New Total / Free SP</span><strong>${planPreview.projectedTotalSp} / ${budget.free}</strong></div>
+              <div><span>Quarks Gained</span><strong style="color:var(--tes-purple-light);">+${formatNumber(planPreview.quarksGain, 2)}</strong></div>
+              <div><span>Power Cells Planned</span><strong>+${planPreview.plannedCellsToBuy} (cost ${formatNumber(planPreview.plannedCellsCost, 2)} Q)</strong></div>
+              <div><span>Projected Quarks After Cells</span><strong>${formatNumber(planPreview.projectedQuarksAfterCells, 2)} Q</strong></div>
             </div>
             <div class="sci-confirm-diff">
               <div><strong>Added:</strong> ${added.length > 0 ? added.map((id) => escapeHtml(SCIENCE_NODE_MAP.get(id)?.name ?? id)).join(", ") : "None"}</div>
               <div><strong>Removed:</strong> ${removed.length > 0 ? removed.map((id) => escapeHtml(SCIENCE_NODE_MAP.get(id)?.name ?? id)).join(", ") : "None"}</div>
             </div>
             ${unlocksGen ? `<div class="sci-gen-notice">Activating <strong>Particle Generator</strong> permanently unlocks the <strong>Particles Era</strong>. Production systems are not yet ready.</div>` : ""}
-            <p class="muted" style="font-size:12px;">This resets Stored Energy, Algorithms, Computer Level, Setup Optimizations, and Energy Era Devices. Science Points, Quarks, Automation settings, Records, and Statistics Display access are preserved.</p>
-            ${!validation.valid ? `<div class="sci-warn-text">${escapeHtml(validation.errors.join(" "))}</div>` : ""}
+            <p class="muted" style="font-size:12px;">This resets Stored Energy, Algorithms, Computer Level, Setup Optimizations, and Energy Era Devices (including RAM). Science Points, Quarks, Power Cells, Automation settings, Records, and Statistics Display access are preserved.</p>
+            ${planPreview.spGain === 0 ? `<div class="sci-warn-text">Note: 0 new SP will be gained at this Energy balance (respec &amp; Quarks only).</div>` : ""}
+            ${!isValid ? `<div class="sci-warn-text">${escapeHtml(allErrors.join(" "))}</div>` : ""}
+            ${lastActionError ? `<div class="sci-warn-text">${escapeHtml(lastActionError)}</div>` : ""}
           </div>
           <div class="tes-modal-footer sci-btn-row" style="justify-content:flex-end;">
             <button type="button" class="btn-secondary" data-sci-action="close-confirm">Back to Planning</button>
-            <button type="button" class="btn-primary" data-sci-action="execute-synthesis" ${validation.valid ? "" : "disabled"}>Confirm Synthesis</button>
+            <button type="button" class="btn-primary" data-sci-action="execute-synthesis" ${isValid ? "" : "disabled"}>Confirm Synthesis</button>
           </div>
         </div>
       </div>
@@ -827,6 +975,8 @@ export function createScienceController(engine, rootContainer) {
             <button type="button" class="btn-primary tes-pulse-btn sci-btn-xs" data-sci-action="open-planning">Synthesize</button>
           ` : ""}
         </div>
+
+        ${renderPowerCellsBar(budget, revealCtx)}
 
         ${subtab === "perks" ? `
           <div class="sci-toolbar">
@@ -977,6 +1127,7 @@ export function createScienceController(engine, rootContainer) {
           } else if (cascade.removed.length === 1) {
             pushUndo();
             draftSet.delete(id);
+            removedSinceOpen.add(id);
             render(true);
           }
           break;
@@ -984,6 +1135,9 @@ export function createScienceController(engine, rootContainer) {
         case "confirm-cascade":
           if (planningMode && pendingCascade) {
             pushUndo();
+            for (const rid of pendingCascade.removed) {
+              removedSinceOpen.add(rid);
+            }
             draftSet = pendingCascade.nextSet;
             pendingCascade = null;
             render(true);
@@ -995,7 +1149,9 @@ export function createScienceController(engine, rootContainer) {
           break;
         case "undo-draft":
           if (planningMode && undoStack.length > 0) {
-            draftSet = undoStack.pop();
+            const snap = undoStack.pop();
+            draftSet = snap.draft ?? snap;
+            removedSinceOpen = snap.removed ?? new Set();
             pendingCascade = null;
             render(true);
           }
@@ -1003,6 +1159,9 @@ export function createScienceController(engine, rootContainer) {
         case "clear-to-root":
           if (planningMode) {
             pushUndo();
+            for (const id of draftSet) {
+              if (id !== "root") removedSinceOpen.add(id);
+            }
             draftSet = new Set(["root"]);
             pendingCascade = null;
             render(true);
@@ -1012,13 +1171,63 @@ export function createScienceController(engine, rootContainer) {
           if (planningMode) {
             pushUndo();
             draftSet = new Set(originalSet);
+            removedSinceOpen = new Set();
+            plannedCellsToBuy = 0;
             if (!draftSet.has("root") && planningPreview.projectedTotalSp >= 1) draftSet.add("root");
             pendingCascade = null;
             render(true);
           }
           break;
+        case "plan-cells-add":
+          if (planningMode) {
+            const plan = calculateSynthesisPreview(engine.state, engine.config, { plannedCellsToBuy });
+            const maxPlan = calculateMaxAffordablePowerCells(plan.currentCells, plan.projectedQuarks, engine.config);
+            if (plannedCellsToBuy < maxPlan) {
+              plannedCellsToBuy += 1;
+              render(true);
+            }
+          }
+          break;
+        case "plan-cells-sub":
+          if (planningMode && plannedCellsToBuy > 0) {
+            plannedCellsToBuy -= 1;
+            render(true);
+          }
+          break;
+        case "plan-cells-max":
+          if (planningMode) {
+            const plan = calculateSynthesisPreview(engine.state, engine.config, { plannedCellsToBuy });
+            plannedCellsToBuy = calculateMaxAffordablePowerCells(plan.currentCells, plan.projectedQuarks, engine.config);
+            render(true);
+          }
+          break;
+        case "plan-cells-zero":
+          if (planningMode) {
+            plannedCellsToBuy = 0;
+            render(true);
+          }
+          break;
+        case "buy-cell-1": {
+          const res = engine.purchasePowerCells(1);
+          lastActionError = res.ok ? "" : (res.reason || "Purchase failed.");
+          window.__TES_RENDERER__?.render?.();
+          render(true);
+          break;
+        }
+        case "buy-cell-max": {
+          const res = engine.purchaseMaxPowerCells();
+          lastActionError = res.ok ? "" : (res.reason || "Purchase failed.");
+          window.__TES_RENDERER__?.render?.();
+          render(true);
+          break;
+        }
+        case "go-energy":
+          engine.state.ui.activeTab = "energy";
+          window.__TES_RENDERER__?.render?.();
+          break;
         case "open-confirm":
           if (planningMode) {
+            lastActionError = "";
             confirmModalOpen = true;
             render(true);
           }
@@ -1029,10 +1238,13 @@ export function createScienceController(engine, rootContainer) {
           break;
         case "execute-synthesis": {
           if (!planningMode) break;
-          const result = engine.confirmParticleSynthesis(Array.from(draftSet));
+          const result = engine.confirmParticleSynthesis(Array.from(draftSet), { plannedCellsToBuy });
           if (result.ok) {
             planningMode = false;
             planningPreview = null;
+            plannedCellsToBuy = 0;
+            removedSinceOpen = new Set();
+            lastActionError = "";
             confirmModalOpen = false;
             pendingCascade = null;
             if (result.unlockedGeneratorNow) {
@@ -1042,6 +1254,7 @@ export function createScienceController(engine, rootContainer) {
             window.__TES_RENDERER__?.render?.();
             render(true);
           } else {
+            lastActionError = result.reason || "Synthesis failed.";
             render(true);
           }
           break;

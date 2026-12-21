@@ -14,7 +14,7 @@ import { selectNextNews } from "./news.js";
 import { getTooltipContent } from "./ui-tooltip-content.js";
 import { createScienceController } from "./ui-science.js";
 import { SCIENCE_NODE_MAP, hasSciencePerk, computeBuildCost, computeBranchCosts } from "./science-tree.js";
-import { calculateSynthesisPreview, calculateNextSpRequirement } from "./science-economy.js";
+import { calculateSynthesisPreview, calculateNextSpRequirement, calculatePowerCellCapacity, calculateOverflowDecayRate } from "./science-economy.js";
 import { getAutomationIntervalSources } from "./automation-controller.js";
 import {
   getElement,
@@ -44,8 +44,10 @@ import {
   calculateOverclockPreview,
   calculateEffectiveConversionFactor,
   calculateBulkDeviceCost,
-  calculateHardDiskXpRate,
-  calculateHardDiskEnergyDrain,
+  calculateRamAImpBonus,
+  calculateRamBonusCap,
+  calculateRamExtraData,
+  calculateRamMaxUsefulUnits,
   calculateOverclockDuration,
   calculateOverclockBonusMultiplier,
   calculateStudyImproveMilestone,
@@ -586,10 +588,16 @@ export function createRenderer(container, engine) {
                 <div class="tes-big-energy-val tabular" data-field="stored-energy-main">0.00 pJ</div>
 
                 <!-- Telemetry Row: Net, Capacity, Overflow Decay -->
-                <div class="tes-energy-telemetry-row">
-                  <div class="telemetry-item" id="energy-net-item" data-action="show-info" data-topic="energy-summary" style="cursor: pointer;" title="Net Production = Gross Production − Active Drain (Hard Disks). Click for details.">
+                <div class="tes-energy-telemetry-row" style="flex-wrap: wrap; gap: 8px 14px;">
+                  <div class="telemetry-item" id="energy-net-item" data-action="show-info" data-topic="energy-summary" style="cursor: pointer;" title="Net Production = Gross Production − Overflow Decay. Click for details.">
                     <span class="telemetry-label">Net:</span>
                     <span class="telemetry-val--net tabular" data-field="energy-net">+0.00 pJ/s</span>
+                  </div>
+                  <div class="telemetry-item" id="energy-decay-item" data-action="set-tab" data-tab="science" style="display: none; cursor: pointer;" title="Overflow Decay is active after your first Particle Synthesis. Click to manage Power Cells in Science.">
+                    <span class="telemetry-label">Cap:</span>
+                    <span class="tabular" data-field="energy-cap">100.00 TJ</span>
+                    <span class="telemetry-label" style="margin-left: 8px;">Decay:</span>
+                    <span class="tabular" data-field="energy-decay" style="color: var(--tes-danger);">−0 J/s</span>
                   </div>
                 </div>
 
@@ -1237,26 +1245,23 @@ export function createRenderer(container, engine) {
                       <div class="tes-section-line"></div>
                     </div>
 
-                    <!-- Hard Disk (Revealed only if unlocks.hardDisk) -->
-                    <article class="tes-device-row" data-device-id="hardDisk" id="device-row-harddisk" style="display: none;">
+                    <!-- RAM (Replaces Hard Disk; revealed after SO1) -->
+                    <article class="tes-device-row" data-device-id="ram" id="device-row-ram" style="display: none;">
                       <div class="tes-device-row-left">
                         <img src="${tesIconPath("hard-disk")}" alt="" class="tes-device-icon" aria-hidden="true" />
                         <div class="tes-device-main-info">
                           <div class="tes-device-title-line">
-                            <span class="tes-device-name">Hard Disk</span>
-                            <span class="badge-status badge-status--off" data-field="harddisk-status-badge">Off</span>
+                            <span class="tes-device-name">RAM</span>
+                            <span class="badge-status badge-status--off" data-field="ram-status-badge">0 / 0</span>
                           </div>
-                          <span class="tes-device-desc">Consumes Energy to generate temporary Data.</span>
+                          <span class="tes-device-desc" data-field="ram-desc">Passively boosts AImp Data (no energy drain).</span>
                         </div>
                       </div>
                       <div class="tes-device-row-right">
-                        <button class="btn-primary" data-action="buy-element" data-element-id="hardDisk" data-count="1" data-field="harddisk-action-btn">
+                        <button class="btn-primary" data-action="buy-element" data-element-id="ram" data-count="1" data-field="ram-action-btn">
                           Add
                         </button>
-                        <button class="btn-secondary" data-action="open-drawer" data-drawer="harddisk" data-field="harddisk-manage-btn">
-                          Manage
-                        </button>
-                        <button class="btn-icon-only" data-action="show-info" data-topic="device-harddisk" aria-label="Hard Disk info">
+                        <button class="btn-icon-only" data-action="show-info" data-topic="device-ram" aria-label="RAM info">
                           <img src="${tesIconPath("icon-info")}" alt="" />
                         </button>
                       </div>
@@ -1536,7 +1541,7 @@ export function createRenderer(container, engine) {
       "overclocker",
       "crcGadget",
       "capacitor",
-      "hardDisk",
+      "ram",
       "backpropagator",
       "statisticsDisplay",
     ];
@@ -1623,12 +1628,11 @@ export function createRenderer(container, engine) {
               ),
             };
             break;
-            case "hardDisk":
+          case "ram":
             dom.deviceControls[id] = {
-              badge: row.querySelector('[data-field="harddisk-status-badge"]'),
-              actionBtn: row.querySelector(
-                '[data-field="harddisk-action-btn"]',
-              ),
+              badge: row.querySelector('[data-field="ram-status-badge"]'),
+              desc: row.querySelector('[data-field="ram-desc"]'),
+              actionBtn: row.querySelector('[data-field="ram-action-btn"]'),
             };
             break;
           case "backpropagator":
@@ -1844,20 +1848,53 @@ export function createRenderer(container, engine) {
       }
     }
 
-    // Stored Energy displays NET Production: Gross - Decay (and any active device drain)
-    let totalDrain = big(0);
-    const hardDisks = state.devices?.hardDisks;
-    if (hardDisks && hardDisks.owned > 0 && hardDisks.state === "active" && !hardDisks.dataPaused) {
-      const hdDrain = calculateHardDiskEnergyDrain(
-        hardDisks.owned,
-        hardDisks.activeSeconds,
-        config,
-        state,
-      );
-      totalDrain = totalDrain.add(hdDrain);
-    }
-    const netRate = prodRate.sub(totalDrain);
+    // Stored Energy displays NET Production: Gross - Overflow Decay
+    const decayActive = Boolean(state.science?.decayActive);
+    const cellCap = calculatePowerCellCapacity(state.science?.powerCells ?? 0, config);
+    const decayRate = decayActive ? calculateOverflowDecayRate(state.energy, cellCap, config) : big(0);
+    const netRate = prodRate.sub(decayRate);
     setElText(dom.energyNet, formatRate(netRate));
+
+    const decayItem = container.querySelector("#energy-decay-item");
+    if (decayItem) {
+      decayItem.style.display = decayActive ? "flex" : "none";
+      if (decayActive) {
+        setElText(decayItem.querySelector('[data-field="energy-cap"]'), formatEnergy(cellCap));
+        setElText(decayItem.querySelector('[data-field="energy-decay"]'), decayRate.gt(0) ? formatRate(decayRate.neg()) : "0 J/s");
+      }
+    }
+
+    // One-time save migration notice (Hard Disk -> RAM, pre-migration backup export)
+    let migBanner = container.querySelector("#tes-migration-banner");
+    const mig = state.migrationNotice;
+    if (mig && !mig.dismissed) {
+      if (!migBanner) {
+        const viewport = container.querySelector(".tes-tab-viewport");
+        if (viewport) {
+          migBanner = document.createElement("div");
+          migBanner.id = "tes-migration-banner";
+          migBanner.className = "tes-migration-banner";
+          viewport.prepend(migBanner);
+        }
+      }
+      if (migBanner && !migBanner.dataset.rendered) {
+        migBanner.dataset.rendered = "1";
+        migBanner.innerHTML = `
+          <div>
+            <strong>Save migrated (v${mig.fromVersion} → v${mig.toVersion}):</strong>
+            ${mig.hardDisksFound > 0
+              ? `Converted ${mig.hardDisksFound} Hard Disk(s) → ${mig.ramGranted} RAM (cap ${mig.maxUsefulAtSo}). Obsolete buffer (${formatInteger(mig.bufferDiscarded ?? 0)}) &amp; drain removed.`
+              : `Hard Disk system replaced by passive RAM. Obsolete energy-paid Power Cells are not converted to Quark-paid Cells.`}
+          </div>
+          <div style="display:flex; gap:8px; flex-shrink:0;">
+            ${engine.getPreMigrationBackupRaw?.() ? `<button type="button" class="btn-secondary sci-btn-xs" data-action="export-pre-migration-save">Export Old Save</button>` : ""}
+            <button type="button" class="btn-primary sci-btn-xs" data-action="dismiss-migration-notice">Dismiss</button>
+          </div>
+        `;
+      }
+    } else if (migBanner) {
+      migBanner.remove();
+    }
 
     if (dom.energyNet) {
       if (netRate.lt(0)) {
@@ -2354,7 +2391,7 @@ export function createRenderer(container, engine) {
       "overclocker",
       "crcGadget",
       "capacitor",
-      "hardDisk",
+      "ram",
       "backpropagator",
       "statisticsDisplay",
     ];
@@ -2924,37 +2961,32 @@ export function createRenderer(container, engine) {
       }
 
 
-      case "hardDisk": {
-        const badge =
-          controls?.badge ||
-          row.querySelector('[data-field="harddisk-status-badge"]');
-        const btn =
-          controls?.actionBtn ||
-          row.querySelector('[data-field="harddisk-action-btn"]');
-        const hds = state.devices?.hardDisks?.owned ?? 0;
-        const hdState = state.devices?.hardDisks?.state ?? "off";
-        const isDataPaused = Boolean(state.devices?.hardDisks?.dataPaused);
-        const totalXpRate = calculateHardDiskXpRate(
-          hds,
-          state,
-          config,
-          engine.statResolver,
-        );
+      case "ram": {
+        const badge = controls?.badge || row.querySelector('[data-field="ram-status-badge"]');
+        const desc = controls?.desc || row.querySelector('[data-field="ram-desc"]');
+        const btn = controls?.actionBtn || row.querySelector('[data-field="ram-action-btn"]');
+        const ramOwned = Math.max(0, Math.floor(state.devices?.ram?.owned ?? 0));
+        const maxUseful = calculateRamMaxUsefulUnits(state, config);
+        const isMaxed = maxUseful > 0 && ramOwned >= maxUseful;
+        const bonus = calculateRamAImpBonus(state, config);
+        const cap = calculateRamBonusCap(state, config);
+        const extraData = calculateRamExtraData(state, config);
         if (badge) {
-          const cls = `badge-status badge-status--${hdState === "active" ? (isDataPaused ? "standby" : "active") : hdState === "standby" ? "standby" : "off"}`;
+          const cls = `badge-status badge-status--${isMaxed ? "active" : ramOwned > 0 ? "standby" : "off"}`;
           if (badge.className !== cls) badge.className = cls;
-          let txt = `${hdState.toUpperCase()} (${formatInteger(hds)} owned)`;
-          if (isDataPaused && hdState === "active") {
-            txt = `PAUSED (DATA LIMIT) (${formatInteger(hds)} owned)`;
-          } else if (hdState === "active" && hds > 0) {
-            txt = `ACTIVE (${formatInteger(hds)} owned · +${formatNumber(totalXpRate, 1)} Data/s)`;
-          }
+          const txt = isMaxed
+            ? `MAX (${ramOwned}/${maxUseful})`
+            : `${ramOwned} / ${maxUseful} (+${(bonus * 100).toFixed(0)}%)`;
           if (badge.textContent !== txt) badge.textContent = txt;
         }
+        if (desc) {
+          const txt = `AImp Data: +${(bonus * 100).toFixed(1)}% / +${Math.round(cap * 100)}% (+${formatNumber(extraData, 1)} Data)`;
+          if (desc.textContent !== txt) desc.textContent = txt;
+        }
         if (btn) {
-          const txt = cost ? `Add (${formatEnergy(cost)})` : "Add";
+          const txt = isMaxed ? "MAX" : (cost ? `Add (${formatEnergy(cost)})` : "Add");
           if (btn.textContent !== txt) btn.textContent = txt;
-          const disabled = !canClick;
+          const disabled = isMaxed || !canClick;
           if (btn.disabled !== disabled) btn.disabled = disabled;
         }
         break;
@@ -3415,52 +3447,6 @@ export function createRenderer(container, engine) {
           const pct = dur > 0 && oc?.active ? Math.min(100, ((oc.activeSeconds ?? 0) / dur) * 100) : 0;
           fill.style.width = `${pct.toFixed(1)}%`;
         }
-        break;
-      }
-
-      case "harddisk": {
-        const hds = state.devices?.hardDisks?.owned ?? 0;
-        const hdState = state.devices?.hardDisks?.state ?? "off";
-        const buf = state.devices?.hardDisks?.buffer ?? 0;
-        const isDataPaused = Boolean(state.devices?.hardDisks?.dataPaused);
-        const rate =
-          hdState === "active" && !isDataPaused
-            ? calculateHardDiskXpRate(hds, state, config, engine.statResolver)
-            : 0;
-        const drain =
-          hdState === "active" && !isDataPaused
-            ? calculateHardDiskEnergyDrain(
-                hds,
-                state.devices?.hardDisks?.activeSeconds ?? 0,
-                config,
-                state,
-              )
-            : big(0);
-
-        setElText(
-          containerEl.querySelector('[data-field="drawer-hd-buf"]'),
-          `${formatInteger(buf)} Data`,
-        );
-        setElText(
-          containerEl.querySelector('[data-field="drawer-hd-rate"]'),
-          `${formatNumber(rate, 1)} Data/s`,
-        );
-        setElText(
-          containerEl.querySelector('[data-field="drawer-hd-drain"]'),
-          drain.gt(0) ? `-${formatEnergy(drain)}/s` : "0.00 J/s",
-        );
-
-        const btnActive = containerEl.querySelector('[data-hd-btn="active"]');
-        const btnStandby = containerEl.querySelector('[data-hd-btn="standby"]');
-        const btnOff = containerEl.querySelector('[data-hd-btn="off"]');
-        if (btnActive)
-          btnActive.className =
-            hdState === "active" ? "btn-primary" : "btn-secondary";
-        if (btnStandby)
-          btnStandby.className =
-            hdState === "standby" ? "btn-primary" : "btn-secondary";
-        if (btnOff)
-          btnOff.className = hdState === "off" ? "btn-danger" : "btn-secondary";
         break;
       }
 
@@ -3964,64 +3950,6 @@ export function createRenderer(container, engine) {
         break;
       }
 
-      // 4. Hard Disk Drawer (Section 7.13)
-      case "harddisk": {
-        const hds = state.devices?.hardDisks?.owned ?? 0;
-        const hdState = state.devices?.hardDisks?.state ?? "off";
-        const buf = state.devices?.hardDisks?.buffer ?? 0;
-        const isDataPaused = Boolean(state.devices?.hardDisks?.dataPaused);
-        const rate =
-          hdState === "active" && !isDataPaused
-            ? calculateHardDiskXpRate(hds, state, config, engine.statResolver)
-            : 0;
-        const drain =
-          hdState === "active" && !isDataPaused
-            ? calculateHardDiskEnergyDrain(
-                hds,
-                state.devices?.hardDisks?.activeSeconds ?? 0,
-                config,
-              )
-            : big(0);
-
-        containerEl.innerHTML = `
-          <div class="tes-modal-overlay" data-action="close-drawer">
-            <aside class="tes-drawer">
-              <div class="tes-modal-header">
-                <div style="display: flex; align-items: center; gap: 8px;">
-                  <img src="${tesIconPath("hard-disk")}" alt="" style="width: 24px; height: 24px;" />
-                  <h3 class="tes-modal-title">Hard Disk Buffer Management</h3>
-                </div>
-                <button class="btn-icon-only" data-action="close-drawer" aria-label="Close drawer">&times;</button>
-              </div>
-
-              <div>
-                <p class="muted" style="margin-bottom: 14px;">
-                  Hard Disks continuously generate Available Data (XP) by consuming Stored Energy. Energy drain grows with uptime.
-                </p>
-
-                <div class="tes-stored-energy-card" style="max-width: 100%; padding: 14px 18px; margin-bottom: 16px;">
-                  <div>Accumulated Buffer: <strong data-field="drawer-hd-buf" style="color: var(--tes-purple-light); font-size: 16px;">${formatInteger(buf)} Data</strong></div>
-                  <div>Data Generation Rate: <strong data-field="drawer-hd-rate" style="color: var(--tes-teal);">${formatNumber(rate, 1)} Data/s</strong></div>
-                  <div>Energy Drain: <strong data-field="drawer-hd-drain" style="color: var(--tes-danger);">${drain.gt(0) ? `-${formatEnergy(drain)}/s` : "0.00 J/s"}</strong></div>
-                </div>
-
-                <div class="tes-section-header">
-                  <span class="tes-section-title">OPERATIONAL STATE</span>
-                  <div class="tes-section-line"></div>
-                </div>
-
-                <div style="display: flex; gap: 8px; margin-bottom: 16px;">
-                  <button data-hd-btn="active" class="${hdState === "active" ? "btn-primary" : "btn-secondary"}" data-action="set-harddisk-state" data-state="active">Active (On)</button>
-                  <button data-hd-btn="standby" class="${hdState === "standby" ? "btn-primary" : "btn-secondary"}" data-action="set-harddisk-state" data-state="standby">Standby</button>
-                  <button data-hd-btn="off" class="${hdState === "off" ? "btn-danger" : "btn-secondary"}" data-action="set-harddisk-state" data-state="off">Turn Off (Wipes Buffer)</button>
-                </div>
-              </div>
-            </aside>
-          </div>
-        `;
-        break;
-      }
-
       // 5. Developer Tools Drawer (Section 8.5)
       case "dev": {
         containerEl.innerHTML = `
@@ -4296,6 +4224,24 @@ export function createRenderer(container, engine) {
                 </div>
               </div>
 
+              <!-- SECTION: DATA & RAM / DECAY / TIMING TELEMETRY -->
+              <div class="tes-stats-section" style="margin-bottom: 16px;">
+                <div class="tes-section-header">
+                  <span class="tes-section-title">DATA, RAM &amp; ENERGY STABILITY</span>
+                  <div class="tes-section-line"></div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px;">
+                  <div class="tes-stat-box"><span class="muted">Base Data (no RAM):</span><strong class="tabular">${formatNumber(calculateDataFromAlgorithms(state, config, { includeRam: false }), 1)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">RAM Extra Data:</span><strong class="tabular" style="color: var(--tes-teal);">+${formatNumber(calculateRamExtraData(state, config), 1)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">RAM Units (Bonus):</span><strong class="tabular">${state.devices?.ram?.owned ?? 0} / ${calculateRamMaxUsefulUnits(state, config)} (+${(calculateRamAImpBonus(state, config) * 100).toFixed(1)}%)</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Last ML / Last SO Time:</span><strong class="tabular">${state.stats?.lastMlDuration != null ? formatDuration(state.stats.lastMlDuration) : "—"} / ${state.stats?.lastSoDuration != null ? formatDuration(state.stats.lastSoDuration) : "—"}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Decay Loss (Era):</span><strong class="tabular" style="color: var(--tes-danger);">${formatEnergy(state.stats?.decayLossEra ?? 0)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Decay Loss (Lifetime):</span><strong class="tabular" style="color: var(--tes-danger);">${formatEnergy(state.stats?.totalDecayLoss ?? 0)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Power Cells (Cap):</span><strong class="tabular">${state.science?.powerCells ?? 0} / ${config.science?.powerCells?.maxCells ?? 48} (${formatEnergy(calculatePowerCellCapacity(state.science?.powerCells ?? 0, config))})</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Q Spent on Cells:</span><strong class="tabular">${formatNumber(state.science?.totalQuarksSpentOnCells ?? 0, 2)} Q</strong></div>
+                </div>
+              </div>
+
               <!-- SECTION: COMPLETED ALGORITHM STUDIES -->
               <div class="tes-stats-section">
                 <div class="tes-section-header">
@@ -4396,7 +4342,7 @@ export function createRenderer(container, engine) {
                       <summary class="tabular">#${state.science.synthesisCount - i} · +${h.spGained} SP · +${formatNumber(h.quarksGained, 2)} Q · ${formatDuration(h.duration)}</summary>
                       <div class="sci-history-detail tabular">
                         <div>Final E: ${formatEnergy(h.finalEnergy)} · Peak: ${formatEnergy(h.peakEnergy)} · 100e9 J: ${h.timeTo100e9 != null ? formatDuration(h.timeTo100e9) : "—"}</div>
-                        <div>ML: ${h.mlCount} · SO: ${h.soCount} · Ruleset: ${h.rulesetVersion}</div>
+                        <div>ML: ${h.mlCount} · SO: ${h.soCount} · Cells: ${h.cellsOwned ?? 0} (spent ${formatNumber(h.quarksSpentOnCells ?? 0, 2)} Q) · Ruleset: ${h.rulesetVersion}</div>
                         <div>Old Build: ${h.previousBuild.length > 0 ? h.previousBuild.join(", ") : "None"}</div>
                         <div>New Build: ${h.newBuild.join(", ")}</div>
                       </div>
@@ -4614,7 +4560,7 @@ export function createRenderer(container, engine) {
                       <li><strong>Stored Energy:</strong> Reset completely to zero.</li>
                       <li><strong>Study Improvements:</strong> All study improvements and milestones are reset.</li>
                       <li><strong>Algorithms & Inventories:</strong> AImp, AUpg, ARec, and ARed reset to zero.</li>
-                      <li><strong>Conventional Hardware:</strong> Chips, Transistors, Microprocessor, Overclocker, Capacitors, Processors, Hard Disks, and Backpropagator removed.</li>
+                      <li><strong>Conventional Hardware:</strong> Chips, Transistors, Microprocessor, Overclocker, Capacitors, Processors, RAM, and Backpropagator removed.</li>
                     </ul>
                   </div>
 

@@ -17,7 +17,10 @@ import {
   calculateEffectiveStudyDuration,
   calculateEffectiveConversionFactor,
   calculateOverclockPreview,
-  calculateHardDiskXpRate,
+  calculateRamAImpBonus,
+  calculateRamBonusCap,
+  calculateRamExtraData,
+  calculateRamMaxUsefulUnits,
   calculateRequiredDataForNextComputerLevel,
   calculateAvailableData,
   calculateEffectiveAvailableData,
@@ -76,14 +79,18 @@ export function getTooltipContent(topic, context = {}) {
     // ------------------------------------------------------------------------
     case "energy-summary":
     case "stored_energy": {
+      const decayActive = Boolean(state.science?.decayActive);
       return {
         title: "Energy Dynamics",
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; line-height: 1.45;">
             <div><strong style="color: var(--tes-cyan);">⚡ Gross Production:</strong> Cosmic radiation condensed into Energy per second.</div>
-            <div><strong style="color: var(--tes-text-secondary);">💾 Active Drain:</strong> Legitimate consumption from active Hard Disks and purchases.</div>
-            <div><strong style="color: #60a5fa;">📊 Net Production:</strong> Gross Production − Active Drain.</div>
-            <div><strong style="color: var(--tes-teal);">∞ Storage:</strong> Stored Energy currently accumulates without an artificial cap.</div>
+            <div><strong style="color: #60a5fa;">📊 Net Production:</strong> Gross Production − Overflow Decay.</div>
+            ${decayActive ? `
+              <div><strong style="color: var(--tes-danger);">⚠ Overflow Decay:</strong> Active in the Science Era. Excess above protected Power Cell capacity decays at 1%/s. Manage Power Cells in the Science tab.</div>
+            ` : `
+              <div><strong style="color: var(--tes-teal);">∞ First Energy Era:</strong> Stored Energy accumulates without decay until your first Particle Synthesis.</div>
+            `}
             ${INFO_FOOTER}
           </div>
         `,
@@ -605,31 +612,32 @@ export function getTooltipContent(topic, context = {}) {
     }
 
     // ------------------------------------------------------------------------
-    // 13. Hard Disk
+    // 13. RAM (replaces Hard Disk)
     // ------------------------------------------------------------------------
+    case "device-ram":
     case "device-harddisk":
+    case "ram":
     case "hardDisk":
     case "hard_disk": {
-      const owned = state.devices?.hardDisks?.owned ?? 0;
-      const status = state.devices?.hardDisks?.state ?? "off";
-      const buffer = state.devices?.hardDisks?.buffer ?? 0;
-      const dataRate = config.devices?.hardDisk?.dataRatePerDisk ?? 3.0;
-      const totalXpRate = calculateHardDiskXpRate(owned, state, config, resolver);
-      const hasPrestigeBonus = deviceMult > 1.0001;
-      const effectiveRatePerDisk = dataRate * deviceMult;
+      const owned = Math.max(0, Math.floor(state.devices?.ram?.owned ?? 0));
+      const maxUseful = calculateRamMaxUsefulUnits(state, config);
+      const bonus = calculateRamAImpBonus(state, config);
+      const cap = calculateRamBonusCap(state, config);
+      const extraData = calculateRamExtraData(state, config);
+      const perUnit = (config.devices?.ram?.bonusPerUnit ?? 0.09) * foMult;
+      const nextCost = calculateDeviceCost("ram", owned, config, state);
 
       return {
-        title: "Hard Disk",
+        title: "RAM",
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Consumes energy to continuously generate temporary Data (XP) into a buffer.</div>
-            <div><strong>Status:</strong> <span style="text-transform: uppercase; font-weight: 600;">${status}</span> (${formatInteger(owned)} disks)</div>
-            ${hasPrestigeBonus ? `
-              <div><strong>Generation Rate:</strong> +${formatNumber(totalXpRate, 1)} Data/s (+${effectiveRatePerDisk.toFixed(2)}/s per active disk · ${dataRate.toFixed(1)}/s base × ${deviceMult.toFixed(2)}x SO bonus)</div>
-            ` : `
-              <div><strong>Generation Rate:</strong> +${formatNumber(totalXpRate, 1)} Data/s (+${dataRate.toFixed(1)}/s base per active disk)</div>
-            `}
-            <div><strong>Buffered Data:</strong> +${formatInteger(buffer)} Available Data (standby protection active)</div>
+            <div>Passively multiplies <strong>AImp Data</strong> contribution (no Energy drain).</div>
+            <div><strong>Owned:</strong> ${formatInteger(owned)} / ${formatInteger(maxUseful)} useful ${owned >= maxUseful && maxUseful > 0 ? "(MAX)" : ""}</div>
+            <div><strong>Current Bonus:</strong> +${(bonus * 100).toFixed(1)}% (cap +${Math.round(cap * 100)}%, ×${Math.round((1 + cap) * 10) / 10} total)</div>
+            <div><strong>Per Unit (×SO):</strong> +${(perUnit * 100).toFixed(1)}% AImp Data</div>
+            <div><strong>Extra AImp Data:</strong> +${formatNumber(extraData, 1)} Data</div>
+            <div><strong>Next Unit Cost:</strong> ${owned >= maxUseful && maxUseful > 0 ? "MAXED" : formatEnergy(nextCost)}</div>
+            <div style="font-size: 11px; color: var(--tes-text-tertiary);">Persists across Machine Learning. Resets on Setup Optimization and Synthesis.</div>
             ${INFO_FOOTER}
           </div>
         `,

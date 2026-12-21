@@ -11,6 +11,8 @@ import {
   calculateAvailableData,
   calculateRequiredDataForNextComputerLevel,
   calculateFacilityOptimizationRequirement,
+  calculateRamMaxUsefulUnits,
+  calculateRamAImpBonus,
 } from "./formulas.js";
 
 export const ELEMENT_REGISTRY = new Map();
@@ -656,56 +658,68 @@ registerElement({
 });
 
 // ----------------------------------------------------------------------------
-// 9. Hard Disk
+// 9. RAM (replaces Hard Disk — passive AImp Data multiplier, capped by SO / s7)
 // ----------------------------------------------------------------------------
 registerElement({
-  id: "hardDisk",
-  name: "Hard Disk",
+  id: "ram",
+  name: "RAM",
   category: "learning",
   lane: "resources",
-  icon: "hard-disk",
-  description: "Consumes Energy to generate temporary Data.",
+  icon: "ram",
+  description: "Passively multiplies AImp Data contribution up to a cap scaled by Setup Optimizations (no energy drain).",
   unique: false,
   getCost: (state, config, count = 1) =>
-    calculateBulkDeviceCost("hardDisk", state.devices?.hardDisks?.owned ?? 0, count, config, state),
-  getOwned: (state) => state.devices?.hardDisks?.owned ?? 0,
-  isRevealed: (state) => Boolean(state.unlocks?.hardDisk),
-  isUnlocked: (state, config) => {
-    if (state.unlocks?.hardDisk) return true;
+    calculateBulkDeviceCost("ram", state.devices?.ram?.owned ?? 0, count, config, state),
+  getOwned: (state) => state.devices?.ram?.owned ?? 0,
+  isRevealed: (state) => Boolean(state.unlocks?.ram) || (state.facilityOptimizations ?? 0) >= 1,
+  isUnlocked: (state) => {
+    if (state.unlocks?.ram) return true;
     return (state.facilityOptimizations ?? 0) >= 1;
   },
   isEligible: (state, config, count = 1) => {
-    const strictUnlocked = (state.unlocks?.hardDisk) || (state.facilityOptimizations ?? 0) >= 1;
+    const strictUnlocked = Boolean(state.unlocks?.ram) || (state.facilityOptimizations ?? 0) >= 1;
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateBulkDeviceCost("hardDisk", state.devices?.hardDisks?.owned ?? 0, count, config, state);
-    const canAfford = big(state.energy).gte(cost);
+    const owned = Math.max(0, Math.floor(state.devices?.ram?.owned ?? 0));
+    const maxUseful = calculateRamMaxUsefulUnits(state, config);
+    const remaining = Math.max(0, maxUseful - owned);
+    const isMaxed = maxUseful > 0 && remaining <= 0;
+    const effectiveCount = Math.max(1, Math.min(Math.floor(count ?? 1), Math.max(1, remaining)));
+    const cost = calculateBulkDeviceCost("ram", owned, effectiveCount, config, state);
+    const canAfford = !isMaxed && big(state.energy).gte(cost);
+    const bonus = calculateRamAImpBonus(state, config);
     const reasons = [];
-    if (!strictUnlocked) reasons.push("Unlocked only after the first Facility Optimization");
-    if (!canAfford) reasons.push("Insufficient energy");
+    if (!strictUnlocked) reasons.push("Unlocked after the first Setup Optimization (SO1)");
+    if (isMaxed) reasons.push(`MAX (${owned}/${maxUseful} useful units)`);
+    else if (!canAfford) reasons.push("Insufficient energy");
     return {
-      eligible: unlocked && canAfford,
+      eligible: unlocked && !isMaxed && canAfford,
       isUnlocked: unlocked,
       strictUnlocked,
       canAfford,
       cost,
       reasons,
+      meta: { owned, maxUseful, remaining, isMaxed, bonus, effectiveCount },
     };
   },
   applyPurchase: (state, config, { count = 1, isForced = false } = {}) => {
-    const k = Math.max(1, Math.floor(count ?? 1));
-    const cost = calculateBulkDeviceCost("hardDisk", state.devices?.hardDisks?.owned ?? 0, k, config, state);
+    const owned = Math.max(0, Math.floor(state.devices?.ram?.owned ?? 0));
+    const maxUseful = calculateRamMaxUsefulUnits(state, config);
+    const remaining = Math.max(0, maxUseful - owned);
+    if (remaining <= 0) {
+      return { success: false, newCount: owned, cost: big(0), count: 0, maxed: true };
+    }
+    const k = Math.min(remaining, Math.max(1, Math.floor(count ?? 1)));
+    const cost = calculateBulkDeviceCost("ram", owned, k, config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
-      return { success: false, newCount: (state.devices?.hardDisks?.owned ?? 0), cost: big(0), count: 0 };
+      return { success: false, newCount: owned, cost: big(0), count: 0 };
     }
     if (big(state.energy).gte(cost)) {
       state.energy = big(state.energy).sub(cost);
     }
-    state.devices.hardDisks.owned = (state.devices.hardDisks.owned ?? 0) + k;
-    if (state.devices.hardDisks.state === "off") {
-      state.devices.hardDisks.state = "active";
-    }
-    state.unlocks.hardDisk = true;
-    return { success: true, newCount: state.devices.hardDisks.owned, cost, count: k };
+    if (!state.devices.ram) state.devices.ram = { owned: 0 };
+    state.devices.ram.owned = owned + k;
+    state.unlocks.ram = true;
+    return { success: true, newCount: state.devices.ram.owned, cost, count: k };
   },
 });
 
@@ -924,8 +938,18 @@ registerElement({
       }
     }
 
-    // Clear accumulated Hard Disk data buffer
-    state.devices.hardDisks.buffer = 0;
+    // RAM persists across Machine Learning!
+    // Record ML duration telemetry cleanly
+    if (state.stats) {
+      const mlDur = Math.max(0, Number(state.stats.timeSinceLastML ?? 0));
+      state.stats.lastMlDuration = mlDur;
+      if (!Array.isArray(state.stats.mlTimesHistory)) state.stats.mlTimesHistory = [];
+      state.stats.mlTimesHistory = [
+        { level: state.computerLevel, duration: mlDur, at: state.stats.gameTime ?? 0 },
+        ...state.stats.mlTimesHistory,
+      ].slice(0, 20);
+      state.stats.timeSinceLastML = 0;
+    }
 
     // Preserve active Overclocker and its transistor reservation coherently across ML
     state.stats.totalMachineLearningsEra = (state.stats.totalMachineLearningsEra ?? 0) + 1;
@@ -1020,8 +1044,9 @@ registerElement({
     state.energy = big(0);
     state.peakEnergy = big(0);
 
-    // 4. Reset Hard Disk buffer
-    state.devices.hardDisks.buffer = 0;
+    // 4. Reset RAM on Setup Optimization
+    if (!state.devices.ram) state.devices.ram = { owned: 0 };
+    state.devices.ram.owned = 0;
 
     // 5. Remove conventional purchased hardware
     state.devices.chips.owned = 0;
@@ -1046,17 +1071,14 @@ registerElement({
     state.devices.crcGadget.owned = 0;
     state.devices.capacitors = 0;
     state.devices.processors = 0;
-    state.devices.hardDisks.owned = 0;
-    state.devices.hardDisks.state = "off";
-    state.devices.hardDisks.activeSeconds = 0;
     state.devices.backpropagator = { owned: 0 };
 
-    // 6. Power Cells removed temporarily in Science Era v1
+    // 6. Quark-paid Science Era Power Cells persist across Setup Optimization!
 
     // 7. Tech unlocks:
-    // ARec is unlocked permanently across facility optimizations!
+    // ARec and RAM are unlocked permanently across facility optimizations!
     state.unlocks.ARec = true;
-    state.unlocks.hardDisk = true;
+    state.unlocks.ram = true;
     if (state.facilityOptimizations >= 2) {
       state.unlocks.ARed = true;
     }
@@ -1070,6 +1092,13 @@ registerElement({
 
     state.stats.totalFacilityOptimizations = (state.stats.totalFacilityOptimizations ?? 0) + 1;
     if (state.stats) {
+      const soDur = Math.max(0, Number(state.stats.timeSinceLastSO ?? 0));
+      state.stats.lastSoDuration = soDur;
+      if (!Array.isArray(state.stats.soTimesHistory)) state.stats.soTimesHistory = [];
+      state.stats.soTimesHistory = [
+        { stage: state.facilityOptimizations, duration: soDur, at: state.stats.gameTime ?? 0 },
+        ...state.stats.soTimesHistory,
+      ].slice(0, 20);
       state.stats.timeSinceLastSO = 0;
     }
     if (((state.devices?.statisticsDisplay?.owned ?? state.devices?.statisticsDisplay) ?? 0) > 0) {

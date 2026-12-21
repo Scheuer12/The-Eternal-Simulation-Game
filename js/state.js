@@ -1,10 +1,12 @@
 /**
  * state.js
  * GameState — Single Source of Truth (SSoT) for The Eternal Simulation.
- * Updated for Science Era v1:
- *  - Power Cells, Power Modules & Energy Overflow Decay removed (legacy fields dropped safely on migration)
- *  - Overclocker gradual reservation/consumption snapshot persisted
- *  - Science Tree (45 perks), Quarks, synthesis history, I Am Speed, automation & presets
+ * Updated for playtest-ram-cells-quarks-v1 (SAVE_VERSION = 6):
+ *  - Strictly single-depth quicksaveSnapshot serialization (prevents recursive blowup)
+ *  - Hard Disk replaced by RAM (1:1 migration capped at max useful units, obsolete buffer dropped)
+ *  - Quark-paid permanent Power Cells + Energy Overflow Decay (active only after first synthesis)
+ *  - Quantum perk Q-minimum requirements & parameterized s8 Neural Processor
+ *  - ML/SO timing & decay loss statistics
  */
 
 import { big, BigNum } from "./numeric.js";
@@ -14,16 +16,46 @@ import {
   normalizeScienceAutomation,
 } from "./automation-controller.js";
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
+
+/**
+ * Guarantees a snapshot JSON string NEVER embeds nested quicksaveSnapshot data.
+ */
+export function sanitizeQuicksaveSnapshot(rawSnap) {
+  if (!rawSnap) return null;
+  try {
+    const obj = typeof rawSnap === "string" ? JSON.parse(rawSnap) : rawSnap;
+    if (!obj || typeof obj !== "object") return null;
+    const flat = { ...obj, quicksaveSnapshot: null };
+    return JSON.stringify(flat, (_key, value) => {
+      if (value instanceof BigNum) return value.toString();
+      return value;
+    });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Serializes a single-depth snapshot of state (always excluding nested quicksaveSnapshot).
+ */
+export function serializeSnapshot(state) {
+  if (!state || typeof state !== "object") return null;
+  const flat = { ...state, quicksaveSnapshot: null };
+  return serializeState(flat);
+}
 
 export function createInitialScienceState(config = {}) {
   return {
     unlocked: false,          // True once first synthesis preview confirmed (tab remains accessible even at 0 free SP)
+    decayActive: false,       // False during entire 1st Energy Era; True after first confirmed synthesis
     totalSp: 0,               // Historical SP earned (includes invested)
     activePerks: [],          // Array of unique perk IDs
     synthesisCount: 0,        // Confirmed syntheses
     quarks: big(0),           // Current spendable Quarks balance Q
     lifetimeQuarks: big(0),   // Historical Quarks total (telemetry ONLY)
+    powerCells: 0,            // Permanent Quark-paid Power Cells in Science Era
+    totalQuarksSpentOnCells: big(0), // Telemetry: total Q spent on Power Cells
     milestone1e62Reached: false,
     milestone1e62Time: null,
     particlesUnlocked: false,
@@ -40,7 +72,7 @@ export function createInitialScienceState(config = {}) {
       iAmSpeedDisqualified: false,
       devTaintedRun: false,
     },
-    rulesetVersion: config.science?.rulesetVersion ?? "science-era-v1",
+    rulesetVersion: config.science?.rulesetVersion ?? "playtest-ram-cells-quarks-v1",
   };
 }
 
@@ -48,7 +80,7 @@ export function createInitialState(config = {}) {
   return {
     saveVersion: SAVE_VERSION,
 
-    // Core Currencies (Power Cells removed temporarily in Science Era v1)
+    // Core Currencies
     energy: big(config.economy?.initialEnergy ?? 0),
     peakEnergy: big(config.economy?.initialEnergy ?? 0),
 
@@ -130,12 +162,8 @@ export function createInitialState(config = {}) {
       crcGadget: { owned: 0 },
       capacitors: 0,
       processors: 0,
-      hardDisks: {
+      ram: {
         owned: 0,
-        state: "off", // 'active' | 'standby' | 'off'
-        activeSeconds: 0,
-        buffer: 0,
-        dataPaused: false,
       },
       backpropagator: { owned: 0 },
       statisticsDisplay: { owned: 0 },
@@ -155,7 +183,7 @@ export function createInitialState(config = {}) {
       capacitor: false,
       processor: false,
       backpropagator: false,
-      hardDisk: false,
+      ram: false,
       statisticsDisplay: true,
     },
 
@@ -181,8 +209,15 @@ export function createInitialState(config = {}) {
       gameTime: 0,
       totalEnergyProduced: big(0),
       totalEnergyProducedEra: big(0),
+      totalDecayLoss: big(0),
+      decayLossEra: big(0),
       timeInCurrentEra: 0,
       timeSinceLastSO: 0,
+      timeSinceLastML: 0,
+      lastMlDuration: null,
+      lastSoDuration: null,
+      mlTimesHistory: [],
+      soTimesHistory: [],
       highestComputerLevel: 1,
       highestStoredEnergy: big(0),
       highestGrossEnergyRate: big(0),
@@ -212,6 +247,7 @@ export function createInitialState(config = {}) {
     lastSavedAt: Date.now(),
     log: [],
     lastOfflineSummary: null,
+    migrationNotice: null,
 
     // UI View State
     ui: {
@@ -245,6 +281,13 @@ function normalizeScienceState(raw = {}, config = {}) {
       ? Object.keys(raw.activePerks).filter((k) => raw.activePerks[k])
       : [];
   const activePerks = Array.from(new Set(rawPerks.filter((id) => SCIENCE_NODE_MAP.has(id))));
+  const synthesisCount = Math.max(0, Math.floor(Number(raw.synthesisCount ?? 0) || 0));
+  const unlocked = Boolean(raw.unlocked || activePerks.length > 0 || synthesisCount > 0);
+  // Decay activates strictly after first confirmed synthesis (compatible migration for saves already in Science)
+  const decayActive = raw.decayActive !== undefined
+    ? Boolean(raw.decayActive)
+    : Boolean(synthesisCount > 0 || unlocked);
+  const maxCells = Math.max(0, Math.floor(Number(config.science?.powerCells?.maxCells ?? 48) || 48));
 
   const historyLimit = config.science?.historyLimit ?? 20;
   const history = Array.isArray(raw.history)
@@ -259,6 +302,8 @@ function normalizeScienceState(raw = {}, config = {}) {
         soCount: Number(h.soCount ?? 0),
         spGained: Number(h.spGained ?? 0),
         quarksGained: big(h.quarksGained ?? 0).toString(),
+        cellsOwned: Math.max(0, Math.floor(Number(h.cellsOwned ?? 0) || 0)),
+        quarksSpentOnCells: big(h.quarksSpentOnCells ?? 0).toString(),
         previousBuild: Array.isArray(h.previousBuild) ? h.previousBuild : [],
         newBuild: Array.isArray(h.newBuild) ? h.newBuild : [],
         rulesetVersion: String(h.rulesetVersion ?? base.rulesetVersion),
@@ -266,12 +311,15 @@ function normalizeScienceState(raw = {}, config = {}) {
     : [];
 
   return {
-    unlocked: Boolean(raw.unlocked || activePerks.length > 0 || (raw.synthesisCount ?? 0) > 0),
+    unlocked,
+    decayActive,
     totalSp: Math.max(0, Math.floor(Number(raw.totalSp ?? 0) || 0)),
     activePerks,
-    synthesisCount: Math.max(0, Math.floor(Number(raw.synthesisCount ?? 0) || 0)),
+    synthesisCount,
     quarks: big(raw.quarks ?? 0),
     lifetimeQuarks: big(raw.lifetimeQuarks ?? raw.quarks ?? 0),
+    powerCells: Math.min(maxCells, Math.max(0, Math.floor(Number(raw.powerCells ?? 0) || 0))),
+    totalQuarksSpentOnCells: big(raw.totalQuarksSpentOnCells ?? 0),
     milestone1e62Reached: Boolean(raw.milestone1e62Reached),
     milestone1e62Time: raw.milestone1e62Time != null ? Number(raw.milestone1e62Time) : null,
     particlesUnlocked: Boolean(raw.particlesUnlocked),
@@ -292,7 +340,25 @@ function normalizeScienceState(raw = {}, config = {}) {
   };
 }
 
-export function normalizeState(raw = {}, config = {}) {
+function computeRamMaxUsefulUnitsForMigration(soCount, hasS7, config) {
+  const S = Math.max(0, Math.floor(Number(soCount) || 0));
+  const fo = config.facilityOptimization || config.setupOptimization || {};
+  const alpha = fo.deviceEffectCoefficient ?? 1.35;
+  const mode = fo.curveMode ?? "logarithmic";
+  const D = mode === "exponential"
+    ? (fo.deviceMultiplierBase ?? 1.09) ** S
+    : 1 + alpha * Math.log1p(S);
+  const ramCfg = config.devices?.ram ?? {};
+  const bonusPerUnit = ramCfg.bonusPerUnit ?? 0.09;
+  const cap = hasS7
+    ? (config.science?.perks?.s7RamBonusCap ?? ramCfg.s7BonusCap ?? 5.0)
+    : (ramCfg.defaultBonusCap ?? 3.0);
+  const perUnit = bonusPerUnit * D;
+  if (perUnit <= 0) return 0;
+  return Math.ceil(cap / perUnit - 1e-12);
+}
+
+export function normalizeState(raw = {}, config = {}, { isLegacyMigration = false } = {}) {
   const initial = createInitialState(config);
   if (!raw || typeof raw !== "object") return initial;
 
@@ -320,10 +386,12 @@ export function normalizeState(raw = {}, config = {}) {
     ? Number(rawOc.frozenOverclockBonus)
     : initialT > 0 ? 1 + initialT / bonusDiv : 1;
 
-  // Explicitly drop obsolete Power Cells / Power Modules / decay fields without refunding energy or granting SP
+  // Explicitly drop obsolete energy-paid Power Cells / Power Modules fields (never convert to Quark-paid Cells!)
   const rawUnlocks = { ...(raw.unlocks ?? {}) };
+  const hadLegacyHardDiskUnlock = Boolean(rawUnlocks.hardDisk);
   delete rawUnlocks.powerCell;
   delete rawUnlocks.powerModules;
+  delete rawUnlocks.hardDisk;
 
   const science = normalizeScienceState(raw.science, config);
   const energyBig = big(raw.energy ?? initial.energy);
@@ -335,13 +403,83 @@ export function normalizeState(raw = {}, config = {}) {
     science.milestone1e62Time = Number(raw.stats?.gameTime ?? 0);
   }
 
+  // Migrate Hard Disk -> RAM (1:1 capped at max useful units; buffer & drain discarded explicitly)
+  const soCount = Math.max(0, Number(raw.facilityOptimizations ?? initial.facilityOptimizations));
+  const hasS7 = science.activePerks.includes("s7");
+  const rawHd = raw.devices?.hardDisks;
+  const hasLegacyHd = Boolean(rawHd && typeof rawHd === "object" && raw.devices?.ram === undefined);
+  let ramOwned = Math.max(0, Math.floor(Number(raw.devices?.ram?.owned ?? 0) || 0));
+  let migrationNotice = raw.migrationNotice ?? null;
+
+  if (hasLegacyHd) {
+    const oldOwned = Math.max(0, Math.floor(Number(rawHd.owned ?? 0) || 0));
+    const oldBuffer = Math.max(0, Number(rawHd.buffer ?? 0) || 0);
+    const maxUseful = computeRamMaxUsefulUnitsForMigration(soCount, hasS7, config);
+    ramOwned = Math.min(oldOwned, maxUseful);
+    if (isLegacyMigration || oldOwned > 0 || oldBuffer > 0 || Number(raw.saveVersion ?? 0) < SAVE_VERSION) {
+      migrationNotice = {
+        fromVersion: Number(raw.saveVersion ?? 0),
+        toVersion: SAVE_VERSION,
+        hardDisksFound: oldOwned,
+        ramGranted: ramOwned,
+        maxUsefulAtSo: maxUseful,
+        bufferDiscarded: oldBuffer,
+        at: Date.now(),
+        dismissed: false,
+      };
+    }
+  } else if (isLegacyMigration && Number(raw.saveVersion ?? 0) < SAVE_VERSION && !migrationNotice) {
+    migrationNotice = {
+      fromVersion: Number(raw.saveVersion ?? 0),
+      toVersion: SAVE_VERSION,
+      hardDisksFound: 0,
+      ramGranted: ramOwned,
+      maxUsefulAtSo: computeRamMaxUsefulUnitsForMigration(soCount, hasS7, config),
+      bufferDiscarded: 0,
+      at: Date.now(),
+      dismissed: false,
+    };
+  }
+
+  // Always flatten quicksaveSnapshot to single depth so nested bloat can never persist
+  const cleanSnapshot = sanitizeQuicksaveSnapshot(raw.quicksaveSnapshot);
+
+  // Remap legacy automation entries hardDisk -> ram
+  const rawAuto = raw.scienceAutomation;
+  const remappedAuto = rawAuto && typeof rawAuto === "object"
+    ? {
+        ...rawAuto,
+        buyOrder: Array.isArray(rawAuto.buyOrder)
+          ? rawAuto.buyOrder.map((id) => (id === "hardDisk" ? "ram" : id))
+          : undefined,
+        buyEnabled: rawAuto.buyEnabled && typeof rawAuto.buyEnabled === "object"
+          ? {
+              ...rawAuto.buyEnabled,
+              ...(rawAuto.buyEnabled.hardDisk !== undefined && rawAuto.buyEnabled.ram === undefined
+                ? { ram: rawAuto.buyEnabled.hardDisk }
+                : {}),
+            }
+          : undefined,
+        buyLimits: rawAuto.buyLimits && typeof rawAuto.buyLimits === "object"
+          ? {
+              ...rawAuto.buyLimits,
+              ...(rawAuto.buyLimits.hardDisk !== undefined && rawAuto.buyLimits.ram === undefined
+                ? { ram: rawAuto.buyLimits.hardDisk }
+                : {}),
+            }
+          : undefined,
+        energyReserveDeviceId:
+          rawAuto.energyReserveDeviceId === "hardDisk" ? "ram" : rawAuto.energyReserveDeviceId,
+      }
+    : rawAuto;
+
   const state = {
     ...initial,
     saveVersion: SAVE_VERSION,
     energy: energyBig,
     peakEnergy: peakBig,
     computerLevel: Math.max(1, Number(raw.computerLevel ?? initial.computerLevel)),
-    facilityOptimizations: Math.max(0, Number(raw.facilityOptimizations ?? initial.facilityOptimizations)),
+    facilityOptimizations: soCount,
 
     algorithms: {
       AImp: {
@@ -473,14 +611,8 @@ export function normalizeState(raw = {}, config = {}) {
       },
       capacitors: Math.max(0, Number(raw.devices?.capacitors ?? 0)),
       processors: Math.max(0, Number(raw.devices?.processors ?? 0)),
-      hardDisks: {
-        owned: Math.max(0, Number(raw.devices?.hardDisks?.owned ?? 0)),
-        state: ["active", "standby", "off"].includes(raw.devices?.hardDisks?.state)
-          ? raw.devices.hardDisks.state
-          : "off",
-        activeSeconds: Number(raw.devices?.hardDisks?.activeSeconds ?? 0),
-        buffer: Math.max(0, Number(raw.devices?.hardDisks?.buffer ?? 0)),
-        dataPaused: Boolean(raw.devices?.hardDisks?.dataPaused),
+      ram: {
+        owned: ramOwned,
       },
       backpropagator: {
         owned: Math.max(0, Number(raw.devices?.backpropagator?.owned ?? raw.devices?.backpropagator ?? 0)),
@@ -503,13 +635,14 @@ export function normalizeState(raw = {}, config = {}) {
     unlocks: {
       ...initial.unlocks,
       ...rawUnlocks,
-      ARed: Boolean(rawUnlocks.ARed || (raw.facilityOptimizations ?? 0) >= 2),
+      ram: Boolean(rawUnlocks.ram || hadLegacyHardDiskUnlock || soCount >= 1 || ramOwned > 0),
+      ARed: Boolean(rawUnlocks.ARed || soCount >= 2),
       backpropagator: Boolean(rawUnlocks.backpropagator || (raw.devices?.backpropagator?.owned > 0) || (raw.devices?.backpropagator > 0)),
       statisticsDisplay: Boolean(rawUnlocks.statisticsDisplay !== false),
     },
 
     science,
-    scienceAutomation: normalizeScienceAutomation(raw.scienceAutomation, config),
+    scienceAutomation: normalizeScienceAutomation(remappedAuto, config),
 
     narrative: {
       introCompleted: raw.narrative?.introCompleted !== undefined
@@ -517,10 +650,10 @@ export function normalizeState(raw = {}, config = {}) {
         : (Number(raw.stats?.gameTime ?? 0) > 0 || energyBig.gt(0) || Number(raw.computerLevel ?? 1) > 1),
       so1Completed: raw.narrative?.so1Completed !== undefined
         ? Boolean(raw.narrative.so1Completed)
-        : (Number(raw.facilityOptimizations ?? 0) >= 1),
+        : (soCount >= 1),
       so2Completed: raw.narrative?.so2Completed !== undefined
         ? Boolean(raw.narrative.so2Completed)
-        : (Number(raw.facilityOptimizations ?? 0) >= 2),
+        : (soCount >= 2),
       energy100e9Completed: raw.narrative?.energy100e9Completed !== undefined
         ? Boolean(raw.narrative.energy100e9Completed)
         : (energyBig.gte(100e9) || highestStoredBig.gte(100e9)),
@@ -535,15 +668,22 @@ export function normalizeState(raw = {}, config = {}) {
       gameTime: Number(raw.stats?.gameTime ?? 0),
       totalEnergyProduced: big(raw.stats?.totalEnergyProduced ?? 0),
       totalEnergyProducedEra: big(raw.stats?.totalEnergyProducedEra ?? raw.stats?.totalEnergyProduced ?? 0),
+      totalDecayLoss: big(raw.stats?.totalDecayLoss ?? 0),
+      decayLossEra: big(raw.stats?.decayLossEra ?? 0),
       timeInCurrentEra: Number(raw.stats?.timeInCurrentEra ?? raw.stats?.gameTime ?? 0),
       timeSinceLastSO: Number(raw.stats?.timeSinceLastSO ?? raw.stats?.gameTime ?? 0),
+      timeSinceLastML: Number(raw.stats?.timeSinceLastML ?? 0),
+      lastMlDuration: raw.stats?.lastMlDuration != null ? Number(raw.stats.lastMlDuration) : null,
+      lastSoDuration: raw.stats?.lastSoDuration != null ? Number(raw.stats.lastSoDuration) : null,
+      mlTimesHistory: Array.isArray(raw.stats?.mlTimesHistory) ? raw.stats.mlTimesHistory.slice(0, 20) : [],
+      soTimesHistory: Array.isArray(raw.stats?.soTimesHistory) ? raw.stats.soTimesHistory.slice(0, 20) : [],
       highestComputerLevel: Math.max(1, Number(raw.stats?.highestComputerLevel ?? raw.computerLevel ?? 1)),
       highestStoredEnergy: highestStoredBig,
       highestGrossEnergyRate: big(raw.stats?.highestGrossEnergyRate ?? 0),
       totalPurchases: Number(raw.stats?.totalPurchases ?? 0),
       totalMachineLearnings: Number(raw.stats?.totalMachineLearnings ?? 0),
       totalMachineLearningsEra: Number(raw.stats?.totalMachineLearningsEra ?? raw.stats?.totalMachineLearnings ?? 0),
-      totalFacilityOptimizations: Number(raw.stats?.totalFacilityOptimizations ?? raw.facilityOptimizations ?? 0),
+      totalFacilityOptimizations: Number(raw.stats?.totalFacilityOptimizations ?? soCount),
       studiesCompleted: {
         AImp: Math.max(0, Number(raw.stats?.studiesCompleted?.AImp ?? raw.algorithms?.AImp?.produced ?? 0)),
         AUpg: Math.max(0, Number(raw.stats?.studiesCompleted?.AUpg ?? raw.algorithms?.AUpg?.produced ?? 0)),
@@ -583,10 +723,11 @@ export function normalizeState(raw = {}, config = {}) {
     devMode: raw.devMode !== undefined ? Boolean(raw.devMode) : false,
     gameSpeed: Number(raw.gameSpeed ?? 1.0),
     auditLogs: Array.isArray(raw.auditLogs) ? raw.auditLogs : [],
-    quicksaveSnapshot: raw.quicksaveSnapshot ?? null,
+    quicksaveSnapshot: cleanSnapshot,
     lastSavedAt: Number.isFinite(Number(raw.lastSavedAt)) ? Number(raw.lastSavedAt) : Date.now(),
     log: Array.isArray(raw.log) ? raw.log : [],
     lastOfflineSummary: raw.lastOfflineSummary ?? null,
+    migrationNotice,
   };
 
   return state;
@@ -605,6 +746,9 @@ export function deserializeState(raw, config) {
 
 export function serializeState(state) {
   return JSON.stringify(state, (key, value) => {
+    if (key === "quicksaveSnapshot") {
+      return sanitizeQuicksaveSnapshot(value);
+    }
     if (value instanceof BigNum) {
       return value.toString();
     }

@@ -73,12 +73,11 @@ export function simulateOfflineProgress(
     const ocActive = Boolean(st.devices?.overclocker?.active);
     const chipsOwned = st.devices?.chips?.owned ?? 0;
     const manualActive = Boolean(st.manualStudy?.active);
-    const hdActive = (st.devices?.hardDisks?.owned ?? 0) > 0 && st.devices?.hardDisks?.state === "active";
     const autoActive = Boolean(st.scienceAutomation?.masterEnabled && isAnyAutomationPerkOwned(st));
 
     let step;
-    if (!ocActive && !chipsOwned && !manualActive && !hdActive && !autoActive) {
-      // Pure steady-state production: exact jump preserves milestones & energy
+    if (!ocActive && !chipsOwned && !manualActive && !autoActive) {
+      // Pure steady-state production: exact analytical jump (including exact expm1 decay if active)
       step = remaining;
     } else if (autoActive) {
       const interval = getAutomationIntervalSeconds(st, config);
@@ -89,7 +88,7 @@ export function simulateOfflineProgress(
     } else if (ocActive) {
       step = Math.min(remaining, Math.max(0.05, Math.min(baseStepSeconds, st.devices.overclocker.remainingDuration || baseStepSeconds)));
     } else {
-      // Pure chip/HD growth without automation: adaptive step capped to preserve smooth compounding
+      // Pure chip growth without automation: adaptive step capped to preserve smooth compounding
       step = Math.min(remaining, simulatedSeconds > 3600 ? 1.0 : baseStepSeconds);
     }
 

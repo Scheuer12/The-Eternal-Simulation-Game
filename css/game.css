@@ -2335,6 +2335,51 @@ button:disabled {
 .sci-history-item summary { cursor: pointer; font-weight: 600; color: var(--tes-text); }
 .sci-history-detail { margin-top: 6px; color: var(--tes-text-secondary); display: flex; flex-direction: column; gap: 2px; font-size: 11.5px; }
 
+.sci-cells-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 10px 14px;
+  margin-bottom: 10px;
+  background: var(--tes-surface);
+  border: 1px solid var(--tes-border);
+  border-radius: 10px;
+  font-size: 12.5px;
+}
+.sci-cells-bar--plan {
+  border-color: var(--tes-purple-light);
+  background: rgba(139, 92, 246, 0.08);
+}
+.sci-cells-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.sci-node--lowq {
+  border-color: rgba(245, 158, 11, 0.65);
+  background: rgba(245, 158, 11, 0.08);
+}
+.sci-node--lowq .sci-node-badge {
+  color: #fbbf24;
+}
+.tes-migration-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 8px;
+  font-size: 12.5px;
+  color: var(--tes-text);
+}
+
 @media (max-width: 960px) {
   .app-shell { padding: 0 12px; }
   .tes-nav-bar { overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }

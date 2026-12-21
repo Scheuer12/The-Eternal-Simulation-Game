@@ -316,9 +316,9 @@ export const SCIENCE_NODES = Object.freeze([
     requiresMode: "AND",
     row: 4,
     col: 3,
-    effectSummary: "Hard Disks generate 5x Data at half the Energy drain.",
-    formulaText: "HD_DataRate × 5, HD_EnergyDrain × 0.5",
-    target: "Hard Disk",
+    effectSummary: "Raises the RAM AImp Data bonus cap from +300% (×4) to +500% (×6).",
+    formulaText: "RAM bonus cap: 3.0 -> 5.0 (+500%, ×6 total)",
+    target: "RAM",
   },
   {
     id: "s8",
@@ -329,8 +329,8 @@ export const SCIENCE_NODES = Object.freeze([
     requiresMode: "OR",
     row: 5,
     col: 2,
-    effectSummary: "Every 10 allocated Transistors on the target add +0.005 to Microprocessor's base.",
-    formulaText: "EffectiveBase += floor(T / 10) × 0.005",
+    effectSummary: "Every 10 allocated Transistors on the target add +0.012 to Microprocessor's base (playtest; control +0.005).",
+    formulaText: "EffectiveBase += floor(T_target / 10) × s8Coeff",
     target: "Microprocessor / Overclocker",
   },
   {
@@ -342,8 +342,8 @@ export const SCIENCE_NODES = Object.freeze([
     requiresMode: "OR",
     row: 5,
     col: 3,
-    effectSummary: "Softens Machine Learning late-XP pressure exponent by 20% beyond the start level.",
-    formulaText: "LateFactor^((L − L0) × 0.8) [tunable]",
+    effectSummary: "Multiplies the ML pressure exponent max(early, late) by 0.8 (applied once).",
+    formulaText: "99^(max(early, late) × 0.8)",
     target: "Machine Learning",
   },
   {
@@ -544,18 +544,19 @@ export const SCIENCE_NODES = Object.freeze([
     target: "CRC Production (Final)",
   },
 
-  // Quantum (5 nodes, 11 SP)
+  // Quantum (5 nodes, 11 SP) — minQuarks is a balance requirement, NOT a cost!
   {
     id: "q1",
     name: "Quantum Calculation",
     branch: "quantum",
     cost: 1,
+    minQuarks: 100,
     requires: ["root"],
     requiresMode: "AND",
     revealSp: 5,
     row: 1,
     col: 6,
-    effectSummary: "+3% Study speed per order of magnitude of current Quarks (continuous).",
+    effectSummary: "+3% Study speed per order of magnitude of current Quarks (continuous). Requires 100 Q held (not spent).",
     formulaText: "Speed × (1 + 0.03 × log10(max(1, Q)))",
     target: "All Studies",
     revealCondition: "Reach 5 historical Science Points",
@@ -565,12 +566,13 @@ export const SCIENCE_NODES = Object.freeze([
     name: "Quantum Superposition",
     branch: "quantum",
     cost: 1,
+    minQuarks: 100,
     requires: ["root"],
     requiresMode: "AND",
     revealSp: 5,
     row: 1,
     col: 7,
-    effectSummary: "+5% Energy production per order of magnitude of current Quarks (continuous).",
+    effectSummary: "+5% Energy production per order of magnitude of current Quarks (continuous). Requires 100 Q held (not spent).",
     formulaText: "Prod × (1 + 0.05 × log10(max(1, Q)))",
     target: "CRC Production",
     revealCondition: "Reach 5 historical Science Points",
@@ -580,12 +582,13 @@ export const SCIENCE_NODES = Object.freeze([
     name: "Quantum Annealing",
     branch: "quantum",
     cost: 2,
+    minQuarks: 1e8,
     requires: ["q1"],
     requiresMode: "AND",
     revealSp: 5,
     row: 2,
     col: 6,
-    effectSummary: "Every 8 orders of magnitude of current Quarks reduces conversion cost by 1 (max 2).",
+    effectSummary: "Every 8 orders of magnitude of current Quarks reduces conversion cost by 1 (max 2, floor 8). Requires 1e8 Q held (not spent).",
     formulaText: "Discount = min(2, floor(log10(max(1, Q)) / 8))",
     target: "Study Conversions",
     revealCondition: "Reach 5 historical Science Points",
@@ -595,12 +598,13 @@ export const SCIENCE_NODES = Object.freeze([
     name: "Entanglement",
     branch: "quantum",
     cost: 3,
+    minQuarks: 1e6,
     requires: ["q2"],
     requiresMode: "AND",
     revealSp: 5,
     row: 2,
     col: 7,
-    effectSummary: "Multiplies Study speed by Backpropagator multiplier raised to 0.15.",
+    effectSummary: "Multiplies Study speed by Backpropagator multiplier raised to 0.15. Requires 1e6 Q held (not spent).",
     formulaText: "Speed × BackpropagatorMult^0.15",
     target: "All Studies",
     revealCondition: "Reach 5 historical Science Points",
@@ -610,12 +614,13 @@ export const SCIENCE_NODES = Object.freeze([
     name: "Quantum Tunneling",
     branch: "quantum",
     cost: 4,
+    minQuarks: 1e18,
     requires: ["q3", "q4"],
     requiresMode: "AND",
     revealSp: 5,
     row: 3,
     col: 6.5,
-    effectSummary: "Reduces Device prices by 2% compounded per order of magnitude of current Quarks.",
+    effectSummary: "Reduces Device prices by 2% compounded per order of magnitude of current Quarks. Requires 1e18 Q held (not spent).",
     formulaText: "DeviceCost × 0.98^log10(max(1, Q))",
     target: "All Device Prices",
     revealCondition: "Reach 5 historical Science Points",
@@ -697,24 +702,113 @@ export function computeBranchCosts(perkIds) {
   return result;
 }
 
-export function canAddNode(nodeId, draftSet, totalBudgetSp, { milestone1e62 = false, config = {} } = {}) {
+export function getNodeMinQuarks(nodeOrId, config = {}) {
+  const node = typeof nodeOrId === "string" ? SCIENCE_NODE_MAP.get(nodeOrId) : nodeOrId;
+  if (!node) return 0;
+  const cfgMin = config.science?.quantumMinQuarks?.[node.id];
+  if (cfgMin !== undefined && Number.isFinite(Number(cfgMin))) {
+    return Math.max(0, Number(cfgMin));
+  }
+  return Math.max(0, Number(node.minQuarks ?? 0));
+}
+
+export function getNodeDisplayInfo(nodeOrId, config = {}) {
+  const node = typeof nodeOrId === "string" ? SCIENCE_NODE_MAP.get(nodeOrId) : nodeOrId;
+  if (!node) return { effectSummary: "", formulaText: "" };
+  if (node.id === "s8") {
+    const coeff = config.science?.perks?.s8NeuralBasePer10Transistors ?? 0.012;
+    return {
+      effectSummary: `Every 10 allocated Transistors on the target add +${coeff} to Microprocessor's base (applies to target allocation only).`,
+      formulaText: `EffectiveBase += floor(T_target / 10) × ${coeff}`,
+    };
+  }
+  if (node.id === "s7") {
+    const cap = config.science?.perks?.s7RamBonusCap ?? config.devices?.ram?.s7BonusCap ?? 5.0;
+    const pct = Math.round(cap * 100);
+    const totalMult = Math.round((1 + cap) * 10) / 10;
+    return {
+      effectSummary: `Raises the RAM AImp Data bonus cap from +300% (×4) to +${pct}% (×${totalMult}).`,
+      formulaText: `RAM bonus cap: 3.0 -> ${cap} (+${pct}%, ×${totalMult} total)`,
+    };
+  }
+  return { effectSummary: node.effectSummary, formulaText: node.formulaText };
+}
+
+function isQuarksRequirementMet(currentQuarks, minQuarks) {
+  if (!minQuarks || minQuarks <= 0) return true;
+  if (currentQuarks === null || currentQuarks === undefined) return true; // Back-compat when caller omits Q
+  if (typeof currentQuarks === "object" && typeof currentQuarks.gte === "function") {
+    return currentQuarks.gte(minQuarks);
+  }
+  const qNum = Number(currentQuarks);
+  if (Number.isFinite(qNum)) return qNum >= minQuarks;
+  const parsed = Number(String(currentQuarks));
+  return Number.isFinite(parsed) ? parsed >= minQuarks : false;
+}
+
+export function canAddNode(
+  nodeId,
+  draftSet,
+  totalBudgetSp,
+  { milestone1e62 = false, config = {}, currentQuarks = null, retainedPerks = null } = {},
+) {
   const node = SCIENCE_NODE_MAP.get(nodeId);
-  if (!node) return { ok: false, reason: "Unknown technology" };
-  if (draftSet.has(nodeId)) return { ok: false, reason: "Already selected" };
+  if (!node) return { ok: false, reason: "Unknown technology", blockType: "unknown" };
+  if (draftSet.has(nodeId)) return { ok: false, reason: "Already selected", blockType: "owned" };
   if (!isNodeRevealed(node, { totalSp: totalBudgetSp, milestone1e62, config })) {
-    return { ok: false, reason: node.revealCondition || "Locked" };
+    return {
+      ok: false,
+      reason: node.revealCondition || "Locked",
+      blockType: node.requiresMilestone === "energy1e62" ? "milestone" : "hidden",
+    };
   }
   if (!areNodePrerequisitesMet(node, draftSet)) {
     const reqNames = node.requires.map((r) => SCIENCE_NODE_MAP.get(r)?.name ?? r);
     const sep = node.requiresMode === "OR" ? " OR " : " AND ";
-    return { ok: false, reason: `Requires ${reqNames.join(sep)}` };
+    return { ok: false, reason: `Requires ${reqNames.join(sep)}`, blockType: "prereq" };
   }
+
+  const minQ = getNodeMinQuarks(node, config);
+  const isRetained = retainedPerks
+    ? (retainedPerks instanceof Set ? retainedPerks.has(nodeId) : Boolean(retainedPerks.includes?.(nodeId)))
+    : false;
+  const quarksMet = isRetained || isQuarksRequirementMet(currentQuarks, minQ);
+
   const used = computeBuildCost(draftSet);
   const free = totalBudgetSp - used;
-  if (free < node.cost) {
-    return { ok: false, reason: `Needs ${node.cost} SP (${free} available)` };
+  const spMet = free >= node.cost;
+
+  if (!quarksMet && !spMet) {
+    return {
+      ok: false,
+      reason: `Needs ${node.cost} SP (${free} free) & ${minQ.toExponential(0)} Q held`,
+      blockType: "sp_and_quarks",
+      missingSp: true,
+      missingQuarks: true,
+      minQuarks: minQ,
+    };
   }
-  return { ok: true, reason: "" };
+  if (!quarksMet) {
+    return {
+      ok: false,
+      reason: `Requires ${minQ >= 1e6 ? minQ.toExponential(0).replace("+", "") : minQ} Q held (not spent)`,
+      blockType: "quarks",
+      missingSp: false,
+      missingQuarks: true,
+      minQuarks: minQ,
+    };
+  }
+  if (!spMet) {
+    return {
+      ok: false,
+      reason: `Needs ${node.cost} SP (${free} available)`,
+      blockType: "sp",
+      missingSp: true,
+      missingQuarks: false,
+      minQuarks: minQ,
+    };
+  }
+  return { ok: true, reason: "", blockType: "", missingSp: false, missingQuarks: false, minQuarks: minQ };
 }
 
 /**
@@ -747,10 +841,17 @@ export function computeCascadeRemoval(nodeId, draftSet) {
   return { removed, refund: computeBuildCost(removed), nextSet };
 }
 
-export function validateScienceBuild(perkIds, totalBudgetSp, { milestone1e62 = false, requireRoot = true, config = {} } = {}) {
+export function validateScienceBuild(
+  perkIds,
+  totalBudgetSp,
+  { milestone1e62 = false, requireRoot = true, config = {}, currentQuarks = null, retainedPerks = null } = {},
+) {
   const errors = [];
   const rawList = Array.isArray(perkIds) ? perkIds : Array.from(perkIds || []);
   const set = new Set();
+  const retainedSet = retainedPerks
+    ? (retainedPerks instanceof Set ? retainedPerks : new Set(retainedPerks))
+    : new Set();
 
   for (const id of rawList) {
     if (!SCIENCE_NODE_MAP.has(id)) {
@@ -771,6 +872,12 @@ export function validateScienceBuild(perkIds, totalBudgetSp, { milestone1e62 = f
     }
     if (!areNodePrerequisitesMet(node, set)) {
       errors.push(`Missing prerequisites for ${node.name}.`);
+    }
+    const minQ = getNodeMinQuarks(node, config);
+    if (minQ > 0 && currentQuarks !== null && currentQuarks !== undefined && !retainedSet.has(id)) {
+      if (!isQuarksRequirementMet(currentQuarks, minQ)) {
+        errors.push(`${node.name} requires holding at least ${minQ >= 1e6 ? minQ.toExponential(0).replace("+", "") : minQ} Quarks (not spent).`);
+      }
     }
   }
 
