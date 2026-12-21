@@ -20,7 +20,7 @@ import {
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const config = JSON.parse(await readFile(path.join(root, "config/game-config.json"), "utf8"));
 
-test("§UI.1: All 11 devices exist with correct categories, lanes, and icons", () => {
+test("§UI.1: All 10 active devices exist with correct categories, lanes, and icons (Power Cell removed in Science Era v1)", () => {
   const devices = [
     { id: "autoCalculator_AImp", cat: "automation", lane: "efficiency", icon: "auto-calculator-imp", unique: true },
     { id: "autoCalculator_AUpg", cat: "automation", lane: "efficiency", icon: "auto-calculator-upg", unique: true },
@@ -31,9 +31,10 @@ test("§UI.1: All 11 devices exist with correct categories, lanes, and icons", (
     { id: "overclocker", cat: "computation", lane: "efficiency", icon: "overclocker", unique: true },
     { id: "crcGadget", cat: "energy", lane: "resources", icon: "crc-gadget", unique: true },
     { id: "capacitor", cat: "energy", lane: "resources", icon: "capacitor", unique: false },
-    { id: "powerCell", cat: "energy", lane: "resources", icon: "power-cell", unique: false },
     { id: "hardDisk", cat: "learning", lane: "resources", icon: "hard-disk", unique: false },
   ];
+
+  assert.equal(getElement("powerCell"), null, "powerCell must be removed in Science Era v1");
 
   for (const d of devices) {
     const el = getElement(d.id);
@@ -133,10 +134,10 @@ test("§UI.4: Machine Learning progress ratio and required data display values",
 
 test("§UI.5: Filter bar category grouping logic", () => {
   const categories = {
-    all: ["autoCalculator_AImp", "autoCalculator_AUpg", "transistorBoard", "microprocessor", "overclocker", "crcGadget", "capacitor", "powerCell"],
+    all: ["autoCalculator_AImp", "autoCalculator_AUpg", "transistorBoard", "microprocessor", "overclocker", "crcGadget", "capacitor"],
     automation: ["autoCalculator_AImp", "autoCalculator_AUpg"],
     computation: ["transistorBoard", "microprocessor", "overclocker"],
-    energy: ["crcGadget", "capacitor", "powerCell"],
+    energy: ["crcGadget", "capacitor"],
     learning: [],
   };
 
@@ -234,16 +235,27 @@ test("§UI.9: Statistics Display device registration, purchasing, and SO persist
 
   // Cannot buy without energy
   engine.state.energy = big("0");
+  const evalBefore = engine.evaluateElement("statisticsDisplay", 1);
+  assert.equal(evalBefore.canClick, false, "canClick must be false when unaffordable");
+  assert.equal(evalBefore.canAfford, false);
+
   const failedBuy = engine.purchaseElement("statisticsDisplay", 1);
   assert.equal(failedBuy, false, "Should fail to buy without energy");
   assert.equal(engine.state.devices?.statisticsDisplay?.owned ?? 0, 0);
 
   // Buy with sufficient energy
   engine.state.energy = big("1e-6");
+  const evalAffordable = engine.evaluateElement("statisticsDisplay", 1);
+  assert.equal(evalAffordable.canClick, true, "canClick must be true when affordable and not owned");
+
   const successBuy = engine.purchaseElement("statisticsDisplay", 1);
   assert.equal(successBuy, true, "Should successfully buy with energy");
   assert.equal(engine.state.devices.statisticsDisplay.owned, 1);
   assert.ok(big(engine.state.energy).lte(1e-6 - 1e-7 + 1e-12));
+
+  // Once owned, cannot click anymore
+  const evalAfter = engine.evaluateElement("statisticsDisplay", 1);
+  assert.equal(evalAfter.canClick, false, "canClick must be false once installed");
 
   // Cannot buy twice (unique)
   const duplicateBuy = engine.purchaseElement("statisticsDisplay", 1);
@@ -322,6 +334,9 @@ test("§UI.11: Header and Navigation BETA V0 polish markup", async () => {
   // Particle Synthesizer teaser card
   assert.ok(uiSource.includes('id="synth-teaser-card"'), "Devices tab must include synth teaser card");
   assert.ok(uiSource.includes('data-action="activate-synth-teaser"'), "Synth teaser card must have activate action");
+
+  // Statistics Display included in devicesList for reactive UI updates
+  assert.ok(uiSource.includes('"statisticsDisplay",'), "statisticsDisplay must be in devicesList for reactive UI updates");
 });
 
 test("§UI.12: Narrative Milestone System structure, trigger conditions, and Dev Mode preview", async () => {

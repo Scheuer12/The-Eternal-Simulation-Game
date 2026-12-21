@@ -73,9 +73,12 @@ The application is deliberately static and backend-free:
 
 ## Current scope and limitations
 
-The BETA includes the playable Energy Era, algorithm progression, device purchasing and management, automation, Machine Learning, Facility Optimization, local saves, offline progression, quicksave/restore, statistics, narrative milestones, and Development Mode.
+The BETA includes the playable Energy Era **and the playable Science Era (`science-era-v1`)**:
 
-Some navigation and design documents refer to later layers such as Science and Particles. Those are future-facing or incomplete and are not part of the public BETA acceptance criteria. There is no backend, multiplayer, cloud save, or cross-origin save transfer.
+- **Energy Era:** algorithm progression (`AImp` → `AUpg` → `ARec` → `ARed`), device purchasing and management, Machine Learning, Setup/Facility Optimization, unbounded energy accumulation (Power Cells and Overflow Decay temporarily removed), and gradual-consumption Overclocker with reservation locking.
+- **Science Era:** real Particle Synthesizer (`>= 100e9 J`), multi-SP monotonic `BigNum` scaling, current-balance Quarks, canonical **45-node Science Tree** (97 SP across Central, Automation, Studies, Energy, and Quantum), planning/draft mode with cascade removal preview, cycle-based **Automation** (`2000 → 1000 → 500 → 100 → 10 ms`), **3 Transistor Presets**, expanded **Statistics & Synthesis History**, **I Am Speed**, and the `Particle Generator` boundary unlocking the Particles Era presentation.
+
+See [docs/SCIENCE_ERA_IMPLEMENTACAO.md](docs/SCIENCE_ERA_IMPLEMENTACAO.md) for current rules, reset matrix, migration notes (`SAVE_VERSION = 5`), long simulations, and tuning findings. There is no backend, multiplayer, cloud save, or cross-origin save transfer.
 
 Future development may extend later eras and improve balance, accessibility, testing, and save portability. Roadmap documents describe direction, not commitments or implemented behavior.
 

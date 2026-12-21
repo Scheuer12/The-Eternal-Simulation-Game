@@ -1,22 +1,56 @@
 /**
  * state.js
  * GameState — Single Source of Truth (SSoT) for The Eternal Simulation.
- * Rebuilt for the Energy Era, Algorithm Learning, Devices & Facility Optimization spec.
+ * Updated for Science Era v1:
+ *  - Power Cells, Power Modules & Energy Overflow Decay removed (legacy fields dropped safely on migration)
+ *  - Overclocker gradual reservation/consumption snapshot persisted
+ *  - Science Tree (45 perks), Quarks, synthesis history, I Am Speed, automation & presets
  */
 
 import { big, BigNum } from "./numeric.js";
+import { SCIENCE_NODE_MAP } from "./science-tree.js";
+import {
+  createDefaultScienceAutomation,
+  normalizeScienceAutomation,
+} from "./automation-controller.js";
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
+
+export function createInitialScienceState(config = {}) {
+  return {
+    unlocked: false,          // True once first synthesis preview confirmed (tab remains accessible even at 0 free SP)
+    totalSp: 0,               // Historical SP earned (includes invested)
+    activePerks: [],          // Array of unique perk IDs
+    synthesisCount: 0,        // Confirmed syntheses
+    quarks: big(0),           // Current spendable Quarks balance Q
+    lifetimeQuarks: big(0),   // Historical Quarks total (telemetry ONLY)
+    milestone1e62Reached: false,
+    milestone1e62Time: null,
+    particlesUnlocked: false,
+    generatorUnlockedAt: null,
+    history: [],              // Last 20 synthesis snapshots (descending)
+    records: {
+      fastestSynthesisTime: null,
+      highestSpSingleSynthesis: 0,
+      highestQuarksPerMin: big(0),
+      highestSpPerMin: 0,
+      iAmSpeedUnlocked: false,
+      iAmSpeedTime: null,
+      iAmSpeedUnlockedAt: null,
+      iAmSpeedDisqualified: false,
+      devTaintedRun: false,
+    },
+    rulesetVersion: config.science?.rulesetVersion ?? "science-era-v1",
+  };
+}
 
 export function createInitialState(config = {}) {
   return {
     saveVersion: SAVE_VERSION,
 
-    // Core Currencies
+    // Core Currencies (Power Cells removed temporarily in Science Era v1)
     energy: big(config.economy?.initialEnergy ?? 0),
     peakEnergy: big(config.economy?.initialEnergy ?? 0),
-    powerCells: 0,
-    powerCellCharge: big(0),
 
     // Progression & Prestiges
     computerLevel: config.economy?.initialComputerLevel ?? 1,
@@ -32,7 +66,7 @@ export function createInitialState(config = {}) {
 
     // Study Execution State
     manualStudy: {
-      target: null, // 'AImp' | 'AUpg' | 'ARec' | 'ARed' | null
+      target: null,
       elapsed: 0,
       active: false,
     },
@@ -54,7 +88,7 @@ export function createInitialState(config = {}) {
       ARec: 0,
     },
 
-    // Study Improve (Section 1)
+    // Study Improve milestones
     studyImproves: {
       AImp: { completions: 0, claimed: 0 },
       AUpg: { completions: 0, claimed: 0 },
@@ -66,50 +100,34 @@ export function createInitialState(config = {}) {
     devices: {
       chips: {
         owned: 0,
-        allocations: {
-          AImp: 0,
-          AUpg: 0,
-          ARec: 0,
-          ARed: 0,
-        },
-        enabled: {
-          AImp: true,
-          AUpg: true,
-          ARec: true,
-          ARed: true,
-        },
-        timers: {
-          AImp: 0,
-          AUpg: 0,
-          ARec: 0,
-          ARed: 0,
-        },
+        allocations: { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 },
+        enabled: { AImp: true, AUpg: true, ARec: true, ARed: true },
+        timers: { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 },
       },
-      transistorBoard: {
-        owned: false,
-      },
+      transistorBoard: { owned: false },
       transistorsPurchased: 0,
-      transistorAllocations: {
-        AImp: 0,
-        AUpg: 0,
-        ARec: 0,
-        ARed: 0,
-      },
+      transistorAllocations: { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 },
       microprocessor: {
         owned: 0,
         target: "AImp",
+        secondaryTarget: null, // Used by Artificial Intelligence (s12)
       },
       overclocker: {
         owned: 0,
         active: false,
-        activeSeconds: 0,
-        remainingDuration: 0,
         target: null,
-        consumedTransistors: 0,
+        initialTransistors: 0,    // T0 frozen at activation
+        reservedTransistors: 0,   // Subset of transistorAllocations[target] and transistorsPurchased
+        consumedTransistors: 0,   // K consumed so far
+        duration: 0,              // D frozen at activation
+        activeSeconds: 0,         // t elapsed in current activation
+        remainingDuration: 0,     // max(0, D - t)
+        frozenMicroBase: 1.12,    // Microprocessor base frozen at activation (includes root + s8)
+        frozenOverdrive: false,   // Overdrive (s6) state frozen at activation
+        frozenOverclockBonus: 1,  // 1 + (T0 / div) * (s6 ? 1.5 : 1)
+        legacyPreDebited: false,  // Migration guard for pre-v5 active saves
       },
-      crcGadget: {
-        owned: 0,
-      },
+      crcGadget: { owned: 0 },
       capacitors: 0,
       processors: 0,
       hardDisks: {
@@ -117,13 +135,10 @@ export function createInitialState(config = {}) {
         state: "off", // 'active' | 'standby' | 'off'
         activeSeconds: 0,
         buffer: 0,
+        dataPaused: false,
       },
-      backpropagator: {
-        owned: 0,
-      },
-      statisticsDisplay: {
-        owned: 0,
-      },
+      backpropagator: { owned: 0 },
+      statisticsDisplay: { owned: 0 },
     },
 
     // Technological Unlock Milestones
@@ -141,9 +156,14 @@ export function createInitialState(config = {}) {
       processor: false,
       backpropagator: false,
       hardDisk: false,
-      powerCell: false,
       statisticsDisplay: true,
     },
+
+    // Science Era state (persistent across Energy Era resets)
+    science: createInitialScienceState(config),
+
+    // Science Automation & Presets (persistent across Energy Era resets)
+    scienceAutomation: createDefaultScienceAutomation(config),
 
     // Narrative Milestone Progression
     narrative: {
@@ -152,6 +172,8 @@ export function createInitialState(config = {}) {
       so2Completed: false,
       energy100e9Completed: false,
       synthTeaserUnlocked: false,
+      particleGeneratorCompleted: false,
+      iAmSpeedNotified: false,
     },
 
     // Statistics
@@ -166,14 +188,24 @@ export function createInitialState(config = {}) {
       highestGrossEnergyRate: big(0),
       totalPurchases: 0,
       totalMachineLearnings: 0,
+      totalMachineLearningsEra: 0,
       totalFacilityOptimizations: 0,
-      studiesCompleted: {
-        AImp: 0,
-        AUpg: 0,
-        ARec: 0,
-        ARed: 0,
-      },
+      studiesCompleted: { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 },
       fastest100e9Time: null,
+      run100e9Time: null,
+      overclocker: {
+        totalActivations: 0,
+        totalActiveSeconds: 0,
+        totalTransistorsConsumed: 0,
+      },
+      automation: {
+        cyclesExecuted: 0,
+        autoBuyActions: 0,
+        autoBuyUnits: 0,
+        autoMlCount: 0,
+        autoSoCount: 0,
+        autoReallocations: 0,
+      },
     },
 
     // Timestamp & Persistence
@@ -184,6 +216,7 @@ export function createInitialState(config = {}) {
     // UI View State
     ui: {
       activeTab: "energy",
+      scienceSubtab: "perks",
       transistorBoardExpanded: true,
       narrativeDismissed: false,
       bulkMode: 1,
@@ -202,17 +235,111 @@ export function createInitialState(config = {}) {
   };
 }
 
+function normalizeScienceState(raw = {}, config = {}) {
+  const base = createInitialScienceState(config);
+  if (!raw || typeof raw !== "object") return base;
+
+  const rawPerks = Array.isArray(raw.activePerks)
+    ? raw.activePerks
+    : raw.activePerks && typeof raw.activePerks === "object"
+      ? Object.keys(raw.activePerks).filter((k) => raw.activePerks[k])
+      : [];
+  const activePerks = Array.from(new Set(rawPerks.filter((id) => SCIENCE_NODE_MAP.has(id))));
+
+  const historyLimit = config.science?.historyLimit ?? 20;
+  const history = Array.isArray(raw.history)
+    ? raw.history.slice(0, historyLimit).map((h) => ({
+        id: h.id ?? String(Date.now()),
+        atGameTime: Number(h.atGameTime ?? 0),
+        duration: Number(h.duration ?? 0),
+        timeTo100e9: h.timeTo100e9 != null ? Number(h.timeTo100e9) : null,
+        finalEnergy: big(h.finalEnergy ?? 0).toString(),
+        peakEnergy: big(h.peakEnergy ?? 0).toString(),
+        mlCount: Number(h.mlCount ?? 0),
+        soCount: Number(h.soCount ?? 0),
+        spGained: Number(h.spGained ?? 0),
+        quarksGained: big(h.quarksGained ?? 0).toString(),
+        previousBuild: Array.isArray(h.previousBuild) ? h.previousBuild : [],
+        newBuild: Array.isArray(h.newBuild) ? h.newBuild : [],
+        rulesetVersion: String(h.rulesetVersion ?? base.rulesetVersion),
+      }))
+    : [];
+
+  return {
+    unlocked: Boolean(raw.unlocked || activePerks.length > 0 || (raw.synthesisCount ?? 0) > 0),
+    totalSp: Math.max(0, Math.floor(Number(raw.totalSp ?? 0) || 0)),
+    activePerks,
+    synthesisCount: Math.max(0, Math.floor(Number(raw.synthesisCount ?? 0) || 0)),
+    quarks: big(raw.quarks ?? 0),
+    lifetimeQuarks: big(raw.lifetimeQuarks ?? raw.quarks ?? 0),
+    milestone1e62Reached: Boolean(raw.milestone1e62Reached),
+    milestone1e62Time: raw.milestone1e62Time != null ? Number(raw.milestone1e62Time) : null,
+    particlesUnlocked: Boolean(raw.particlesUnlocked),
+    generatorUnlockedAt: raw.generatorUnlockedAt != null ? Number(raw.generatorUnlockedAt) : null,
+    history,
+    records: {
+      fastestSynthesisTime: raw.records?.fastestSynthesisTime != null ? Number(raw.records.fastestSynthesisTime) : null,
+      highestSpSingleSynthesis: Math.max(0, Math.floor(Number(raw.records?.highestSpSingleSynthesis ?? 0) || 0)),
+      highestQuarksPerMin: big(raw.records?.highestQuarksPerMin ?? 0),
+      highestSpPerMin: Math.max(0, Number(raw.records?.highestSpPerMin ?? 0) || 0),
+      iAmSpeedUnlocked: Boolean(raw.records?.iAmSpeedUnlocked),
+      iAmSpeedTime: raw.records?.iAmSpeedTime != null ? Number(raw.records.iAmSpeedTime) : null,
+      iAmSpeedUnlockedAt: raw.records?.iAmSpeedUnlockedAt != null ? Number(raw.records.iAmSpeedUnlockedAt) : null,
+      iAmSpeedDisqualified: Boolean(raw.records?.iAmSpeedDisqualified),
+      devTaintedRun: Boolean(raw.records?.devTaintedRun),
+    },
+    rulesetVersion: String(raw.rulesetVersion ?? base.rulesetVersion),
+  };
+}
+
 export function normalizeState(raw = {}, config = {}) {
   const initial = createInitialState(config);
   if (!raw || typeof raw !== "object") return initial;
 
+  // Migrate Overclocker state safely (detect pre-v5 saves where transistors were burned upfront)
+  const rawOc = raw.devices?.overclocker ?? {};
+  const ocActive = Boolean(rawOc.active);
+  const hasNewOcFields = rawOc.initialTransistors !== undefined;
+  const legacyPreDebited = ocActive && !hasNewOcFields && Number(rawOc.consumedTransistors ?? 0) > 0;
+  const initialT = hasNewOcFields
+    ? Math.max(0, Math.floor(Number(rawOc.initialTransistors) || 0))
+    : Math.max(0, Math.floor(Number(rawOc.consumedTransistors) || 0));
+  const consumedT = Math.min(initialT, Math.max(0, Math.floor(Number(rawOc.consumedTransistors) || 0)));
+  const remainingDur = Math.max(0, Number(rawOc.remainingDuration ?? 0));
+  const activeSec = Math.max(0, Number(rawOc.activeSeconds ?? 0));
+  const ocDuration = hasNewOcFields
+    ? Math.max(0, Number(rawOc.duration ?? (activeSec + remainingDur)))
+    : Math.max(0, activeSec + remainingDur);
+  const reservedT = legacyPreDebited
+    ? 0
+    : hasNewOcFields
+      ? Math.max(0, Math.min(initialT - consumedT, Math.floor(Number(rawOc.reservedTransistors ?? (initialT - consumedT)) || 0)))
+      : 0;
+  const bonusDiv = config.devices?.overclocker?.bonusDivisor ?? 3;
+  const frozenOverclockBonus = rawOc.frozenOverclockBonus !== undefined
+    ? Number(rawOc.frozenOverclockBonus)
+    : initialT > 0 ? 1 + initialT / bonusDiv : 1;
+
+  // Explicitly drop obsolete Power Cells / Power Modules / decay fields without refunding energy or granting SP
+  const rawUnlocks = { ...(raw.unlocks ?? {}) };
+  delete rawUnlocks.powerCell;
+  delete rawUnlocks.powerModules;
+
+  const science = normalizeScienceState(raw.science, config);
+  const energyBig = big(raw.energy ?? initial.energy);
+  const peakBig = big(raw.peakEnergy ?? initial.peakEnergy);
+  const highestStoredBig = big(raw.stats?.highestStoredEnergy ?? energyBig);
+  const genThresh = big(config.science?.generatorEnergyThreshold ?? 1e62);
+  if (!science.milestone1e62Reached && (energyBig.gte(genThresh) || peakBig.gte(genThresh) || highestStoredBig.gte(genThresh))) {
+    science.milestone1e62Reached = true;
+    science.milestone1e62Time = Number(raw.stats?.gameTime ?? 0);
+  }
+
   const state = {
     ...initial,
     saveVersion: SAVE_VERSION,
-    energy: big(raw.energy ?? initial.energy),
-    peakEnergy: big(raw.peakEnergy ?? initial.peakEnergy),
-    powerCells: Number(raw.powerCells ?? initial.powerCells),
-    powerCellCharge: big(raw.powerCellCharge ?? initial.powerCellCharge),
+    energy: energyBig,
+    peakEnergy: peakBig,
     computerLevel: Math.max(1, Number(raw.computerLevel ?? initial.computerLevel)),
     facilityOptimizations: Math.max(0, Number(raw.facilityOptimizations ?? initial.facilityOptimizations)),
 
@@ -324,14 +451,22 @@ export function normalizeState(raw = {}, config = {}) {
       microprocessor: {
         owned: Math.min(1, Math.max(0, Number(raw.devices?.microprocessor?.owned ?? 0))),
         target: raw.devices?.microprocessor?.target ?? "AImp",
+        secondaryTarget: raw.devices?.microprocessor?.secondaryTarget ?? null,
       },
       overclocker: {
-        owned: Math.max(0, Number(raw.devices?.overclocker?.owned ?? 0)),
-        active: Boolean(raw.devices?.overclocker?.active),
-        activeSeconds: Number(raw.devices?.overclocker?.activeSeconds ?? 0),
-        remainingDuration: Number(raw.devices?.overclocker?.remainingDuration ?? 0),
-        target: raw.devices?.overclocker?.target ?? null,
-        consumedTransistors: Number(raw.devices?.overclocker?.consumedTransistors ?? 0),
+        owned: Math.max(0, Number(rawOc.owned ?? 0)),
+        active: ocActive && remainingDur > 0,
+        target: ocActive && remainingDur > 0 ? (rawOc.target ?? null) : null,
+        initialTransistors: ocActive ? initialT : 0,
+        reservedTransistors: ocActive && remainingDur > 0 ? reservedT : 0,
+        consumedTransistors: ocActive ? consumedT : 0,
+        duration: ocActive ? ocDuration : 0,
+        activeSeconds: ocActive ? activeSec : 0,
+        remainingDuration: ocActive ? remainingDur : 0,
+        frozenMicroBase: Number(rawOc.frozenMicroBase ?? (config.devices?.microprocessor?.multiplierBase ?? 1.12)),
+        frozenOverdrive: Boolean(rawOc.frozenOverdrive),
+        frozenOverclockBonus,
+        legacyPreDebited: ocActive && remainingDur > 0 ? legacyPreDebited : false,
       },
       crcGadget: {
         owned: Math.max(0, Number(raw.devices?.crcGadget?.owned ?? 0)),
@@ -345,27 +480,41 @@ export function normalizeState(raw = {}, config = {}) {
           : "off",
         activeSeconds: Number(raw.devices?.hardDisks?.activeSeconds ?? 0),
         buffer: Math.max(0, Number(raw.devices?.hardDisks?.buffer ?? 0)),
+        dataPaused: Boolean(raw.devices?.hardDisks?.dataPaused),
       },
       backpropagator: {
         owned: Math.max(0, Number(raw.devices?.backpropagator?.owned ?? raw.devices?.backpropagator ?? 0)),
       },
       statisticsDisplay: {
-        owned: Math.max(0, Number(raw.devices?.statisticsDisplay?.owned ?? 0)),
+        owned: Math.max(
+          0,
+          Number(
+            raw.devices?.statisticsDisplay?.owned ??
+              (typeof raw.devices?.statisticsDisplay === "number"
+                ? raw.devices.statisticsDisplay
+                : raw.devices?.statisticsDisplay === true
+                  ? 1
+                  : 0)
+          )
+        ),
       },
     },
 
     unlocks: {
       ...initial.unlocks,
-      ...(raw.unlocks ?? {}),
-      ARed: Boolean(raw.unlocks?.ARed || (raw.facilityOptimizations ?? 0) >= 2),
-      backpropagator: Boolean(raw.unlocks?.backpropagator || (raw.devices?.backpropagator?.owned > 0) || (raw.devices?.backpropagator > 0)),
-      statisticsDisplay: Boolean(raw.unlocks?.statisticsDisplay !== false),
+      ...rawUnlocks,
+      ARed: Boolean(rawUnlocks.ARed || (raw.facilityOptimizations ?? 0) >= 2),
+      backpropagator: Boolean(rawUnlocks.backpropagator || (raw.devices?.backpropagator?.owned > 0) || (raw.devices?.backpropagator > 0)),
+      statisticsDisplay: Boolean(rawUnlocks.statisticsDisplay !== false),
     },
+
+    science,
+    scienceAutomation: normalizeScienceAutomation(raw.scienceAutomation, config),
 
     narrative: {
       introCompleted: raw.narrative?.introCompleted !== undefined
         ? Boolean(raw.narrative.introCompleted)
-        : (Number(raw.stats?.gameTime ?? 0) > 0 || big(raw.energy ?? 0).gt(0) || Number(raw.computerLevel ?? 1) > 1),
+        : (Number(raw.stats?.gameTime ?? 0) > 0 || energyBig.gt(0) || Number(raw.computerLevel ?? 1) > 1),
       so1Completed: raw.narrative?.so1Completed !== undefined
         ? Boolean(raw.narrative.so1Completed)
         : (Number(raw.facilityOptimizations ?? 0) >= 1),
@@ -374,10 +523,12 @@ export function normalizeState(raw = {}, config = {}) {
         : (Number(raw.facilityOptimizations ?? 0) >= 2),
       energy100e9Completed: raw.narrative?.energy100e9Completed !== undefined
         ? Boolean(raw.narrative.energy100e9Completed)
-        : (big(raw.energy ?? 0).gte(100e9) || big(raw.stats?.highestStoredEnergy ?? 0).gte(100e9)),
+        : (energyBig.gte(100e9) || highestStoredBig.gte(100e9)),
       synthTeaserUnlocked: raw.narrative?.synthTeaserUnlocked !== undefined
         ? Boolean(raw.narrative.synthTeaserUnlocked)
-        : (big(raw.energy ?? 0).gte(100e9) || big(raw.stats?.highestStoredEnergy ?? 0).gte(100e9)),
+        : (energyBig.gte(100e9) || highestStoredBig.gte(100e9)),
+      particleGeneratorCompleted: Boolean(raw.narrative?.particleGeneratorCompleted || science.particlesUnlocked),
+      iAmSpeedNotified: Boolean(raw.narrative?.iAmSpeedNotified || science.records?.iAmSpeedUnlocked),
     },
 
     stats: {
@@ -387,10 +538,11 @@ export function normalizeState(raw = {}, config = {}) {
       timeInCurrentEra: Number(raw.stats?.timeInCurrentEra ?? raw.stats?.gameTime ?? 0),
       timeSinceLastSO: Number(raw.stats?.timeSinceLastSO ?? raw.stats?.gameTime ?? 0),
       highestComputerLevel: Math.max(1, Number(raw.stats?.highestComputerLevel ?? raw.computerLevel ?? 1)),
-      highestStoredEnergy: big(raw.stats?.highestStoredEnergy ?? raw.energy ?? 0),
+      highestStoredEnergy: highestStoredBig,
       highestGrossEnergyRate: big(raw.stats?.highestGrossEnergyRate ?? 0),
       totalPurchases: Number(raw.stats?.totalPurchases ?? 0),
       totalMachineLearnings: Number(raw.stats?.totalMachineLearnings ?? 0),
+      totalMachineLearningsEra: Number(raw.stats?.totalMachineLearningsEra ?? raw.stats?.totalMachineLearnings ?? 0),
       totalFacilityOptimizations: Number(raw.stats?.totalFacilityOptimizations ?? raw.facilityOptimizations ?? 0),
       studiesCompleted: {
         AImp: Math.max(0, Number(raw.stats?.studiesCompleted?.AImp ?? raw.algorithms?.AImp?.produced ?? 0)),
@@ -399,6 +551,20 @@ export function normalizeState(raw = {}, config = {}) {
         ARed: Math.max(0, Number(raw.stats?.studiesCompleted?.ARed ?? raw.algorithms?.ARed?.produced ?? 0)),
       },
       fastest100e9Time: raw.stats?.fastest100e9Time != null ? Number(raw.stats.fastest100e9Time) : null,
+      run100e9Time: raw.stats?.run100e9Time != null ? Number(raw.stats.run100e9Time) : null,
+      overclocker: {
+        totalActivations: Math.max(0, Math.floor(Number(raw.stats?.overclocker?.totalActivations ?? 0) || 0)),
+        totalActiveSeconds: Math.max(0, Number(raw.stats?.overclocker?.totalActiveSeconds ?? 0) || 0),
+        totalTransistorsConsumed: Math.max(0, Math.floor(Number(raw.stats?.overclocker?.totalTransistorsConsumed ?? 0) || 0)),
+      },
+      automation: {
+        cyclesExecuted: Math.max(0, Math.floor(Number(raw.stats?.automation?.cyclesExecuted ?? 0) || 0)),
+        autoBuyActions: Math.max(0, Math.floor(Number(raw.stats?.automation?.autoBuyActions ?? 0) || 0)),
+        autoBuyUnits: Math.max(0, Math.floor(Number(raw.stats?.automation?.autoBuyUnits ?? 0) || 0)),
+        autoMlCount: Math.max(0, Math.floor(Number(raw.stats?.automation?.autoMlCount ?? 0) || 0)),
+        autoSoCount: Math.max(0, Math.floor(Number(raw.stats?.automation?.autoSoCount ?? 0) || 0)),
+        autoReallocations: Math.max(0, Math.floor(Number(raw.stats?.automation?.autoReallocations ?? 0) || 0)),
+      },
     },
 
     ui: {
@@ -410,11 +576,11 @@ export function normalizeState(raw = {}, config = {}) {
       notation: ["engineering", "engineering_num", "alpha"].includes(raw.settings?.notation)
         ? raw.settings.notation
         : ["engineering", "engineering_num", "alpha"].includes(raw.ui?.notation)
-        ? raw.ui.notation
-        : "engineering",
+          ? raw.ui.notation
+          : "engineering",
     },
 
-    devMode: raw.devMode !== undefined ? Boolean(raw.devMode) : true,
+    devMode: raw.devMode !== undefined ? Boolean(raw.devMode) : false,
     gameSpeed: Number(raw.gameSpeed ?? 1.0),
     auditLogs: Array.isArray(raw.auditLogs) ? raw.auditLogs : [],
     quicksaveSnapshot: raw.quicksaveSnapshot ?? null,

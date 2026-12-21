@@ -16,6 +16,7 @@ Differences should be resolved deliberately. Do not silently change gameplay to 
 
 ## Current and historical material
 
+- `SCIENCE_ERA_IMPLEMENTACAO.md` documents the current `science-era-v1` implementation (reset matrix, save v5 migration, 1h/6h/24h simulation results, and tuning findings).
 - `08 - Decision Log/` contains architectural decision records.
 - `09 - Playtests/` contains playtest templates and evidence formats.
 - `03 - Layer 1/`, `04 - Systems and Formulas/`, and `05 - Balance/` describe the Energy Era, but some values may predate the latest executable configuration.

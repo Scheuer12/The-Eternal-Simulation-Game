@@ -1,6 +1,12 @@
+/**
+ * offline-progress.js
+ * Deterministic offline simulation preserving phase residuals, Overclocker events,
+ * automation cycles, and exact I Am Speed / 1e62 J milestone checks without overflow decay.
+ */
+
 import { GameEngine } from "./engine.js";
-import { formatDuration, formatEnergy } from "./numeric.js";
-import { big } from "./numeric.js";
+import { formatDuration, formatEnergy, big } from "./numeric.js";
+import { getAutomationIntervalSeconds, isAnyAutomationPerkOwned } from "./automation-controller.js";
 
 const DEFAULT_MAX_OFFLINE_SECONDS = 8 * 60 * 60;
 const DEFAULT_STEP_SECONDS = 0.25;
@@ -18,10 +24,11 @@ export function simulateOfflineProgress(
 
   const settings = config.offlineProgress ?? {};
   const maxOfflineSeconds = settings.maxOfflineSeconds ?? DEFAULT_MAX_OFFLINE_SECONDS;
-  const stepSeconds = settings.stepSeconds ?? DEFAULT_STEP_SECONDS;
+  const baseStepSeconds = settings.stepSeconds ?? DEFAULT_STEP_SECONDS;
   const maxSteps = settings.maxSteps ?? DEFAULT_MAX_STEPS;
   const simulatedSeconds = Math.min(offlineSeconds, maxOfflineSeconds);
   const capped = offlineSeconds > simulatedSeconds;
+
   const startEnergy = big(state.energy ?? 0);
   const startAImp = state.algorithms?.AImp?.owned ?? 0;
   const startAUpg = state.algorithms?.AUpg?.owned ?? 0;
@@ -29,7 +36,7 @@ export function simulateOfflineProgress(
   const startARed = state.algorithms?.ARed?.owned ?? 0;
   const startTotalEnergy = big(state.stats?.totalEnergyProduced ?? 0);
 
-  if (simulatedSeconds < 1 || stepSeconds <= 0 || maxSteps <= 0) {
+  if (simulatedSeconds < 1 || baseStepSeconds <= 0 || maxSteps <= 0) {
     state.lastSavedAt = now;
     return {
       offlineSeconds,
@@ -39,12 +46,7 @@ export function simulateOfflineProgress(
       endEnergy: startEnergy,
       netEnergy: big(0),
       totalEnergyProduced: big(0),
-      studiesCompleted: {
-        AImp: 0,
-        AUpg: 0,
-        ARec: 0,
-        ARed: 0,
-      },
+      studiesCompleted: { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 },
       algorithmImprovementsCompleted: 0,
       algorithmUpgradesCompleted: 0,
       algorithmRefactoringsCompleted: 0,
@@ -60,13 +62,39 @@ export function simulateOfflineProgress(
     enableAutosave: false,
   });
 
+  // Use smart step sizes:
+  // - If automation or overclock is active, advance with fine enough step for accurate event splitting.
+  // - If pure steady-state (no chips, no manual study, no HD, no automation, no overclock), jump in one exact step!
   let remaining = simulatedSeconds;
   let steps = 0;
 
-  while (remaining > 0 && steps < maxSteps) {
-    const delta = Math.min(stepSeconds, remaining);
-    engine.tick(delta);
-    remaining -= delta;
+  while (remaining > 1e-9 && steps < maxSteps) {
+    const st = engine.state;
+    const ocActive = Boolean(st.devices?.overclocker?.active);
+    const chipsOwned = st.devices?.chips?.owned ?? 0;
+    const manualActive = Boolean(st.manualStudy?.active);
+    const hdActive = (st.devices?.hardDisks?.owned ?? 0) > 0 && st.devices?.hardDisks?.state === "active";
+    const autoActive = Boolean(st.scienceAutomation?.masterEnabled && isAnyAutomationPerkOwned(st));
+
+    let step;
+    if (!ocActive && !chipsOwned && !manualActive && !hdActive && !autoActive) {
+      // Pure steady-state production: exact jump preserves milestones & energy
+      step = remaining;
+    } else if (autoActive) {
+      const interval = getAutomationIntervalSeconds(st, config);
+      // Cap batch size so Singularity (10 ms) over long offline never freezes UI thread,
+      // while remaining strictly chronological inside engine.tick().
+      const batch = Math.max(baseStepSeconds, Math.min(remaining, Math.max(interval * 50, 1.0)));
+      step = Math.min(batch, remaining);
+    } else if (ocActive) {
+      step = Math.min(remaining, Math.max(0.05, Math.min(baseStepSeconds, st.devices.overclocker.remainingDuration || baseStepSeconds)));
+    } else {
+      // Pure chip/HD growth without automation: adaptive step capped to preserve smooth compounding
+      step = Math.min(remaining, simulatedSeconds > 3600 ? 1.0 : baseStepSeconds);
+    }
+
+    engine.tick(step);
+    remaining -= step;
     steps += 1;
   }
 
@@ -78,7 +106,6 @@ export function simulateOfflineProgress(
   const diffARec = Math.max(0, (engine.state.algorithms?.ARec?.owned ?? 0) - startARec);
   const diffARed = Math.max(0, (engine.state.algorithms?.ARed?.owned ?? 0) - startARed);
 
-  // Sync chip timers back into state
   if (engine.state.devices?.chips) {
     if (!engine.state.devices.chips.timers) engine.state.devices.chips.timers = {};
     engine.state.devices.chips.timers.AImp = engine.chipTimers.AImp;
@@ -87,7 +114,6 @@ export function simulateOfflineProgress(
     engine.state.devices.chips.timers.ARed = engine.chipTimers.ARed;
   }
 
-  // Synchronize the simulated engine state into the persistent state object
   Object.assign(state, engine.state);
   state.lastSavedAt = now;
 
@@ -99,12 +125,7 @@ export function simulateOfflineProgress(
     endEnergy: state.energy,
     netEnergy,
     totalEnergyProduced,
-    studiesCompleted: {
-      AImp: diffAImp,
-      AUpg: diffAUpg,
-      ARec: diffARec,
-      ARed: diffARed,
-    },
+    studiesCompleted: { AImp: diffAImp, AUpg: diffAUpg, ARec: diffARec, ARed: diffARed },
     algorithmImprovementsCompleted: diffAImp,
     algorithmUpgradesCompleted: diffAUpg,
     algorithmRefactoringsCompleted: diffARec,
@@ -124,7 +145,7 @@ export function simulateOfflineProgress(
       id: `${now}-offline`,
       message: `Offline simulation: ${formatDuration(actualSimulated)} recovered, +${formatEnergy(netEnergy)} net energy${studiesStr}.`,
       tone: "discovery",
-      at: state.stats?.runPlayTime ?? 0,
+      at: state.stats?.gameTime ?? 0,
     });
     state.log = state.log.slice(0, 60);
   }

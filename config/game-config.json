@@ -1,5 +1,5 @@
 {
-  "version": "sandbox-rebuild-v1",
+  "version": "science-era-v1",
   "timing": {
     "baseTickSeconds": 0.05,
     "simulationStepMs": 50,
@@ -32,10 +32,6 @@
     "baseStudyDurationSeconds": 0.5,
     "initialEnergy": 0
   },
-  "decay": {
-    "overflowDecayRate": 0.012,
-    "overflowDecayPower": 1.33
-  },
   "dataXP": {
     "aImpData": 1,
     "aUpgData": 9,
@@ -46,8 +42,8 @@
       "powerExponent": 1.6643485138,
       "xpExponentialStartLevel": 6,
       "xpGrowthFactor": 2.1,
-      "latePressureStartLevel": 12,
-      "latePressureFactor": 400
+      "latePressureStartLevel": 9,
+      "latePressureFactor": 99
     },
     "aRedData": 729
   },
@@ -112,11 +108,6 @@
       "baseEnergyDrainPerSecond": 1e-10,
       "drainTimeConstant": 60
     },
-    "powerCell": {
-      "initialCost": 1e-12,
-      "costMultiplier": 3.6,
-      "baseCapacity": 1e100
-    },
     "backpropagator": {
       "energytoUnlock": 100e-3,
       "initialCost": 1,
@@ -135,5 +126,71 @@
     "resonanceBase": 3.3,
     "softcapStart": 1000,
     "postSoftcapScale": 1
+  },
+  "science": {
+    "rulesetVersion": "science-era-v1",
+    "synthesisEnergyThreshold": 1e11,
+    "quarkEnergyUnit": 1e11,
+    "generatorEnergyThreshold": 1e62,
+    "quantumRevealSp": 5,
+    "spExponentBaseMilli": 11000,
+    "spExponentLinearMilli": 600,
+    "spExponentQuadMilli": 12,
+    "historyLimit": 20,
+    "iAmSpeedSeconds": 1.0,
+    "perks": {
+      "rootMicroBase": 1.21,
+      "s1BaseStudyDuration": 0.4,
+      "s2TransistorEfficiencyMult": 1.2,
+      "s3ConversionDataMult": 1.5,
+      "s4MultithreadTransfer": 0.15,
+      "s5MlRequirementMult": 0.75,
+      "s6OverdriveDurationMult": 2.0,
+      "s6OverdriveBonusMult": 1.5,
+      "s7HardDiskDataMult": 5.0,
+      "s7HardDiskDrainMult": 0.5,
+      "s8NeuralBasePer10Transistors": 0.005,
+      "s9LateXpExponentMult": 0.8,
+      "s10ConversionDiscount": 2,
+      "s11RecursiveAiBase": 1.15,
+      "e1GrossProductionMult": 2.0,
+      "e2FlybackBase": 1.25,
+      "e2FlybackInitialCost": 1e-8,
+      "e2FlybackCostRatio": 3.0,
+      "e2FlybackSuperExpStart": 40,
+      "e2FlybackSuperExpCoeff": 9.7e-12,
+      "e2FlybackSuperExpPower": 7.21,
+      "e3CrcGadgetMult": 2.0,
+      "e4CapacitorCostMult": 0.7,
+      "e6InductionBase": 1.05,
+      "e7BackpropagatorBase": 3.75,
+      "e8FlybackBase": 1.32,
+      "e9BackpropagatorSoftcapStart": 120,
+      "e9BackpropagatorSoftcapScale": 150,
+      "e10EnergyRecursionBase": 1.12,
+      "e11VacuumEnergyBase": 10,
+      "e12ZeroPointExponent": 1.15,
+      "q1StudySpeedPerLogQ": 0.03,
+      "q2ProductionPerLogQ": 0.05,
+      "q3LogQStep": 8,
+      "q3MaxDiscount": 2,
+      "q4BackpropagatorExponent": 0.15,
+      "q5DeviceCostFactorPerLogQ": 0.98,
+      "minConversionFactor": 8
+    },
+    "automation": {
+      "defaultIntervalMs": 2000,
+      "a10IntervalMs": 1000,
+      "a11IntervalMs": 500,
+      "a13IntervalMs": 100,
+      "a14IntervalMs": 10,
+      "bulkOrderLimit": 10,
+      "parallelOrderLimit": 4,
+      "defaultPresets": [
+        { "name": "Push Energy", "weights": { "AImp": 70, "AUpg": 20, "ARec": 8, "ARed": 2 } },
+        { "name": "Balanced", "weights": { "AImp": 40, "AUpg": 30, "ARec": 20, "ARed": 10 } },
+        { "name": "Equal Split", "weights": { "AImp": 25, "AUpg": 25, "ARec": 25, "ARed": 25 } }
+      ]
+    }
   }
 }

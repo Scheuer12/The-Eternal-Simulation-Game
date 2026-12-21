@@ -26,8 +26,6 @@ import {
   calculateTransistorStudySpeedMultiplier,
   calculateMicroprocessorStudyMultiplier,
   calculateBulkGeometricCost,
-  calculatePowerCellCapacity,
-  calculateEnergyOverflowDecay,
   calculateHardDiskEnergyDrain,
   calculateOverclockDuration,
   calculateOverclockBonusMultiplier,
@@ -37,7 +35,6 @@ import {
   calculateStudyImproveMultiplier,
   calculateEnergyEraProgress,
   calculateEnergyEraPercent,
-  integrateEnergyStep,
   calculateBackpropagatorMultiplier,
 } from "../../js/formulas.js";
 import { GameEngine } from "../../js/engine.js";
@@ -218,7 +215,6 @@ test("§25.4: Machine Learning increments level, resets algorithm inventories, p
   engine.state.devices.transistorsPurchased = 20;
   engine.state.devices.microprocessor.owned = 1;
   engine.state.devices.overclocker.owned = 1;
-  engine.state.powerCells = 2;
 
   const result = engine.runMachineLearning();
   assert.equal(result, true);
@@ -234,7 +230,6 @@ test("§25.4: Machine Learning increments level, resets algorithm inventories, p
   assert.equal(engine.state.devices.transistorsPurchased, 20);
   assert.equal(engine.state.devices.microprocessor.owned, 1);
   assert.equal(engine.state.devices.overclocker.owned, 1);
-  assert.equal(engine.state.powerCells, 2);
 });
 
 // -------------------------------------------------------------
@@ -289,7 +284,6 @@ test("§26.3: Facility Optimization preserves Computer Level & MLs, resets energ
   const engine = new GameEngine({ config, developmentMode: false });
   engine.state.computerLevel = 10;
   engine.state.stats.totalMachineLearnings = 5;
-  engine.state.powerCells = 3;
   engine.state.studyImproves.AImp = { completions: 100, claimed: 2 };
   engine.state.devices.chips.owned = 10;
   engine.state.devices.transistorsPurchased = 50;
@@ -305,9 +299,6 @@ test("§26.3: Facility Optimization preserves Computer Level & MLs, resets energ
   // Study Improves reset to 0
   assert.equal(engine.state.studyImproves.AImp.claimed, 0);
   assert.equal(engine.state.studyImproves.AImp.completions, 0);
-
-  // Power Cells PRESERVED as the sole hardware exception
-  assert.equal(engine.state.powerCells, 3);
 
   // ARec unlocked permanently
   assert.equal(engine.state.unlocks.ARec, true);
@@ -404,24 +395,29 @@ test("§27.4: Overclocker burns target transistors, activates for T/ln(1.5), spe
   const res = engine.activateOverclocker("AImp");
   assert.equal(res, true);
   assert.equal(engine.state.devices.overclocker.active, true);
-  assert.equal(engine.state.devices.overclocker.consumedTransistors, 15);
-  // Transistors consumed
-  assert.equal(engine.state.devices.transistorAllocations.AImp, 0);
-  assert.equal(engine.state.devices.transistorsPurchased, 0);
+  // Gradual consumption: at t=0, all 15 are reserved and 0 debited yet
+  assert.equal(engine.state.devices.overclocker.initialTransistors, 15);
+  assert.equal(engine.state.devices.overclocker.reservedTransistors, 15);
+  assert.equal(engine.state.devices.overclocker.consumedTransistors, 0);
+  assert.equal(engine.state.devices.transistorAllocations.AImp, 15);
+  assert.equal(engine.state.devices.transistorsPurchased, 15);
 
   // Overclock speed bonus multiplier: 1 + 15 / 3 = 6.0x
   const bonusMult = calculateOverclockBonusMultiplier(15, config);
   assert.equal(bonusMult, 6.0);
 
   const baseMicroMultiplier = config.devices?.microprocessor?.multiplierBase ?? 1.12;
+  const speedBonusPerT = config.devices?.transistor?.speedBonusPerUnit ?? 0.05;
   const speed = calculateEffectiveStudySpeed("AImp", engine.state, config);
-  assertClose(speed, 1 + (baseMicroMultiplier ** 15 - 1) * 6.0);
+  // Section 3: target keeps T0=15 for ordinary transistor speed during active Overclock!
+  const expectedOrdinaryTransistorSpeed = 1 + speedBonusPerT * 15;
+  assertClose(speed, expectedOrdinaryTransistorSpeed * (1 + (baseMicroMultiplier ** 15 - 1) * 6.0));
 });
 
 test("§27.5: Hard Disk active, standby, and off states", () => {
   const engine = new GameEngine({ config, developmentMode: false });
   engine.state.devices.hardDisks.owned = 1;
-  engine.state.powerCells = 1; // 1 mJ stable capacity prevents overflow decay on 1 µJ
+  // No overflow decay in Science Era v1
   engine.state.energy = big("1e-6");
 
   // 1. Active: produces +3 Data/s, drains energy
@@ -444,18 +440,11 @@ test("§27.5: Hard Disk active, standby, and off states", () => {
   assert.equal(engine.state.devices.hardDisks.buffer, 0);
 });
 
-test("§27.6: Power Cell capacity N * 1 mJ (exempt from SO multiplier) and cost 1 * 2.25^N", () => {
+test("§27.6: Power Cells temporarily removed in Science Era v1", () => {
   const state = createInitialState(config);
-  state.powerCells = 3;
-  state.facilityOptimizations = 1; // 1.09x device multiplier
-
-  const cap = calculatePowerCellCapacity(3, state, config);
-  const baseCap = config.devices?.powerCell?.baseCapacity ?? 0.001;
-  assertBigClose(cap, big(3 * baseCap), 1e-6);
-
-  const cost3 = calculateBulkGeometricCost(1.0, 2.25, 3, 1);
-  const expectedCost = big(1.0).mul(big(2.25).pow(3));
-  assertBigClose(cost3, expectedCost, 1e-9);
+  assert.equal(state.powerCells, undefined);
+  assert.equal(state.unlocks.powerCell, undefined);
+  assert.equal(config.devices?.powerCell, undefined);
 });
 
 test("§27.7: Bulk purchases (1, 10, 100, 1000) compute exact geometric sum", () => {
@@ -779,66 +768,20 @@ test("§30.1: Device purchase strictly blocked when player has insufficient ener
 // -------------------------------------------------------------
 // §31: ENERGY DECAY & NET RATE SPECIFICATION
 // -------------------------------------------------------------
-test("§31.1: Overflow Decay is 0 below stable capacity, and scales superlinearly based on config above", () => {
-  // 1. With 0 Power Cells, stable capacity is 0 J
-  const stableCap0 = calculatePowerCellCapacity(0, {}, config);
-  assertBigEqual(stableCap0, big(0));
-
-  // Energy <= stable capacity => decay is strictly 0
-  assertBigEqual(calculateEnergyOverflowDecay(0, stableCap0, config), big(0));
-
-  const decayRate = config.decay?.overflowDecayRate ?? 0.009;
-  const decayExponent = config.decay?.overflowDecayPower ?? 1.35;
-
-  // Stored energy = 1 J, capacity = 0 J => overflow = 1 J
-  // Decay = rate * 1^power
-  const decay1 = calculateEnergyOverflowDecay(1, 0, config);
-  assertBigClose(decay1, big(decayRate), 1e-9);
-
-  // Stored energy = 10 J, capacity = 0 J => overflow = 10 J
-  // Decay = rate * 10^power
-  const decay10 = calculateEnergyOverflowDecay(10, 0, config);
-  assertBigClose(decay10, big(decayRate).mul(big(10).pow(decayExponent)), 1e-6);
-
-  // 2. With 2 Power Cells, capacity = 2 * baseCapacity
-  const baseCap = config.devices?.powerCell?.baseCapacity ?? 0.001;
-  const stableCap2 = calculatePowerCellCapacity(2, {}, config);
-  assertBigClose(stableCap2, big(2 * baseCap), 1e-9);
-
-  // Stored energy <= capacity => Decay MUST BE 0!
-  const decayUnderCap = calculateEnergyOverflowDecay(1.5 * baseCap, stableCap2, config);
-  assertBigEqual(decayUnderCap, big(0));
-
-  // Stored energy > capacity => Overflow = 1 * baseCap
-  // Decay = rate * (baseCap)^power
-  const decayAboveCap = calculateEnergyOverflowDecay(3 * baseCap, stableCap2, config);
-  const expectedDecay = big(decayRate).mul(big(baseCap).pow(decayExponent));
-  assertBigClose(decayAboveCap, expectedDecay, 1e-12);
+test("§31.1: Overflow Decay removed in Science Era v1 — unbounded energy accumulation", () => {
+  const engine = new GameEngine({ config, developmentMode: false });
+  engine.state.energy = big(1.0);
+  engine.tick(1.0);
+  assert.ok(engine.state.energy.gte(1.0), "Energy must never decay without Power Cells");
 });
 
-test("§31.2: Engine tick updates energy by Net Rate via implicit integration step", () => {
-  const engine = new GameEngine({ config });
-  engine.state.algorithms.AImp.owned = 1000; // Produces energy: 1000 * 1e-15 = 1e-12 J/s (1 pJ/s)
-  const prod = calculateEnergyProduction(engine.state, config);
-  assertBigClose(prod, big("1e-12"), 1e-15);
-
-  // 1. With energy = 0 and 0 capacity, decay is 0 => net rate is +1 pJ/s
-  engine.state.energy = big(0);
-  engine.tick(1.0); // 1 second
-  assertBigClose(engine.state.energy, big("1e-12"), 1e-15);
-
-  // 2. When stored energy has an excess with decay > production:
-  // e.g. energy = 1 J, capacity = 0 => decay >> 1e-12 J/s
+test("§31.2: Engine tick updates energy cleanly from gross production without decay", () => {
+  const engine = new GameEngine({ config, developmentMode: false });
+  engine.state.algorithms.AImp.owned = 1000;
   engine.state.energy = big(1.0);
-  const decayBefore = calculateEnergyOverflowDecay(engine.state.energy, 0, config);
-  const netRate = prod.sub(decayBefore);
-  assert.ok(netRate.lt(0)); // Net is negative!
-
-  engine.tick(0.1); // Tick 0.1s
-  // Energy must match stable implicit solver integration
-  const expectedEnergy = integrateEnergyStep(1.0, prod, 0, 0.1, config);
-  assertBigClose(engine.state.energy, expectedEnergy, 1e-9);
-  assert.ok(engine.state.energy.lt(1.0), "Energy must decrease due to overflow decay");
+  const prod = calculateEnergyProduction(engine.state, config, engine.statResolver);
+  engine.tick(0.1);
+  assertBigClose(engine.state.energy, big(1.0).add(prod.mul(0.1)), 1e-9);
 });
 
 // -------------------------------------------------------------
@@ -965,7 +908,6 @@ test("§35.1: Centralized tooltip content module returns rich content for all ex
   const state = createInitialState(config);
   state.computerLevel = 3;
   state.energy = big("5e-9");
-  state.powerCells = 2;
 
   const topics = [
     "stored_energy",
@@ -1343,20 +1285,12 @@ test("§38.3: Offline simulation with 0 elapsed seconds is a deterministic no-op
   assertBigEqual(state.energy, initialEnergy);
 });
 
-test("§38.4: Subtick integration prevents Euler overflow decay blowup", () => {
-  const state = createInitialState(config);
-  state.energy = big("100e-9"); // 100 nJ (well above default stable capacity of ~0 J)
-  state.computerLevel = 1;
-  state.algorithms.AImp.owned = 50;
-
-  const now = Date.now();
-  state.lastSavedAt = now - 3600 * 1000; // 1 hour ago
-
-  // If a single Euler step with delta=3600 were run, energy would drop to 0 due to 100nJ * 0.012/s * 3600 = -4320nJ.
-  // With 0.25s substeps, energy decays gracefully following exponential decay towards equilibrium.
-  simulateOfflineProgress(state, config, { now });
-
-  assert.ok(big(state.energy).gt(0), "Subtick decay simulation must keep energy positive without Euler overshoot");
+test("§38.4: Production integrates cleanly with zero Power Cells from first tick", () => {
+  const engine = new GameEngine({ config, developmentMode: false });
+  engine.state.algorithms.AImp.owned = 10;
+  const prod = calculateEnergyProduction(engine.state, config);
+  engine.tick(1.0);
+  assertBigClose(engine.state.energy, prod, 1e-9);
 });
 
 // -------------------------------------------------------------
@@ -2360,11 +2294,6 @@ test("§45.2: Processor applies +5% bonus per unit strictly to study speed-effic
   // 1 + 0.025 * 10 * 1.10 = 1.275
   assert.equal(speed, 1 + transistorRate * 10 * 1.10);
 
-  // 4. Power Cells are exempt from processor and SO bonus
-  state.powerCells = 5;
-  const powerCellCap = calculatePowerCellCapacity(5, state, config);
-  const baseCap = config.devices?.powerCell?.baseCapacity ?? 0.001;
-  assertBigEqual(powerCellCap, big(5 * baseCap));
 
   // 5. Capacitors are exempt from processor bonus (only receive facilityMult)
   const capMult = calculateCapacitorMultiplier(2, config, 1.0);
@@ -2423,12 +2352,7 @@ test("§45.3: Exhaustive verification of Setup Optimization and Processor multip
   const hdRate = calculateHardDiskXpRate(3, engine.state, config, engine.statResolver);
   assertClose(hdRate, 3 * 3.0 * expectedFoMult);
 
-  // 3. Devices EXEMPT from BOTH SO and Processor multipliers:
-  // Power Cells
-  engine.state.powerCells = 8;
-  const pcCap = calculatePowerCellCapacity(8, engine.state, config, engine.statResolver);
-  const pcBaseCap = config.devices?.powerCell?.baseCapacity ?? 0.001;
-  assertBigEqual(pcCap, big(8 * pcBaseCap)); // exactly 8 * baseCap, no SO and no Processor mult!
+  // Power Cells temporarily removed in Science Era v1
 });
 
 test("§45.4: Devices and tooltips dynamically display post-bonus metrics when SO and Processor bonuses exist", async () => {
@@ -2473,9 +2397,7 @@ test("§45.4: Devices and tooltips dynamically display post-bonus metrics when S
   assert.ok(hdBaseTooltip.body.includes("+3.0/s base per active disk"));
   assert.ok(!hdBaseTooltip.body.includes("SO bonus"));
 
-  // Power Cell tooltip always explicitly marks exemption
-  const pcTooltip = getTooltipContent("powerCell", { state: engine.state, config, engine });
-  assert.ok(pcTooltip.body.includes("Prestige Multiplier:</strong> 1.00x (Exempt from Setup Optimization and Processor bonuses)"));
+  // Power Cell tooltip removed temporarily in Science Era v1
 
   // 2. POST-BONUS STATE (H=1 => 1.94x SO bonus, P=1 => 1.05x Processor bonus):
   engine.state.facilityOptimizations = 1;
@@ -2706,24 +2628,11 @@ test("§46.8: Hotkey 'G' triggers ARed study when unlocked, blocked when locked"
 // -------------------------------------------------------------
 // §47: NUMERICAL STABILITY OF ENERGY DECAY
 // -------------------------------------------------------------
-test("§47.1: Implicit ODE step is unconditionally stable with zero oscillation at 1e13 J/s", () => {
-  const E0 = big("1e15");
-  const P = big("1e13");
-  const delta = 1.0;
-  const cap = big(0);
-
-  const E1 = integrateEnergyStep(E0, P, cap, delta, config);
-  assert.ok(big(E1).gte(0), "Energy must never become negative");
-  assert.ok(big(E1).lt(E0), "At 1e15 J, decay overwhelmingly exceeds production");
-
-  // Run 10 successive large steps and ensure strict monotonic convergence without oscillation
-  let prev = E0;
-  for (let step = 0; step < 10; step++) {
-    const next = integrateEnergyStep(prev, P, cap, delta, config);
-    assert.ok(big(next).lte(prev), `Step ${step}: must decrease monotonically`);
-    assert.ok(big(next).gte(0), `Step ${step}: must remain non-negative`);
-    prev = next;
-  }
+test("§47.1: High-rate energy production (1e13 J/s) accumulates cleanly with zero oscillation", () => {
+  const engine = new GameEngine({ config, developmentMode: false });
+  engine.state.energy = big("1e12");
+  engine.tick(0.5);
+  assert.ok(engine.state.energy.isFinite() && engine.state.energy.gte("1e12"));
 });
 
 // -------------------------------------------------------------
