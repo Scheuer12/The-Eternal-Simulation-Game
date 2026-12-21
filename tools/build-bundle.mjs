@@ -20,6 +20,7 @@ const sources = [
   "js/save-system.js",
   "js/engine.js",
   "js/offline-progress.js",
+  "js/news.js",
   "js/ui-tooltip-content.js",
   "js/ui-science.js",
   "js/ui.js",

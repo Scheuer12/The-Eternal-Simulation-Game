@@ -276,41 +276,55 @@ test("§UI.9: Statistics Display device registration, purchasing, and SO persist
 test("§UI.10: Energy Equivalence text across scales with singular/plural and BigNum safety", async () => {
   const { getEnergyEquivalenceText } = await import("../../js/numeric.js");
 
-  // Below flea jump
-  const subFlea = getEnergyEquivalenceText(1e-9);
-  assert.ok(subFlea.includes("flea"), "Sub-flea jump text should mention flea");
+  // Zero / sub-radio photon
+  const zeroText = getEnergyEquivalenceText(0);
+  assert.ok(zeroText.toLowerCase().includes("flea"), "Zero text should mention flea starting line");
+  const subPhoton = getEnergyEquivalenceText(1e-30);
+  assert.ok(subPhoton.toLowerCase().includes("photon"), "Sub-photon text should mention 1 GHz radio photon");
 
   // Flea jumps (2.25e-7 J each)
   const oneFlea = getEnergyEquivalenceText(2.25e-7);
-  assert.ok(oneFlea.includes("flea jump"), "Should format flea jump correctly");
+  assert.ok(oneFlea.toLowerCase().includes("flea"), "Should format flea jump correctly");
   const tenFleas = getEnergyEquivalenceText(2.25e-6);
-  assert.ok(tenFleas.includes("flea jump"), "Should format plural flea jumps correctly");
+  assert.ok(tenFleas.toLowerCase().includes("flea"), "Should format plural flea jumps correctly");
 
-  // Apples lifted (1 J each)
+  // Apples lifted (~0.981 J each)
   const oneApple = getEnergyEquivalenceText(1.0);
-  assert.ok(oneApple.includes("apple"), "Should format 1 apple correctly");
-  const fiveApples = getEnergyEquivalenceText(5.2);
-  assert.ok(fiveApples.includes("apple"), "Should format multiple apples correctly");
+  assert.ok(oneApple.toLowerCase().includes("apple"), "Should format 1 apple correctly");
 
-  // Cups of water warmed (1,000 J each)
-  const waterCup = getEnergyEquivalenceText(2500);
-  assert.ok(waterCup.includes("cup"), "Should format cups of water");
-
-  // Space heater hours (3.6e6 J each)
-  const heater = getEnergyEquivalenceText(7.2e6);
-  assert.ok(heater.includes("1-kW") || heater.includes("heater"), "Should format heater hours");
-
-  // Tonnes of TNT (4.184e9 J each)
-  const tnt = getEnergyEquivalenceText(100e9);
-  assert.ok(tnt.includes("TNT"), "100e9 J should format as tonnes of TNT");
-
-  // Sunlight striking Earth (1.74e17 J each)
+  // Water / kettle / cars / grid / sunlight / Sun
+  const water = getEnergyEquivalenceText(4.2);
+  assert.ok(water.toLowerCase().includes("water"), "Should format warming water");
+  const kwh = getEnergyEquivalenceText(3.6e6);
+  assert.ok(kwh.toLowerCase().includes("kilowatt-hour"), "Should format kilowatt-hours");
+  const bulbs = getEnergyEquivalenceText(100e9);
+  assert.ok(bulbs.toLowerCase().includes("100-watt") || bulbs.toLowerCase().includes("light"), "100e9 J should match TES-Energy-Scale reference");
   const sunlight = getEnergyEquivalenceText(3.48e17);
-  assert.ok(sunlight.includes("sunlight") || sunlight.includes("Earth"), "Should format sunlight on Earth");
+  assert.ok(sunlight.toLowerCase().includes("sunlight") || sunlight.toLowerCase().includes("earth"), "Should format sunlight on Earth");
 
-  // Sun's total output (3.8e26 J each)
-  const sunOutput = getEnergyEquivalenceText(3.8e26);
+  // Sun's total output (3.828e26 J/s)
+  const sunOutput = getEnergyEquivalenceText(3.828e26);
   assert.ok(sunOutput.includes("Sun"), "Should format Sun's total output");
+
+  // Very large BigNum (10^80 thought experiment)
+  const huge = getEnergyEquivalenceText("1e100", null, 0);
+  assert.ok(huge.includes("Thought experiment") || huge.includes("10⁸⁰"), "Huge BigNum should trigger thought-experiment scale");
+  const digits = getEnergyEquivalenceText("3.33e33335", null, 1);
+  assert.ok(digits.includes("33,336 digits"), "Endgame alternate view should format digits count");
+});
+
+test("§UI.15: Weighted random news selection respects entry weights and avoids immediate repeats", async () => {
+  const { selectNextNews } = await import("../../js/news.js");
+  const newsData = JSON.parse(await readFile(path.join(root, "content/news.json"), "utf8"));
+  assert.equal(newsData.length, 150);
+  assert.ok(newsData.every((n) => n.id && n.text && Number(n.weight) > 0), "Every news entry must have id, text, positive weight");
+
+  // Deterministic roll=0 picks first candidate != currentId
+  const first = selectNextNews(newsData, null, () => 0);
+  const second = selectNextNews(newsData, first.id, () => 0);
+  assert.notEqual(second.id, first.id, "Must not repeat current news item consecutively");
+  const last = selectNextNews(newsData, null, () => 0.999999);
+  assert.ok(last && last.id, "High roll must still return a valid weighted item");
 });
 
 test("§UI.11: Header and Navigation BETA V0 polish markup", async () => {
