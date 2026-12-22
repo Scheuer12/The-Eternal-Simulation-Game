@@ -6,9 +6,9 @@
 
 export const SCIENCE_BRANCHES = Object.freeze([
   { id: "central", label: "Central", accent: "neutral", expectedNodes: 2, expectedSp: 10 },
-  { id: "automation", label: "Automation", accent: "automation", expectedNodes: 14, expectedSp: 25 },
-  { id: "studies", label: "Studies", accent: "studies", expectedNodes: 12, expectedSp: 25 },
-  { id: "energy", label: "Energy", accent: "energy", expectedNodes: 12, expectedSp: 26 },
+  { id: "automation", label: "Life Quality", accent: "automation", expectedNodes: 14, expectedSp: 25 },
+  { id: "studies", label: "Computation", accent: "studies", expectedNodes: 12, expectedSp: 25 },
+  { id: "energy", label: "Power House", accent: "energy", expectedNodes: 12, expectedSp: 26 },
   { id: "quantum", label: "Quantum", accent: "quantum", expectedNodes: 5, expectedSp: 11 },
 ]);
 

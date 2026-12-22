@@ -39,6 +39,8 @@ import {
   SCIENCE_NODE_MAP,
   hasSciencePerk,
   getActivePerkSet,
+  canAddNode,
+  computeBuildCost,
   validateScienceBuild,
 } from "./science-tree.js";
 import {
@@ -1235,6 +1237,69 @@ export class GameEngine {
     return true;
   }
 
+  setSciencePreference(patch = {}) {
+    const sc = this.state.science;
+    if (!sc) return false;
+    if (patch.singleClickAllocate !== undefined) {
+      sc.singleClickAllocate = Boolean(patch.singleClickAllocate);
+    }
+    if (patch.resetSpOnNextSynthesis !== undefined) {
+      sc.resetSpOnNextSynthesis = Boolean(patch.resetSpOnNextSynthesis);
+    }
+    this.save();
+    this.notify();
+    return true;
+  }
+
+  /**
+   * Direct SP allocation on the Science Tree (double-click or single-click toggle).
+   * Strictly validates Science unlock, revelation, prerequisites, SP budget, Q held, and 1e62 milestone.
+   */
+  allocateSciencePerk(perkId) {
+    const sc = this.state.science;
+    if (!sc?.unlocked) {
+      return { ok: false, reason: "Complete your first Particle Synthesis to allocate SP." };
+    }
+    const activeSet = getActivePerkSet(this.state);
+    const totalSp = Math.max(0, Math.floor(sc.totalSp ?? 0));
+    const genThresh = big(this.config.science?.generatorEnergyThreshold ?? 1e62);
+    const milestone1e62 = Boolean(
+      sc.milestone1e62Reached ||
+        big(this.state.energy ?? 0).gte(genThresh) ||
+        big(this.state.peakEnergy ?? 0).gte(genThresh)
+    );
+    const check = canAddNode(perkId, activeSet, totalSp, {
+      milestone1e62,
+      config: this.config,
+      currentQuarks: big(sc.quarks ?? 0),
+      retainedPerks: activeSet,
+    });
+    if (!check.ok) {
+      return { ok: false, reason: check.reason, blockType: check.blockType };
+    }
+    activeSet.add(perkId);
+    sc.activePerks = Array.from(activeSet);
+    const unlockedGeneratorNow = perkId === "gen" && !sc.particlesUnlocked;
+    if (unlockedGeneratorNow) {
+      sc.particlesUnlocked = true;
+      sc.generatorUnlockedAt = Date.now();
+    }
+    if (milestone1e62 && !sc.milestone1e62Reached) {
+      sc.milestone1e62Reached = true;
+      sc.milestone1e62Time = sc.milestone1e62Time ?? Number(this.state.stats?.gameTime ?? 0);
+    }
+    this.statResolver.invalidateCache();
+    this.save();
+    this.notify();
+    return {
+      ok: true,
+      perkId,
+      activePerks: sc.activePerks,
+      freeSp: Math.max(0, totalSp - computeBuildCost(activeSet)),
+      unlockedGeneratorNow,
+    };
+  }
+
   /**
    * Atomic Particle Synthesis confirmation transaction.
    * Revalidates energy threshold, planned Cell purchases, Quantum Q-minimums,
@@ -1281,17 +1346,21 @@ export class GameEngine {
       const genThresh = big(this.config.science?.generatorEnergyThreshold ?? 1e62);
       const milestone1e62 = Boolean(oldSc.milestone1e62Reached || E.gte(genThresh) || big(this.state.peakEnergy ?? 0).gte(genThresh));
 
-      // Default draft keeps existing build (with root required)
-      const requestedBuild = Array.isArray(draftPerkIds)
+      // Direct synthesis (draftPerkIds === null):
+      // - If resetSpOnNextSynthesis is toggled ON, wipe activePerks so ALL SP are free to reallocate directly on the tree.
+      // - Otherwise preserve the player's current build (empty on Synthesis #1 so they choose perks directly on the tree).
+      const explicitDraft = Array.isArray(draftPerkIds);
+      const shouldResetSp = !explicitDraft && Boolean(oldSc.resetSpOnNextSynthesis);
+      const requestedBuild = explicitDraft
         ? draftPerkIds
-        : previousBuild.length > 0
-          ? previousBuild
-          : ["root"];
+        : shouldResetSp
+          ? []
+          : previousBuild;
 
       // Enforce SP, parents, milestone, AND Quantum min Q balance (retained perks exempt!)
       const validation = validateScienceBuild(requestedBuild, newTotalSp, {
         milestone1e62,
-        requireRoot: true,
+        requireRoot: explicitDraft,
         config: this.config,
         currentQuarks: newQuarks,
         retainedPerks: previousBuild,
@@ -1362,6 +1431,8 @@ export class GameEngine {
         milestone1e62Time: oldSc.milestone1e62Time ?? (milestone1e62 ? Number(this.state.stats?.gameTime ?? 0) : null),
         particlesUnlocked: Boolean(oldSc.particlesUnlocked || validation.perks.includes("gen")),
         generatorUnlockedAt: oldSc.generatorUnlockedAt ?? (unlockedGenNow ? Date.now() : null),
+        singleClickAllocate: Boolean(oldSc.singleClickAllocate),
+        resetSpOnNextSynthesis: false,
         history: [historyEntry, ...(oldSc.history ?? [])].slice(0, historyLimit),
         records: {
           fastestSynthesisTime:
@@ -1431,7 +1502,7 @@ export class GameEngine {
       fresh.settings = { ...(this.state.settings ?? fresh.settings) };
       fresh.ui = {
         ...this.state.ui,
-        activeTab: unlockedGenNow ? "science" : "energy",
+        activeTab: "science",
       };
       fresh.devMode = Boolean(this.state.devMode);
       fresh.gameSpeed = this.state.gameSpeed ?? 1.0;

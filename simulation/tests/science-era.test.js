@@ -507,3 +507,65 @@ test("§SCI.15: Offline progress runs without decay and preserves Overclocker/ph
   assert.ok(summary.simulatedSeconds >= 59);
   assertBigClose(st.energy, prod.mul(summary.simulatedSeconds), 1e-6);
 });
+
+test("§SCI.16: Direct SP allocation, Synthesis without planning, resetSpOnNextSynthesis, and renamed branches", () => {
+  const labelMap = new Map(SCIENCE_BRANCHES.map((b) => [b.id, b.label]));
+  assert.equal(labelMap.get("automation"), "Life Quality");
+  assert.equal(labelMap.get("studies"), "Computation");
+  assert.equal(labelMap.get("energy"), "Power House");
+  assert.equal(labelMap.get("quantum"), "Quantum");
+
+  const engine = new GameEngine({ config, developmentMode: false });
+
+  // Before synthesis: direct allocation is blocked
+  const preAlloc = engine.allocateSciencePerk("root");
+  assert.equal(preAlloc.ok, false);
+
+  // First Synthesis with draftPerkIds = null grants SP & Quarks with empty activePerks (player allocates directly)
+  engine.state.energy = big("1e12");
+  engine.state.peakEnergy = big("1e12");
+  const syn1 = engine.confirmParticleSynthesis(null);
+  assert.equal(syn1.ok, true);
+  assert.equal(syn1.activePerks.length, 0);
+  assert.ok(syn1.newTotalSp >= 2);
+  assert.equal(engine.state.ui.activeTab, "science");
+
+  // Cannot skip prerequisite (a1 before root)
+  assert.equal(engine.allocateSciencePerk("a1").ok, false);
+
+  // Allocate root, then a1 directly on tree
+  const rRoot = engine.allocateSciencePerk("root");
+  assert.equal(rRoot.ok, true);
+  assert.ok(engine.state.science.activePerks.includes("root"));
+
+  const rA1 = engine.allocateSciencePerk("a1");
+  assert.equal(rA1.ok, true);
+  assert.ok(engine.state.science.activePerks.includes("a1"));
+
+  // Duplicate allocation blocked
+  assert.equal(engine.allocateSciencePerk("root").ok, false);
+
+  // Preferences persist across save/reload and singleClickAllocate survives synthesis
+  engine.setSciencePreference({ singleClickAllocate: true, resetSpOnNextSynthesis: false });
+  const reloaded = deserializeState(serializeState(engine.state), config);
+  assert.equal(reloaded.science.singleClickAllocate, true);
+  assert.equal(reloaded.science.resetSpOnNextSynthesis, false);
+
+  // Second Synthesis without reset keeps existing perks
+  engine.state.energy = big("1e13");
+  engine.state.peakEnergy = big("1e13");
+  const syn2 = engine.confirmParticleSynthesis(null);
+  assert.equal(syn2.ok, true);
+  assert.deepEqual(new Set(syn2.activePerks), new Set(["root", "a1"]));
+  assert.equal(engine.state.science.singleClickAllocate, true);
+
+  // Third Synthesis WITH resetSpOnNextSynthesis wipes perks and auto-clears the one-shot toggle
+  engine.setSciencePreference({ resetSpOnNextSynthesis: true });
+  engine.state.energy = big("1e13");
+  engine.state.peakEnergy = big("1e13");
+  const syn3 = engine.confirmParticleSynthesis(null);
+  assert.equal(syn3.ok, true);
+  assert.equal(syn3.activePerks.length, 0);
+  assert.equal(engine.state.science.resetSpOnNextSynthesis, false);
+  assert.equal(engine.state.science.singleClickAllocate, true);
+});

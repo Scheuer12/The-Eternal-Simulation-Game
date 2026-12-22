@@ -7505,9 +7505,9 @@ function getEnergyEquivalenceText(value, notation = currentNotation, view = null
 
 const SCIENCE_BRANCHES = Object.freeze([
   { id: "central", label: "Central", accent: "neutral", expectedNodes: 2, expectedSp: 10 },
-  { id: "automation", label: "Automation", accent: "automation", expectedNodes: 14, expectedSp: 25 },
-  { id: "studies", label: "Studies", accent: "studies", expectedNodes: 12, expectedSp: 25 },
-  { id: "energy", label: "Energy", accent: "energy", expectedNodes: 12, expectedSp: 26 },
+  { id: "automation", label: "Life Quality", accent: "automation", expectedNodes: 14, expectedSp: 25 },
+  { id: "studies", label: "Computation", accent: "studies", expectedNodes: 12, expectedSp: 25 },
+  { id: "energy", label: "Power House", accent: "energy", expectedNodes: 12, expectedSp: 26 },
   { id: "quantum", label: "Quantum", accent: "quantum", expectedNodes: 5, expectedSp: 11 },
 ]);
 
@@ -12276,6 +12276,8 @@ function createInitialScienceState(config = {}) {
     milestone1e62Time: null,
     particlesUnlocked: false,
     generatorUnlockedAt: null,
+    singleClickAllocate: false,
+    resetSpOnNextSynthesis: false,
     history: [],              // Last 20 synthesis snapshots (descending)
     records: {
       fastestSynthesisTime: null,
@@ -12541,6 +12543,8 @@ function normalizeScienceState(raw = {}, config = {}) {
     milestone1e62Time: raw.milestone1e62Time != null ? Number(raw.milestone1e62Time) : null,
     particlesUnlocked: Boolean(raw.particlesUnlocked),
     generatorUnlockedAt: raw.generatorUnlockedAt != null ? Number(raw.generatorUnlockedAt) : null,
+    singleClickAllocate: Boolean(raw.singleClickAllocate),
+    resetSpOnNextSynthesis: Boolean(raw.resetSpOnNextSynthesis),
     history,
     records: {
       fastestSynthesisTime: raw.records?.fastestSynthesisTime != null ? Number(raw.records.fastestSynthesisTime) : null,
@@ -14487,6 +14491,69 @@ class GameEngine {
     return true;
   }
 
+  setSciencePreference(patch = {}) {
+    const sc = this.state.science;
+    if (!sc) return false;
+    if (patch.singleClickAllocate !== undefined) {
+      sc.singleClickAllocate = Boolean(patch.singleClickAllocate);
+    }
+    if (patch.resetSpOnNextSynthesis !== undefined) {
+      sc.resetSpOnNextSynthesis = Boolean(patch.resetSpOnNextSynthesis);
+    }
+    this.save();
+    this.notify();
+    return true;
+  }
+
+  /**
+   * Direct SP allocation on the Science Tree (double-click or single-click toggle).
+   * Strictly validates Science unlock, revelation, prerequisites, SP budget, Q held, and 1e62 milestone.
+   */
+  allocateSciencePerk(perkId) {
+    const sc = this.state.science;
+    if (!sc?.unlocked) {
+      return { ok: false, reason: "Complete your first Particle Synthesis to allocate SP." };
+    }
+    const activeSet = getActivePerkSet(this.state);
+    const totalSp = Math.max(0, Math.floor(sc.totalSp ?? 0));
+    const genThresh = big(this.config.science?.generatorEnergyThreshold ?? 1e62);
+    const milestone1e62 = Boolean(
+      sc.milestone1e62Reached ||
+        big(this.state.energy ?? 0).gte(genThresh) ||
+        big(this.state.peakEnergy ?? 0).gte(genThresh)
+    );
+    const check = canAddNode(perkId, activeSet, totalSp, {
+      milestone1e62,
+      config: this.config,
+      currentQuarks: big(sc.quarks ?? 0),
+      retainedPerks: activeSet,
+    });
+    if (!check.ok) {
+      return { ok: false, reason: check.reason, blockType: check.blockType };
+    }
+    activeSet.add(perkId);
+    sc.activePerks = Array.from(activeSet);
+    const unlockedGeneratorNow = perkId === "gen" && !sc.particlesUnlocked;
+    if (unlockedGeneratorNow) {
+      sc.particlesUnlocked = true;
+      sc.generatorUnlockedAt = Date.now();
+    }
+    if (milestone1e62 && !sc.milestone1e62Reached) {
+      sc.milestone1e62Reached = true;
+      sc.milestone1e62Time = sc.milestone1e62Time ?? Number(this.state.stats?.gameTime ?? 0);
+    }
+    this.statResolver.invalidateCache();
+    this.save();
+    this.notify();
+    return {
+      ok: true,
+      perkId,
+      activePerks: sc.activePerks,
+      freeSp: Math.max(0, totalSp - computeBuildCost(activeSet)),
+      unlockedGeneratorNow,
+    };
+  }
+
   /**
    * Atomic Particle Synthesis confirmation transaction.
    * Revalidates energy threshold, planned Cell purchases, Quantum Q-minimums,
@@ -14533,17 +14600,21 @@ class GameEngine {
       const genThresh = big(this.config.science?.generatorEnergyThreshold ?? 1e62);
       const milestone1e62 = Boolean(oldSc.milestone1e62Reached || E.gte(genThresh) || big(this.state.peakEnergy ?? 0).gte(genThresh));
 
-      // Default draft keeps existing build (with root required)
-      const requestedBuild = Array.isArray(draftPerkIds)
+      // Direct synthesis (draftPerkIds === null):
+      // - If resetSpOnNextSynthesis is toggled ON, wipe activePerks so ALL SP are free to reallocate directly on the tree.
+      // - Otherwise preserve the player's current build (empty on Synthesis #1 so they choose perks directly on the tree).
+      const explicitDraft = Array.isArray(draftPerkIds);
+      const shouldResetSp = !explicitDraft && Boolean(oldSc.resetSpOnNextSynthesis);
+      const requestedBuild = explicitDraft
         ? draftPerkIds
-        : previousBuild.length > 0
-          ? previousBuild
-          : ["root"];
+        : shouldResetSp
+          ? []
+          : previousBuild;
 
       // Enforce SP, parents, milestone, AND Quantum min Q balance (retained perks exempt!)
       const validation = validateScienceBuild(requestedBuild, newTotalSp, {
         milestone1e62,
-        requireRoot: true,
+        requireRoot: explicitDraft,
         config: this.config,
         currentQuarks: newQuarks,
         retainedPerks: previousBuild,
@@ -14614,6 +14685,8 @@ class GameEngine {
         milestone1e62Time: oldSc.milestone1e62Time ?? (milestone1e62 ? Number(this.state.stats?.gameTime ?? 0) : null),
         particlesUnlocked: Boolean(oldSc.particlesUnlocked || validation.perks.includes("gen")),
         generatorUnlockedAt: oldSc.generatorUnlockedAt ?? (unlockedGenNow ? Date.now() : null),
+        singleClickAllocate: Boolean(oldSc.singleClickAllocate),
+        resetSpOnNextSynthesis: false,
         history: [historyEntry, ...(oldSc.history ?? [])].slice(0, historyLimit),
         records: {
           fastestSynthesisTime:
@@ -14683,7 +14756,7 @@ class GameEngine {
       fresh.settings = { ...(this.state.settings ?? fresh.settings) };
       fresh.ui = {
         ...this.state.ui,
-        activeTab: unlockedGenNow ? "science" : "energy",
+        activeTab: "science",
       };
       fresh.devMode = Boolean(this.state.devMode);
       fresh.gameSpeed = this.state.gameSpeed ?? 1.0;
@@ -16033,27 +16106,40 @@ function getTooltipContent(topic, context = {}) {
 /**
  * ui-science.js
  * Integrated Science Tab UI:
- *  - Navigable 45-node Science Tree graph (DOM buttons + SVG edge routing + AND/OR badges)
- *  - Read-only inspection mode & Synthesis Planning draft editor (with Undo / Reset / Cascade removal preview)
+ *  - Spacious full-width navigable Science Tree graph (compact DOM cards + SVG edge routing)
+ *  - Direct SP allocation via double-click (or single-click toggle)
+ *  - "Reset SP allocation on next Synthesis" toggle
+ *  - Hover tooltip box with full effect, formula, prerequisites & projected values (no side inspector)
+ *  - Branch tabs show ONLY the selected branch:
+ *      All | Life Quality | Computation | Power House | ??? (before Quantum) / Quantum (after)
+ *  - Simplified Power Cell strip (Current Capacity + Cost for next Power Cell)
+ *  - Synthesis confirmation modal (no planning step)
  *  - Automation & Transistor Presets subtab (editable during active runs)
- * Reuses TES design tokens and CSS classes. No external frameworks or remote fonts.
  */
 
 
-// Layout constants in graph coordinate space (px)
-const NODE_W = 166;
-const NODE_H = 68;
-const COL_STEP = 192;
-const ROW_STEP = 104;
-const PAD_X = 64;
-const PAD_Y = 56;
-const GRAPH_W = PAD_X * 2 + COL_STEP * 7 + NODE_W;
-const GRAPH_H = PAD_Y * 2 + ROW_STEP * 9 + NODE_H;
+// Compact card & spacing constants in graph coordinate space (px)
+const NODE_W = 142;
+const NODE_H = 56;
+const COL_STEP = 158;
+const ROW_STEP = 78;
+const PAD_X = 40;
+const PAD_Y = 34;
 
-function getNodePos(node) {
+const BRANCH_LABEL_MAP = new Map(SCIENCE_BRANCHES.map((b) => [b.id, b.label]));
+
+const FILTER_TABS = [
+  { id: "all", label: "All" },
+  { id: "automation", label: "Life Quality" },
+  { id: "studies", label: "Computation" },
+  { id: "energy", label: "Power House" },
+  { id: "quantum", label: "Quantum" },
+];
+
+function getNodeRawPos(node) {
   return {
-    x: PAD_X + node.col * COL_STEP,
-    y: PAD_Y + node.row * ROW_STEP,
+    x: node.col * COL_STEP,
+    y: node.row * ROW_STEP,
   };
 }
 
@@ -16065,59 +16151,126 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
+function getBranchLabel(branchId, quantumRevealed) {
+  if (branchId === "quantum" && !quantumRevealed) return "???";
+  return BRANCH_LABEL_MAP.get(branchId) || (branchId ? branchId[0].toUpperCase() + branchId.slice(1) : "");
+}
+
 /**
- * Builds SVG path strings for every dependency edge without cutting through cards.
- * Uses clean orthogonal/bezier routing and explicit outer bypass rails for q1/q2 -> gen.
+ * Returns ONLY the nodes that should currently be rendered on the graph.
+ * - Hidden Quantum nodes & unrevealed Particle Generator are NOT rendered at all.
+ * - When a specific branch filter is active, ONLY that branch's revealed nodes appear.
  */
-function buildGraphEdgesSvg(selectedId, activeSet, effectiveSet, revealCtx) {
-  const ancestors = selectedId ? getAncestorClosure(selectedId) : new Set();
+function getVisibleNodes(branchFilter, revealCtx) {
+  const revealedNodes = SCIENCE_NODES.filter((n) => isNodeRevealed(n, revealCtx));
+  if (branchFilter === "all") return revealedNodes;
+  if (branchFilter === "quantum") {
+    return revealedNodes.filter((n) => n.branch === "quantum" || n.id === "gen");
+  }
+  return revealedNodes.filter((n) => n.branch === branchFilter);
+}
+
+/**
+ * Computes a tight world coordinate transform & bounding box for the visible node set
+ * so filtered branches and pre-Quantum trees fill the canvas generously.
+ */
+function computeLayout(visibleNodes) {
+  if (!visibleNodes.length) {
+    return {
+      offsetX: PAD_X,
+      offsetY: PAD_Y,
+      width: 400,
+      height: 240,
+      posMap: new Map(),
+    };
+  }
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+
+  for (const node of visibleNodes) {
+    const raw = getNodeRawPos(node);
+    if (raw.x < minX) minX = raw.x;
+    if (raw.y < minY) minY = raw.y;
+    if (raw.x + NODE_W > maxX) maxX = raw.x + NODE_W;
+    if (raw.y + NODE_H > maxY) maxY = raw.y + NODE_H;
+  }
+
+  // Extra margin on Quantum outer bypass rails when gen is visible
+  const hasGen = visibleNodes.some((n) => n.id === "gen");
+  const hasA14 = visibleNodes.some((n) => n.id === "a14");
+  const extraLeft = hasGen ? 28 : 0;
+  const extraRight = Math.max(hasGen ? 28 : 0, hasA14 ? 22 : 0);
+
+  const offsetX = PAD_X + extraLeft - minX;
+  const offsetY = PAD_Y - minY;
+  const width = maxX - minX + PAD_X * 2 + extraLeft + extraRight;
+  const height = maxY - minY + PAD_Y * 2;
+
+  const posMap = new Map();
+  for (const node of visibleNodes) {
+    const raw = getNodeRawPos(node);
+    posMap.set(node.id, { x: raw.x + offsetX, y: raw.y + offsetY });
+  }
+
+  return { offsetX, offsetY, width, height, posMap };
+}
+
+/**
+ * Builds SVG edge paths strictly between currently visible nodes.
+ * No dangling edges, no hidden Quantum lines, clean outer bypass lanes for q1/q2 -> gen.
+ */
+function buildGraphEdgesSvg(visibleNodes, layout, hoveredId, activeSet) {
+  const visibleIds = new Set(visibleNodes.map((n) => n.id));
+  const ancestors = hoveredId ? getAncestorClosure(hoveredId) : new Set();
   const paths = [];
   const badges = [];
 
-  for (const node of SCIENCE_NODES) {
+  for (const node of visibleNodes) {
     if (!node.requires || node.requires.length === 0) continue;
-    const to = getNodePos(node);
+    const to = layout.posMap.get(node.id);
+    if (!to) continue;
     const tx = to.x + NODE_W / 2;
     const ty = to.y;
-    const isHighlighted = selectedId === node.id || ancestors.has(node.id);
-    const targetRev = isNodeRevealed(node, revealCtx);
+    const isHighlighted = hoveredId === node.id || ancestors.has(node.id);
 
-    // Special outer bypass lanes for q1 & q2 -> gen so it is unmistakably clear q5 is NOT required!
-    if (node.id === "gen") {
-      const q1 = getNodePos(SCIENCE_NODE_MAP.get("q1"));
-      const q2 = getNodePos(SCIENCE_NODE_MAP.get("q2"));
-      const leftRail = q1.x - 24;
-      const rightRail = q2.x + NODE_W + 24;
-      const q1Met = effectiveSet.has("q1");
-      const q2Met = effectiveSet.has("q2");
+    // Special outer bypass lanes for q1 & q2 -> gen so it is clear q5 is NOT required
+    if (node.id === "gen" && visibleIds.has("q1") && visibleIds.has("q2")) {
+      const q1 = layout.posMap.get("q1");
+      const q2 = layout.posMap.get("q2");
+      const leftRail = q1.x - 20;
+      const rightRail = q2.x + NODE_W + 20;
+      const q1Met = activeSet.has("q1");
+      const q2Met = activeSet.has("q2");
 
-      const d1 = `M ${q1.x} ${q1.y + NODE_H / 2} L ${leftRail} ${q1.y + NODE_H / 2} L ${leftRail} ${ty - 24} L ${tx - 16} ${ty - 24} L ${tx - 16} ${ty}`;
-      const d2 = `M ${q2.x + NODE_W} ${q2.y + NODE_H / 2} L ${rightRail} ${q2.y + NODE_H / 2} L ${rightRail} ${ty - 24} L ${tx + 16} ${ty - 24} L ${tx + 16} ${ty}`;
+      const d1 = `M ${q1.x} ${q1.y + NODE_H / 2} L ${leftRail} ${q1.y + NODE_H / 2} L ${leftRail} ${ty - 20} L ${tx - 14} ${ty - 20} L ${tx - 14} ${ty}`;
+      const d2 = `M ${q2.x + NODE_W} ${q2.y + NODE_H / 2} L ${rightRail} ${q2.y + NODE_H / 2} L ${rightRail} ${ty - 20} L ${tx + 14} ${ty - 20} L ${tx + 14} ${ty}`;
 
       paths.push(`<path d="${d1}" class="sci-edge sci-edge--quantum ${q1Met ? "sci-edge--active" : ""} ${isHighlighted ? "sci-edge--hl" : ""}" />`);
       paths.push(`<path d="${d2}" class="sci-edge sci-edge--quantum ${q2Met ? "sci-edge--active" : ""} ${isHighlighted ? "sci-edge--hl" : ""}" />`);
       badges.push({
         x: tx,
-        y: ty - 24,
+        y: ty - 20,
         label: "AND",
         met: q1Met && q2Met,
-        branch: "quantum",
       });
       continue;
     }
 
-    const reqCount = node.requires.length;
-    const junctionY = ty - 18;
+    const drawnReqs = node.requires.filter((reqId) => visibleIds.has(reqId));
+    if (drawnReqs.length === 0) continue;
+
+    const junctionY = ty - 14;
     let allMet = true;
     let anyMet = false;
 
-    for (const reqId of node.requires) {
-      const reqNode = SCIENCE_NODE_MAP.get(reqId);
-      if (!reqNode) continue;
-      const from = getNodePos(reqNode);
+    for (const reqId of drawnReqs) {
+      const from = layout.posMap.get(reqId);
+      if (!from) continue;
       const fx = from.x + NODE_W / 2;
       const fy = from.y + NODE_H;
-      const met = effectiveSet.has(reqId);
+      const met = activeSet.has(reqId);
       if (met) anyMet = true;
       else allMet = false;
 
@@ -16125,8 +16278,7 @@ function buildGraphEdgesSvg(selectedId, activeSet, effectiveSet, revealCtx) {
         "sci-edge",
         `sci-edge--${node.branch}`,
         met ? "sci-edge--active" : "",
-        !targetRev ? "sci-edge--hidden" : "",
-        isHighlighted && (selectedId === node.id || (ancestors.has(node.id) && ancestors.has(reqId)))
+        isHighlighted && (hoveredId === node.id || (ancestors.has(node.id) && ancestors.has(reqId)))
           ? "sci-edge--hl"
           : "",
       ]
@@ -16135,29 +16287,27 @@ function buildGraphEdgesSvg(selectedId, activeSet, effectiveSet, revealCtx) {
 
       let d;
       if (node.id === "a14" && reqId === "a12") {
-        // Skip row 8 cleanly on right side of Automation column
-        const railX = from.x + NODE_W + 18;
+        const railX = from.x + NODE_W + 14;
         d = `M ${from.x + NODE_W} ${from.y + NODE_H / 2} L ${railX} ${from.y + NODE_H / 2} L ${railX} ${junctionY} L ${tx} ${junctionY} L ${tx} ${ty}`;
       } else if (Math.abs(fx - tx) < 2) {
         d = `M ${fx} ${fy} L ${tx} ${ty}`;
       } else if (reqId === "root") {
-        const midY = fy + 20;
+        const midY = fy + 14;
         d = `M ${fx} ${fy} L ${fx} ${midY} L ${tx} ${midY} L ${tx} ${ty}`;
       } else {
-        const midY = reqCount > 1 ? junctionY : fy + (ty - fy) * 0.5;
+        const midY = drawnReqs.length > 1 ? junctionY : fy + (ty - fy) * 0.5;
         d = `M ${fx} ${fy} L ${fx} ${midY} L ${tx} ${midY} L ${tx} ${ty}`;
       }
 
       paths.push(`<path d="${d}" class="${edgeClass}" />`);
     }
 
-    if (reqCount > 1) {
+    if (drawnReqs.length > 1) {
       badges.push({
         x: tx,
         y: junctionY,
         label: node.requiresMode === "OR" ? "OR" : "AND",
         met: node.requiresMode === "OR" ? anyMet : allMet,
-        branch: node.branch,
       });
     }
   }
@@ -16166,37 +16316,31 @@ function buildGraphEdgesSvg(selectedId, activeSet, effectiveSet, revealCtx) {
     .map(
       (b) => `
       <g class="sci-junction ${b.met ? "sci-junction--met" : ""}" transform="translate(${b.x}, ${b.y})">
-        <rect x="-15" y="-8" width="30" height="16" rx="8" />
+        <rect x="-14" y="-7" width="28" height="14" rx="7" />
         <text text-anchor="middle" dominant-baseline="central">${b.label}</text>
       </g>`
     )
     .join("");
 
-  return `<svg class="sci-edges-svg" viewBox="0 0 ${GRAPH_W} ${GRAPH_H}" width="${GRAPH_W}" height="${GRAPH_H}" aria-hidden="true">${paths.join("")}${badgeMarkup}</svg>`;
+  return `<svg class="sci-edges-svg" viewBox="0 0 ${layout.width} ${layout.height}" width="${layout.width}" height="${layout.height}" aria-hidden="true">${paths.join("")}${badgeMarkup}</svg>`;
 }
 
 function createScienceController(engine, rootContainer) {
   let subtab = "perks"; // 'perks' | 'automation'
   let branchFilter = "all";
-  let selectedId = "root";
-  let planningMode = false;
-  let planningPreview = null;
-  let plannedCellsToBuy = 0;
-  let draftSet = new Set();
-  let originalSet = new Set();
-  let removedSinceOpen = new Set();
-  let undoStack = [];
-  let pendingCascade = null; // { nodeId, removed, refund, nextSet }
   let confirmModalOpen = false;
-  let lastActionError = "";
-  let mobileInspectorOpen = false;
+  let lastFeedback = "";
+  let lastFeedbackTone = ""; // 'ok' | 'err' | ''
+  let hoveredNodeId = null;
 
-  // Camera state (NEVER reset on ticks!)
+  // Camera state (preserved across ticks; refits when branch filter changes!)
   let panX = 0;
   let panY = 0;
-  let zoom = 0.78;
+  let zoom = 0.9;
   let hasInitializedCamera = false;
+  let lastLayoutSig = "";
   let isDragging = false;
+  let dragMoved = false;
   let dragStartX = 0;
   let dragStartY = 0;
   let panStartX = 0;
@@ -16204,91 +16348,220 @@ function createScienceController(engine, rootContainer) {
 
   let mounted = false;
   let hostEl = null;
+  let tooltipEl = null;
+  let lastLayout = { width: 800, height: 600, posMap: new Map() };
 
-  function getProjectedQuarksAfterCells() {
-    const state = engine.state;
-    const curQ = big(state.science?.quarks ?? 0);
-    if (!planningMode) return curQ;
-    const preview = calculateSynthesisPreview(state, engine.config, { plannedCellsToBuy });
-    return preview.projectedQuarksAfterCells;
+  function ensureTooltipEl() {
+    if (tooltipEl && document.body.contains(tooltipEl)) return tooltipEl;
+    if (typeof document === "undefined") return null;
+    tooltipEl = document.createElement("div");
+    tooltipEl.className = "sci-hover-tooltip";
+    tooltipEl.setAttribute("role", "tooltip");
+    tooltipEl.style.display = "none";
+    document.body.appendChild(tooltipEl);
+    return tooltipEl;
   }
 
-  function getRetainedPerksForCheck() {
-    const retained = new Set();
-    for (const id of originalSet) {
-      if (!removedSinceOpen.has(id)) retained.add(id);
+  function hideTooltip() {
+    hoveredNodeId = null;
+    if (tooltipEl) tooltipEl.style.display = "none";
+  }
+
+  function positionTooltip(clientX, clientY, anchorEl) {
+    const el = ensureTooltipEl();
+    if (!el || el.style.display === "none") return;
+    const vw = window.innerWidth || 1280;
+    const vh = window.innerHeight || 720;
+    const rect = el.getBoundingClientRect();
+    const pad = 12;
+
+    let x = clientX + 16;
+    let y = clientY + 14;
+    if (!Number.isFinite(clientX) || !Number.isFinite(clientY)) {
+      if (anchorEl) {
+        const ar = anchorEl.getBoundingClientRect();
+        x = ar.right + 10;
+        y = ar.top;
+      } else {
+        x = pad;
+        y = pad;
+      }
     }
-    return retained;
+
+    if (x + rect.width + pad > vw) {
+      x = Math.max(pad, (Number.isFinite(clientX) ? clientX - rect.width - 14 : vw - rect.width - pad));
+    }
+    if (y + rect.height + pad > vh) {
+      y = Math.max(pad, vh - rect.height - pad);
+    }
+    if (y < pad) y = pad;
+
+    el.style.left = `${Math.round(x)}px`;
+    el.style.top = `${Math.round(y)}px`;
   }
 
   function getRevealContext() {
     const state = engine.state;
-    const totalBudget = planningMode && planningPreview
-      ? planningPreview.projectedTotalSp
-      : Math.max(0, Math.floor(state.science?.totalSp ?? 0));
+    const totalSp = Math.max(0, Math.floor(state.science?.totalSp ?? 0));
     const milestone1e62 = Boolean(
       state.science?.milestone1e62Reached ||
-        (planningMode && planningPreview?.milestone1e62) ||
-        big(state.energy ?? 0).gte(engine.config.science?.generatorEnergyThreshold ?? 1e62)
+        big(state.energy ?? 0).gte(engine.config.science?.generatorEnergyThreshold ?? 1e62) ||
+        big(state.peakEnergy ?? 0).gte(engine.config.science?.generatorEnergyThreshold ?? 1e62)
     );
     return {
-      totalSp: totalBudget,
+      totalSp,
       milestone1e62,
       config: engine.config,
-      currentQuarks: getProjectedQuarksAfterCells(),
-      retainedPerks: planningMode ? getRetainedPerksForCheck() : originalSet,
+      currentQuarks: big(state.science?.quarks ?? 0),
+      retainedPerks: getActivePerkSet(state),
     };
   }
 
   function getBudgetInfo() {
     const state = engine.state;
-    const total = planningMode && planningPreview
-      ? planningPreview.projectedTotalSp
-      : Math.max(0, Math.floor(state.science?.totalSp ?? 0));
-    const activeSet = planningMode ? draftSet : getActivePerkSet(state);
+    const total = Math.max(0, Math.floor(state.science?.totalSp ?? 0));
+    const activeSet = getActivePerkSet(state);
     const invested = computeBuildCost(activeSet);
     return { total, invested, free: Math.max(0, total - invested), activeSet };
+  }
+
+  function getProjectedEffectDelta(node) {
+    const state = engine.state;
+    const curQuarks = big(state.science?.quarks ?? 0);
+    const activeNow = getActivePerkSet(state);
+    const qNow = calculateQuantumBonuses(curQuarks, activeNow, engine.config);
+
+    switch (node.id) {
+      case "root":
+        return `Micro Base: ${activeNow.has("root") ? "1.21" : "1.12"} → 1.21`;
+      case "s1":
+        return `Base Study Dur: ${activeNow.has("s1") ? "0.40s" : "0.50s"} → 0.40s`;
+      case "s10":
+        return `Conv. Cost: ${calculateEffectiveConversionFactor(state, engine.config)} → max(8, base − 2 − q3)`;
+      case "e10": {
+        const sp = state.science?.totalSp ?? 0;
+        return `Mult at ${sp} SP: ${formatNumber(big(1.12).pow(sp), 2)}x`;
+      }
+      case "q1":
+        return `Current bonus: ${qNow.q1StudyMult.toFixed(3)}x`;
+      case "q2":
+        return `Current bonus: ${qNow.q2ProdMult.toFixed(3)}x`;
+      case "q3":
+        return `Current discount: −${qNow.q3Discount}`;
+      case "q5":
+        return `Current cost mult: ×${qNow.q5CostMult.toFixed(4)}`;
+      default:
+        return "";
+    }
+  }
+
+  function showNodeTooltip(nodeId, clientX, clientY, anchorEl) {
+    const node = SCIENCE_NODE_MAP.get(nodeId);
+    if (!node) return;
+    const el = ensureTooltipEl();
+    if (!el) return;
+
+    hoveredNodeId = nodeId;
+    const state = engine.state;
+    const budget = getBudgetInfo();
+    const revealCtx = getRevealContext();
+    const quantumRevealed = revealCtx.totalSp >= (engine.config.science?.quantumRevealSp ?? 5);
+    const owned = budget.activeSet.has(node.id);
+    const addCheck = canAddNode(node.id, budget.activeSet, budget.total, revealCtx);
+    const displayInfo = getNodeDisplayInfo(node, engine.config);
+    const minQ = getNodeMinQuarks(node, engine.config);
+    const curQ = big(state.science?.quarks ?? 0);
+    const delta = getProjectedEffectDelta(node);
+    const singleClick = Boolean(state.science?.singleClickAllocate);
+
+    const statusLabel = owned
+      ? `<span class="sci-tip-badge sci-tip-badge--owned">OWNED</span>`
+      : addCheck.ok
+        ? `<span class="sci-tip-badge sci-tip-badge--avail">AVAILABLE</span>`
+        : `<span class="sci-tip-badge">${escapeHtml(addCheck.blockType === "quarks" ? "LOW Q" : addCheck.blockType === "sp" || addCheck.blockType === "sp_and_quarks" ? "NO SP" : "LOCKED")}</span>`;
+
+    const prereqHtml =
+      node.requires.length === 0
+        ? `<span class="muted">None (core node)</span>`
+        : node.requires
+            .map((reqId) => {
+              const rn = SCIENCE_NODE_MAP.get(reqId);
+              const rMet = budget.activeSet.has(reqId);
+              const rRev = isNodeRevealed(rn, revealCtx);
+              return `<span class="sci-tip-prereq ${rMet ? "sci-tip-prereq--met" : ""}">${escapeHtml(rRev ? rn.name : "???")} ${rMet ? "✓" : "✗"}</span>`;
+            })
+            .join(`<span class="sci-prereq-op">${node.requiresMode}</span>`);
+
+    const actionHint = owned
+      ? `<div class="sci-tip-hint sci-tip-hint--owned">Already allocated</div>`
+      : !state.science?.unlocked
+        ? `<div class="sci-tip-hint">Complete a Particle Synthesis to allocate SP</div>`
+        : addCheck.ok
+          ? `<div class="sci-tip-hint sci-tip-hint--ready">${singleClick ? "Click to allocate" : "Double-click to allocate"} (${node.cost} SP)</div>`
+          : `<div class="sci-tip-hint sci-tip-hint--blocked">${escapeHtml(addCheck.reason)}</div>`;
+
+    el.innerHTML = `
+      <div class="sci-tip-head">
+        <span class="sci-branch-text--${node.branch} sci-tip-branch">${escapeHtml(getBranchLabel(node.branch, quantumRevealed).toUpperCase())}</span>
+        ${statusLabel}
+      </div>
+      <div class="sci-tip-title">${escapeHtml(node.name)} <span class="sci-tip-cost tabular">(${node.cost} SP)</span></div>
+      <p class="sci-tip-desc">${escapeHtml(displayInfo.effectSummary)}</p>
+      <div class="sci-tip-block">
+        <div class="sci-tip-label">Formula</div>
+        <code class="sci-code">${escapeHtml(displayInfo.formulaText)}</code>
+      </div>
+      ${minQ > 0 ? `
+        <div class="sci-tip-block tabular">
+          <div class="sci-tip-label">Quarks Held (not spent)</div>
+          <div>Min: <strong>${formatNumber(minQ, 0)} Q</strong> · Current: <strong style="color:${curQ.gte(minQ) ? "var(--tes-teal)" : "var(--tes-danger)"};">${formatNumber(curQ, 2)} Q</strong></div>
+        </div>
+      ` : ""}
+      ${node.requiresMilestone === "energy1e62" ? `
+        <div class="sci-tip-block">
+          <div class="sci-tip-label">Era Milestone</div>
+          <div>100e60 J (1e62 J): ${revealCtx.milestone1e62 ? "Reached ✓" : "Not yet reached"}</div>
+        </div>
+      ` : ""}
+      <div class="sci-tip-block">
+        <div class="sci-tip-label">Target</div>
+        <div>${escapeHtml(node.target)}</div>
+      </div>
+      ${delta ? `<div class="sci-tip-block"><div class="sci-tip-label">Effect</div><div class="sci-proj-text tabular">${escapeHtml(delta)}</div></div>` : ""}
+      <div class="sci-tip-block">
+        <div class="sci-tip-label">Prerequisites (${node.requiresMode})</div>
+        <div class="sci-tip-prereqs">${prereqHtml}</div>
+      </div>
+      ${actionHint}
+    `;
+    el.style.display = "block";
+    positionTooltip(clientX, clientY, anchorEl);
   }
 
   function fitCamera(viewport) {
     if (!viewport) return;
     const rect = viewport.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
-    const scaleX = rect.width / GRAPH_W;
-    const scaleY = rect.height / GRAPH_H;
-    zoom = Math.max(0.32, Math.min(1.15, Math.min(scaleX, scaleY) * 0.94));
-    panX = (rect.width - GRAPH_W * zoom) / 2;
-    panY = (rect.height - GRAPH_H * zoom) / 2;
+    const scaleX = rect.width / lastLayout.width;
+    const scaleY = rect.height / lastLayout.height;
+    zoom = Math.max(0.38, Math.min(1.35, Math.min(scaleX, scaleY) * 0.94));
+    panX = (rect.width - lastLayout.width * zoom) / 2;
+    panY = (rect.height - lastLayout.height * zoom) / 2;
     hasInitializedCamera = true;
     applyCameraTransform();
   }
 
-  function focusReadableRoot(viewport) {
+  function focusReadableCamera(viewport) {
     if (!viewport) return;
     const rect = viewport.getBoundingClientRect();
     if (rect.width <= 0) return;
-    if (rect.width >= 760) {
-      // Fit full width of all 4 columns cleanly at readable scale
-      fitCamera(viewport);
-      return;
+    fitCamera(viewport);
+    if (rect.width < 680 && branchFilter === "all") {
+      zoom = Math.max(zoom, 0.62);
+      panX = Math.max(8, (rect.width - lastLayout.width * zoom) / 2);
+      panY = 16;
+      applyCameraTransform();
     }
-    zoom = 0.52;
-    const rootPos = getNodePos(SCIENCE_NODE_MAP.get("root"));
-    panX = rect.width / 2 - (rootPos.x + NODE_W / 2) * zoom;
-    panY = 20 - rootPos.y * zoom;
-    hasInitializedCamera = true;
-    applyCameraTransform();
-  }
-
-  function focusNode(nodeId, viewport) {
-    const node = SCIENCE_NODE_MAP.get(nodeId);
-    if (!node || !viewport) return;
-    const rect = viewport.getBoundingClientRect();
-    if (rect.width <= 0) return;
-    const pos = getNodePos(node);
-    panX = rect.width / 2 - (pos.x + NODE_W / 2) * zoom;
-    panY = rect.height / 2 - (pos.y + NODE_H / 2) * zoom;
-    applyCameraTransform();
   }
 
   function applyCameraTransform() {
@@ -16301,114 +16574,66 @@ function createScienceController(engine, rootContainer) {
     if (zoomLabel) zoomLabel.textContent = `${Math.round(zoom * 100)}%`;
   }
 
-  function enterPlanningMode() {
+  function openSynthesisModal() {
     const res = engine.openSynthesisPlanning();
     if (!res.ok) return res;
-    planningMode = true;
-    planningPreview = res.preview;
-    plannedCellsToBuy = 0;
-    originalSet = getActivePerkSet(engine.state);
-    removedSinceOpen = new Set();
-    draftSet = new Set(originalSet);
-    lastActionError = "";
-    // Root is mandatory from first synthesis; pre-select it by 1 SP clearly
-    if (!draftSet.has("root") && planningPreview.projectedTotalSp >= 1) {
-      draftSet.add("root");
-    }
-    undoStack = [];
-    pendingCascade = null;
-    confirmModalOpen = false;
-    subtab = "perks";
-    engine.state.ui.activeTab = "science";
+    confirmModalOpen = true;
+    lastFeedback = "";
+    lastFeedbackTone = "";
+    hideTooltip();
     render(true);
     return { ok: true };
   }
 
-  function cancelPlanning() {
+  function closeSynthesisModal() {
     engine.cancelSynthesisPlanning();
-    planningMode = false;
-    planningPreview = null;
-    plannedCellsToBuy = 0;
-    removedSinceOpen = new Set();
-    lastActionError = "";
-    pendingCascade = null;
     confirmModalOpen = false;
-    if (!engine.state.science?.unlocked && engine.state.ui.activeTab === "science") {
-      engine.state.ui.activeTab = "devices";
-    }
+    lastFeedback = "";
+    lastFeedbackTone = "";
     render(true);
   }
 
-  function pushUndo() {
-    undoStack.push({ draft: new Set(draftSet), removed: new Set(removedSinceOpen) });
-    if (undoStack.length > 50) undoStack.shift();
-  }
-
-  function getProjectedEffectDelta(node) {
-    const state = engine.state;
-    const curQuarks = big(state.science?.quarks ?? 0);
-    const projQuarks = planningMode ? getProjectedQuarksAfterCells() : curQuarks;
-    const activeNow = getActivePerkSet(state);
-    const qNow = calculateQuantumBonuses(curQuarks, activeNow, engine.config);
-    const qProj = calculateQuantumBonuses(projQuarks, planningMode ? draftSet : activeNow, engine.config);
-
-    switch (node.id) {
-      case "root":
-        return `Micro Base: ${activeNow.has("root") ? "1.21" : "1.12"} → 1.21`;
-      case "s1":
-        return `Base Study Dur: ${activeNow.has("s1") ? "0.40s" : "0.50s"} → 0.40s`;
-      case "s10":
-        return `Conv. Cost: ${calculateEffectiveConversionFactor(state, engine.config)} → max(8, base − 2 − q3)`;
-      case "e10": {
-        const sp = planningMode && planningPreview ? planningPreview.projectedTotalSp : (state.science?.totalSp ?? 0);
-        return `Mult at ${sp} SP: ${formatNumber(big(1.12).pow(sp), 2)}x`;
+  function tryAllocateNode(nodeId) {
+    const res = engine.allocateSciencePerk(nodeId);
+    if (res.ok) {
+      const nodeName = SCIENCE_NODE_MAP.get(nodeId)?.name ?? nodeId;
+      lastFeedback = `Allocated: ${nodeName}`;
+      lastFeedbackTone = "ok";
+      hideTooltip();
+      if (res.unlockedGeneratorNow) {
+        window.__TES_RENDERER__?.showNarrativeModal?.("particle-generator", false);
       }
-      case "q1":
-        return `Current Q: ${qNow.q1StudyMult.toFixed(3)}x · Projected Q: ${qProj.q1StudyMult.toFixed(3)}x`;
-      case "q2":
-        return `Current Q: ${qNow.q2ProdMult.toFixed(3)}x · Projected Q: ${qProj.q2ProdMult.toFixed(3)}x`;
-      case "q3":
-        return `Current disc: −${qNow.q3Discount} · Projected disc: −${qProj.q3Discount}`;
-      case "q5":
-        return `Current cost: ×${qNow.q5CostMult.toFixed(4)} · Projected: ×${qProj.q5CostMult.toFixed(4)}`;
-      default:
-        return "";
+      window.__TES_RENDERER__?.render?.();
+      render(true);
+    } else {
+      lastFeedback = res.reason || "Cannot allocate perk.";
+      lastFeedbackTone = "err";
+      const fb = hostEl?.querySelector('[data-sci-field="feedback"]');
+      if (fb) {
+        fb.textContent = lastFeedback;
+        fb.className = "sci-feedback sci-feedback--err";
+        fb.style.display = "inline-flex";
+      }
     }
   }
 
-  function renderNodeButton(node, budget, revealCtx) {
-    const pos = getNodePos(node);
-    const revealed = isNodeRevealed(node, revealCtx);
-    const ownedInCurrent = hasSciencePerk(engine.state, node.id);
-    const inDraft = budget.activeSet.has(node.id);
-    const addedInDraft = planningMode && inDraft && !originalSet.has(node.id);
-    const removedInDraft = planningMode && !inDraft && originalSet.has(node.id);
+  function renderNodeButton(node, budget, revealCtx, pos) {
+    const owned = budget.activeSet.has(node.id);
     const prereqsMet = areNodePrerequisitesMet(node, budget.activeSet);
     const minQ = getNodeMinQuarks(node, engine.config);
     const addCheck = canAddNode(node.id, budget.activeSet, budget.total, revealCtx);
-    const isDimmed = branchFilter !== "all" && node.branch !== branchFilter && node.id !== "root" && node.id !== "gen";
-    const isSelected = selectedId === node.id;
 
     let statusKey = "locked";
     let statusText = "LOCKED";
-    if (!revealed) {
-      statusKey = "hidden";
-      statusText = "HIDDEN";
-    } else if (addedInDraft) {
-      statusKey = "added";
-      statusText = "DRAFT +";
-    } else if (removedInDraft) {
-      statusKey = "removed";
-      statusText = "DRAFT −";
-    } else if (inDraft || ownedInCurrent) {
+    if (owned) {
       statusKey = "owned";
       statusText = "OWNED";
     } else if (addCheck.ok) {
       statusKey = "available";
-      statusText = planningMode ? "AVAILABLE" : "UNLOCKED";
+      statusText = "OPEN";
     } else if (addCheck.blockType === "sp_and_quarks") {
       statusKey = "nosp";
-      statusText = "SP + Q";
+      statusText = "SP+Q";
     } else if (addCheck.blockType === "quarks") {
       statusKey = "lowq";
       statusText = "LOW Q";
@@ -16417,150 +16642,23 @@ function createScienceController(engine, rootContainer) {
       statusText = "NO SP";
     }
 
-    const displayInfo = getNodeDisplayInfo(node, engine.config);
-    const title = revealed ? node.name : "???";
-    const qReqText = minQ > 0 ? ` · Hold ${formatNumber(minQ, 0)} Q` : "";
-    const tip = revealed
-      ? `${node.name} (${node.cost} SP${qReqText}) — ${displayInfo.effectSummary}`
-      : `Hidden: ${node.revealCondition || "Conditions not met"}`;
+    const qPart = minQ > 0 ? ` · ${formatNumber(minQ, 0)}Q` : "";
 
     return `
       <button
         type="button"
-        class="sci-node sci-node--${node.branch} sci-node--${statusKey} ${isSelected ? "sci-node--selected" : ""} ${isDimmed ? "sci-node--dimmed" : ""}"
+        class="sci-node sci-node--${node.branch} sci-node--${statusKey}"
         style="left:${pos.x}px; top:${pos.y}px; width:${NODE_W}px; height:${NODE_H}px;"
-        data-sci-action="select-node"
+        data-sci-action="node-click"
         data-node-id="${node.id}"
-        title="${escapeHtml(tip)}"
-        aria-label="${escapeHtml(tip)}"
-        aria-pressed="${isSelected ? "true" : "false"}"
+        aria-label="${escapeHtml(`${node.name} (${node.cost} SP${qPart}) — ${statusText}`)}"
       >
         <div class="sci-node-top">
-          <span class="sci-node-cost tabular">${revealed ? `${node.cost} SP${minQ > 0 ? ` · ${formatNumber(minQ, 0)}Q` : ""}` : "—"}</span>
+          <span class="sci-node-cost tabular">${node.cost} SP${qPart}</span>
           <span class="sci-node-badge">${statusText}</span>
         </div>
-        <div class="sci-node-name">${escapeHtml(title)}</div>
+        <div class="sci-node-name">${escapeHtml(node.name)}</div>
       </button>
-    `;
-  }
-
-  function renderInspector(budget, revealCtx) {
-    const node = SCIENCE_NODE_MAP.get(selectedId) || SCIENCE_NODE_MAP.get("root");
-    const revealed = isNodeRevealed(node, revealCtx);
-    const inDraft = budget.activeSet.has(node.id);
-    const isOwnedNow = hasSciencePerk(engine.state, node.id);
-    const addCheck = canAddNode(node.id, budget.activeSet, budget.total, revealCtx);
-    const displayInfo = getNodeDisplayInfo(node, engine.config);
-    const minQ = getNodeMinQuarks(node, engine.config);
-    const projQ = getProjectedQuarksAfterCells();
-    const projDelta = revealed ? getProjectedEffectDelta(node) : "";
-
-    const prereqHtml = node.requires.length === 0
-      ? `<span class="muted">None (starting node)</span>`
-      : node.requires
-          .map((reqId) => {
-            const rn = SCIENCE_NODE_MAP.get(reqId);
-            const rRev = isNodeRevealed(rn, revealCtx);
-            const rMet = budget.activeSet.has(reqId);
-            return `<button type="button" class="sci-prereq-chip ${rMet ? "sci-prereq-chip--met" : ""}" data-sci-action="focus-node" data-node-id="${reqId}">${escapeHtml(rRev ? rn.name : "???")} (${rMet ? "✓" : "✗"})</button>`;
-          })
-          .join(`<span class="sci-prereq-op">${node.requiresMode}</span>`);
-
-    let actionArea = "";
-    if (!planningMode) {
-      actionArea = `<div class="sci-readonly-banner">Edit during Particle Synthesis</div>`;
-    } else if (pendingCascade && pendingCascade.nodeId === node.id) {
-      const removedNames = pendingCascade.removed.map((id) => escapeHtml(SCIENCE_NODE_MAP.get(id)?.name ?? id)).join(", ");
-      actionArea = `
-        <div class="sci-cascade-box">
-          <div class="sci-cascade-title">Confirm cascade removal</div>
-          <p>Removing <strong>${escapeHtml(node.name)}</strong> also removes: ${removedNames}.</p>
-          <p>Total refund: <strong>+${pendingCascade.refund} SP</strong></p>
-          <div class="sci-btn-row">
-            <button type="button" class="btn-secondary" data-sci-action="cancel-cascade">Keep</button>
-            <button type="button" class="btn-primary" data-sci-action="confirm-cascade">Remove all (+${pendingCascade.refund} SP)</button>
-          </div>
-        </div>
-      `;
-    } else if (node.id === "root" && inDraft) {
-      actionArea = `<div class="sci-readonly-banner">Required core technology (1 SP)</div>`;
-    } else if (inDraft) {
-      actionArea = `
-        <button type="button" class="btn-secondary sci-full-btn" data-sci-action="remove-node" data-node-id="${node.id}">
-          Remove (+${node.cost} SP)
-        </button>
-      `;
-    } else if (addCheck.ok) {
-      actionArea = `
-        <button type="button" class="btn-primary sci-full-btn" data-sci-action="invest-node" data-node-id="${node.id}">
-          Invest (${node.cost} SP)
-        </button>
-      `;
-    } else {
-      actionArea = `
-        <button type="button" class="btn-secondary sci-full-btn" disabled>
-          ${escapeHtml(addCheck.reason)}
-        </button>
-      `;
-    }
-
-    return `
-      <aside class="sci-inspector ${mobileInspectorOpen ? "sci-inspector--open" : ""}" aria-label="Selected technology details">
-        <div class="sci-inspector-header">
-          <div>
-            <div class="sci-inspector-branch sci-branch-text--${node.branch}">${escapeHtml(node.branch.toUpperCase())}</div>
-            <h3 class="sci-inspector-title">${escapeHtml(revealed ? node.name : "???")}</h3>
-          </div>
-          <button type="button" class="btn-icon-only sci-mobile-close" data-sci-action="toggle-mobile-inspector" aria-label="Close inspector">✕</button>
-        </div>
-
-        <div class="sci-inspector-meta">
-          <span class="sci-pill tabular">${revealed ? `${node.cost} SP` : "Locked"}</span>
-          <span class="sci-pill">${inDraft ? "Selected" : isOwnedNow ? "Owned" : revealed ? "Unowned" : "Hidden"}</span>
-        </div>
-
-        ${revealed ? `
-          <p class="sci-inspector-desc">${escapeHtml(displayInfo.effectSummary)}</p>
-          <div class="sci-inspector-block">
-            <div class="sci-inspector-label">Formula</div>
-            <code class="sci-code">${escapeHtml(displayInfo.formulaText)}</code>
-          </div>
-          ${minQ > 0 ? `
-            <div class="sci-inspector-block">
-              <div class="sci-inspector-label">Quarks Held Requirement (not spent)</div>
-              <div class="tabular">Min: <strong>${formatNumber(minQ, 0)} Q</strong> · ${planningMode ? "Projected" : "Current"}: <strong style="color:${projQ.gte(minQ) ? "var(--tes-teal)" : "var(--tes-danger)"};">${formatNumber(projQ, 2)} Q</strong></div>
-            </div>
-          ` : ""}
-          <div class="sci-inspector-block">
-            <div class="sci-inspector-label">Target</div>
-            <div>${escapeHtml(node.target)}</div>
-          </div>
-          ${projDelta ? `
-            <div class="sci-inspector-block">
-              <div class="sci-inspector-label">Current → Projected</div>
-              <div class="sci-proj-text tabular">${escapeHtml(projDelta)}</div>
-            </div>
-          ` : ""}
-          ${node.requiresMilestone === "energy1e62" ? `
-            <div class="sci-inspector-block">
-              <div class="sci-inspector-label">Era Milestone</div>
-              <div>100e60 J (1e62 J): ${revealCtx.milestone1e62 ? "Reached ✓" : "Not yet reached"}</div>
-            </div>
-          ` : ""}
-          <div class="sci-inspector-block">
-            <div class="sci-inspector-label">Prerequisites (${node.requiresMode})</div>
-            <div class="sci-prereq-list">${prereqHtml}</div>
-          </div>
-        ` : `
-          <p class="sci-inspector-desc">This technology has not been revealed yet.</p>
-          <div class="sci-inspector-block">
-            <div class="sci-inspector-label">Reveal Condition</div>
-            <div>${escapeHtml(node.revealCondition || "Progress further in the Science Era.")}</div>
-          </div>
-        `}
-
-        <div class="sci-inspector-actions">${actionArea}</div>
-      </aside>
     `;
   }
 
@@ -16587,7 +16685,7 @@ function createScienceController(engine, rootContainer) {
       return `
         <div class="sci-auto-empty">
           <h3>Automation Locked</h3>
-          <p>Invest in <strong>Auto Buyer (a1)</strong> during Particle Synthesis to unlock cycle-based automation and Transistor presets.</p>
+          <p>Allocate <strong>Auto Buyer (a1)</strong> in the Life Quality branch to unlock cycle-based automation and Transistor presets.</p>
         </div>
       `;
     }
@@ -16790,102 +16888,47 @@ function createScienceController(engine, rootContainer) {
     `;
   }
 
-  function renderPowerCellsBar(budget, revealCtx) {
+  /**
+   * Simplified Power Cell strip: ONLY Current Capacity & Cost for next Power Cell.
+   */
+  function renderPowerCellsBar() {
     const state = engine.state;
     const sc = state.science;
-    if (!sc?.unlocked && !planningMode) return "";
+    if (!sc?.unlocked) return "";
 
     const owned = Math.max(0, Math.floor(sc?.powerCells ?? 0));
     const maxCells = Math.max(0, Math.floor(Number(engine.config.science?.powerCells?.maxCells ?? 48) || 48));
     const cap = calculatePowerCellCapacity(owned, engine.config);
-    const curE = big(state.energy ?? 0);
-    const excess = curE.gt(cap) ? curE.sub(cap) : big(0);
-    const prodRate = calculateEnergyProduction(state, engine.config, engine.statResolver);
-    const decayActive = Boolean(sc?.decayActive);
-    const decayRate = decayActive ? calculateOverflowDecayRate(curE, cap, engine.config) : big(0);
-    const netRate = prodRate.sub(decayRate);
-    const eq = calculateOverflowEquilibrium(prodRate, cap, engine.config);
-    const nextSpReq = calculateNextSpRequirement(budget.total, engine.config);
-    const eqWarning = decayActive && nextSpReq.gt(eq);
-
     const curQ = big(sc?.quarks ?? 0);
     const nextCost = owned < maxCells ? calculatePowerCellCost(owned, engine.config) : big(0);
     const maxBuyLive = calculateMaxAffordablePowerCells(owned, curQ, engine.config);
-
-    // Affected perks summary when spending Q
-    const qPerks = ["q1", "q2", "q3", "q5"].filter((id) => hasSciencePerk(state, id));
-    const affectedText = qPerks.length > 0 ? `Q spend updates: ${qPerks.join(", ")}` : "Q spend lowers current Q (lifetime unchanged)";
-
-    if (planningMode && planningPreview) {
-      const planPreview = calculateSynthesisPreview(state, engine.config, { plannedCellsToBuy });
-      const maxPlan = calculateMaxAffordablePowerCells(owned, planPreview.projectedQuarks, engine.config);
-      const qAfter = planPreview.projectedQuarksAfterCells;
-      const projCap = planPreview.projectedCapacity;
-      const afterText = `${formatNumber(planPreview.projectedQuarks, 2)} → ${formatNumber(qAfter, 2)} Q`;
-      return `
-        <section class="sci-cells-bar sci-cells-bar--plan" aria-label="Power Cells planning">
-          <div class="sci-cells-meta tabular">
-            <div><strong>Power Cells</strong>: ${owned} ${plannedCellsToBuy > 0 ? `→ <strong>${owned + plannedCellsToBuy}</strong>` : ""} / ${maxCells}</div>
-            <div>Protected Cap: <strong>${formatEnergy(cap)}</strong>${plannedCellsToBuy > 0 ? ` → <strong style="color:var(--tes-teal);">${formatEnergy(projCap)}</strong>` : ""}</div>
-            <div>Cost: <strong>${formatNumber(planPreview.plannedCellsCost, 2)} Q</strong> · Balance: <strong>${afterText}</strong></div>
-            <div class="muted" style="font-size:11px;">${escapeHtml(affectedText)} · Permanent in Science Era</div>
-          </div>
-          <div class="sci-btn-row" style="flex-wrap:wrap;">
-            <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="plan-cells-sub" ${plannedCellsToBuy <= 0 ? "disabled" : ""}>−1</button>
-            <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="plan-cells-add" ${owned + plannedCellsToBuy >= maxCells || plannedCellsToBuy >= maxPlan ? "disabled" : ""}>+1</button>
-            <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="plan-cells-max" ${maxPlan <= plannedCellsToBuy ? "disabled" : ""}>Max (${maxPlan})</button>
-            <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="plan-cells-zero" ${plannedCellsToBuy <= 0 ? "disabled" : ""}>0</button>
-          </div>
-        </section>
-      `;
-    }
-
-    const eqNote = eqWarning
-      ? `<span class="sci-warn-text">⚠ Next SP (${formatEnergy(nextSpReq)}) exceeds est. equilibrium (${formatEnergy(eq)}) at constant P.</span>`
-      : `Est. equilibrium (const. P): <strong>${formatEnergy(eq)}</strong>`;
+    const costLabel = owned >= maxCells ? "MAXED" : `${formatNumber(nextCost, 2)} Quarks`;
 
     return `
-      <section class="sci-cells-bar" aria-label="Power Cells and Overflow Decay">
-        <div class="sci-cells-meta tabular">
-          <div>
-            <strong>Power Cells</strong>: ${owned} / ${maxCells} · Protected: <strong>${formatEnergy(cap)}</strong>
-            ${excess.gt(0) ? ` · Excess: <strong style="color:var(--tes-danger);">${formatEnergy(excess)}</strong>` : " · Excess: 0 J"}
-          </div>
-          <div>
-            Gross: <strong>${formatRate(prodRate)}</strong> · Decay: <strong style="color:${decayRate.gt(0) ? "var(--tes-danger)" : "var(--tes-text-secondary)"};">${decayRate.gt(0) ? formatRate(decayRate.neg()) : "0 J/s"}</strong> · Net: <strong>${formatRate(netRate)}</strong>
-          </div>
-          <div>${eqNote}</div>
-          <div class="muted" style="font-size:11px;">
-            Next Cell: ${owned >= maxCells ? "MAXED" : `${formatNumber(nextCost, 2)} Q (${formatNumber(curQ, 2)} → ${formatNumber(curQ.sub(nextCost), 2)} Q)`} · ${escapeHtml(affectedText)}
-          </div>
+      <section class="sci-cells-bar" aria-label="Power Cells">
+        <div class="sci-cells-simple tabular">
+          <span>Current Capacity: <strong data-sci-field="cell-capacity">${formatEnergy(cap)}</strong></span>
+          <span class="sci-cells-sep">·</span>
+          <span>Cost for next Power Cell: <strong data-sci-field="cell-next-cost">${costLabel}</strong></span>
         </div>
-        <div class="sci-btn-row" style="flex-wrap:wrap;">
-          <button type="button" class="btn-primary sci-btn-xs" data-sci-action="buy-cell-1" ${owned >= maxCells || curQ.lt(nextCost) ? "disabled" : ""}>Buy 1 Cell</button>
-          <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="buy-cell-max" ${maxBuyLive <= 0 ? "disabled" : ""}>Buy Max (${maxBuyLive})</button>
-          <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="go-energy">Energy Tab</button>
+        <div class="sci-btn-row">
+          <button type="button" class="btn-primary sci-btn-xs" data-sci-action="buy-cell-1" data-sci-field="buy-cell-1" ${owned >= maxCells || curQ.lt(nextCost) ? "disabled" : ""}>Buy 1</button>
+          <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="buy-cell-max" data-sci-field="buy-cell-max" ${maxBuyLive <= 0 ? "disabled" : ""}>Buy Max (${maxBuyLive})</button>
         </div>
       </section>
     `;
   }
 
+  /**
+   * Synthesis confirmation modal (no planning step).
+   * Shows resources gained and lets user confirm directly.
+   */
   function renderConfirmModal(budget) {
-    if (!confirmModalOpen || !planningMode || !planningPreview) return "";
-    const planPreview = calculateSynthesisPreview(engine.state, engine.config, { plannedCellsToBuy });
-    const added = Array.from(draftSet).filter((id) => !originalSet.has(id));
-    const removed = Array.from(originalSet).filter((id) => !draftSet.has(id));
-    const validation = validateScienceBuild(draftSet, planPreview.projectedTotalSp, {
-      milestone1e62: planPreview.milestone1e62,
-      requireRoot: true,
-      config: engine.config,
-      currentQuarks: planPreview.projectedQuarksAfterCells,
-      retainedPerks: getRetainedPerksForCheck(),
-    });
-    const unlocksGen = draftSet.has("gen") && !engine.state.science?.particlesUnlocked;
-    const allErrors = [...validation.errors];
-    if (!planPreview.cellsAffordable) {
-      allErrors.push("Insufficient Quarks for planned Power Cells.");
-    }
-    const isValid = validation.valid && planPreview.cellsAffordable;
+    if (!confirmModalOpen) return "";
+    const sc = engine.state.science;
+    const preview = calculateSynthesisPreview(engine.state, engine.config);
+    const resetSp = Boolean(sc?.resetSpOnNextSynthesis);
+    const freeAfter = resetSp ? preview.projectedTotalSp : Math.max(0, preview.projectedTotalSp - budget.invested);
 
     return `
       <div class="tes-modal-overlay tes-modal-overlay--active" data-sci-overlay="confirm">
@@ -16896,26 +16939,29 @@ function createScienceController(engine, rootContainer) {
           </div>
           <div class="sci-confirm-body">
             <div class="sci-confirm-stats tabular">
-              <div><span>Stored Energy (will reset)</span><strong>${formatEnergy(planPreview.energy)}</strong></div>
-              <div><span>SP Gained</span><strong style="color:var(--tes-cyan);">+${planPreview.spGain} SP</strong></div>
-              <div><span>New Total / Free SP</span><strong>${planPreview.projectedTotalSp} / ${budget.free}</strong></div>
-              <div><span>Quarks Gained</span><strong style="color:var(--tes-purple-light);">+${formatNumber(planPreview.quarksGain, 2)}</strong></div>
-              <div><span>Power Cells Planned</span><strong>+${planPreview.plannedCellsToBuy} (cost ${formatNumber(planPreview.plannedCellsCost, 2)} Q)</strong></div>
-              <div><span>Projected Quarks After Cells</span><strong>${formatNumber(planPreview.projectedQuarksAfterCells, 2)} Q</strong></div>
+              <div><span>Stored Energy (will reset)</span><strong>${formatEnergy(preview.energy)}</strong></div>
+              <div><span>SP Gained</span><strong style="color:var(--tes-cyan);">+${preview.spGain} SP</strong></div>
+              <div><span>New Total / Free SP</span><strong>${preview.projectedTotalSp} / ${freeAfter}</strong></div>
+              <div><span>Quarks Gained</span><strong style="color:var(--tes-purple-light);">+${formatNumber(preview.quarksGain, 2)} Q</strong></div>
             </div>
-            <div class="sci-confirm-diff">
-              <div><strong>Added:</strong> ${added.length > 0 ? added.map((id) => escapeHtml(SCIENCE_NODE_MAP.get(id)?.name ?? id)).join(", ") : "None"}</div>
-              <div><strong>Removed:</strong> ${removed.length > 0 ? removed.map((id) => escapeHtml(SCIENCE_NODE_MAP.get(id)?.name ?? id)).join(", ") : "None"}</div>
-            </div>
-            ${unlocksGen ? `<div class="sci-gen-notice">Activating <strong>Particle Generator</strong> permanently unlocks the <strong>Particles Era</strong>. Production systems are not yet ready.</div>` : ""}
-            <p class="muted" style="font-size:12px;">This resets Stored Energy, Algorithms, Computer Level, Setup Optimizations, and Energy Era Devices (including RAM). Science Points, Quarks, Power Cells, Automation settings, Records, and Statistics Display access are preserved.</p>
-            ${planPreview.spGain === 0 ? `<div class="sci-warn-text">Note: 0 new SP will be gained at this Energy balance (respec &amp; Quarks only).</div>` : ""}
-            ${!isValid ? `<div class="sci-warn-text">${escapeHtml(allErrors.join(" "))}</div>` : ""}
-            ${lastActionError ? `<div class="sci-warn-text">${escapeHtml(lastActionError)}</div>` : ""}
+            <label class="sci-toggle sci-modal-toggle">
+              <input type="checkbox" data-sci-pref="resetSpOnNextSynthesis" ${resetSp ? "checked" : ""} />
+              <span>Reset SP allocation on next Synthesis</span>
+            </label>
+            <p class="muted" style="font-size:12px; margin:0;">
+              ${resetSp
+                ? `All current perk allocations will be cleared so <strong>${preview.projectedTotalSp} SP</strong> are free to allocate directly on the tree.`
+                : `Your existing perk build will be kept. Allocate new SP directly on the Science Tree (double-click a card).`}
+            </p>
+            <p class="muted" style="font-size:12px; margin:0;">
+              Resets Stored Energy, Algorithms, Computer Level, Setup Optimizations, and Energy Era Devices (including RAM). Science Points, Quarks, Power Cells, Automation settings, Records, and Statistics Display access are preserved.
+            </p>
+            ${preview.spGain === 0 ? `<div class="sci-warn-text">Note: 0 new SP will be gained at this Energy balance (Quarks${resetSp ? " &amp; SP reset" : ""} only).</div>` : ""}
+            ${lastFeedback && lastFeedbackTone === "err" ? `<div class="sci-warn-text">${escapeHtml(lastFeedback)}</div>` : ""}
           </div>
           <div class="tes-modal-footer sci-btn-row" style="justify-content:flex-end;">
-            <button type="button" class="btn-secondary" data-sci-action="close-confirm">Back to Planning</button>
-            <button type="button" class="btn-primary" data-sci-action="execute-synthesis" ${isValid ? "" : "disabled"}>Confirm Synthesis</button>
+            <button type="button" class="btn-secondary" data-sci-action="close-confirm">Cancel</button>
+            <button type="button" class="btn-primary" data-sci-action="execute-synthesis" ${preview.canSynthesize ? "" : "disabled"}>Confirm Synthesis</button>
           </div>
         </div>
       </div>
@@ -16933,11 +16979,29 @@ function createScienceController(engine, rootContainer) {
 
     const budget = getBudgetInfo();
     const revealCtx = getRevealContext();
+    const quantumRevealed = revealCtx.totalSp >= (engine.config.science?.quantumRevealSp ?? 5);
+
+    // If Quantum becomes unrevealed (e.g. fresh save/dev reset), fall back to "all"
+    if (branchFilter === "quantum" && !quantumRevealed) {
+      branchFilter = "all";
+    }
+
     const livePreview = calculateSynthesisPreview(state, engine.config);
     const nextReq = calculateNextSpRequirement(budget.total, engine.config);
+    const visibleNodes = getVisibleNodes(branchFilter, revealCtx);
+    lastLayout = computeLayout(visibleNodes);
 
-    const nodesHtml = SCIENCE_NODES.map((n) => renderNodeButton(n, budget, revealCtx)).join("");
-    const edgesHtml = buildGraphEdgesSvg(selectedId, getActivePerkSet(state), budget.activeSet, revealCtx);
+    const layoutSig = `${branchFilter}:${quantumRevealed ? 1 : 0}:${revealCtx.milestone1e62 ? 1 : 0}`;
+    const shouldRefit = !hasInitializedCamera || layoutSig !== lastLayoutSig;
+    lastLayoutSig = layoutSig;
+
+    const nodesHtml = visibleNodes
+      .map((n) => renderNodeButton(n, budget, revealCtx, lastLayout.posMap.get(n.id)))
+      .join("");
+    const edgesHtml = buildGraphEdgesSvg(visibleNodes, lastLayout, hoveredNodeId, budget.activeSet);
+
+    const singleClick = Boolean(sc?.singleClickAllocate);
+    const resetNext = Boolean(sc?.resetSpOnNextSynthesis);
 
     hostEl.innerHTML = `
       <div class="sci-shell">
@@ -16950,74 +17014,72 @@ function createScienceController(engine, rootContainer) {
             </div>
           </div>
           <div class="sci-header-stats tabular">
-            <span>Available SP: <strong>${budget.free}</strong></span>
-            <span>Invested: <strong>${budget.invested}</strong></span>
-            <span>Total: <strong>${budget.total}</strong></span>
-            <span>Quarks: <strong>${formatNumber(sc?.quarks ?? 0, 2)}</strong></span>
+            <span>Available SP: <strong data-sci-field="free-sp">${budget.free}</strong></span>
+            <span>Invested: <strong data-sci-field="invested-sp">${budget.invested}</strong></span>
+            <span>Total: <strong data-sci-field="total-sp">${budget.total}</strong></span>
+            <span>Quarks: <strong data-sci-field="quarks">${formatNumber(sc?.quarks ?? 0, 2)}</strong></span>
           </div>
         </header>
 
         <div class="sci-status-bar tabular">
-          <div class="sci-mode-tag ${planningMode ? "sci-mode-tag--edit" : ""}">
-            ${planningMode ? "Planning next run" : "Current build (read-only)"}
+          <div class="sci-next-sp" data-sci-field="next-sp-text">
+            Next SP at: <strong>${formatEnergy(nextReq)}</strong> · Now: <strong>+${livePreview.spGain} SP</strong>
           </div>
-          <div class="sci-next-sp">
-            ${planningMode
-              ? `Synthesis gain: <strong>+${planningPreview.spGain} SP</strong> · <strong>+${formatNumber(planningPreview.quarksGain, 2)} Q</strong>`
-              : `Next SP at: <strong>${formatEnergy(nextReq)}</strong> · Now: <strong>+${livePreview.spGain} SP</strong>`}
+          <div class="sci-status-controls">
+            <label class="sci-toggle sci-toggle--compact" title="Allocate perks with a single click instead of double-clicking">
+              <input type="checkbox" data-sci-pref="singleClickAllocate" ${singleClick ? "checked" : ""} />
+              <span>Single-click allocate</span>
+            </label>
+            <label class="sci-toggle sci-toggle--compact" title="Refund all allocated SP on your next Particle Synthesis">
+              <input type="checkbox" data-sci-pref="resetSpOnNextSynthesis" ${resetNext ? "checked" : ""} />
+              <span>Reset SP allocation on next Synthesis</span>
+            </label>
+            <button type="button" class="btn-primary tes-pulse-btn sci-btn-xs" data-sci-action="open-synthesis" data-sci-field="synthesize-btn" style="${livePreview.canSynthesize ? "" : "display:none;"}">Synthesize</button>
           </div>
-          ${!planningMode && livePreview.canSynthesize ? `
-            <button type="button" class="btn-primary tes-pulse-btn sci-btn-xs" data-sci-action="open-planning">Synthesize</button>
-          ` : ""}
         </div>
 
-        ${renderPowerCellsBar(budget, revealCtx)}
+        ${renderPowerCellsBar()}
 
         ${subtab === "perks" ? `
           <div class="sci-toolbar">
             <div class="sci-filters">
-              ${["all", "automation", "studies", "energy", "quantum"].map((f) => `
-                <button type="button" class="sci-filter-btn ${branchFilter === f ? "sci-filter-btn--active" : ""}" data-sci-action="set-filter" data-filter="${f}">
-                  ${f[0].toUpperCase() + f.slice(1)}
-                </button>
-              `).join("")}
+              ${FILTER_TABS.map((f) => {
+                const isQuantumLocked = f.id === "quantum" && !quantumRevealed;
+                const label = isQuantumLocked ? "???" : f.label;
+                return `
+                  <button
+                    type="button"
+                    class="sci-filter-btn ${branchFilter === f.id ? "sci-filter-btn--active" : ""}"
+                    data-sci-action="set-filter"
+                    data-filter="${f.id}"
+                    ${isQuantumLocked ? 'disabled title="Reach 5 historical SP to reveal"' : ""}
+                  >
+                    ${label}
+                  </button>
+                `;
+              }).join("")}
             </div>
-            <div class="sci-zoom-controls">
-              <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="zoom-out" aria-label="Zoom out">−</button>
-              <span class="sci-zoom-pct tabular" data-sci-field="zoom-pct">${Math.round(zoom * 100)}%</span>
-              <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="zoom-in" aria-label="Zoom in">+</button>
-              <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="zoom-fit">Fit</button>
-              <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="zoom-center">Center</button>
-              <button type="button" class="btn-secondary sci-btn-xs sci-mobile-only" data-sci-action="toggle-mobile-inspector">Details</button>
+            <div class="sci-toolbar-right">
+              <span class="sci-feedback ${lastFeedbackTone === "err" ? "sci-feedback--err" : lastFeedbackTone === "ok" ? "sci-feedback--ok" : ""}" data-sci-field="feedback" style="${lastFeedback ? "display:inline-flex;" : "display:none;"}">${escapeHtml(lastFeedback)}</span>
+              <span class="sci-alloc-hint muted">${singleClick ? "Click card to allocate · Hover for details" : "Double-click card to allocate · Hover for details"}</span>
+              <div class="sci-zoom-controls">
+                <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="zoom-out" aria-label="Zoom out">−</button>
+                <span class="sci-zoom-pct tabular" data-sci-field="zoom-pct">${Math.round(zoom * 100)}%</span>
+                <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="zoom-in" aria-label="Zoom in">+</button>
+                <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="zoom-fit">Fit</button>
+                <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="zoom-center">Center</button>
+              </div>
             </div>
           </div>
 
           <div class="sci-workspace">
             <div class="sci-graph-viewport" tabindex="0" aria-label="Science technology tree graph">
-              <div class="sci-graph-canvas" style="width:${GRAPH_W}px; height:${GRAPH_H}px;">
+              <div class="sci-graph-canvas" style="width:${lastLayout.width}px; height:${lastLayout.height}px;">
                 ${edgesHtml}
                 ${nodesHtml}
               </div>
             </div>
-            ${renderInspector(budget, revealCtx)}
           </div>
-
-          ${planningMode ? `
-            <footer class="sci-planning-footer">
-              <div class="sci-planning-summary tabular">
-                <span>Planning only</span>
-                <span>Free: <strong>${budget.free} SP</strong></span>
-                <span>Gain: <strong>+${planningPreview.spGain} SP</strong> / <strong>+${formatNumber(planningPreview.quarksGain, 2)} Q</strong></span>
-              </div>
-              <div class="sci-btn-row" style="flex-wrap:wrap;">
-                <button type="button" class="btn-secondary" data-sci-action="undo-draft" ${undoStack.length === 0 ? "disabled" : ""}>Undo</button>
-                <button type="button" class="btn-secondary" data-sci-action="clear-to-root">Clear to root</button>
-                <button type="button" class="btn-secondary" data-sci-action="reset-draft">Reset draft</button>
-                <button type="button" class="btn-secondary" data-sci-action="cancel-planning">Cancel</button>
-                <button type="button" class="btn-primary" data-sci-action="open-confirm">Confirm synthesis</button>
-              </div>
-            </footer>
-          ` : ""}
         ` : renderAutomationSubtab()}
 
         ${renderConfirmModal(budget)}
@@ -17026,11 +17088,65 @@ function createScienceController(engine, rootContainer) {
 
     const vp = hostEl.querySelector(".sci-graph-viewport");
     if (vp) {
-      if (!hasInitializedCamera) {
-        focusReadableRoot(vp);
+      if (shouldRefit) {
+        focusReadableCamera(vp);
       } else {
         applyCameraTransform();
       }
+    }
+  }
+
+  /**
+   * Lightweight tick updater that NEVER rebuilds the SVG graph DOM
+   * so hover tooltips and double-clicks stay rock-solid.
+   */
+  function updateLiveSummary() {
+    if (!hostEl || engine.state.ui?.activeTab !== "science") return;
+    const state = engine.state;
+    const sc = state.science;
+    const budget = getBudgetInfo();
+    const livePreview = calculateSynthesisPreview(state, engine.config);
+    const nextReq = calculateNextSpRequirement(budget.total, engine.config);
+
+    const setTxt = (sel, txt) => {
+      const el = hostEl.querySelector(sel);
+      if (el && el.textContent !== txt) el.textContent = txt;
+    };
+
+    setTxt('[data-sci-field="free-sp"]', String(budget.free));
+    setTxt('[data-sci-field="invested-sp"]', String(budget.invested));
+    setTxt('[data-sci-field="total-sp"]', String(budget.total));
+    setTxt('[data-sci-field="quarks"]', formatNumber(sc?.quarks ?? 0, 2));
+
+    const nextEl = hostEl.querySelector('[data-sci-field="next-sp-text"]');
+    if (nextEl) {
+      const html = `Next SP at: <strong>${formatEnergy(nextReq)}</strong> · Now: <strong>+${livePreview.spGain} SP</strong>`;
+      if (nextEl.innerHTML !== html) nextEl.innerHTML = html;
+    }
+
+    const synBtn = hostEl.querySelector('[data-sci-field="synthesize-btn"]');
+    if (synBtn) {
+      const want = livePreview.canSynthesize ? "" : "none";
+      if (synBtn.style.display !== want) synBtn.style.display = want;
+    }
+
+    const owned = Math.max(0, Math.floor(sc?.powerCells ?? 0));
+    const maxCells = Math.max(0, Math.floor(Number(engine.config.science?.powerCells?.maxCells ?? 48) || 48));
+    const cap = calculatePowerCellCapacity(owned, engine.config);
+    const curQ = big(sc?.quarks ?? 0);
+    const nextCost = owned < maxCells ? calculatePowerCellCost(owned, engine.config) : big(0);
+    const maxBuyLive = calculateMaxAffordablePowerCells(owned, curQ, engine.config);
+
+    setTxt('[data-sci-field="cell-capacity"]', formatEnergy(cap));
+    setTxt('[data-sci-field="cell-next-cost"]', owned >= maxCells ? "MAXED" : `${formatNumber(nextCost, 2)} Quarks`);
+
+    const buy1 = hostEl.querySelector('[data-sci-field="buy-cell-1"]');
+    if (buy1) buy1.disabled = owned >= maxCells || curQ.lt(nextCost);
+    const buyMax = hostEl.querySelector('[data-sci-field="buy-cell-max"]');
+    if (buyMax) {
+      buyMax.disabled = maxBuyLive <= 0;
+      const lbl = `Buy Max (${maxBuyLive})`;
+      if (buyMax.textContent !== lbl) buyMax.textContent = lbl;
     }
   }
 
@@ -17057,201 +17173,80 @@ function createScienceController(engine, rootContainer) {
       switch (action) {
         case "set-subtab":
           subtab = btn.dataset.subtab || "perks";
+          hideTooltip();
           render(true);
           break;
         case "set-filter":
           branchFilter = btn.dataset.filter || "all";
+          hideTooltip();
           render(true);
           break;
-        case "select-node":
-          selectedId = btn.dataset.nodeId;
-          pendingCascade = null;
-          mobileInspectorOpen = true;
-          render(true);
+        case "node-click": {
+          if (dragMoved) break;
+          const id = btn.dataset.nodeId;
+          if (engine.state.science?.singleClickAllocate) {
+            tryAllocateNode(id);
+          } else {
+            // Keep tooltip updated on single click (helpful for touch/keyboard users)
+            showNodeTooltip(id, e.clientX, e.clientY, btn);
+          }
           break;
-        case "focus-node":
-          selectedId = btn.dataset.nodeId;
-          pendingCascade = null;
-          render(true);
-          focusNode(selectedId, hostEl?.querySelector(".sci-graph-viewport"));
-          break;
-        case "toggle-mobile-inspector":
-          mobileInspectorOpen = !mobileInspectorOpen;
-          render(true);
-          break;
+        }
         case "zoom-in":
-          zoom = Math.min(1.6, zoom * 1.18);
+          zoom = Math.min(1.65, zoom * 1.18);
           applyCameraTransform();
           break;
         case "zoom-out":
-          zoom = Math.max(0.32, zoom / 1.18);
+          zoom = Math.max(0.35, zoom / 1.18);
           applyCameraTransform();
           break;
         case "zoom-fit":
           fitCamera(vp);
           break;
         case "zoom-center":
-          focusReadableRoot(vp);
+          focusReadableCamera(vp);
           break;
+        case "open-synthesis":
         case "open-planning":
-          enterPlanningMode();
+          openSynthesisModal();
           break;
-        case "cancel-planning":
-          cancelPlanning();
+        case "close-confirm":
+          closeSynthesisModal();
           break;
-        case "invest-node": {
-          if (!planningMode) break;
-          const id = btn.dataset.nodeId;
-          const res = canAddNode(id, draftSet, planningPreview.projectedTotalSp, getRevealContext());
-          if (res.ok) {
-            pushUndo();
-            draftSet.add(id);
-            selectedId = id;
+        case "execute-synthesis": {
+          const result = engine.confirmParticleSynthesis(null, { plannedCellsToBuy: 0 });
+          if (result.ok) {
+            confirmModalOpen = false;
+            subtab = "perks";
+            lastFeedback = `Synthesis complete: +${result.spGain} SP, +${formatNumber(result.quarksGain, 2)} Q`;
+            lastFeedbackTone = "ok";
+            hideTooltip();
+            if (result.unlockedGeneratorNow) {
+              window.__TES_RENDERER__?.showNarrativeModal?.("particle-generator", false);
+            }
+            window.__TES_RENDERER__?.render?.();
+            render(true);
+          } else {
+            lastFeedback = result.reason || "Synthesis failed.";
+            lastFeedbackTone = "err";
             render(true);
           }
           break;
         }
-        case "remove-node": {
-          if (!planningMode) break;
-          const id = btn.dataset.nodeId;
-          if (id === "root") break;
-          const cascade = computeCascadeRemoval(id, draftSet);
-          if (cascade.removed.length > 1) {
-            pendingCascade = { nodeId: id, ...cascade };
-            render(true);
-          } else if (cascade.removed.length === 1) {
-            pushUndo();
-            draftSet.delete(id);
-            removedSinceOpen.add(id);
-            render(true);
-          }
-          break;
-        }
-        case "confirm-cascade":
-          if (planningMode && pendingCascade) {
-            pushUndo();
-            for (const rid of pendingCascade.removed) {
-              removedSinceOpen.add(rid);
-            }
-            draftSet = pendingCascade.nextSet;
-            pendingCascade = null;
-            render(true);
-          }
-          break;
-        case "cancel-cascade":
-          pendingCascade = null;
-          render(true);
-          break;
-        case "undo-draft":
-          if (planningMode && undoStack.length > 0) {
-            const snap = undoStack.pop();
-            draftSet = snap.draft ?? snap;
-            removedSinceOpen = snap.removed ?? new Set();
-            pendingCascade = null;
-            render(true);
-          }
-          break;
-        case "clear-to-root":
-          if (planningMode) {
-            pushUndo();
-            for (const id of draftSet) {
-              if (id !== "root") removedSinceOpen.add(id);
-            }
-            draftSet = new Set(["root"]);
-            pendingCascade = null;
-            render(true);
-          }
-          break;
-        case "reset-draft":
-          if (planningMode) {
-            pushUndo();
-            draftSet = new Set(originalSet);
-            removedSinceOpen = new Set();
-            plannedCellsToBuy = 0;
-            if (!draftSet.has("root") && planningPreview.projectedTotalSp >= 1) draftSet.add("root");
-            pendingCascade = null;
-            render(true);
-          }
-          break;
-        case "plan-cells-add":
-          if (planningMode) {
-            const plan = calculateSynthesisPreview(engine.state, engine.config, { plannedCellsToBuy });
-            const maxPlan = calculateMaxAffordablePowerCells(plan.currentCells, plan.projectedQuarks, engine.config);
-            if (plannedCellsToBuy < maxPlan) {
-              plannedCellsToBuy += 1;
-              render(true);
-            }
-          }
-          break;
-        case "plan-cells-sub":
-          if (planningMode && plannedCellsToBuy > 0) {
-            plannedCellsToBuy -= 1;
-            render(true);
-          }
-          break;
-        case "plan-cells-max":
-          if (planningMode) {
-            const plan = calculateSynthesisPreview(engine.state, engine.config, { plannedCellsToBuy });
-            plannedCellsToBuy = calculateMaxAffordablePowerCells(plan.currentCells, plan.projectedQuarks, engine.config);
-            render(true);
-          }
-          break;
-        case "plan-cells-zero":
-          if (planningMode) {
-            plannedCellsToBuy = 0;
-            render(true);
-          }
-          break;
         case "buy-cell-1": {
           const res = engine.purchasePowerCells(1);
-          lastActionError = res.ok ? "" : (res.reason || "Purchase failed.");
+          lastFeedback = res.ok ? "Purchased 1 Power Cell" : (res.reason || "Purchase failed.");
+          lastFeedbackTone = res.ok ? "ok" : "err";
           window.__TES_RENDERER__?.render?.();
           render(true);
           break;
         }
         case "buy-cell-max": {
           const res = engine.purchaseMaxPowerCells();
-          lastActionError = res.ok ? "" : (res.reason || "Purchase failed.");
+          lastFeedback = res.ok ? `Purchased ${res.bought ?? "max"} Power Cell(s)` : (res.reason || "Purchase failed.");
+          lastFeedbackTone = res.ok ? "ok" : "err";
           window.__TES_RENDERER__?.render?.();
           render(true);
-          break;
-        }
-        case "go-energy":
-          engine.state.ui.activeTab = "energy";
-          window.__TES_RENDERER__?.render?.();
-          break;
-        case "open-confirm":
-          if (planningMode) {
-            lastActionError = "";
-            confirmModalOpen = true;
-            render(true);
-          }
-          break;
-        case "close-confirm":
-          confirmModalOpen = false;
-          render(true);
-          break;
-        case "execute-synthesis": {
-          if (!planningMode) break;
-          const result = engine.confirmParticleSynthesis(Array.from(draftSet), { plannedCellsToBuy });
-          if (result.ok) {
-            planningMode = false;
-            planningPreview = null;
-            plannedCellsToBuy = 0;
-            removedSinceOpen = new Set();
-            lastActionError = "";
-            confirmModalOpen = false;
-            pendingCascade = null;
-            if (result.unlockedGeneratorNow) {
-              subtab = "perks";
-              window.__TES_RENDERER__?.showNarrativeModal?.("particle-generator", false);
-            }
-            window.__TES_RENDERER__?.render?.();
-            render(true);
-          } else {
-            lastActionError = result.reason || "Synthesis failed.";
-            render(true);
-          }
           break;
         }
         case "set-buy-mode":
@@ -17271,8 +17266,52 @@ function createScienceController(engine, rootContainer) {
       }
     });
 
+    // Double-click allocates perks when single-click mode is OFF
+    rootContainer.addEventListener("dblclick", (e) => {
+      const btn = e.target.closest('.sci-node[data-node-id]');
+      if (!btn || btn.disabled) return;
+      if (engine.state.science?.singleClickAllocate) return; // Already handled by single click
+      e.preventDefault();
+      tryAllocateNode(btn.dataset.nodeId);
+    });
+
+    // Hover tooltip events on tree nodes
+    rootContainer.addEventListener("pointerover", (e) => {
+      const nodeEl = e.target.closest(".sci-node[data-node-id]");
+      if (!nodeEl || isDragging) return;
+      showNodeTooltip(nodeEl.dataset.nodeId, e.clientX, e.clientY, nodeEl);
+    });
+    rootContainer.addEventListener("pointermove", (e) => {
+      if (!hoveredNodeId || isDragging) return;
+      positionTooltip(e.clientX, e.clientY, null);
+    });
+    rootContainer.addEventListener("pointerout", (e) => {
+      const nodeEl = e.target.closest(".sci-node[data-node-id]");
+      if (!nodeEl) return;
+      if (e.relatedTarget && nodeEl.contains(e.relatedTarget)) return;
+      hideTooltip();
+    });
+    rootContainer.addEventListener("focusin", (e) => {
+      const nodeEl = e.target.closest?.(".sci-node[data-node-id]");
+      if (!nodeEl) return;
+      showNodeTooltip(nodeEl.dataset.nodeId, NaN, NaN, nodeEl);
+    });
+    rootContainer.addEventListener("focusout", (e) => {
+      const nodeEl = e.target.closest?.(".sci-node[data-node-id]");
+      if (!nodeEl) return;
+      hideTooltip();
+    });
+
     rootContainer.addEventListener("change", (e) => {
       const el = e.target;
+
+      if (el.dataset.sciPref) {
+        const key = el.dataset.sciPref;
+        engine.setSciencePreference({ [key]: el.checked });
+        render(true);
+        return;
+      }
+
       const auto = engine.state.scienceAutomation;
       if (!auto) return;
 
@@ -17332,31 +17371,38 @@ function createScienceController(engine, rootContainer) {
       const vp = e.target.closest(".sci-graph-viewport");
       if (!vp || e.target.closest(".sci-node")) return;
       isDragging = true;
+      dragMoved = false;
       dragStartX = e.clientX;
       dragStartY = e.clientY;
       panStartX = panX;
       panStartY = panY;
+      hideTooltip();
       vp.setPointerCapture?.(e.pointerId);
     });
     rootContainer.addEventListener("pointermove", (e) => {
       if (!isDragging) return;
-      panX = panStartX + (e.clientX - dragStartX);
-      panY = panStartY + (e.clientY - dragStartY);
+      const dx = e.clientX - dragStartX;
+      const dy = e.clientY - dragStartY;
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) dragMoved = true;
+      panX = panStartX + dx;
+      panY = panStartY + dy;
       applyCameraTransform();
     });
     rootContainer.addEventListener("pointerup", () => {
       isDragging = false;
+      setTimeout(() => { dragMoved = false; }, 0);
     });
     rootContainer.addEventListener("wheel", (e) => {
       const vp = e.target.closest(".sci-graph-viewport");
       if (!vp) return;
       e.preventDefault();
+      hideTooltip();
       const rect = vp.getBoundingClientRect();
       const mx = e.clientX - rect.left;
       const my = e.clientY - rect.top;
       const oldZoom = zoom;
       const factor = e.deltaY < 0 ? 1.1 : 0.9;
-      zoom = Math.max(0.32, Math.min(1.6, zoom * factor));
+      zoom = Math.max(0.35, Math.min(1.65, zoom * factor));
       const worldX = (mx - panX) / oldZoom;
       const worldY = (my - panY) / oldZoom;
       panX = mx - worldX * zoom;
@@ -17369,20 +17415,24 @@ function createScienceController(engine, rootContainer) {
 
   return {
     render,
+    updateLiveSummary,
     updateCycleBarOnly,
-    enterPlanningMode,
-    cancelPlanning,
-    isPlanning: () => planningMode,
+    enterPlanningMode: openSynthesisModal,
+    cancelPlanning: closeSynthesisModal,
+    isPlanning: () => confirmModalOpen,
     setSubtab: (st) => {
       subtab = st;
+      hideTooltip();
       render(true);
     },
     setSelectedNode: (id) => {
-      selectedId = id;
-      render(true);
+      // Compatibility no-op (no side inspector); show tooltip if mounted
+      const btn = hostEl?.querySelector(`.sci-node[data-node-id="${id}"]`);
+      if (btn) showNodeTooltip(id, NaN, NaN, btn);
     },
     setBranchFilter: (f) => {
       branchFilter = f;
+      hideTooltip();
       render(true);
     },
     fit: () => fitCamera(hostEl?.querySelector(".sci-graph-viewport")),
@@ -19140,6 +19190,11 @@ function createRenderer(container, engine) {
       }
     }
 
+    const appShellEl = container.querySelector(".app-shell") || container;
+    if (appShellEl?.classList) {
+      appShellEl.classList.toggle("tes-science-expanded", activeTab === "science");
+    }
+
     if (activeTab === "energy") {
       updateEnergyTab(state, config, compLevel, currentData, reqData, dataRatio);
     } else if (activeTab === "devices") {
@@ -19147,9 +19202,10 @@ function createRenderer(container, engine) {
     } else if (activeTab === "science") {
       if (!scienceController) scienceController = createScienceController(engine, container);
       scienceController.updateCycleBarOnly();
+      scienceController.updateLiveSummary?.();
       if (!scienceController.isPlanning()) {
         // Avoid re-rendering the entire SVG graph every 50 ms frame
-        const sig = `${state.science?.totalSp ?? 0}:${(state.science?.activePerks ?? []).join(",")}`;
+        const sig = `${state.science?.totalSp ?? 0}:${(state.science?.activePerks ?? []).join(",")}:${state.science?.milestone1e62Reached ? 1 : 0}:${state.science?.powerCells ?? 0}`;
         if (dom._lastSciSig !== sig) {
           dom._lastSciSig = sig;
           scienceController.render(true);
