@@ -3316,7 +3316,11 @@ export function createRenderer(container, engine) {
           containerEl.querySelector('[data-micro-target-btn="ARec"]'),
         );
         const isARecUnlocked = Boolean(state.unlocks?.ARec);
-        if (hasARecBtn !== isARecUnlocked) {
+        const hasARedBtn = Boolean(
+          containerEl.querySelector('[data-micro-target-btn="ARed"]'),
+        );
+        const isARedUnlocked = Boolean(state.unlocks?.ARed);
+        if (hasARecBtn !== isARecUnlocked || hasARedBtn !== isARedUnlocked) {
           lastActiveDrawer = null;
           renderDrawersAndModals(state, config);
           return;
@@ -3865,6 +3869,7 @@ export function createRenderer(container, engine) {
                   <button data-micro-target-btn="AImp" class="${mTarget === "AImp" ? "btn-primary" : "btn-secondary"}" data-action="set-micro-target" data-target="AImp">Target A.Imp</button>
                   <button data-micro-target-btn="AUpg" class="${mTarget === "AUpg" ? "btn-primary" : "btn-secondary"}" data-action="set-micro-target" data-target="AUpg">Target A.Upg</button>
                   ${state.unlocks?.ARec ? `<button data-micro-target-btn="ARec" class="${mTarget === "ARec" ? "btn-primary" : "btn-secondary"}" data-action="set-micro-target" data-target="ARec">Target A.Rec</button>` : ""}
+                  ${state.unlocks?.ARed ? `<button data-micro-target-btn="ARed" class="${mTarget === "ARed" ? "btn-primary" : "btn-secondary"}" data-action="set-micro-target" data-target="ARed">Target A.Red</button>` : ""}
                 </div>
 
                 <div class="tes-stored-energy-card" style="max-width: 100%; padding: 14px 18px; margin-bottom: 16px;">

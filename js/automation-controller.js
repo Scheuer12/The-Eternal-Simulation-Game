@@ -66,8 +66,8 @@ export function createDefaultScienceAutomation(config = {}) {
     routingRules: {
       "0": { presetIndex: 0, microTarget: "AImp" },
       "1": { presetIndex: 1, microTarget: "ARec" },
-      "2": { presetIndex: 2, microTarget: "ARec" },
-      "3": { presetIndex: 2, microTarget: "ARec" },
+      "2": { presetIndex: 2, microTarget: "ARed" },
+      "3": { presetIndex: 2, microTarget: "ARed" },
     },
     lastRoutedSo: null,
     autoMlEnabled: false,
@@ -130,7 +130,7 @@ export function normalizeScienceAutomation(raw = null, config = {}) {
       if (v && typeof v === "object") {
         routingRules[String(k)] = {
           presetIndex: Math.min(2, Math.max(0, Math.floor(Number(v.presetIndex) || 0))),
-          microTarget: ["AImp", "AUpg", "ARec"].includes(v.microTarget) ? v.microTarget : "AImp",
+          microTarget: STUDY_TIE_BREAK.includes(v.microTarget) ? v.microTarget : "AImp",
         };
       }
     }
@@ -400,7 +400,7 @@ export function executeAutomationCycle(engine) {
         auto.lastResults.routing = `SO ${curSo} → Preset ${rule.presetIndex + 1}`;
       }
       if ((state.devices?.microprocessor?.owned ?? 0) > 0 && !state.devices?.overclocker?.active) {
-        const desired = ["AImp", "AUpg", "ARec"].includes(rule.microTarget) ? rule.microTarget : "AImp";
+        const desired = rule.microTarget;
         const isUnlocked = desired === "AImp" || desired === "AUpg" || Boolean(state.unlocks?.[desired]);
         const targetToUse = isUnlocked ? desired : "AImp";
         if (state.devices.microprocessor.target !== targetToUse) {
