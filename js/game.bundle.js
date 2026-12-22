@@ -20716,11 +20716,7 @@ function createRenderer(container, engine) {
           containerEl.querySelector('[data-micro-target-btn="ARec"]'),
         );
         const isARecUnlocked = Boolean(state.unlocks?.ARec);
-        const hasARedBtn = Boolean(
-          containerEl.querySelector('[data-micro-target-btn="ARed"]'),
-        );
-        const isARedUnlocked = Boolean(state.unlocks?.ARed);
-        if (hasARecBtn !== isARecUnlocked || hasARedBtn !== isARedUnlocked) {
+        if (hasARecBtn !== isARecUnlocked) {
           lastActiveDrawer = null;
           renderDrawersAndModals(state, config);
           return;
