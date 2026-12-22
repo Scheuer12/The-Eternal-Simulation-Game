@@ -930,7 +930,7 @@ export function createScienceController(engine, rootContainer) {
     }
 
     const livePreview = calculateSynthesisPreview(state, engine.config);
-    const nextReq = calculateNextSpRequirement(budget.total, engine.config);
+    const nextReq = livePreview.nextAfterGainReq;
     const visibleNodes = getVisibleNodes(branchFilter, revealCtx);
     lastLayout = computeLayout(visibleNodes);
 
@@ -1051,7 +1051,7 @@ export function createScienceController(engine, rootContainer) {
     const sc = state.science;
     const budget = getBudgetInfo();
     const livePreview = calculateSynthesisPreview(state, engine.config);
-    const nextReq = calculateNextSpRequirement(budget.total, engine.config);
+    const nextReq = livePreview.nextAfterGainReq;
 
     const setTxt = (sel, txt) => {
       const el = hostEl.querySelector(sel);

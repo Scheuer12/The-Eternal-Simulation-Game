@@ -1918,8 +1918,28 @@ export function createRenderer(container, engine) {
 
     // Energy Era Progression Bar (Section 5)
     if (dom.energyEraPercent) {
-      const eraProgress = calculateEnergyEraProgress(state.energy, config);
-      const eraPercent = calculateEnergyEraPercent(state.energy, config);
+      const preview = calculateSynthesisPreview(state, config);
+      let eraProgress;
+      let eraPercent;
+      let nextReq = null;
+
+      if (state.science?.unlocked && !state.science?.milestone1e62Reached) {
+        // Always advance Next SP to the threshold AFTER any currently-earned SP gain
+        nextReq = preview.nextAfterGainReq;
+        const curE = big(state.energy ?? 0);
+        const eLog = curE.gt(1) ? curE.log10().toNumber() : 0;
+        const nextLog = nextReq.gt(1) ? nextReq.log10().toNumber() : 1;
+        const prevReq = preview.spGain > 0
+          ? calculateNextSpRequirement(preview.projectedTotalSp - 1, config)
+          : big(0);
+        const prevLog = preview.spGain > 0 && prevReq.gt(1) ? prevReq.log10().toNumber() : 0;
+        eraProgress = nextLog > prevLog ? Math.max(0, Math.min(1, (eLog - prevLog) / (nextLog - prevLog))) : 1;
+        eraPercent = eraProgress * 100;
+      } else {
+        eraProgress = calculateEnergyEraProgress(state.energy, config);
+        eraPercent = calculateEnergyEraPercent(state.energy, config);
+      }
+
       setElText(dom.energyEraPercent, `${eraPercent.toFixed(1)}%`);
       if (dom.energyEraFill) {
         const fillWidth = `${(eraProgress * 100).toFixed(1)}%`;
@@ -1931,8 +1951,7 @@ export function createRenderer(container, engine) {
         dom.energyEraTrack.setAttribute("aria-valuenow", eraPercent.toFixed(1));
       }
       if (dom.energyEraLabel) {
-        if (state.science?.unlocked && !state.science?.milestone1e62Reached) {
-          const nextReq = calculateNextSpRequirement(state.science?.totalSp ?? 0, config);
+        if (state.science?.unlocked && !state.science?.milestone1e62Reached && nextReq) {
           setElText(dom.energyEraLabel, `Next SP: ${formatEnergy(nextReq)}`);
         } else if (state.science?.milestone1e62Reached) {
           setElText(dom.energyEraLabel, "100e60 J Milestone Reached");
@@ -1941,7 +1960,6 @@ export function createRenderer(container, engine) {
         }
       }
       if (dom.energySynthCta) {
-        const preview = calculateSynthesisPreview(state, config);
         dom.energySynthCta.style.display = preview.canSynthesize ? "flex" : "none";
         if (preview.canSynthesize && dom.energySynthPreview) {
           setElText(
