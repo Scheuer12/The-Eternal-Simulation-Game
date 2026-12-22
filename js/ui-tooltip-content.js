@@ -576,7 +576,7 @@ export function getTooltipContent(topic, context = {}) {
           : `<span style="color: var(--tes-teal); font-weight: 600;">Lv. ${bp.level} (Cap: ${formatNumber(bp.capMult, 0)}x)</span>`;
 
       return {
-        title: "Backpropagator (Study)",
+        title: "Backpropagation (Study)",
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
             <div>Study revealed at <strong>${formatInteger(revealARed)} A.Red</strong>. Each level raises the resonance capacity cap of your <strong>A.Redesigns</strong>: <code>M = min(${bp.resonanceBase}^&radic;R_eff, ${bp.capBase}^N)</code></div>

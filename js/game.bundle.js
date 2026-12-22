@@ -11770,8 +11770,8 @@ function createDefaultScienceAutomation(config = {}) {
     routingRules: {
       "0": { presetIndex: 0, microTarget: "AImp" },
       "1": { presetIndex: 1, microTarget: "ARec" },
-      "2": { presetIndex: 2, microTarget: "ARed" },
-      "3": { presetIndex: 2, microTarget: "ARed" },
+      "2": { presetIndex: 2, microTarget: "ARec" },
+      "3": { presetIndex: 2, microTarget: "ARec" },
     },
     lastRoutedSo: null,
     autoMlEnabled: false,
@@ -11834,7 +11834,7 @@ function normalizeScienceAutomation(raw = null, config = {}) {
       if (v && typeof v === "object") {
         routingRules[String(k)] = {
           presetIndex: Math.min(2, Math.max(0, Math.floor(Number(v.presetIndex) || 0))),
-          microTarget: STUDY_TIE_BREAK.includes(v.microTarget) ? v.microTarget : "AImp",
+          microTarget: ["AImp", "AUpg", "ARec"].includes(v.microTarget) ? v.microTarget : "AImp",
         };
       }
     }
@@ -12104,7 +12104,7 @@ function executeAutomationCycle(engine) {
         auto.lastResults.routing = `SO ${curSo} → Preset ${rule.presetIndex + 1}`;
       }
       if ((state.devices?.microprocessor?.owned ?? 0) > 0 && !state.devices?.overclocker?.active) {
-        const desired = rule.microTarget;
+        const desired = ["AImp", "AUpg", "ARec"].includes(rule.microTarget) ? rule.microTarget : "AImp";
         const isUnlocked = desired === "AImp" || desired === "AUpg" || Boolean(state.unlocks?.[desired]);
         const targetToUse = isUnlocked ? desired : "AImp";
         if (state.devices.microprocessor.target !== targetToUse) {
@@ -12809,8 +12809,12 @@ function normalizeState(raw = {}, config = {}, { isLegacyMigration = false } = {
       },
       microprocessor: {
         owned: Math.min(1, Math.max(0, Number(raw.devices?.microprocessor?.owned ?? 0))),
-        target: raw.devices?.microprocessor?.target ?? "AImp",
-        secondaryTarget: raw.devices?.microprocessor?.secondaryTarget ?? null,
+        target: ["AImp", "AUpg", "ARec"].includes(raw.devices?.microprocessor?.target)
+          ? raw.devices.microprocessor.target
+          : "AImp",
+        secondaryTarget: ["AImp", "AUpg", "ARec"].includes(raw.devices?.microprocessor?.secondaryTarget)
+          ? raw.devices.microprocessor.secondaryTarget
+          : null,
       },
       overclocker: {
         owned: Math.max(0, Number(rawOc.owned ?? 0)),
@@ -14188,9 +14192,8 @@ class GameEngine {
   }
 
   setMicroprocessorTarget(target, { skipNotify = false } = {}) {
-    if (!["AImp", "AUpg", "ARec", "ARed"].includes(target)) return false;
+    if (!["AImp", "AUpg", "ARec"].includes(target)) return false;
     if (target === "ARec" && !this.state.unlocks.ARec) return false;
-    if (target === "ARed" && !this.state.unlocks.ARed) return false;
 
     // Block switching primary target away from an active Overclocker target
     const oc = this.state.devices?.overclocker;
@@ -14212,9 +14215,8 @@ class GameEngine {
       if (!skipNotify) this.notify();
       return true;
     }
-    if (!["AImp", "AUpg", "ARec", "ARed"].includes(target)) return false;
+    if (!["AImp", "AUpg", "ARec"].includes(target)) return false;
     if (target === "ARec" && !this.state.unlocks.ARec) return false;
-    if (target === "ARed" && !this.state.unlocks.ARed) return false;
     if (target === this.state.devices.microprocessor.target) return false;
     this.state.devices.microprocessor.secondaryTarget = target;
     if (!skipNotify) this.notify();
@@ -15957,7 +15959,7 @@ function getTooltipContent(topic, context = {}) {
           : `<span style="color: var(--tes-teal); font-weight: 600;">Lv. ${bp.level} (Cap: ${formatNumber(bp.capMult, 0)}x)</span>`;
 
       return {
-        title: "Backpropagator (Study)",
+        title: "Backpropagation (Study)",
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
             <div>Study revealed at <strong>${formatInteger(revealARed)} A.Red</strong>. Each level raises the resonance capacity cap of your <strong>A.Redesigns</strong>: <code>M = min(${bp.resonanceBase}^&radic;R_eff, ${bp.capBase}^N)</code></div>
@@ -16471,7 +16473,6 @@ function createScienceController(engine, rootContainer) {
     const displayInfo = getNodeDisplayInfo(node, engine.config);
     const minQ = getNodeMinQuarks(node, engine.config);
     const curQ = big(state.science?.quarks ?? 0);
-    const delta = getProjectedEffectDelta(node);
     const singleClick = Boolean(state.science?.singleClickAllocate);
 
     const statusLabel = owned
@@ -16506,10 +16507,9 @@ function createScienceController(engine, rootContainer) {
         ${statusLabel}
       </div>
       <div class="sci-tip-title">${escapeHtml(node.name)} <span class="sci-tip-cost tabular">(${node.cost} SP)</span></div>
-      <p class="sci-tip-desc">${escapeHtml(displayInfo.effectSummary)}</p>
       <div class="sci-tip-block">
-        <div class="sci-tip-label">Formula</div>
-        <code class="sci-code">${escapeHtml(displayInfo.formulaText)}</code>
+        <div class="sci-tip-label">Description</div>
+        <p class="sci-tip-desc">${escapeHtml(displayInfo.effectSummary)}</p>
       </div>
       ${minQ > 0 ? `
         <div class="sci-tip-block tabular">
@@ -16523,11 +16523,6 @@ function createScienceController(engine, rootContainer) {
           <div>100e60 J (1e62 J): ${revealCtx.milestone1e62 ? "Reached ✓" : "Not yet reached"}</div>
         </div>
       ` : ""}
-      <div class="sci-tip-block">
-        <div class="sci-tip-label">Target</div>
-        <div>${escapeHtml(node.target)}</div>
-      </div>
-      ${delta ? `<div class="sci-tip-block"><div class="sci-tip-label">Effect</div><div class="sci-proj-text tabular">${escapeHtml(delta)}</div></div>` : ""}
       <div class="sci-tip-block">
         <div class="sci-tip-label">Prerequisites (${node.requiresMode})</div>
         <div class="sci-tip-prereqs">${prereqHtml}</div>
@@ -16566,9 +16561,14 @@ function createScienceController(engine, rootContainer) {
 
   function applyCameraTransform() {
     if (!hostEl) return;
+    const pan = hostEl.querySelector(".sci-graph-pan");
     const canvas = hostEl.querySelector(".sci-graph-canvas");
+    if (pan) {
+      pan.style.transform = `translate(${Math.round(panX)}px, ${Math.round(panY)}px)`;
+    }
     if (canvas) {
-      canvas.style.transform = `translate3d(${panX}px, ${panY}px, 0) scale(${zoom})`;
+      // Native CSS zoom re-rasterizes vector text & borders crisply at every zoom level (no GPU bitmap blur)
+      canvas.style.zoom = String(zoom);
     }
     const zoomLabel = hostEl.querySelector('[data-sci-field="zoom-pct"]');
     if (zoomLabel) zoomLabel.textContent = `${Math.round(zoom * 100)}%`;
@@ -16758,7 +16758,7 @@ function createScienceController(engine, rootContainer) {
               ${auto.presets.map((p, i) => `<option value="${i}" ${rule.presetIndex === i ? "selected" : ""}>${escapeHtml(p.name)}</option>`).join("")}
             </select>
             <select class="sci-input sci-input--sm" data-sci-routing-target="${so}">
-              ${STUDY_TIE_BREAK.map((t) => `<option value="${t}" ${rule.microTarget === t ? "selected" : ""}>${t}</option>`).join("")}
+              ${["AImp", "AUpg", "ARec"].map((t) => `<option value="${t}" ${rule.microTarget === t ? "selected" : ""}>${t}</option>`).join("")}
             </select>
           </div>
         `;
@@ -16794,7 +16794,7 @@ function createScienceController(engine, rootContainer) {
             <p class="muted">Select a second distinct Microprocessor target (receives full direct bonus using its own Transistors).</p>
             <select class="sci-input" data-sci-s12-target>
               <option value="">None</option>
-              ${STUDY_TIE_BREAK.filter((t) => t !== state.devices?.microprocessor?.target && (t === "AImp" || t === "AUpg" || state.unlocks?.[t])).map((t) => `
+              ${["AImp", "AUpg", "ARec"].filter((t) => t !== state.devices?.microprocessor?.target && (t === "AImp" || t === "AUpg" || state.unlocks?.[t])).map((t) => `
                 <option value="${t}" ${state.devices?.microprocessor?.secondaryTarget === t ? "selected" : ""}>${t}</option>
               `).join("")}
             </select>
@@ -16889,7 +16889,7 @@ function createScienceController(engine, rootContainer) {
   }
 
   /**
-   * Simplified Power Cell strip: ONLY Current Capacity & Cost for next Power Cell.
+   * Simplified Power Cell strip: Power Cell Amount, Current Capacity & Cost for next Power Cell.
    */
   function renderPowerCellsBar() {
     const state = engine.state;
@@ -16907,6 +16907,8 @@ function createScienceController(engine, rootContainer) {
     return `
       <section class="sci-cells-bar" aria-label="Power Cells">
         <div class="sci-cells-simple tabular">
+          <span class="sci-cells-label">Power Cell Amount: <strong data-sci-field="cell-amount">${owned}</strong></span>
+          <span class="sci-cells-sep">·</span>
           <span>Current Capacity: <strong data-sci-field="cell-capacity">${formatEnergy(cap)}</strong></span>
           <span class="sci-cells-sep">·</span>
           <span>Cost for next Power Cell: <strong data-sci-field="cell-next-cost">${costLabel}</strong></span>
@@ -17074,9 +17076,11 @@ function createScienceController(engine, rootContainer) {
 
           <div class="sci-workspace">
             <div class="sci-graph-viewport" tabindex="0" aria-label="Science technology tree graph">
-              <div class="sci-graph-canvas" style="width:${lastLayout.width}px; height:${lastLayout.height}px;">
-                ${edgesHtml}
-                ${nodesHtml}
+              <div class="sci-graph-pan">
+                <div class="sci-graph-canvas" style="width:${lastLayout.width}px; height:${lastLayout.height}px;">
+                  ${edgesHtml}
+                  ${nodesHtml}
+                </div>
               </div>
             </div>
           </div>
@@ -17137,6 +17141,7 @@ function createScienceController(engine, rootContainer) {
     const nextCost = owned < maxCells ? calculatePowerCellCost(owned, engine.config) : big(0);
     const maxBuyLive = calculateMaxAffordablePowerCells(owned, curQ, engine.config);
 
+    setTxt('[data-sci-field="cell-amount"]', String(owned));
     setTxt('[data-sci-field="cell-capacity"]', formatEnergy(cap));
     setTxt('[data-sci-field="cell-next-cost"]', owned >= maxCells ? "MAXED" : `${formatNumber(nextCost, 2)} Quarks`);
 
@@ -18243,18 +18248,17 @@ function createRenderer(container, engine) {
                   </button>
                 </div>
 
-                <!-- 5. Backpropagator (Study revealed at 3,000 A.Red, paid in A.Red) -->
+                <!-- 5. Backpropagation (Study revealed at 3,000 A.Red, paid in A.Red) -->
                 <div class="tes-study-unit" id="study-unit-backpropagator" style="display: none;">
                   <article class="tes-study-row" id="study-row-backpropagator">
                     <div class="tes-study-left">
                       <img src="${tesIconPath("backpropagator")}" alt="" class="tes-study-icon" aria-hidden="true" />
                       <div class="tes-study-info">
-                        <span class="eyebrow">RESONANCE STUDY</span>
+                        <span class="eyebrow">COMPUTATIONAL STUDY</span>
                         <div class="tes-study-title-line">
-                          <div class="tes-study-name" data-field="bp-study-title">Backpropagator (Lv. 0)</div>
-                          <span class="badge-status badge-status--off" data-field="bp-study-badge">1.00x</span>
+                          <div class="tes-study-name" data-field="bp-study-title">Backpropagation (Lv. 0)</div>
                         </div>
-                        <span class="tes-study-desc" data-field="bp-study-desc" style="font-size: 11px; color: var(--tes-text-secondary);">Caps A.Redesign resonance potential at 10^N (R = max(0, A.Red - 1000)).</span>
+                        <span class="tes-study-desc" data-field="bp-study-desc" style="font-size: 11px; color: var(--tes-text-secondary);">Boosts Algorithm Redesign based on its amount. Capped by SO level.</span>
                         <span class="tes-study-cost-hint" data-field="bp-study-cost-hint">Req 1,024 A.Red</span>
                       </div>
                     </div>
@@ -18263,7 +18267,7 @@ function createRenderer(container, engine) {
                       <button class="btn-primary" data-action="buy-element" data-element-id="backpropagator" data-count="1" data-field="bp-study-btn">
                         Build (1,024 A.Red)
                       </button>
-                      <button class="btn-icon-only" data-action="show-info" data-topic="device-backpropagator" aria-label="Backpropagator info">
+                      <button class="btn-icon-only" data-action="show-info" data-topic="device-backpropagator" aria-label="Backpropagation info">
                         <img src="${tesIconPath("icon-info")}" alt="" />
                       </button>
                     </div>
@@ -18889,7 +18893,6 @@ function createRenderer(container, engine) {
       bpStudyUnit: container.querySelector("#study-unit-backpropagator"),
       bpStudyRow: container.querySelector("#study-row-backpropagator"),
       bpStudyTitle: container.querySelector('[data-field="bp-study-title"]'),
-      bpStudyBadge: container.querySelector('[data-field="bp-study-badge"]'),
       bpStudyDesc: container.querySelector('[data-field="bp-study-desc"]'),
       bpStudyCostHint: container.querySelector('[data-field="bp-study-cost-hint"]'),
       bpStudyBtn: container.querySelector('[data-field="bp-study-btn"]'),
@@ -19683,27 +19686,9 @@ function createRenderer(container, engine) {
         const isMaxed = maxLevel > 0 && bp.level >= maxLevel;
         const nextCostARed = calculateBackpropagatorARedCost(bp.level, config);
 
-        setElText(dom.bpStudyTitle, `Backpropagator (Lv. ${bp.level})`);
-        if (dom.bpStudyBadge) {
-          if (bp.level > 0) {
-            const cls = bp.isCapped ? "badge-status badge-status--standby" : "badge-status badge-status--active";
-            if (dom.bpStudyBadge.className !== cls) dom.bpStudyBadge.className = cls;
-            const multTxt = bp.activeMult.gt(1) ? `${formatNumber(bp.activeMult, 1)}x` : "Active";
-            const capTxt = bp.isCapped ? " · CAP" : "";
-            setElText(dom.bpStudyBadge, `${multTxt}${capTxt}`);
-          } else {
-            const cls = "badge-status badge-status--off";
-            if (dom.bpStudyBadge.className !== cls) dom.bpStudyBadge.className = cls;
-            setElText(dom.bpStudyBadge, "Lv. 0");
-          }
-        }
+        setElText(dom.bpStudyTitle, `Backpropagation (Lv. ${bp.level})`);
         if (dom.bpStudyDesc) {
-          const capStr = bp.level > 0 ? formatNumber(bp.capMult, 0) : "1";
-          const nextCapStr = formatNumber(bp.nextCapMult, 0);
-          setElText(
-            dom.bpStudyDesc,
-            `R=${formatInteger(bp.rawR)} (A.Red−${formatInteger(bp.offset)}) · Pot: ${formatNumber(bp.uncappedMult, 1)}x · Cap: ${capStr}x → ${nextCapStr}x`,
-          );
+          setElText(dom.bpStudyDesc, "Boosts Algorithm Redesign based on its amount. Capped by SO level.");
         }
         setElText(
           dom.bpStudyCostHint,
@@ -21284,7 +21269,6 @@ function createRenderer(container, engine) {
                   <button data-micro-target-btn="AImp" class="${mTarget === "AImp" ? "btn-primary" : "btn-secondary"}" data-action="set-micro-target" data-target="AImp">Target A.Imp</button>
                   <button data-micro-target-btn="AUpg" class="${mTarget === "AUpg" ? "btn-primary" : "btn-secondary"}" data-action="set-micro-target" data-target="AUpg">Target A.Upg</button>
                   ${state.unlocks?.ARec ? `<button data-micro-target-btn="ARec" class="${mTarget === "ARec" ? "btn-primary" : "btn-secondary"}" data-action="set-micro-target" data-target="ARec">Target A.Rec</button>` : ""}
-                  ${state.unlocks?.ARed ? `<button data-micro-target-btn="ARed" class="${mTarget === "ARed" ? "btn-primary" : "btn-secondary"}" data-action="set-micro-target" data-target="ARed">Target A.Red</button>` : ""}
                 </div>
 
                 <div class="tes-stored-energy-card" style="max-width: 100%; padding: 14px 18px; margin-bottom: 16px;">

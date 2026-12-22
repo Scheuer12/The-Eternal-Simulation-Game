@@ -397,7 +397,6 @@ export function createScienceController(engine, rootContainer) {
     const displayInfo = getNodeDisplayInfo(node, engine.config);
     const minQ = getNodeMinQuarks(node, engine.config);
     const curQ = big(state.science?.quarks ?? 0);
-    const delta = getProjectedEffectDelta(node);
     const singleClick = Boolean(state.science?.singleClickAllocate);
 
     const statusLabel = owned
@@ -432,10 +431,9 @@ export function createScienceController(engine, rootContainer) {
         ${statusLabel}
       </div>
       <div class="sci-tip-title">${escapeHtml(node.name)} <span class="sci-tip-cost tabular">(${node.cost} SP)</span></div>
-      <p class="sci-tip-desc">${escapeHtml(displayInfo.effectSummary)}</p>
       <div class="sci-tip-block">
-        <div class="sci-tip-label">Formula</div>
-        <code class="sci-code">${escapeHtml(displayInfo.formulaText)}</code>
+        <div class="sci-tip-label">Description</div>
+        <p class="sci-tip-desc">${escapeHtml(displayInfo.effectSummary)}</p>
       </div>
       ${minQ > 0 ? `
         <div class="sci-tip-block tabular">
@@ -449,11 +447,6 @@ export function createScienceController(engine, rootContainer) {
           <div>100e60 J (1e62 J): ${revealCtx.milestone1e62 ? "Reached ✓" : "Not yet reached"}</div>
         </div>
       ` : ""}
-      <div class="sci-tip-block">
-        <div class="sci-tip-label">Target</div>
-        <div>${escapeHtml(node.target)}</div>
-      </div>
-      ${delta ? `<div class="sci-tip-block"><div class="sci-tip-label">Effect</div><div class="sci-proj-text tabular">${escapeHtml(delta)}</div></div>` : ""}
       <div class="sci-tip-block">
         <div class="sci-tip-label">Prerequisites (${node.requiresMode})</div>
         <div class="sci-tip-prereqs">${prereqHtml}</div>
@@ -492,9 +485,14 @@ export function createScienceController(engine, rootContainer) {
 
   function applyCameraTransform() {
     if (!hostEl) return;
+    const pan = hostEl.querySelector(".sci-graph-pan");
     const canvas = hostEl.querySelector(".sci-graph-canvas");
+    if (pan) {
+      pan.style.transform = `translate(${Math.round(panX)}px, ${Math.round(panY)}px)`;
+    }
     if (canvas) {
-      canvas.style.transform = `translate3d(${panX}px, ${panY}px, 0) scale(${zoom})`;
+      // Native CSS zoom re-rasterizes vector text & borders crisply at every zoom level (no GPU bitmap blur)
+      canvas.style.zoom = String(zoom);
     }
     const zoomLabel = hostEl.querySelector('[data-sci-field="zoom-pct"]');
     if (zoomLabel) zoomLabel.textContent = `${Math.round(zoom * 100)}%`;
@@ -684,7 +682,7 @@ export function createScienceController(engine, rootContainer) {
               ${auto.presets.map((p, i) => `<option value="${i}" ${rule.presetIndex === i ? "selected" : ""}>${escapeHtml(p.name)}</option>`).join("")}
             </select>
             <select class="sci-input sci-input--sm" data-sci-routing-target="${so}">
-              ${STUDY_TIE_BREAK.map((t) => `<option value="${t}" ${rule.microTarget === t ? "selected" : ""}>${t}</option>`).join("")}
+              ${["AImp", "AUpg", "ARec"].map((t) => `<option value="${t}" ${rule.microTarget === t ? "selected" : ""}>${t}</option>`).join("")}
             </select>
           </div>
         `;
@@ -720,7 +718,7 @@ export function createScienceController(engine, rootContainer) {
             <p class="muted">Select a second distinct Microprocessor target (receives full direct bonus using its own Transistors).</p>
             <select class="sci-input" data-sci-s12-target>
               <option value="">None</option>
-              ${STUDY_TIE_BREAK.filter((t) => t !== state.devices?.microprocessor?.target && (t === "AImp" || t === "AUpg" || state.unlocks?.[t])).map((t) => `
+              ${["AImp", "AUpg", "ARec"].filter((t) => t !== state.devices?.microprocessor?.target && (t === "AImp" || t === "AUpg" || state.unlocks?.[t])).map((t) => `
                 <option value="${t}" ${state.devices?.microprocessor?.secondaryTarget === t ? "selected" : ""}>${t}</option>
               `).join("")}
             </select>
@@ -815,7 +813,7 @@ export function createScienceController(engine, rootContainer) {
   }
 
   /**
-   * Simplified Power Cell strip: ONLY Current Capacity & Cost for next Power Cell.
+   * Simplified Power Cell strip: Power Cell Amount, Current Capacity & Cost for next Power Cell.
    */
   function renderPowerCellsBar() {
     const state = engine.state;
@@ -833,6 +831,8 @@ export function createScienceController(engine, rootContainer) {
     return `
       <section class="sci-cells-bar" aria-label="Power Cells">
         <div class="sci-cells-simple tabular">
+          <span class="sci-cells-label">Power Cell Amount: <strong data-sci-field="cell-amount">${owned}</strong></span>
+          <span class="sci-cells-sep">·</span>
           <span>Current Capacity: <strong data-sci-field="cell-capacity">${formatEnergy(cap)}</strong></span>
           <span class="sci-cells-sep">·</span>
           <span>Cost for next Power Cell: <strong data-sci-field="cell-next-cost">${costLabel}</strong></span>
@@ -1000,9 +1000,11 @@ export function createScienceController(engine, rootContainer) {
 
           <div class="sci-workspace">
             <div class="sci-graph-viewport" tabindex="0" aria-label="Science technology tree graph">
-              <div class="sci-graph-canvas" style="width:${lastLayout.width}px; height:${lastLayout.height}px;">
-                ${edgesHtml}
-                ${nodesHtml}
+              <div class="sci-graph-pan">
+                <div class="sci-graph-canvas" style="width:${lastLayout.width}px; height:${lastLayout.height}px;">
+                  ${edgesHtml}
+                  ${nodesHtml}
+                </div>
               </div>
             </div>
           </div>
@@ -1063,6 +1065,7 @@ export function createScienceController(engine, rootContainer) {
     const nextCost = owned < maxCells ? calculatePowerCellCost(owned, engine.config) : big(0);
     const maxBuyLive = calculateMaxAffordablePowerCells(owned, curQ, engine.config);
 
+    setTxt('[data-sci-field="cell-amount"]', String(owned));
     setTxt('[data-sci-field="cell-capacity"]', formatEnergy(cap));
     setTxt('[data-sci-field="cell-next-cost"]', owned >= maxCells ? "MAXED" : `${formatNumber(nextCost, 2)} Quarks`);
 

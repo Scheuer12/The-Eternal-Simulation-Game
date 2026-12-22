@@ -848,18 +848,17 @@ export function createRenderer(container, engine) {
                   </button>
                 </div>
 
-                <!-- 5. Backpropagator (Study revealed at 3,000 A.Red, paid in A.Red) -->
+                <!-- 5. Backpropagation (Study revealed at 3,000 A.Red, paid in A.Red) -->
                 <div class="tes-study-unit" id="study-unit-backpropagator" style="display: none;">
                   <article class="tes-study-row" id="study-row-backpropagator">
                     <div class="tes-study-left">
                       <img src="${tesIconPath("backpropagator")}" alt="" class="tes-study-icon" aria-hidden="true" />
                       <div class="tes-study-info">
-                        <span class="eyebrow">RESONANCE STUDY</span>
+                        <span class="eyebrow">COMPUTATIONAL STUDY</span>
                         <div class="tes-study-title-line">
-                          <div class="tes-study-name" data-field="bp-study-title">Backpropagator (Lv. 0)</div>
-                          <span class="badge-status badge-status--off" data-field="bp-study-badge">1.00x</span>
+                          <div class="tes-study-name" data-field="bp-study-title">Backpropagation (Lv. 0)</div>
                         </div>
-                        <span class="tes-study-desc" data-field="bp-study-desc" style="font-size: 11px; color: var(--tes-text-secondary);">Caps A.Redesign resonance potential at 10^N (R = max(0, A.Red - 1000)).</span>
+                        <span class="tes-study-desc" data-field="bp-study-desc" style="font-size: 11px; color: var(--tes-text-secondary);">Boosts Algorithm Redesign based on its amount. Capped by SO level.</span>
                         <span class="tes-study-cost-hint" data-field="bp-study-cost-hint">Req 1,024 A.Red</span>
                       </div>
                     </div>
@@ -868,7 +867,7 @@ export function createRenderer(container, engine) {
                       <button class="btn-primary" data-action="buy-element" data-element-id="backpropagator" data-count="1" data-field="bp-study-btn">
                         Build (1,024 A.Red)
                       </button>
-                      <button class="btn-icon-only" data-action="show-info" data-topic="device-backpropagator" aria-label="Backpropagator info">
+                      <button class="btn-icon-only" data-action="show-info" data-topic="device-backpropagator" aria-label="Backpropagation info">
                         <img src="${tesIconPath("icon-info")}" alt="" />
                       </button>
                     </div>
@@ -1494,7 +1493,6 @@ export function createRenderer(container, engine) {
       bpStudyUnit: container.querySelector("#study-unit-backpropagator"),
       bpStudyRow: container.querySelector("#study-row-backpropagator"),
       bpStudyTitle: container.querySelector('[data-field="bp-study-title"]'),
-      bpStudyBadge: container.querySelector('[data-field="bp-study-badge"]'),
       bpStudyDesc: container.querySelector('[data-field="bp-study-desc"]'),
       bpStudyCostHint: container.querySelector('[data-field="bp-study-cost-hint"]'),
       bpStudyBtn: container.querySelector('[data-field="bp-study-btn"]'),
@@ -2288,27 +2286,9 @@ export function createRenderer(container, engine) {
         const isMaxed = maxLevel > 0 && bp.level >= maxLevel;
         const nextCostARed = calculateBackpropagatorARedCost(bp.level, config);
 
-        setElText(dom.bpStudyTitle, `Backpropagator (Lv. ${bp.level})`);
-        if (dom.bpStudyBadge) {
-          if (bp.level > 0) {
-            const cls = bp.isCapped ? "badge-status badge-status--standby" : "badge-status badge-status--active";
-            if (dom.bpStudyBadge.className !== cls) dom.bpStudyBadge.className = cls;
-            const multTxt = bp.activeMult.gt(1) ? `${formatNumber(bp.activeMult, 1)}x` : "Active";
-            const capTxt = bp.isCapped ? " · CAP" : "";
-            setElText(dom.bpStudyBadge, `${multTxt}${capTxt}`);
-          } else {
-            const cls = "badge-status badge-status--off";
-            if (dom.bpStudyBadge.className !== cls) dom.bpStudyBadge.className = cls;
-            setElText(dom.bpStudyBadge, "Lv. 0");
-          }
-        }
+        setElText(dom.bpStudyTitle, `Backpropagation (Lv. ${bp.level})`);
         if (dom.bpStudyDesc) {
-          const capStr = bp.level > 0 ? formatNumber(bp.capMult, 0) : "1";
-          const nextCapStr = formatNumber(bp.nextCapMult, 0);
-          setElText(
-            dom.bpStudyDesc,
-            `R=${formatInteger(bp.rawR)} (A.Red−${formatInteger(bp.offset)}) · Pot: ${formatNumber(bp.uncappedMult, 1)}x · Cap: ${capStr}x → ${nextCapStr}x`,
-          );
+          setElText(dom.bpStudyDesc, "Boosts Algorithm Redesign based on its amount. Capped by SO level.");
         }
         setElText(
           dom.bpStudyCostHint,
@@ -3889,7 +3869,6 @@ export function createRenderer(container, engine) {
                   <button data-micro-target-btn="AImp" class="${mTarget === "AImp" ? "btn-primary" : "btn-secondary"}" data-action="set-micro-target" data-target="AImp">Target A.Imp</button>
                   <button data-micro-target-btn="AUpg" class="${mTarget === "AUpg" ? "btn-primary" : "btn-secondary"}" data-action="set-micro-target" data-target="AUpg">Target A.Upg</button>
                   ${state.unlocks?.ARec ? `<button data-micro-target-btn="ARec" class="${mTarget === "ARec" ? "btn-primary" : "btn-secondary"}" data-action="set-micro-target" data-target="ARec">Target A.Rec</button>` : ""}
-                  ${state.unlocks?.ARed ? `<button data-micro-target-btn="ARed" class="${mTarget === "ARed" ? "btn-primary" : "btn-secondary"}" data-action="set-micro-target" data-target="ARed">Target A.Red</button>` : ""}
                 </div>
 
                 <div class="tes-stored-energy-card" style="max-width: 100%; padding: 14px 18px; margin-bottom: 16px;">
