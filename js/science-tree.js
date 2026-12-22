@@ -409,7 +409,7 @@ export const SCIENCE_NODES = Object.freeze([
     requiresMode: "AND",
     row: 2,
     col: 8.5,
-    effectSummary: "Capacitors scale exponentially: 1 + D(S) × (1.25^n − 1). Cost scales superexponentially.",
+    effectSummary: "Capacitors scale exponentially instead of additively, with much faster price growth.",
     formulaText: "M = 1 + D(S) × (b^n − 1), b = 1.25",
     target: "Capacitors",
   },

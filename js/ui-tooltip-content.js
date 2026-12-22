@@ -9,7 +9,7 @@
  */
 
 import { formatEnergy, formatRate, formatInteger, formatNumber, big } from "./numeric.js";
-import { SCIENCE_NODE_MAP } from "./science-tree.js";
+import { SCIENCE_NODE_MAP, hasSciencePerk } from "./science-tree.js";
 import {
   calculateAlgorithmStrengths,
   calculateDeviceCost,
@@ -71,7 +71,7 @@ export function getTooltipContent(topic, context = {}) {
   const capBonusPerUnit = config.devices?.capacitor?.bonusPerUnit ?? 0.5;
   const capacitorMult = resolver
     ? resolver.resolve("algorithms.AImp.capacitorMultiplier", { state, config })
-    : calculateCapacitorMultiplier(caps, config, deviceMult);
+    : calculateCapacitorMultiplier(caps, config, deviceMult, state);
 
   const strengths = calculateAlgorithmStrengths(compLevel, config, capacitorMult);
   const baseStrengths = calculateAlgorithmStrengths(compLevel, config, 1.0);
@@ -223,7 +223,7 @@ export function getTooltipContent(topic, context = {}) {
     case "machineLearning":
     case "machine_learning": {
       const currentData = calculateEffectiveAvailableData(state, config);
-      const reqData = calculateRequiredDataForNextComputerLevel(compLevel, config);
+      const reqData = calculateRequiredDataForNextComputerLevel(compLevel, config, state);
 
       return {
         title: "Machine Learning (Soft Reset)",
@@ -309,7 +309,7 @@ export function getTooltipContent(topic, context = {}) {
       const name = featureId === "AImp" ? "Algorithm Improvement" : featureId === "AUpg" ? "Algorithm Upgrade" : featureId === "ARec" ? "Algorithm Recalculation" : "Algorithm Redesign";
       const totalT = state.devices?.transistorsPurchased ?? 0;
       const allocatedT = state.devices?.transistorAllocations?.[featureId] ?? 0;
-      const cost = calculateBulkDeviceCost("transistor", totalT, 1, config);
+      const cost = calculateBulkDeviceCost("transistor", totalT, 1, config, state);
       const speedMult = calculateEffectiveStudySpeed(featureId, state, config, resolver);
 
       return {
@@ -416,7 +416,7 @@ export function getTooltipContent(topic, context = {}) {
       const totalT = state.devices?.transistorsPurchased ?? 0;
       const baseBonusPercent = (config.devices?.transistor?.speedBonusPerUnit ?? 0.05) * 100;
       const effectiveBonusPercent = baseBonusPercent * studySpeedMult;
-      const nextCost = calculateDeviceCost("transistor", totalT, config);
+      const nextCost = calculateDeviceCost("transistor", totalT, config, state);
       const hasPrestigeBonus = studySpeedMult > 1.0001;
 
       return {
@@ -444,7 +444,7 @@ export function getTooltipContent(topic, context = {}) {
     case "microprocessor": {
       const target = state.devices?.microprocessor?.target ?? "AImp";
       const isOwned = (state.devices?.microprocessor?.owned ?? 0) >= 1;
-      const cost = calculateDeviceCost("microprocessor", 0, config);
+      const cost = calculateDeviceCost("microprocessor", 0, config, state);
       const allocatedT = state.devices?.transistorAllocations?.[target] ?? 0;
       const multiplierBase = calculateEffectiveMicroBase(allocatedT, state, config);
       const baseFmt = Math.abs(multiplierBase * 100 - Math.round(multiplierBase * 100)) < 1e-9
@@ -597,18 +597,29 @@ export function getTooltipContent(topic, context = {}) {
     case "device-capacitor":
     case "capacitor": {
       const owned = state.devices?.capacitors ?? 0;
+      const hasFlyback = hasSciencePerk(state, "e2");
+      const hasInduction = hasSciencePerk(state, "e6");
+      const hasSupercaps = hasSciencePerk(state, "e8");
       const hasPrestigeBonus = deviceMult > 1.0001;
       const effectivePerUnit = capBonusPerUnit * deviceMult * 100;
       const basePerUnit = capBonusPerUnit * 100;
-      const totalBonusPct = formatNumber(big(capacitorMult).sub(1).mul(100), hasPrestigeBonus ? 1 : 0);
+      const totalBonusPct = formatNumber(big(capacitorMult).sub(1).mul(100), hasPrestigeBonus || hasFlyback ? 1 : 0);
+      const fbBase = hasSupercaps
+        ? Number(config.science?.perks?.e8SupercapacitorBase ?? 1.32)
+        : Number(config.science?.perks?.e2FlybackBase ?? 1.25);
+      const procs = Math.max(0, Math.floor(state.devices?.processors ?? 0));
+      const indMult = hasInduction ? (Number(config.science?.perks?.e6InductionBase ?? 1.05) ** procs) : 1;
 
       return {
-        title: "Capacitor",
+        title: hasFlyback ? "Capacitor (Flyback)" : "Capacitor",
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
             <div>Amplifies Algorithm Improvement energy strength, cascading across all tiers.</div>
             <div><strong>Owned Units:</strong> ${formatInteger(owned)}</div>
-            ${hasPrestigeBonus ? `
+            ${hasFlyback ? `
+              <div><strong>Scaling Mode:</strong> Exponential Flyback (base <strong>${fbBase.toFixed(2)}</strong>${hasSupercaps ? " · Supercapacitors" : ""})${hasPrestigeBonus ? ` · ${deviceMult.toFixed(2)}x SO bonus` : ""}</div>
+              ${hasInduction ? `<div><strong>Induction Bonus:</strong> ×${indMult.toFixed(2)} on bonus portion (${formatInteger(procs)} Processor${procs === 1 ? "" : "s"})</div>` : ""}
+            ` : hasPrestigeBonus ? `
               <div><strong>Unit Cascade Bonus:</strong> +${effectivePerUnit.toFixed(1)}% per unit (+${basePerUnit.toFixed(0)}% base × ${deviceMult.toFixed(2)}x SO bonus)</div>
             ` : `
               <div><strong>Unit Cascade Bonus:</strong> +${basePerUnit.toFixed(0)}% per unit</div>

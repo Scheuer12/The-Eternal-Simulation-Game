@@ -5797,7 +5797,7 @@
       "softcapStart": 63,
       "hardcapStart": 999,
       "softcapScale": 100,
-      "maxLevel": 0,
+      "maxLevel": 12,
       "unique": false
     },
     "statisticsDisplay": {
@@ -5826,7 +5826,7 @@
     "powerCells": {
       "baseCapacity": 100000000000000,
       "capacityMultiplier": 10,
-      "initialQuarkCost": 100,
+      "initialQuarkCost": 10000,
       "costMultiplier": 9,
       "maxCells": 48,
       "decayRate": 0.01
@@ -7908,7 +7908,7 @@ const SCIENCE_NODES = Object.freeze([
     requiresMode: "AND",
     row: 2,
     col: 8.5,
-    effectSummary: "Capacitors scale exponentially: 1 + D(S) × (1.25^n − 1). Cost scales superexponentially.",
+    effectSummary: "Capacitors scale exponentially instead of additively, with much faster price growth.",
     formulaText: "M = 1 + D(S) × (b^n − 1), b = 1.25",
     target: "Capacitors",
   },
@@ -15452,7 +15452,7 @@ function getTooltipContent(topic, context = {}) {
   const capBonusPerUnit = config.devices?.capacitor?.bonusPerUnit ?? 0.5;
   const capacitorMult = resolver
     ? resolver.resolve("algorithms.AImp.capacitorMultiplier", { state, config })
-    : calculateCapacitorMultiplier(caps, config, deviceMult);
+    : calculateCapacitorMultiplier(caps, config, deviceMult, state);
 
   const strengths = calculateAlgorithmStrengths(compLevel, config, capacitorMult);
   const baseStrengths = calculateAlgorithmStrengths(compLevel, config, 1.0);
@@ -15604,7 +15604,7 @@ function getTooltipContent(topic, context = {}) {
     case "machineLearning":
     case "machine_learning": {
       const currentData = calculateEffectiveAvailableData(state, config);
-      const reqData = calculateRequiredDataForNextComputerLevel(compLevel, config);
+      const reqData = calculateRequiredDataForNextComputerLevel(compLevel, config, state);
 
       return {
         title: "Machine Learning (Soft Reset)",
@@ -15690,7 +15690,7 @@ function getTooltipContent(topic, context = {}) {
       const name = featureId === "AImp" ? "Algorithm Improvement" : featureId === "AUpg" ? "Algorithm Upgrade" : featureId === "ARec" ? "Algorithm Recalculation" : "Algorithm Redesign";
       const totalT = state.devices?.transistorsPurchased ?? 0;
       const allocatedT = state.devices?.transistorAllocations?.[featureId] ?? 0;
-      const cost = calculateBulkDeviceCost("transistor", totalT, 1, config);
+      const cost = calculateBulkDeviceCost("transistor", totalT, 1, config, state);
       const speedMult = calculateEffectiveStudySpeed(featureId, state, config, resolver);
 
       return {
@@ -15797,7 +15797,7 @@ function getTooltipContent(topic, context = {}) {
       const totalT = state.devices?.transistorsPurchased ?? 0;
       const baseBonusPercent = (config.devices?.transistor?.speedBonusPerUnit ?? 0.05) * 100;
       const effectiveBonusPercent = baseBonusPercent * studySpeedMult;
-      const nextCost = calculateDeviceCost("transistor", totalT, config);
+      const nextCost = calculateDeviceCost("transistor", totalT, config, state);
       const hasPrestigeBonus = studySpeedMult > 1.0001;
 
       return {
@@ -15825,7 +15825,7 @@ function getTooltipContent(topic, context = {}) {
     case "microprocessor": {
       const target = state.devices?.microprocessor?.target ?? "AImp";
       const isOwned = (state.devices?.microprocessor?.owned ?? 0) >= 1;
-      const cost = calculateDeviceCost("microprocessor", 0, config);
+      const cost = calculateDeviceCost("microprocessor", 0, config, state);
       const allocatedT = state.devices?.transistorAllocations?.[target] ?? 0;
       const multiplierBase = calculateEffectiveMicroBase(allocatedT, state, config);
       const baseFmt = Math.abs(multiplierBase * 100 - Math.round(multiplierBase * 100)) < 1e-9
@@ -15978,18 +15978,29 @@ function getTooltipContent(topic, context = {}) {
     case "device-capacitor":
     case "capacitor": {
       const owned = state.devices?.capacitors ?? 0;
+      const hasFlyback = hasSciencePerk(state, "e2");
+      const hasInduction = hasSciencePerk(state, "e6");
+      const hasSupercaps = hasSciencePerk(state, "e8");
       const hasPrestigeBonus = deviceMult > 1.0001;
       const effectivePerUnit = capBonusPerUnit * deviceMult * 100;
       const basePerUnit = capBonusPerUnit * 100;
-      const totalBonusPct = formatNumber(big(capacitorMult).sub(1).mul(100), hasPrestigeBonus ? 1 : 0);
+      const totalBonusPct = formatNumber(big(capacitorMult).sub(1).mul(100), hasPrestigeBonus || hasFlyback ? 1 : 0);
+      const fbBase = hasSupercaps
+        ? Number(config.science?.perks?.e8SupercapacitorBase ?? 1.32)
+        : Number(config.science?.perks?.e2FlybackBase ?? 1.25);
+      const procs = Math.max(0, Math.floor(state.devices?.processors ?? 0));
+      const indMult = hasInduction ? (Number(config.science?.perks?.e6InductionBase ?? 1.05) ** procs) : 1;
 
       return {
-        title: "Capacitor",
+        title: hasFlyback ? "Capacitor (Flyback)" : "Capacitor",
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
             <div>Amplifies Algorithm Improvement energy strength, cascading across all tiers.</div>
             <div><strong>Owned Units:</strong> ${formatInteger(owned)}</div>
-            ${hasPrestigeBonus ? `
+            ${hasFlyback ? `
+              <div><strong>Scaling Mode:</strong> Exponential Flyback (base <strong>${fbBase.toFixed(2)}</strong>${hasSupercaps ? " · Supercapacitors" : ""})${hasPrestigeBonus ? ` · ${deviceMult.toFixed(2)}x SO bonus` : ""}</div>
+              ${hasInduction ? `<div><strong>Induction Bonus:</strong> ×${indMult.toFixed(2)} on bonus portion (${formatInteger(procs)} Processor${procs === 1 ? "" : "s"})</div>` : ""}
+            ` : hasPrestigeBonus ? `
               <div><strong>Unit Cascade Bonus:</strong> +${effectivePerUnit.toFixed(1)}% per unit (+${basePerUnit.toFixed(0)}% base × ${deviceMult.toFixed(2)}x SO bonus)</div>
             ` : `
               <div><strong>Unit Cascade Bonus:</strong> +${basePerUnit.toFixed(0)}% per unit</div>
@@ -18126,7 +18137,7 @@ function createRenderer(container, engine) {
                           </button>
                         </div>
                         <span class="tes-study-desc" style="font-size: 11px; color: var(--tes-text-secondary);">Converts lower-order algorithms into more efficient computations.</span>
-                        <span class="tes-study-cost-hint">Req 12 A.Imp</span>
+                        <span class="tes-study-cost-hint" data-field="aupg-cost-hint">Req 12 A.Imp</span>
                       </div>
                     </div>
 
@@ -18177,7 +18188,7 @@ function createRenderer(container, engine) {
                           </button>
                         </div>
                         <span class="tes-study-desc" style="font-size: 11px; color: var(--tes-text-secondary);">Converts upgrades into higher-order computational structures.</span>
-                        <span class="tes-study-cost-hint">Req 12 A.Upg</span>
+                        <span class="tes-study-cost-hint" data-field="arec-cost-hint">Req 12 A.Upg</span>
                       </div>
                     </div>
 
@@ -18228,7 +18239,7 @@ function createRenderer(container, engine) {
                           </button>
                         </div>
                         <span class="tes-study-desc" style="font-size: 11px; color: var(--tes-text-secondary);">Synthesizes recalculations into architectural redesigns.</span>
-                        <span class="tes-study-cost-hint">Req 12 A.Rec</span>
+                        <span class="tes-study-cost-hint" data-field="ared-cost-hint">Req 12 A.Rec</span>
                       </div>
                     </div>
 
@@ -18273,7 +18284,7 @@ function createRenderer(container, engine) {
                         <div class="tes-study-title-line">
                           <div class="tes-study-name" data-field="bp-study-title">Backpropagation (Lv. 0)</div>
                         </div>
-                        <span class="tes-study-desc" data-field="bp-study-desc" style="font-size: 11px; color: var(--tes-text-secondary);">Boosts Algorithm Redesign based on its amount. Capped by SO level.</span>
+                        <span class="tes-study-desc" data-field="bp-study-desc" style="font-size: 11px; color: var(--tes-text-secondary);">Boosts ARed-based energy production. Each level raises the cap.</span>
                         <span class="tes-study-cost-hint" data-field="bp-study-cost-hint">Req 1,024 A.Red</span>
                       </div>
                     </div>
@@ -18870,6 +18881,7 @@ function createRenderer(container, engine) {
 
       aupgTitle: container.querySelector('[data-field="aupg-title"]'),
       aupgDur: container.querySelector('[data-field="aupg-dur"]'),
+      aupgCostHint: container.querySelector('[data-field="aupg-cost-hint"]'),
       aupgRing: container.querySelector('[data-field="aupg-progress-ring"]'),
       aupgAutoBadge: container.querySelector('[data-field="aupg-auto-badge"]'),
       aupgBtn: container.querySelector('[data-field="aupg-study-btn"]'),
@@ -18883,6 +18895,7 @@ function createRenderer(container, engine) {
       arecRow: container.querySelector("#study-row-arec"),
       arecTitle: container.querySelector('[data-field="arec-title"]'),
       arecDur: container.querySelector('[data-field="arec-dur"]'),
+      arecCostHint: container.querySelector('[data-field="arec-cost-hint"]'),
       arecRing: container.querySelector('[data-field="arec-progress-ring"]'),
       arecAutoBadge: container.querySelector('[data-field="arec-auto-badge"]'),
       arecBtn: container.querySelector('[data-field="arec-study-btn"]'),
@@ -18896,6 +18909,7 @@ function createRenderer(container, engine) {
       aredRow: container.querySelector("#study-row-ared"),
       aredTitle: container.querySelector('[data-field="ared-title"]'),
       aredDur: container.querySelector('[data-field="ared-dur"]'),
+      aredCostHint: container.querySelector('[data-field="ared-cost-hint"]'),
       aredRing: container.querySelector('[data-field="ared-progress-ring"]'),
       aredAutoBadge: container.querySelector('[data-field="ared-auto-badge"]'),
       aredBtn: container.querySelector('[data-field="ared-study-btn"]'),
@@ -19086,6 +19100,7 @@ function createRenderer(container, engine) {
     const reqData = calculateRequiredDataForNextComputerLevel(
       compLevel,
       config,
+      state,
     );
     setElText(
       dom.railDataFraction,
@@ -19515,8 +19530,10 @@ function createRenderer(container, engine) {
       config,
       engine.statResolver,
     );
+    const convCost = calculateEffectiveConversionFactor(state, config);
+    setElText(dom.aupgCostHint, `Req ${formatInteger(convCost)} A.Imp`);
     setElText(dom.aupgDur, formatStudyDuration(aUpgDur));
-    const aUpgCanAfford = (state.algorithms?.AImp?.owned ?? 0) >= 12;
+    const aUpgCanAfford = (state.algorithms?.AImp?.owned ?? 0) >= convCost;
     if (dom.aupgBtn) {
       const disabled = !aUpgCanAfford && !state.devMode;
       if (dom.aupgBtn.disabled !== disabled) dom.aupgBtn.disabled = disabled;
@@ -19577,8 +19594,9 @@ function createRenderer(container, engine) {
           config,
           engine.statResolver,
         );
+        setElText(dom.arecCostHint, `Req ${formatInteger(convCost)} A.Upg`);
         setElText(dom.arecDur, formatStudyDuration(aRecDur));
-        const aRecCanAfford = (state.algorithms?.AUpg?.owned ?? 0) >= 12;
+        const aRecCanAfford = (state.algorithms?.AUpg?.owned ?? 0) >= convCost;
         if (dom.arecBtn) {
           const disabled = !aRecCanAfford && !state.devMode;
           if (dom.arecBtn.disabled !== disabled)
@@ -19651,8 +19669,9 @@ function createRenderer(container, engine) {
           config,
           engine.statResolver,
         );
+        setElText(dom.aredCostHint, `Req ${formatInteger(convCost)} A.Rec`);
         setElText(dom.aredDur, formatStudyDuration(aRedDur));
-        const aRedCanAfford = (state.algorithms?.ARec?.owned ?? 0) >= 12;
+        const aRedCanAfford = (state.algorithms?.ARec?.owned ?? 0) >= convCost;
         if (dom.aredBtn) {
           const disabled = !aRedCanAfford && !state.devMode;
           if (dom.aredBtn.disabled !== disabled)
@@ -19721,7 +19740,7 @@ function createRenderer(container, engine) {
 
         setElText(dom.bpStudyTitle, `Backpropagation (Lv. ${bp.level})`);
         if (dom.bpStudyDesc) {
-          setElText(dom.bpStudyDesc, "Boosts Algorithm Redesign based on its amount. Capped by SO level.");
+          setElText(dom.bpStudyDesc, "Boosts ARed-based energy production. Each level raises the cap.");
         }
         setElText(
           dom.bpStudyCostHint,
@@ -20419,13 +20438,24 @@ function createRenderer(container, engine) {
         const deviceMultiplier = engine?.statResolver
           ? engine.statResolver.resolve("devices.globalMultiplier", { state, config })
           : calculateTotalDeviceMultiplier(state, config);
-        const capMult = calculateCapacitorMultiplier(cOwned, config, deviceMultiplier);
+        const capMult = calculateCapacitorMultiplier(cOwned, config, deviceMultiplier, state);
+        const hasFlyback = hasSciencePerk(state, "e2");
+        const hasSupercaps = hasSciencePerk(state, "e8");
+        const fbBase = hasSupercaps
+          ? Number(config.science?.perks?.e8SupercapacitorBase ?? 1.32)
+          : Number(config.science?.perks?.e2FlybackBase ?? 1.25);
         const hasPrestigeBonus = deviceMultiplier > 1.0001;
         const effBonusPerUnit = baseBonusPerUnit * deviceMultiplier;
         if (pill) {
           let txt = "";
-          if (cOwned > 0) {
-            txt = `+${((capMult - 1) * 100).toFixed(hasPrestigeBonus ? 1 : 0)}% Cascade (${formatInteger(cOwned)} owned)`;
+          if (hasFlyback) {
+            if (cOwned > 0) {
+              txt = `Flyback ${formatNumber(capMult, 2)}x (${formatInteger(cOwned)} owned)`;
+            } else {
+              txt = `Flyback ×${fbBase.toFixed(2)}^n (0 owned)`;
+            }
+          } else if (cOwned > 0) {
+            txt = `+${formatNumber(big(capMult).sub(1).mul(100), hasPrestigeBonus ? 1 : 0)}% Cascade (${formatInteger(cOwned)} owned)`;
           } else {
             txt = `+${(hasPrestigeBonus ? effBonusPerUnit : baseBonusPerUnit).toFixed(hasPrestigeBonus ? 1 : 0)}%/ea (0 owned)`;
           }
@@ -20541,6 +20571,7 @@ function createRenderer(container, engine) {
           tTotal,
           1,
           config,
+          state,
         );
         const tAImp = state.devices?.transistorAllocations?.AImp ?? 0;
         const tAUpg = state.devices?.transistorAllocations?.AUpg ?? 0;
@@ -20616,24 +20647,27 @@ function createRenderer(container, engine) {
           `${speedAImp.toFixed(2)}x`,
         );
 
-        const cost1 = calculateBulkDeviceCost("transistor", tTotal, 1, config);
+        const cost1 = calculateBulkDeviceCost("transistor", tTotal, 1, config, state);
         const cost10 = calculateBulkDeviceCost(
           "transistor",
           tTotal,
           10,
           config,
+          state,
         );
         const cost100 = calculateBulkDeviceCost(
           "transistor",
           tTotal,
           100,
           config,
+          state,
         );
         const cost1000 = calculateBulkDeviceCost(
           "transistor",
           tTotal,
           1000,
           config,
+          state,
         );
 
         const btnBuy1 = containerEl.querySelector(
@@ -20766,6 +20800,7 @@ function createRenderer(container, engine) {
           mOwned,
           1,
           config,
+          state,
         );
         const tCount = state.devices?.transistorAllocations?.[mTarget] ?? 0;
         const studySpeedMult = engine?.statResolver
@@ -21047,6 +21082,7 @@ function createRenderer(container, engine) {
           tTotal,
           1,
           config,
+          state,
         );
         const tAImp = state.devices?.transistorAllocations?.AImp ?? 0;
         const tAUpg = state.devices?.transistorAllocations?.AUpg ?? 0;
@@ -21247,6 +21283,7 @@ function createRenderer(container, engine) {
           mOwned,
           1,
           config,
+          state,
         );
         const tCount = state.devices?.transistorAllocations?.[mTarget] ?? 0;
         const currentSpeedMult = calculateEffectiveStudySpeed(
