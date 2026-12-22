@@ -934,8 +934,9 @@ export class GameEngine {
   }
 
   setMicroprocessorTarget(target, { skipNotify = false } = {}) {
-    if (!["AImp", "AUpg", "ARec"].includes(target)) return false;
+    if (!["AImp", "AUpg", "ARec", "ARed"].includes(target)) return false;
     if (target === "ARec" && !this.state.unlocks.ARec) return false;
+    if (target === "ARed" && !this.state.unlocks.ARed) return false;
 
     // Block switching primary target away from an active Overclocker target
     const oc = this.state.devices?.overclocker;
@@ -957,8 +958,9 @@ export class GameEngine {
       if (!skipNotify) this.notify();
       return true;
     }
-    if (!["AImp", "AUpg", "ARec"].includes(target)) return false;
+    if (!["AImp", "AUpg", "ARec", "ARed"].includes(target)) return false;
     if (target === "ARec" && !this.state.unlocks.ARec) return false;
+    if (target === "ARed" && !this.state.unlocks.ARed) return false;
     if (target === this.state.devices.microprocessor.target) return false;
     this.state.devices.microprocessor.secondaryTarget = target;
     if (!skipNotify) this.notify();

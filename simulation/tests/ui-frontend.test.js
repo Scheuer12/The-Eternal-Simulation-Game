@@ -192,7 +192,7 @@ test("§UI.7: Algorithm Redesign (ARed) template markup and components present i
   // Transistor drawer ARed row & reassign buttons
   assert.ok(uiSource.includes('data-field="drawer-row-ared"'), "Must contain drawer-row-ared in transistor drawer");
   assert.ok(uiSource.includes('data-field="drawer-t-ared"'), "Must contain drawer-t-ared in transistor drawer");
-  assert.ok(!uiSource.includes('data-micro-target-btn="ARed"'), "Must NOT contain Target A.Red button in microprocessor drawer");
+  assert.ok(uiSource.includes('data-micro-target-btn="ARed"'), "Must contain Target A.Red button in microprocessor drawer");
 });
 
 test("§UI.8: formatNumber handles options objects, integer bounds, and prevents Devices tab crashes", async () => {

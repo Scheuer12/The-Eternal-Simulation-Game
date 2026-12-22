@@ -7521,7 +7521,7 @@ const SCIENCE_NODES = Object.freeze([
     requires: [],
     requiresMode: "AND",
     row: 0,
-    col: 3.5,
+    col: 5.5,
     effectSummary: "Microprocessor base rises from 1.12 to 1.21 (also applies to Overclocker).",
     formulaText: "MicroBase = 1.21 (was 1.12)",
     target: "Microprocessor / Overclocker",
@@ -7536,7 +7536,7 @@ const SCIENCE_NODES = Object.freeze([
     requiresMode: "AND",
     requiresMilestone: "energy1e62",
     row: 5,
-    col: 6.5,
+    col: 13,
     effectSummary: "Unlocks the Particles Era after reaching 100e60 J (1e62 J). Quantum Tunneling is optional.",
     formulaText: "Unlock Particles Era (requires 1e62 J milestone + q1 AND q2)",
     target: "Particles Era",
@@ -7552,7 +7552,7 @@ const SCIENCE_NODES = Object.freeze([
     requires: ["root"],
     requiresMode: "AND",
     row: 1,
-    col: 0.5,
+    col: 1,
     effectSummary: "Buys 1 unit of the first eligible Device in priority order each cycle (2 s base).",
     formulaText: "1 eligible device purchase / 2 s cycle",
     target: "Automation Controller",
@@ -7565,7 +7565,7 @@ const SCIENCE_NODES = Object.freeze([
     requires: ["a1"],
     requiresMode: "AND",
     row: 2,
-    col: 0,
+    col: 0.5,
     effectSummary: "Buys up to 10 units of the selected Device per cycle, respecting limits.",
     formulaText: "Bulk mode: up to 10 units / cycle",
     target: "Auto Buyer",
@@ -7578,7 +7578,7 @@ const SCIENCE_NODES = Object.freeze([
     requires: ["a1"],
     requiresMode: "AND",
     row: 2,
-    col: 1,
+    col: 2,
     effectSummary: "Saves 3 weighted Transistor presets for AImp, AUpg, ARec, and ARed (1-click apply).",
     formulaText: "3 configurable weight presets",
     target: "Transistor Board",
@@ -7604,7 +7604,7 @@ const SCIENCE_NODES = Object.freeze([
     requires: ["a3"],
     requiresMode: "AND",
     row: 3,
-    col: 1,
+    col: 2,
     effectSummary: "Distributes free Transistors and reallocates non-reserved ones by active preset each cycle.",
     formulaText: "Apply active preset each cycle (respects Overclock lock)",
     target: "Transistor Board",
@@ -7616,8 +7616,8 @@ const SCIENCE_NODES = Object.freeze([
     cost: 1,
     requires: ["a2"],
     requiresMode: "AND",
-    row: 4,
-    col: 0,
+    row: 3,
+    col: 1,
     effectSummary: "Reserves Stored Energy for the priority Device; other auto-buys cannot spend it.",
     formulaText: "Protected balance = cost(priorityDevice)",
     target: "Auto Buyer",
@@ -7630,7 +7630,7 @@ const SCIENCE_NODES = Object.freeze([
     requires: ["a5"],
     requiresMode: "AND",
     row: 4,
-    col: 1,
+    col: 2,
     effectSummary: "Automatically switches preset and Microprocessor target when SO stage changes.",
     formulaText: "SO stage -> (Preset, Microprocessor target)",
     target: "Automation Controller",
@@ -7643,7 +7643,7 @@ const SCIENCE_NODES = Object.freeze([
     requires: ["a4", "a6"],
     requiresMode: "OR",
     row: 5,
-    col: 0,
+    col: 0.5,
     effectSummary: "Runs Machine Learning when eligible, up to the configured Computer Level (max 1/cycle).",
     formulaText: "Auto ML while ComputerLevel < targetML",
     target: "Machine Learning",
@@ -7656,7 +7656,7 @@ const SCIENCE_NODES = Object.freeze([
     requires: ["a7"],
     requiresMode: "AND",
     row: 5,
-    col: 1,
+    col: 2,
     effectSummary: "Runs Setup Optimization when eligible, up to the configured SO stage (max 1/cycle).",
     formulaText: "Auto SO while SO < targetSO",
     target: "Setup Optimization",
@@ -7669,7 +7669,7 @@ const SCIENCE_NODES = Object.freeze([
     requires: ["a8", "a9"],
     requiresMode: "OR",
     row: 6,
-    col: 0.5,
+    col: 1.25,
     effectSummary: "Reduces the shared automation cycle interval from 2 s to 1 s.",
     formulaText: "Cycle interval: 2000 ms -> 1000 ms",
     target: "Automation Clock",
@@ -7682,7 +7682,7 @@ const SCIENCE_NODES = Object.freeze([
     requires: ["a10"],
     requiresMode: "AND",
     row: 7,
-    col: 0,
+    col: 0.5,
     effectSummary: "Reduces the shared automation cycle interval from 1 s to 500 ms.",
     formulaText: "Cycle interval: 1000 ms -> 500 ms",
     target: "Automation Clock",
@@ -7695,7 +7695,7 @@ const SCIENCE_NODES = Object.freeze([
     requires: ["a10"],
     requiresMode: "AND",
     row: 7,
-    col: 1,
+    col: 2,
     effectSummary: "Processes up to 4 distinct Device types per cycle in priority order.",
     formulaText: "Up to 4 distinct device orders / cycle",
     target: "Auto Buyer",
@@ -7708,7 +7708,7 @@ const SCIENCE_NODES = Object.freeze([
     requires: ["a11"],
     requiresMode: "AND",
     row: 8,
-    col: 0,
+    col: 0.5,
     effectSummary: "Reduces the shared automation cycle interval from 500 ms to 100 ms.",
     formulaText: "Cycle interval: 500 ms -> 100 ms",
     target: "Automation Clock",
@@ -7721,7 +7721,7 @@ const SCIENCE_NODES = Object.freeze([
     requires: ["a13", "a12"],
     requiresMode: "AND",
     row: 9,
-    col: 0.5,
+    col: 1.25,
     effectSummary: "Reduces automation cycle interval to 10 ms (up to 100 cycles/s).",
     formulaText: "Cycle interval: 100 ms -> 10 ms (sub-tick chronologic execution)",
     target: "Automation Clock",
@@ -7736,7 +7736,7 @@ const SCIENCE_NODES = Object.freeze([
     requires: ["root"],
     requiresMode: "AND",
     row: 1,
-    col: 2.5,
+    col: 5,
     effectSummary: "Reduces base Study duration from 0.5 s to 0.4 s.",
     formulaText: "BaseDuration = 0.4 s (was 0.5 s)",
     target: "All Studies",
@@ -7749,7 +7749,7 @@ const SCIENCE_NODES = Object.freeze([
     requires: ["s1"],
     requiresMode: "AND",
     row: 2,
-    col: 2,
+    col: 4,
     effectSummary: "Increases individual Transistor speed bonus by +20%.",
     formulaText: "TransistorRate × 1.20",
     target: "Transistors",
@@ -7762,7 +7762,7 @@ const SCIENCE_NODES = Object.freeze([
     requires: ["s1"],
     requiresMode: "AND",
     row: 2,
-    col: 3,
+    col: 6,
     effectSummary: "Multiplies Available Data contributed by Algorithms by 1.5x.",
     formulaText: "DataFromAlgorithms × 1.5",
     target: "Algorithm Data (XP)",
@@ -7775,7 +7775,7 @@ const SCIENCE_NODES = Object.freeze([
     requires: ["s2"],
     requiresMode: "AND",
     row: 3,
-    col: 2,
+    col: 3.5,
     effectSummary: "Transfers 15% of Microprocessor's bonus (M − 1) to the next Study tier (no recursion).",
     formulaText: "NextTierMult = 1 + 0.15 × (DirectMicroMult − 1)",
     target: "Microprocessor",
@@ -7788,7 +7788,7 @@ const SCIENCE_NODES = Object.freeze([
     requires: ["s3"],
     requiresMode: "AND",
     row: 3,
-    col: 3,
+    col: 5.5,
     effectSummary: "Reduces Machine Learning Data (XP) requirement by 25%.",
     formulaText: "RequiredData × 0.75",
     target: "Machine Learning",
@@ -7800,8 +7800,8 @@ const SCIENCE_NODES = Object.freeze([
     cost: 2,
     requires: ["s2"],
     requiresMode: "AND",
-    row: 4,
-    col: 2,
+    row: 3,
+    col: 4.5,
     effectSummary: "Doubles Overclocker duration and multiplies its additional bonus by 1.5x.",
     formulaText: "D × 2, OC_Bonus = 1 + (T0 / div) × 1.5",
     target: "Overclocker",
@@ -7813,8 +7813,8 @@ const SCIENCE_NODES = Object.freeze([
     cost: 1,
     requires: ["s3"],
     requiresMode: "AND",
-    row: 4,
-    col: 3,
+    row: 3,
+    col: 6.5,
     effectSummary: "Raises the RAM AImp Data bonus cap from +300% (×4) to +500% (×6).",
     formulaText: "RAM bonus cap: 3.0 -> 5.0 (+500%, ×6 total)",
     target: "RAM",
@@ -7826,8 +7826,8 @@ const SCIENCE_NODES = Object.freeze([
     cost: 3,
     requires: ["s4", "s6"],
     requiresMode: "OR",
-    row: 5,
-    col: 2,
+    row: 4,
+    col: 4,
     effectSummary: "Every 10 allocated Transistors on the target add +0.012 to Microprocessor's base (playtest; control +0.005).",
     formulaText: "EffectiveBase += floor(T_target / 10) × s8Coeff",
     target: "Microprocessor / Overclocker",
@@ -7839,8 +7839,8 @@ const SCIENCE_NODES = Object.freeze([
     cost: 3,
     requires: ["s5", "s7"],
     requiresMode: "OR",
-    row: 5,
-    col: 3,
+    row: 4,
+    col: 6,
     effectSummary: "Multiplies the ML pressure exponent max(early, late) by 0.8 (applied once).",
     formulaText: "99^(max(early, late) × 0.8)",
     target: "Machine Learning",
@@ -7852,8 +7852,8 @@ const SCIENCE_NODES = Object.freeze([
     cost: 2,
     requires: ["s8", "s9"],
     requiresMode: "OR",
-    row: 6,
-    col: 2.5,
+    row: 5,
+    col: 5,
     effectSummary: "Reduces Study conversion cost from 12 to 10 units without reducing output strength.",
     formulaText: "ConversionCost -= 2 (output strength stays at base 12)",
     target: "Study Conversions",
@@ -7865,8 +7865,8 @@ const SCIENCE_NODES = Object.freeze([
     cost: 3,
     requires: ["s10"],
     requiresMode: "AND",
-    row: 7,
-    col: 2.5,
+    row: 6,
+    col: 5,
     effectSummary: "Each Computer Level above 1 multiplies Study speed by 1.15x.",
     formulaText: "StudySpeed × 1.15^(L − 1)",
     target: "All Studies",
@@ -7878,8 +7878,8 @@ const SCIENCE_NODES = Object.freeze([
     cost: 4,
     requires: ["s11"],
     requiresMode: "AND",
-    row: 8,
-    col: 2.5,
+    row: 7,
+    col: 5,
     effectSummary: "Applies Microprocessor fully to a second distinct Study using its own Transistor allocation.",
     formulaText: "2 distinct Microprocessor targets (direct overrides s4)",
     target: "Microprocessor",
@@ -7894,7 +7894,7 @@ const SCIENCE_NODES = Object.freeze([
     requires: ["root"],
     requiresMode: "AND",
     row: 1,
-    col: 4.5,
+    col: 9.5,
     effectSummary: "Doubles gross Energy production.",
     formulaText: "GrossProduction × 2",
     target: "CRC Production",
@@ -7907,7 +7907,7 @@ const SCIENCE_NODES = Object.freeze([
     requires: ["e1"],
     requiresMode: "AND",
     row: 2,
-    col: 4,
+    col: 8.5,
     effectSummary: "Capacitors scale exponentially: 1 + D(S) × (1.25^n − 1). Cost scales superexponentially.",
     formulaText: "M = 1 + D(S) × (b^n − 1), b = 1.25",
     target: "Capacitors",
@@ -7920,7 +7920,7 @@ const SCIENCE_NODES = Object.freeze([
     requires: ["e1"],
     requiresMode: "AND",
     row: 2,
-    col: 5,
+    col: 10.5,
     effectSummary: "Doubles the base multiplier of the CRC Gadget.",
     formulaText: "CRCGadgetBaseMult × 2",
     target: "CRC Gadget",
@@ -7933,7 +7933,7 @@ const SCIENCE_NODES = Object.freeze([
     requires: ["e2"],
     requiresMode: "AND",
     row: 3,
-    col: 4,
+    col: 8,
     effectSummary: "Reduces Capacitor base price by 30%.",
     formulaText: "CapacitorCost × 0.70",
     target: "Capacitors",
@@ -7946,7 +7946,7 @@ const SCIENCE_NODES = Object.freeze([
     requires: ["e3"],
     requiresMode: "AND",
     row: 3,
-    col: 5,
+    col: 10,
     effectSummary: "Applies the Processor multiplier once to CRC Energy production.",
     formulaText: "GrossProduction × ProcessorMultiplier",
     target: "CRC Production",
@@ -7958,8 +7958,8 @@ const SCIENCE_NODES = Object.freeze([
     cost: 2,
     requires: ["e2"],
     requiresMode: "AND",
-    row: 4,
-    col: 4,
+    row: 3,
+    col: 9,
     effectSummary: "Each Processor multiplies the bonus portion (M − 1) of Capacitors by 1.05x.",
     formulaText: "M = 1 + (M − 1) × 1.05^Processors",
     target: "Capacitors",
@@ -7971,8 +7971,8 @@ const SCIENCE_NODES = Object.freeze([
     cost: 2,
     requires: ["e3"],
     requiresMode: "AND",
-    row: 4,
-    col: 5,
+    row: 3,
+    col: 11,
     effectSummary: "Raises the Backpropagator resonance base from 3.39 to 3.75.",
     formulaText: "BackpropBase = 3.75 (was 3.39)",
     target: "Backpropagator",
@@ -7984,8 +7984,8 @@ const SCIENCE_NODES = Object.freeze([
     cost: 3,
     requires: ["e4", "e6"],
     requiresMode: "OR",
-    row: 5,
-    col: 4,
+    row: 4,
+    col: 8.5,
     effectSummary: "Raises the Flyback exponential base from 1.25 to 1.32.",
     formulaText: "FlybackBase = 1.32 (was 1.25)",
     target: "Capacitors (Flyback)",
@@ -7997,8 +7997,8 @@ const SCIENCE_NODES = Object.freeze([
     cost: 3,
     requires: ["e5", "e7"],
     requiresMode: "OR",
-    row: 5,
-    col: 5,
+    row: 4,
+    col: 10.5,
     effectSummary: "Moves Backpropagator softcap start from 63 to 120 ARed (scale 100 -> 150).",
     formulaText: "softcapStart = 120, softcapScale = 150 [tunable]",
     target: "Backpropagator",
@@ -8010,8 +8010,8 @@ const SCIENCE_NODES = Object.freeze([
     cost: 2,
     requires: ["e8", "e9"],
     requiresMode: "OR",
-    row: 6,
-    col: 4.5,
+    row: 5,
+    col: 9.5,
     effectSummary: "Each historical Science Point multiplies production by 1.12x.",
     formulaText: "GrossProduction × 1.12^S_total",
     target: "CRC Production",
@@ -8023,8 +8023,8 @@ const SCIENCE_NODES = Object.freeze([
     cost: 3,
     requires: ["e10"],
     requiresMode: "AND",
-    row: 7,
-    col: 4.5,
+    row: 6,
+    col: 9.5,
     effectSummary: "Each Setup Optimization in the current run multiplies production by 10x.",
     formulaText: "GrossProduction × 10^SO_run",
     target: "CRC Production",
@@ -8036,8 +8036,8 @@ const SCIENCE_NODES = Object.freeze([
     cost: 4,
     requires: ["e11"],
     requiresMode: "AND",
-    row: 8,
-    col: 4.5,
+    row: 7,
+    col: 9.5,
     effectSummary: "Raises gross production above 1 J/s to the power of 1.15 (applied once).",
     formulaText: "if P > 1 J/s: P_final = (P / 1)^1.15 J/s",
     target: "CRC Production (Final)",
@@ -8054,7 +8054,7 @@ const SCIENCE_NODES = Object.freeze([
     requiresMode: "AND",
     revealSp: 5,
     row: 1,
-    col: 6,
+    col: 12.5,
     effectSummary: "+3% Study speed per order of magnitude of current Quarks (continuous). Requires 100 Q held (not spent).",
     formulaText: "Speed × (1 + 0.03 × log10(max(1, Q)))",
     target: "All Studies",
@@ -8070,7 +8070,7 @@ const SCIENCE_NODES = Object.freeze([
     requiresMode: "AND",
     revealSp: 5,
     row: 1,
-    col: 7,
+    col: 13.5,
     effectSummary: "+5% Energy production per order of magnitude of current Quarks (continuous). Requires 100 Q held (not spent).",
     formulaText: "Prod × (1 + 0.05 × log10(max(1, Q)))",
     target: "CRC Production",
@@ -8086,7 +8086,7 @@ const SCIENCE_NODES = Object.freeze([
     requiresMode: "AND",
     revealSp: 5,
     row: 2,
-    col: 6,
+    col: 12.5,
     effectSummary: "Every 8 orders of magnitude of current Quarks reduces conversion cost by 1 (max 2, floor 8). Requires 1e8 Q held (not spent).",
     formulaText: "Discount = min(2, floor(log10(max(1, Q)) / 8))",
     target: "Study Conversions",
@@ -8102,7 +8102,7 @@ const SCIENCE_NODES = Object.freeze([
     requiresMode: "AND",
     revealSp: 5,
     row: 2,
-    col: 7,
+    col: 13.5,
     effectSummary: "Multiplies Study speed by Backpropagator multiplier raised to 0.15. Requires 1e6 Q held (not spent).",
     formulaText: "Speed × BackpropagatorMult^0.15",
     target: "All Studies",
@@ -8118,7 +8118,7 @@ const SCIENCE_NODES = Object.freeze([
     requiresMode: "AND",
     revealSp: 5,
     row: 3,
-    col: 6.5,
+    col: 13,
     effectSummary: "Reduces Device prices by 2% compounded per order of magnitude of current Quarks. Requires 1e18 Q held (not spent).",
     formulaText: "DeviceCost × 0.98^log10(max(1, Q))",
     target: "All Device Prices",
@@ -11770,8 +11770,8 @@ function createDefaultScienceAutomation(config = {}) {
     routingRules: {
       "0": { presetIndex: 0, microTarget: "AImp" },
       "1": { presetIndex: 1, microTarget: "ARec" },
-      "2": { presetIndex: 2, microTarget: "ARec" },
-      "3": { presetIndex: 2, microTarget: "ARec" },
+      "2": { presetIndex: 2, microTarget: "ARed" },
+      "3": { presetIndex: 2, microTarget: "ARed" },
     },
     lastRoutedSo: null,
     autoMlEnabled: false,
@@ -11834,7 +11834,7 @@ function normalizeScienceAutomation(raw = null, config = {}) {
       if (v && typeof v === "object") {
         routingRules[String(k)] = {
           presetIndex: Math.min(2, Math.max(0, Math.floor(Number(v.presetIndex) || 0))),
-          microTarget: ["AImp", "AUpg", "ARec"].includes(v.microTarget) ? v.microTarget : "AImp",
+          microTarget: STUDY_TIE_BREAK.includes(v.microTarget) ? v.microTarget : "AImp",
         };
       }
     }
@@ -12104,7 +12104,7 @@ function executeAutomationCycle(engine) {
         auto.lastResults.routing = `SO ${curSo} → Preset ${rule.presetIndex + 1}`;
       }
       if ((state.devices?.microprocessor?.owned ?? 0) > 0 && !state.devices?.overclocker?.active) {
-        const desired = ["AImp", "AUpg", "ARec"].includes(rule.microTarget) ? rule.microTarget : "AImp";
+        const desired = rule.microTarget;
         const isUnlocked = desired === "AImp" || desired === "AUpg" || Boolean(state.unlocks?.[desired]);
         const targetToUse = isUnlocked ? desired : "AImp";
         if (state.devices.microprocessor.target !== targetToUse) {
@@ -12809,12 +12809,8 @@ function normalizeState(raw = {}, config = {}, { isLegacyMigration = false } = {
       },
       microprocessor: {
         owned: Math.min(1, Math.max(0, Number(raw.devices?.microprocessor?.owned ?? 0))),
-        target: ["AImp", "AUpg", "ARec"].includes(raw.devices?.microprocessor?.target)
-          ? raw.devices.microprocessor.target
-          : "AImp",
-        secondaryTarget: ["AImp", "AUpg", "ARec"].includes(raw.devices?.microprocessor?.secondaryTarget)
-          ? raw.devices.microprocessor.secondaryTarget
-          : null,
+        target: raw.devices?.microprocessor?.target ?? "AImp",
+        secondaryTarget: raw.devices?.microprocessor?.secondaryTarget ?? null,
       },
       overclocker: {
         owned: Math.max(0, Number(rawOc.owned ?? 0)),
@@ -14192,8 +14188,9 @@ class GameEngine {
   }
 
   setMicroprocessorTarget(target, { skipNotify = false } = {}) {
-    if (!["AImp", "AUpg", "ARec"].includes(target)) return false;
+    if (!["AImp", "AUpg", "ARec", "ARed"].includes(target)) return false;
     if (target === "ARec" && !this.state.unlocks.ARec) return false;
+    if (target === "ARed" && !this.state.unlocks.ARed) return false;
 
     // Block switching primary target away from an active Overclocker target
     const oc = this.state.devices?.overclocker;
@@ -14215,8 +14212,9 @@ class GameEngine {
       if (!skipNotify) this.notify();
       return true;
     }
-    if (!["AImp", "AUpg", "ARec"].includes(target)) return false;
+    if (!["AImp", "AUpg", "ARec", "ARed"].includes(target)) return false;
     if (target === "ARec" && !this.state.unlocks.ARec) return false;
+    if (target === "ARed" && !this.state.unlocks.ARed) return false;
     if (target === this.state.devices.microprocessor.target) return false;
     this.state.devices.microprocessor.secondaryTarget = target;
     if (!skipNotify) this.notify();
@@ -16216,6 +16214,22 @@ function computeLayout(visibleNodes) {
     posMap.set(node.id, { x: raw.x + offsetX, y: raw.y + offsetY });
   }
 
+  // Center `root` cleanly over the visible first-row branches (pre- and post-Quantum)
+  if (posMap.has("root")) {
+    const row1 = visibleNodes.filter((n) => n.row === 1 && n.id !== "root");
+    if (row1.length > 0) {
+      let r1Min = Infinity;
+      let r1Max = -Infinity;
+      for (const n of row1) {
+        const p = posMap.get(n.id);
+        if (p.x < r1Min) r1Min = p.x;
+        if (p.x + NODE_W > r1Max) r1Max = p.x + NODE_W;
+      }
+      const rootPos = posMap.get("root");
+      rootPos.x = (r1Min + r1Max - NODE_W) / 2;
+    }
+  }
+
   return { offsetX, offsetY, width, height, posMap };
 }
 
@@ -16263,7 +16277,11 @@ function buildGraphEdgesSvg(visibleNodes, layout, hoveredId, activeSet) {
     const drawnReqs = node.requires.filter((reqId) => visibleIds.has(reqId));
     if (drawnReqs.length === 0) continue;
 
-    const junctionY = ty - 14;
+    const minFromBottom = Math.max(
+      ...drawnReqs.map((reqId) => (layout.posMap.get(reqId)?.y ?? 0) + NODE_H)
+    );
+    // Keep multi-row convergences (e.g. a4/a6 -> a8) cleanly joined right below the parents
+    const junctionY = (ty - minFromBottom) > 40 ? minFromBottom + 16 : ty - 11;
     let allMet = true;
     let anyMet = false;
 
@@ -16288,13 +16306,10 @@ function buildGraphEdgesSvg(visibleNodes, layout, hoveredId, activeSet) {
         .join(" ");
 
       let d;
-      if (node.id === "a14" && reqId === "a12") {
-        const railX = from.x + NODE_W + 14;
-        d = `M ${from.x + NODE_W} ${from.y + NODE_H / 2} L ${railX} ${from.y + NODE_H / 2} L ${railX} ${junctionY} L ${tx} ${junctionY} L ${tx} ${ty}`;
-      } else if (Math.abs(fx - tx) < 2) {
+      if (Math.abs(fx - tx) < 2) {
         d = `M ${fx} ${fy} L ${tx} ${ty}`;
       } else if (reqId === "root") {
-        const midY = fy + 14;
+        const midY = fy + 11;
         d = `M ${fx} ${fy} L ${fx} ${midY} L ${tx} ${midY} L ${tx} ${ty}`;
       } else {
         const midY = drawnReqs.length > 1 ? junctionY : fy + (ty - fy) * 0.5;
@@ -16758,7 +16773,7 @@ function createScienceController(engine, rootContainer) {
               ${auto.presets.map((p, i) => `<option value="${i}" ${rule.presetIndex === i ? "selected" : ""}>${escapeHtml(p.name)}</option>`).join("")}
             </select>
             <select class="sci-input sci-input--sm" data-sci-routing-target="${so}">
-              ${["AImp", "AUpg", "ARec"].map((t) => `<option value="${t}" ${rule.microTarget === t ? "selected" : ""}>${t}</option>`).join("")}
+              ${STUDY_TIE_BREAK.map((t) => `<option value="${t}" ${rule.microTarget === t ? "selected" : ""}>${t}</option>`).join("")}
             </select>
           </div>
         `;
@@ -16794,7 +16809,7 @@ function createScienceController(engine, rootContainer) {
             <p class="muted">Select a second distinct Microprocessor target (receives full direct bonus using its own Transistors).</p>
             <select class="sci-input" data-sci-s12-target>
               <option value="">None</option>
-              ${["AImp", "AUpg", "ARec"].filter((t) => t !== state.devices?.microprocessor?.target && (t === "AImp" || t === "AUpg" || state.unlocks?.[t])).map((t) => `
+              ${STUDY_TIE_BREAK.filter((t) => t !== state.devices?.microprocessor?.target && (t === "AImp" || t === "AUpg" || state.unlocks?.[t])).map((t) => `
                 <option value="${t}" ${state.devices?.microprocessor?.secondaryTarget === t ? "selected" : ""}>${t}</option>
               `).join("")}
             </select>
@@ -20716,7 +20731,11 @@ function createRenderer(container, engine) {
           containerEl.querySelector('[data-micro-target-btn="ARec"]'),
         );
         const isARecUnlocked = Boolean(state.unlocks?.ARec);
-        if (hasARecBtn !== isARecUnlocked) {
+        const hasARedBtn = Boolean(
+          containerEl.querySelector('[data-micro-target-btn="ARed"]'),
+        );
+        const isARedUnlocked = Boolean(state.unlocks?.ARed);
+        if (hasARecBtn !== isARecUnlocked || hasARedBtn !== isARedUnlocked) {
           lastActiveDrawer = null;
           renderDrawersAndModals(state, config);
           return;
@@ -21265,6 +21284,7 @@ function createRenderer(container, engine) {
                   <button data-micro-target-btn="AImp" class="${mTarget === "AImp" ? "btn-primary" : "btn-secondary"}" data-action="set-micro-target" data-target="AImp">Target A.Imp</button>
                   <button data-micro-target-btn="AUpg" class="${mTarget === "AUpg" ? "btn-primary" : "btn-secondary"}" data-action="set-micro-target" data-target="AUpg">Target A.Upg</button>
                   ${state.unlocks?.ARec ? `<button data-micro-target-btn="ARec" class="${mTarget === "ARec" ? "btn-primary" : "btn-secondary"}" data-action="set-micro-target" data-target="ARec">Target A.Rec</button>` : ""}
+                  ${state.unlocks?.ARed ? `<button data-micro-target-btn="ARed" class="${mTarget === "ARed" ? "btn-primary" : "btn-secondary"}" data-action="set-micro-target" data-target="ARed">Target A.Red</button>` : ""}
                 </div>
 
                 <div class="tes-stored-energy-card" style="max-width: 100%; padding: 14px 18px; margin-bottom: 16px;">
