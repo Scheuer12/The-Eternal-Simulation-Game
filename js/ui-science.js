@@ -140,6 +140,22 @@ function computeLayout(visibleNodes) {
     posMap.set(node.id, { x: raw.x + offsetX, y: raw.y + offsetY });
   }
 
+  // Center `root` cleanly over the visible first-row branches (pre- and post-Quantum)
+  if (posMap.has("root")) {
+    const row1 = visibleNodes.filter((n) => n.row === 1 && n.id !== "root");
+    if (row1.length > 0) {
+      let r1Min = Infinity;
+      let r1Max = -Infinity;
+      for (const n of row1) {
+        const p = posMap.get(n.id);
+        if (p.x < r1Min) r1Min = p.x;
+        if (p.x + NODE_W > r1Max) r1Max = p.x + NODE_W;
+      }
+      const rootPos = posMap.get("root");
+      rootPos.x = (r1Min + r1Max - NODE_W) / 2;
+    }
+  }
+
   return { offsetX, offsetY, width, height, posMap };
 }
 
@@ -187,7 +203,11 @@ function buildGraphEdgesSvg(visibleNodes, layout, hoveredId, activeSet) {
     const drawnReqs = node.requires.filter((reqId) => visibleIds.has(reqId));
     if (drawnReqs.length === 0) continue;
 
-    const junctionY = ty - 14;
+    const minFromBottom = Math.max(
+      ...drawnReqs.map((reqId) => (layout.posMap.get(reqId)?.y ?? 0) + NODE_H)
+    );
+    // Keep multi-row convergences (e.g. a4/a6 -> a8) cleanly joined right below the parents
+    const junctionY = (ty - minFromBottom) > 40 ? minFromBottom + 16 : ty - 11;
     let allMet = true;
     let anyMet = false;
 
@@ -212,13 +232,10 @@ function buildGraphEdgesSvg(visibleNodes, layout, hoveredId, activeSet) {
         .join(" ");
 
       let d;
-      if (node.id === "a14" && reqId === "a12") {
-        const railX = from.x + NODE_W + 14;
-        d = `M ${from.x + NODE_W} ${from.y + NODE_H / 2} L ${railX} ${from.y + NODE_H / 2} L ${railX} ${junctionY} L ${tx} ${junctionY} L ${tx} ${ty}`;
-      } else if (Math.abs(fx - tx) < 2) {
+      if (Math.abs(fx - tx) < 2) {
         d = `M ${fx} ${fy} L ${tx} ${ty}`;
       } else if (reqId === "root") {
-        const midY = fy + 14;
+        const midY = fy + 11;
         d = `M ${fx} ${fy} L ${fx} ${midY} L ${tx} ${midY} L ${tx} ${ty}`;
       } else {
         const midY = drawnReqs.length > 1 ? junctionY : fy + (ty - fy) * 0.5;
