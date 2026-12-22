@@ -569,3 +569,39 @@ test("§SCI.16: Direct SP allocation, Synthesis without planning, resetSpOnNextS
   assert.equal(engine.state.science.resetSpOnNextSynthesis, false);
   assert.equal(engine.state.science.singleClickAllocate, true);
 });
+
+test("§SCI.17: Microprocessor cannot target ARed (primary or s12 secondary) while Transistors still can", () => {
+  const engine = new GameEngine({ config, developmentMode: false });
+  engine.state.unlocks.ARec = true;
+  engine.state.unlocks.ARed = true;
+  engine.state.devices.transistorBoard.owned = true;
+  engine.state.devices.transistorsPurchased = 5;
+  engine.state.devices.microprocessor.owned = 1;
+  engine.state.devices.microprocessor.target = "AImp";
+  engine.state.science.activePerks = ["root", "s12"];
+
+  // Primary & secondary ARed targets are rejected
+  assert.equal(engine.setMicroprocessorTarget("ARed"), false);
+  assert.equal(engine.state.devices.microprocessor.target, "AImp");
+  assert.equal(engine.setMicroprocessorSecondaryTarget("ARed"), false);
+  assert.equal(engine.state.devices.microprocessor.secondaryTarget, null);
+
+  // Valid targets ARec still work
+  assert.equal(engine.setMicroprocessorTarget("ARec"), true);
+  assert.equal(engine.state.devices.microprocessor.target, "ARec");
+  assert.equal(engine.setMicroprocessorSecondaryTarget("AImp"), true);
+  assert.equal(engine.state.devices.microprocessor.secondaryTarget, "AImp");
+
+  // Transistors CAN still be allocated to ARed
+  engine.state.devices.transistorAllocations.AImp = 5;
+  assert.equal(engine.reassignTransistors("AImp", "ARed", 3), true);
+  assert.equal(engine.state.devices.transistorAllocations.ARed, 3);
+
+  // Legacy saves with target/secondaryTarget === "ARed" are sanitized safely
+  const raw = JSON.parse(serializeState(engine.state));
+  raw.devices.microprocessor.target = "ARed";
+  raw.devices.microprocessor.secondaryTarget = "ARed";
+  const normalized = normalizeState(raw, config);
+  assert.equal(normalized.devices.microprocessor.target, "AImp");
+  assert.equal(normalized.devices.microprocessor.secondaryTarget, null);
+});

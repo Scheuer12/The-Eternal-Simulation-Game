@@ -593,8 +593,12 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
       },
       microprocessor: {
         owned: Math.min(1, Math.max(0, Number(raw.devices?.microprocessor?.owned ?? 0))),
-        target: raw.devices?.microprocessor?.target ?? "AImp",
-        secondaryTarget: raw.devices?.microprocessor?.secondaryTarget ?? null,
+        target: ["AImp", "AUpg", "ARec"].includes(raw.devices?.microprocessor?.target)
+          ? raw.devices.microprocessor.target
+          : "AImp",
+        secondaryTarget: ["AImp", "AUpg", "ARec"].includes(raw.devices?.microprocessor?.secondaryTarget)
+          ? raw.devices.microprocessor.secondaryTarget
+          : null,
       },
       overclocker: {
         owned: Math.max(0, Number(rawOc.owned ?? 0)),
