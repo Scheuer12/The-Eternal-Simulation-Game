@@ -598,3 +598,53 @@ test("§SCI.17: Microprocessor can target ARed (primary and s12 secondary) and T
   const normalized = normalizeState(JSON.parse(serializeState(engine.state)), config);
   assert.equal(normalized.devices.microprocessor.secondaryTarget, "ARed");
 });
+
+test("§SCI.18: Tooltip/perk audit (Flyback e2/e6/e8, s5/s9 ML, q5 prices), Power Cell 10e3, and Backpropagation maxLevel 12", async () => {
+  const { getTooltipContent } = await import("../../js/ui-tooltip-content.js");
+  const { calculatePowerCellCost } = await import("../../js/science-economy.js");
+
+  // 1. Power Cell #1 costs 10e3 (10,000) Quarks
+  assertBigEqual(calculatePowerCellCost(0, config), big(10000));
+
+  // 2. Flyback perk description has no raw formula
+  const e2 = SCIENCE_NODE_MAP.get("e2");
+  assert.ok(!e2.effectSummary.includes("^"), "Flyback description should not include formula");
+
+  // 3. Backpropagation capped at Lv. 12
+  assert.equal(config.devices.backpropagator.maxLevel, 12);
+  const bpEng = new GameEngine({ config, developmentMode: false });
+  bpEng.state.unlocks.backpropagator = true;
+  bpEng.state.algorithms.ARed.owned = 1e9;
+  bpEng.state.devices.backpropagator = { owned: 12 };
+  assert.equal(bpEng.purchaseElement("backpropagator", 1), false);
+  assert.equal(bpEng.state.devices.backpropagator.owned, 12);
+
+  // 4. Capacitor tooltip switches to Flyback (with e6 Induction & e8 Supercapacitors) even without resolver
+  const st = createInitialState(config);
+  st.devices.capacitors = 10;
+  st.devices.processors = 2;
+  const tipBase = getTooltipContent("device-capacitor", { state: st, config });
+  assert.equal(tipBase.title, "Capacitor");
+  st.science.activePerks = ["root", "e1", "e2", "e6", "e8"];
+  const tipFb = getTooltipContent("device-capacitor", { state: st, config });
+  assert.equal(tipFb.title, "Capacitor (Flyback)");
+  assert.ok(tipFb.body.includes("1.32"), "Must show Supercapacitors base 1.32");
+  assert.ok(tipFb.body.includes("Induction"), "Must show Induction bonus");
+
+  // 5. ML tooltip reflects s5 & s9 discount (even without resolver)
+  st.computerLevel = 12;
+  st.science.activePerks = [];
+  const mlBase = getTooltipContent("ml", { state: st, config }).body;
+  st.science.activePerks = ["root", "s1", "s3", "s5", "s9"];
+  const mlDisc = getTooltipContent("ml", { state: st, config }).body;
+  assert.notEqual(mlBase, mlDisc, "ML tooltip must reflect s5/s9 discount");
+
+  // 6. Transistor tooltip reflects q5 discount (even without resolver)
+  st.science.quarks = big("1e20");
+  st.devices.transistorsPurchased = 5;
+  st.science.activePerks = [];
+  const tBase = getTooltipContent("device-board", { state: st, config }).body;
+  st.science.activePerks = ["root", "q1", "q2", "q3", "q4", "q5"];
+  const tDisc = getTooltipContent("device-board", { state: st, config }).body;
+  assert.notEqual(tBase, tDisc, "Transistor Board tooltip must reflect q5 discount");
+});

@@ -121,7 +121,7 @@
       "softcapStart": 63,
       "hardcapStart": 999,
       "softcapScale": 100,
-      "maxLevel": 0,
+      "maxLevel": 12,
       "unique": false
     },
     "statisticsDisplay": {
@@ -150,7 +150,7 @@
     "powerCells": {
       "baseCapacity": 1e14,
       "capacityMultiplier": 10,
-      "initialQuarkCost": 100,
+      "initialQuarkCost": 10000,
       "costMultiplier": 9,
       "maxCells": 48,
       "decayRate": 0.01

@@ -124,23 +124,23 @@ test("§PT.2: Restore after Cell purchase, reload, reimport, and rollback on quo
   deleteAllStates();
   const storage = getStorage();
   const engine = new GameEngine({ config, enableAutosave: false });
-  engine.state.energy = big("1e15");
-  engine.state.peakEnergy = big("1e15");
+  engine.state.energy = big("1e16");
+  engine.state.peakEnergy = big("1e16");
 
   const s1 = engine.confirmParticleSynthesis(["root"]);
   assert.equal(s1.ok, true);
   assert.equal(engine.state.science.decayActive, true);
-  assert.ok(engine.state.science.quarks.gte(10000));
+  assert.ok(engine.state.science.quarks.gte(100000));
 
   // Take quicksave BEFORE buying Power Cells
   assert.equal(engine.quicksave(), true);
   const qBefore = engine.state.science.quarks;
   const spBefore = engine.state.science.totalSp;
 
-  const buyCell = engine.purchasePowerCells(2); // costs 100 + 900 = 1000 Q
+  const buyCell = engine.purchasePowerCells(2); // costs 10,000 + 90,000 = 100,000 Q
   assert.equal(buyCell.ok, true);
   assert.equal(engine.state.science.powerCells, 2);
-  assertBigClose(engine.state.science.quarks, qBefore.sub(1000), 1e-12);
+  assertBigClose(engine.state.science.quarks, qBefore.sub(100000), 1e-12);
   assertBigClose(engine.state.science.lifetimeQuarks, qBefore, 1e-12, "Lifetime Q must NOT decrease");
 
   // Restore quicksave => rolls back Q, Cells, capacity, no duplicate SP/Q
@@ -330,9 +330,9 @@ test("§PT.5: First Energy Era is decay-free; post-synthesis decay matches exact
   // Capacity & Cost curve
   assertBigClose(calculatePowerCellCapacity(0, config), big("1e14"), 1e-12);
   assertBigClose(calculatePowerCellCapacity(48, config), big("1e62"), 1e-12);
-  assertBigClose(calculatePowerCellCost(0, config), big(100), 1e-12);
-  assertBigClose(calculatePowerCellCost(1, config), big(900), 1e-12);
-  assert.equal(calculateMaxAffordablePowerCells(0, big(1000), config), 2); // 100 + 900
+  assertBigClose(calculatePowerCellCost(0, config), big(10000), 1e-12);
+  assertBigClose(calculatePowerCellCost(1, config), big(90000), 1e-12);
+  assert.equal(calculateMaxAffordablePowerCells(0, big(100000), config), 2); // 10,000 + 90,000
 
   // Analytical solution with P = 0: pure decay y1 = y0 * exp(-0.01 * h)
   const resZeroP = advanceEnergyWithDecay(big("2e14"), big(0), big("1e14"), 100, true, config);
