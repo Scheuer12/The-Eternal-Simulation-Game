@@ -1795,6 +1795,11 @@ export function createRenderer(container, engine) {
       }
     }
 
+    const appShellEl = container.querySelector(".app-shell") || container;
+    if (appShellEl?.classList) {
+      appShellEl.classList.toggle("tes-science-expanded", activeTab === "science");
+    }
+
     if (activeTab === "energy") {
       updateEnergyTab(state, config, compLevel, currentData, reqData, dataRatio);
     } else if (activeTab === "devices") {
@@ -1802,9 +1807,10 @@ export function createRenderer(container, engine) {
     } else if (activeTab === "science") {
       if (!scienceController) scienceController = createScienceController(engine, container);
       scienceController.updateCycleBarOnly();
+      scienceController.updateLiveSummary?.();
       if (!scienceController.isPlanning()) {
         // Avoid re-rendering the entire SVG graph every 50 ms frame
-        const sig = `${state.science?.totalSp ?? 0}:${(state.science?.activePerks ?? []).join(",")}`;
+        const sig = `${state.science?.totalSp ?? 0}:${(state.science?.activePerks ?? []).join(",")}:${state.science?.milestone1e62Reached ? 1 : 0}:${state.science?.powerCells ?? 0}`;
         if (dom._lastSciSig !== sig) {
           dom._lastSciSig = sig;
           scienceController.render(true);

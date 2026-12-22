@@ -60,6 +60,8 @@ export function createInitialScienceState(config = {}) {
     milestone1e62Time: null,
     particlesUnlocked: false,
     generatorUnlockedAt: null,
+    singleClickAllocate: false,
+    resetSpOnNextSynthesis: false,
     history: [],              // Last 20 synthesis snapshots (descending)
     records: {
       fastestSynthesisTime: null,
@@ -325,6 +327,8 @@ function normalizeScienceState(raw = {}, config = {}) {
     milestone1e62Time: raw.milestone1e62Time != null ? Number(raw.milestone1e62Time) : null,
     particlesUnlocked: Boolean(raw.particlesUnlocked),
     generatorUnlockedAt: raw.generatorUnlockedAt != null ? Number(raw.generatorUnlockedAt) : null,
+    singleClickAllocate: Boolean(raw.singleClickAllocate),
+    resetSpOnNextSynthesis: Boolean(raw.resetSpOnNextSynthesis),
     history,
     records: {
       fastestSynthesisTime: raw.records?.fastestSynthesisTime != null ? Number(raw.records.fastestSynthesisTime) : null,
