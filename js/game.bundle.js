@@ -14641,6 +14641,7 @@ function loadState(config, developmentMode) {
           lastSaveError = null;
         } catch (writeErr) {
           try {
+            reclaimLegacyStorageSpace(developmentMode, { aggressive: false });
             const compact = { ...state, auditLogs: Array.isArray(state.auditLogs) ? state.auditLogs.slice(-20) : [] };
             serialized = serializeState(compact);
             JSON.parse(serialized);
@@ -14648,9 +14649,19 @@ function loadState(config, developmentMode) {
             state.auditLogs = compact.auditLogs;
             lastSaveError = null;
           } catch (retryErr) {
-            // Still return the valid migrated in-memory state instead of wiping to Level 1!
-            lastSaveError = `Migration save warning: ${retryErr?.message || writeErr?.message || retryErr}`;
-            console.warn(lastSaveError);
+            try {
+              reclaimLegacyStorageSpace(developmentMode, { aggressive: true });
+              const minimal = { ...state, auditLogs: [], quicksaveSnapshot: null };
+              serialized = serializeState(minimal);
+              storage.setItem(saveKey, serialized);
+              state.auditLogs = [];
+              state.quicksaveSnapshot = null;
+              lastSaveError = null;
+            } catch (finalErr) {
+              // Still return the valid migrated in-memory state instead of wiping to Level 1!
+              lastSaveError = `Migration save warning: ${finalErr?.message || retryErr?.message || writeErr?.message || finalErr}`;
+              console.warn(lastSaveError);
+            }
           }
         }
         return state;
@@ -14697,6 +14708,7 @@ function saveState(state, developmentMode) {
       storage.setItem(saveKey, serialized);
     } catch (writeError) {
       try {
+        reclaimLegacyStorageSpace(developmentMode, { aggressive: false });
         const compactState = {
           ...state,
           auditLogs: Array.isArray(state.auditLogs) ? state.auditLogs.slice(-20) : [],
@@ -14813,6 +14825,80 @@ function hasQuicksaveState() {
   return Boolean(storage.getItem(QUICKSAVE_KEY));
 }
 
+function reclaimLegacyStorageSpace(developmentMode, { aggressive = false } = {}) {
+  const storage = getStorage();
+  const prefix = getSavePrefix(developmentMode);
+  let freedBytes = 0;
+
+  const keys = [];
+  for (let i = 0; i < storage.length; i += 1) {
+    const k = storage.key(i);
+    if (k) keys.push(k);
+  }
+
+  // Pass 1: remove obsolete superseded backup keys (v1..SAVE_VERSION-1 .backup) and quicksave if needed
+  for (const key of keys) {
+    if (
+      key.startsWith(`${prefix}.v`) &&
+      key.endsWith(".backup") &&
+      key !== getSaveBackupKey(developmentMode)
+    ) {
+      freedBytes += (storage.getItem(key) || "").length;
+      storage.removeItem(key);
+    }
+  }
+
+  // Pass 2: compact any large legacy primary / pre-migration keys (strip bloated auditLogs/quicksaveSnapshot)
+  for (const key of keys) {
+    if (!key.startsWith("the-eternal-simulation.")) continue;
+    if (key === getSaveKey(developmentMode) || key === getSaveBackupKey(developmentMode)) continue;
+    const raw = storage.getItem(key);
+    if (!raw || raw.length < 50000) continue;
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") {
+        parsed.auditLogs = [];
+        parsed.quicksaveSnapshot = null;
+        const shrunk = JSON.stringify(parsed);
+        if (shrunk.length < raw.length) {
+          storage.setItem(key, shrunk);
+          freedBytes += raw.length - shrunk.length;
+        }
+      }
+    } catch {
+      if (aggressive) {
+        freedBytes += raw.length;
+        storage.removeItem(key);
+      }
+    }
+  }
+
+  // Pass 3 (only if still stuck): remove superseded legacy versions (< SAVE_VERSION) and bloated quicksave
+  if (aggressive) {
+    for (const key of keys) {
+      if (key === QUICKSAVE_KEY) {
+        freedBytes += (storage.getItem(key) || "").length;
+        storage.removeItem(key);
+      } else if (
+        (key.startsWith(`${NORMAL_SAVE_PREFIX}.v`) || key.startsWith(`${DEVELOPMENT_SAVE_PREFIX}.v`)) &&
+        key !== getSaveKey(developmentMode) &&
+        key !== getSaveBackupKey(developmentMode)
+      ) {
+        freedBytes += (storage.getItem(key) || "").length;
+        storage.removeItem(key);
+      } else if (
+        key.startsWith(`${NORMAL_SAVE_PREFIX}.pre-migration.`) ||
+        key.startsWith(`${DEVELOPMENT_SAVE_PREFIX}.pre-migration.`)
+      ) {
+        freedBytes += (storage.getItem(key) || "").length;
+        storage.removeItem(key);
+      }
+    }
+  }
+
+  return freedBytes;
+}
+
 function importSaveJson(rawJson, config, developmentMode = false) {
   try {
     if (!rawJson || typeof rawJson !== "string") {
@@ -14828,7 +14914,20 @@ function importSaveJson(rawJson, config, developmentMode = false) {
     if (Array.isArray(state.auditLogs) && state.auditLogs.length > 50) {
       state.auditLogs = state.auditLogs.slice(-50);
     }
-    const saveRes = saveState(state, developmentMode);
+
+    let saveRes = saveState(state, developmentMode);
+    if (!saveRes.ok) {
+      // Storage is full from bloated legacy versions — reclaim space automatically & retry!
+      state.auditLogs = [];
+      state.quicksaveSnapshot = null;
+      reclaimLegacyStorageSpace(developmentMode, { aggressive: false });
+      saveRes = saveState(state, developmentMode);
+    }
+    if (!saveRes.ok) {
+      // Still full: remove superseded legacy v1..v6 / pre-migration / quicksave blobs
+      reclaimLegacyStorageSpace(developmentMode, { aggressive: true });
+      saveRes = saveState(state, developmentMode);
+    }
     if (!saveRes.ok) {
       return { ok: false, error: saveRes.error || "Could not persist imported save." };
     }
