@@ -247,5 +247,16 @@
       "ec09TargetSo": 3,
       "ec09LimitSeconds": 3600
     }
+  },
+  "telemetry": {
+    "enabled": true,
+    "supabaseUrl": "https://ageoqffhdqzgkebckhgx.supabase.co",
+    "supabasePublishableKey": "sb_publishable_6FOusvRXYAGbhtc5S2aW3A_TTENDcxV",
+    "consentVersion": 1,
+    "gameVersion": "beta-v0",
+    "heartbeatSeconds": 60,
+    "flushIntervalSeconds": 30,
+    "maxBatchSize": 25,
+    "maxQueueSize": 100
   }
 }

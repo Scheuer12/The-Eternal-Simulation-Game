@@ -5947,6 +5947,17 @@
       "ec09TargetSo": 3,
       "ec09LimitSeconds": 3600
     }
+  },
+  "telemetry": {
+    "enabled": true,
+    "supabaseUrl": "https://ageoqffhdqzgkebckhgx.supabase.co",
+    "supabasePublishableKey": "sb_publishable_6FOusvRXYAGbhtc5S2aW3A_TTENDcxV",
+    "consentVersion": 1,
+    "gameVersion": "beta-v0",
+    "heartbeatSeconds": 60,
+    "flushIntervalSeconds": 30,
+    "maxBatchSize": 25,
+    "maxQueueSize": 100
   }
 };
   globalThis.__TES_NEWS__ = [
@@ -20504,9 +20515,8 @@ function createChallengesController(engine, rootContainer) {
     if (!host) return;
     const state = engine.state;
     const hasEC01 = Boolean(state.challenges?.completed?.ec01);
-    const hasEC06 = Boolean(state.challenges?.completed?.ec06);
     const hasS12 = hasSciencePerk(state, "s12");
-    if (!hasEC01 && !hasEC06) {
+    if (!hasEC01) {
       if (lastPresetsSig !== "hidden") {
         host.style.display = "none";
         host.innerHTML = "";
@@ -20517,7 +20527,7 @@ function createChallengesController(engine, rootContainer) {
     host.style.display = "block";
     const activeIdx = state.scienceAutomation?.activePresetIndex ?? 0;
     const presets = state.devicePresets ?? [];
-    const sig = `${hasEC01 ? 1 : 0}:${hasEC06 ? 1 : 0}:${hasS12 ? 1 : 0}:${activeIdx}:${state.challenges?.autoStudyLevelsEnabled ? 1 : 0}:${JSON.stringify(presets)}`;
+    const sig = `${hasEC01 ? 1 : 0}:${hasS12 ? 1 : 0}:${activeIdx}:${JSON.stringify(presets)}`;
 
     // Never wipe DOM (or steal focus from inputs/selects) when unchanged or while editing
     const isEditingInside = Boolean(
@@ -20532,67 +20542,54 @@ function createChallengesController(engine, rootContainer) {
     }
     lastPresetsSig = sig;
 
-    const ec06Html = hasEC06
-      ? `
-        <div class="ch-reward-strip">
-          <label class="ch-toggle-row">
-            <input type="checkbox" data-ch-action="toggle-auto-study-levels" ${state.challenges?.autoStudyLevelsEnabled ? "checked" : ""} />
-            <span><strong>Automatic Study Levels</strong> <span class="muted">(EC06 Reward — instantly claims eligible Study Levels on state changes, including offline)</span></span>
-          </label>
-        </div>
-      `
-      : "";
-
-    const presetsHtml = hasEC01
-      ? `
-        <div class="ch-presets-header">
-          <h4>Device Presets <span class="muted">(EC01 Reward — 5 persistent slots)</span></h4>
-        </div>
-        <div class="ch-presets-grid">
-          ${presets.map((p, i) => {
-            const plan = computePresetAllocation(p.weights, state);
-            const previewStr = STUDY_TIE_BREAK.map((t) => `${t}: ${plan.preview[t] ?? 0}`).join(" · ");
-            return `
-              <div class="ch-preset-slot ${i === activeIdx ? "ch-preset-slot--active" : ""}" data-preset-slot="${i}">
-                <div class="ch-preset-top">
-                  <input type="text" class="ch-preset-name" data-preset-field="name" data-idx="${i}" value="${escapeChHtml(p.name)}" maxlength="32" aria-label="Preset ${i + 1} name" />
-                  <button type="button" class="btn-primary btn-sm" data-ch-action="apply-device-preset" data-idx="${i}">Apply</button>
-                </div>
-                <div class="ch-preset-weights">
-                  ${STUDY_TIE_BREAK.map((t) => `
-                    <label>
-                      <span>${t}%</span>
-                      <input type="number" min="0" max="100" step="1" data-preset-field="w-${t}" data-idx="${i}" value="${p.weights[t] ?? 0}" />
-                    </label>
-                  `).join("")}
-                </div>
-                <div class="ch-preset-targets">
+    const presetsHtml = `
+      <div class="ch-presets-header">
+        <h4>Device Presets <span class="muted">(EC01 Reward — 5 persistent slots)</span></h4>
+      </div>
+      <div class="ch-presets-grid">
+        ${presets.map((p, i) => {
+          const plan = computePresetAllocation(p.weights, state);
+          const previewStr = STUDY_TIE_BREAK.map((t) => `${t}: ${plan.preview[t] ?? 0}`).join(" · ");
+          return `
+            <div class="ch-preset-slot ${i === activeIdx ? "ch-preset-slot--active" : ""}" data-preset-slot="${i}">
+              <div class="ch-preset-top">
+                <input type="text" class="ch-preset-name" data-preset-field="name" data-idx="${i}" value="${escapeChHtml(p.name)}" maxlength="32" aria-label="Preset ${i + 1} name" />
+                <button type="button" class="btn-primary btn-sm" data-ch-action="apply-device-preset" data-idx="${i}">Apply</button>
+              </div>
+              <div class="ch-preset-weights">
+                ${STUDY_TIE_BREAK.map((t) => `
                   <label>
-                    <span>Micro:</span>
-                    <select data-preset-field="micro" data-idx="${i}">
-                      ${STUDY_TIE_BREAK.map((t) => `<option value="${t}" ${p.microTarget === t ? "selected" : ""}>${t}</option>`).join("")}
+                    <span>${t}%</span>
+                    <input type="number" min="0" max="100" step="1" data-preset-field="w-${t}" data-idx="${i}" value="${p.weights[t] ?? 0}" />
+                  </label>
+                `).join("")}
+              </div>
+              <div class="ch-preset-targets">
+                <label>
+                  <span>Micro:</span>
+                  <select data-preset-field="micro" data-idx="${i}">
+                    ${STUDY_TIE_BREAK.map((t) => `<option value="${t}" ${p.microTarget === t ? "selected" : ""}>${t}</option>`).join("")}
+                  </select>
+                </label>
+                ${hasS12 ? `
+                  <label>
+                    <span>2nd:</span>
+                    <select data-preset-field="secondary" data-idx="${i}">
+                      <option value="" ${!p.secondaryTarget ? "selected" : ""}>None</option>
+                      ${STUDY_TIE_BREAK.map((t) => `<option value="${t}" ${p.secondaryTarget === t ? "selected" : ""}>${t}</option>`).join("")}
                     </select>
                   </label>
-                  ${hasS12 ? `
-                    <label>
-                      <span>2nd:</span>
-                      <select data-preset-field="secondary" data-idx="${i}">
-                        <option value="" ${!p.secondaryTarget ? "selected" : ""}>None</option>
-                        ${STUDY_TIE_BREAK.map((t) => `<option value="${t}" ${p.secondaryTarget === t ? "selected" : ""}>${t}</option>`).join("")}
-                      </select>
-                    </label>
-                  ` : ""}
-                  <button type="button" class="btn-utility btn-sm" data-ch-action="save-device-preset" data-idx="${i}">Save</button>
-                </div>
-                <div class="ch-preset-preview tabular">${escapeChHtml(previewStr)}</div>
+                ` : ""}
+                <button type="button" class="btn-utility btn-sm" data-ch-action="save-device-preset" data-idx="${i}">Save</button>
               </div>
-            `;
-          }).join("")}
-        </div>
-      `
-      : "";
+              <div class="ch-preset-preview tabular">${escapeChHtml(previewStr)}</div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
 
-    host.innerHTML = `${ec06Html}${presetsHtml}`;
+    host.innerHTML = presetsHtml;
   }
 
   function bindEvents() {
@@ -20710,6 +20707,776 @@ function createChallengesController(engine, rootContainer) {
     openStartModal,
     closeStartModal,
     hasOpenModal: () => Boolean(pendingStartId || abandonConfirmOpen || engine.state.challenges?.pendingModals?.length),
+  };
+}
+
+
+// ---- js/telemetry.js ----
+/**
+ * telemetry.js
+ * Opt-in anonymous playtest telemetry backed by Supabase (REST + RPC).
+ *
+ * Privacy guarantees:
+ *  - Strictly opt-in: zero IDs generated, zero events queued, zero network calls until accepted.
+ *  - Zero PII: no name, email, login, cookies, user-agent string, hardware fingerprint, or IP stored in payloads.
+ *  - Write-only RLS: uses Supabase publishable key with anon INSERT / heartbeat RPC only.
+ *  - Lightweight & self-cleaning: bounded queue (max 100 events / 32 KB); confirmed HTTP 2xx batches
+ *    are immediately deleted from memory & localStorage without ever touching the game save.
+ *  - Revocable anytime in Settings -> Privacy & Playtest Logs.
+ */
+
+const TELEMETRY_CONSENT_KEY = "tes.telemetry.consent";
+const TELEMETRY_PLAYER_ID_KEY = "tes.telemetry.playerId";
+const TELEMETRY_QUEUE_KEY = "tes.telemetry.queue";
+const TELEMETRY_MAX_QUEUE_BYTES = 32768;
+const TELEMETRY_MAX_EVENT_BYTES = 1536;
+const TELEMETRY_MAX_STRING_LEN = 120;
+const TELEMETRY_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const ALLOWED_EVENT_TYPES = new Set([
+  "session_start",
+  "session_end",
+  "tab_switch",
+  "drawer_open",
+  "ml_reached",
+  "so_reached",
+  "synthesis_completed",
+  "perk_allocated",
+  "power_cell_buy",
+  "challenge_event",
+  "js_error",
+]);
+
+function isSafeKey(key) {
+  return key !== "__proto__" && key !== "constructor" && key !== "prototype";
+}
+
+function sanitizeErrorMessage(raw) {
+  let msg = String(raw || "Script error");
+  // Strip emails, URLs (incl. query tokens), local user paths, and UUIDs before leaving device
+  msg = msg.replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, "[email]");
+  msg = msg.replace(/https?:\/\/[^\s"'<>]+/gi, "[url]");
+  msg = msg.replace(/file:\/\/[^\s"'<>]+/gi, "[file]");
+  msg = msg.replace(/[A-Za-z]:\\Users\\[^\\\s"'<>]+/gi, "[user-path]");
+  msg = msg.replace(/\/(Users|home)\/[^/\s"'<>]+/gi, "[user-path]");
+  msg = msg.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "[id]");
+  return msg.slice(0, TELEMETRY_MAX_STRING_LEN);
+}
+
+function sanitizeValue(value, depth = 0) {
+  if (depth > 2) return null;
+  if (value === null || value === undefined) return null;
+  if (typeof value === "boolean") return value;
+  if (typeof value === "number") return Number.isFinite(value) ? value : 0;
+  if (typeof value === "string") return value.slice(0, TELEMETRY_MAX_STRING_LEN);
+  if (Array.isArray(value)) {
+    return value.slice(0, 64).map((v) => sanitizeValue(v, depth + 1));
+  }
+  if (typeof value === "object") {
+    const out = {};
+    let count = 0;
+    for (const key of Object.keys(value)) {
+      if (!isSafeKey(key) || count >= 24) continue;
+      out[key.slice(0, 40)] = sanitizeValue(value[key], depth + 1);
+      count += 1;
+    }
+    return out;
+  }
+  return null;
+}
+
+function sanitizePayload(payload) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return {};
+  const clean = sanitizeValue(payload, 0);
+  if (!clean || typeof clean !== "object") return {};
+  try {
+    if (JSON.stringify(clean).length <= TELEMETRY_MAX_EVENT_BYTES) return clean;
+  } catch {
+    return {};
+  }
+  return { truncated: true };
+}
+
+function isValidQueuedEvent(ev) {
+  if (!ev || typeof ev !== "object") return false;
+  if (!TELEMETRY_UUID_RE.test(String(ev.session_id || ""))) return false;
+  if (!TELEMETRY_UUID_RE.test(String(ev.player_id || ""))) return false;
+  if (!ALLOWED_EVENT_TYPES.has(ev.event_type)) return false;
+  if (!ev.payload || typeof ev.payload !== "object" || Array.isArray(ev.payload)) return false;
+  return true;
+}
+
+function generateUuid() {
+  if (typeof globalThis !== "undefined" && globalThis.crypto?.randomUUID) {
+    return globalThis.crypto.randomUUID();
+  }
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = Math.floor(Math.random() * 16);
+    const v = c === "x" ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
+function getSafeStorage(storageOverride = null) {
+  if (storageOverride) return storageOverride;
+  try {
+    if (typeof localStorage !== "undefined") return localStorage;
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function detectDeviceType() {
+  if (typeof window === "undefined") return "desktop";
+  return (window.innerWidth || 1280) <= 900 ? "mobile" : "desktop";
+}
+
+function detectIsDev(engine) {
+  if (engine?.state?.devMode || engine?.devUnlocked) return true;
+  if (typeof location === "undefined") return false;
+  const host = String(location.hostname || "").toLowerCase();
+  const proto = String(location.protocol || "").toLowerCase();
+  return proto === "file:" || host === "localhost" || host === "127.0.0.1" || host === "";
+}
+
+function createTelemetryClient(engine, config = {}, options = {}) {
+  const cfg = config.telemetry ?? {};
+  const enabledByConfig = Boolean(cfg.enabled && cfg.supabaseUrl && cfg.supabasePublishableKey);
+  const supabaseUrl = String(cfg.supabaseUrl || "").replace(/\/+$/, "");
+  const apiKey = String(cfg.supabasePublishableKey || "");
+  const consentVersion = Number(cfg.consentVersion ?? 1) || 1;
+  const gameVersion = String(cfg.gameVersion || "beta-v0");
+  const rulesetVersion = String(config.science?.rulesetVersion || "v1");
+  const heartbeatMs = Math.max(15, Number(cfg.heartbeatSeconds ?? 60) || 60) * 1000;
+  const flushIntervalMs = Math.max(10, Number(cfg.flushIntervalSeconds ?? 30) || 30) * 1000;
+  const maxBatchSize = Math.max(1, Number(cfg.maxBatchSize ?? 25) || 25);
+  const maxQueueSize = Math.max(10, Number(cfg.maxQueueSize ?? 100) || 100);
+  const storage = getSafeStorage(options.storage);
+  const fetchImpl = options.fetchImpl || (typeof fetch === "function" ? fetch.bind(globalThis) : null);
+
+  let consent = loadConsent();
+  let playerId = consent?.status === "accepted" ? loadOrCreatePlayerId() : null;
+  let sessionId = null;
+  let sessionStarted = false;
+  let sessionStartPromise = null;
+  let queue = consent?.status === "accepted" ? loadQueue() : [];
+  let flushing = false;
+  let backoffMs = 0;
+  let nextAllowedFlushAt = 0;
+  let heartbeatTimer = null;
+  let flushTimer = null;
+  let errorListenersBound = false;
+  let modalOpen = false;
+  let modalStep = "dev-message";
+  let modalIsPreview = false;
+  let modalRootEl = null;
+
+  // Lightweight milestone snapshot to emit clean transitions without spamming every frame
+  let lastSnapshot = null;
+
+  function loadConsent() {
+    if (!storage) return null;
+    try {
+      const raw = storage.getItem(TELEMETRY_CONSENT_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return null;
+      if (parsed.status !== "accepted" && parsed.status !== "declined") return null;
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
+
+  function saveConsent(next) {
+    consent = next;
+    if (!storage) return;
+    try {
+      if (next) storage.setItem(TELEMETRY_CONSENT_KEY, JSON.stringify(next));
+      else storage.removeItem(TELEMETRY_CONSENT_KEY);
+    } catch {
+      // ignore storage quota errors — never impact game save
+    }
+  }
+
+  function loadOrCreatePlayerId() {
+    if (!storage) return generateUuid();
+    try {
+      const existing = storage.getItem(TELEMETRY_PLAYER_ID_KEY);
+      if (existing && /^[0-9a-f-]{36}$/i.test(existing)) return existing;
+      const created = generateUuid();
+      storage.setItem(TELEMETRY_PLAYER_ID_KEY, created);
+      return created;
+    } catch {
+      return generateUuid();
+    }
+  }
+
+  function clearPlayerId() {
+    playerId = null;
+    if (!storage) return;
+    try {
+      storage.removeItem(TELEMETRY_PLAYER_ID_KEY);
+    } catch {
+      // ignore
+    }
+  }
+
+  function loadQueue() {
+    if (!storage) return [];
+    try {
+      const raw = storage.getItem(TELEMETRY_QUEUE_KEY);
+      if (!raw || raw.length > TELEMETRY_MAX_QUEUE_BYTES * 2) return [];
+      const arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return [];
+      return arr
+        .filter(isValidQueuedEvent)
+        .map((ev) => ({
+          session_id: String(ev.session_id),
+          player_id: String(ev.player_id),
+          ts: typeof ev.ts === "string" ? ev.ts.slice(0, 40) : new Date().toISOString(),
+          event_type: ev.event_type,
+          payload: sanitizePayload(ev.payload),
+        }))
+        .slice(-maxQueueSize);
+    } catch {
+      return [];
+    }
+  }
+
+  function persistQueue() {
+    if (!storage) return;
+    try {
+      if (queue.length === 0) {
+        storage.removeItem(TELEMETRY_QUEUE_KEY);
+        return;
+      }
+      let trimmed = queue.slice(-maxQueueSize);
+      let serialized = JSON.stringify(trimmed);
+      while (serialized.length > TELEMETRY_MAX_QUEUE_BYTES && trimmed.length > 1) {
+        trimmed = trimmed.slice(Math.ceil(trimmed.length * 0.25));
+        serialized = JSON.stringify(trimmed);
+      }
+      queue = trimmed;
+      storage.setItem(TELEMETRY_QUEUE_KEY, serialized);
+    } catch {
+      // ignore quota errors — never impact game save
+    }
+  }
+
+  function getConsentStatus() {
+    if (!enabledByConfig) return "unavailable";
+    if (!consent || consent.version !== consentVersion) return "undecided";
+    return consent.status;
+  }
+
+  function isEnabled() {
+    return enabledByConfig && getConsentStatus() === "accepted" && Boolean(playerId);
+  }
+
+  function captureSnapshot(state) {
+    if (!state) return null;
+    return {
+      ml: Math.max(1, Math.floor(state.computerLevel ?? 1)),
+      so: Math.max(0, Math.floor(state.facilityOptimizations ?? 0)),
+      synths: Math.max(0, Math.floor(state.science?.synthesisCount ?? 0)),
+      totalSp: Math.max(0, Math.floor(state.science?.totalSp ?? 0)),
+      perks: new Set(Array.isArray(state.science?.activePerks) ? state.science.activePerks : []),
+      chActive: state.challenges?.active?.id ?? null,
+      chCompleted: new Set(Object.keys(state.challenges?.completed ?? {}).filter((k) => state.challenges?.completed?.[k])),
+      powerCells: Math.max(0, Math.floor(state.science?.powerCells ?? 0)),
+      tab: state.ui?.activeTab ?? "energy",
+    };
+  }
+
+  function getHeaders(extra = {}) {
+    return {
+      apikey: apiKey,
+      "Content-Type": "application/json",
+      ...extra,
+    };
+  }
+
+  async function startSession({ keepalive = false } = {}) {
+    if (!isEnabled() || !fetchImpl) return false;
+    if (sessionStarted) return true;
+    if (sessionStartPromise) return sessionStartPromise;
+
+    if (!sessionId) sessionId = generateUuid();
+    const st = engine?.state;
+    const body = {
+      session_id: sessionId,
+      player_id: playerId,
+      is_dev: detectIsDev(engine),
+      device_type: detectDeviceType(),
+      game_version: gameVersion,
+      ruleset_version: rulesetVersion,
+      ml_max: Math.max(1, Math.floor(st?.computerLevel ?? 1)),
+      so_max: Math.max(0, Math.floor(st?.facilityOptimizations ?? 0)),
+      total_sp: Math.max(0, Math.floor(st?.science?.totalSp ?? 0)),
+      syntheses: Math.max(0, Math.floor(st?.science?.synthesisCount ?? 0)),
+    };
+
+    sessionStartPromise = fetchImpl(`${supabaseUrl}/rest/v1/tes_sessions`, {
+      method: "POST",
+      headers: getHeaders({ Prefer: "return=minimal" }),
+      body: JSON.stringify(body),
+      credentials: "omit",
+      mode: "cors",
+      referrerPolicy: "no-referrer",
+      keepalive,
+    })
+      .then((res) => {
+        if (res && (res.ok || res.status === 409)) {
+          // 409 = duplicate session_id already created
+          sessionStarted = true;
+          return true;
+        }
+        return false;
+      })
+      .catch(() => false)
+      .finally(() => {
+        sessionStartPromise = null;
+      });
+
+    return sessionStartPromise;
+  }
+
+  function track(eventType, payload = {}) {
+    if (!isEnabled()) return false;
+    const type = String(eventType || "");
+    if (!ALLOWED_EVENT_TYPES.has(type)) return false;
+    if (!sessionId) sessionId = generateUuid();
+    const ev = {
+      session_id: sessionId,
+      player_id: playerId,
+      ts: new Date().toISOString(),
+      event_type: type,
+      payload: sanitizePayload(payload),
+    };
+    queue.push(ev);
+    if (queue.length > maxQueueSize) {
+      queue = queue.slice(-maxQueueSize);
+    }
+    persistQueue();
+    if (queue.length >= maxBatchSize && Date.now() >= nextAllowedFlushAt) {
+      flush();
+    }
+    return true;
+  }
+
+  async function flush({ keepalive = false } = {}) {
+    if (!isEnabled() || !fetchImpl || flushing) return { ok: false, sent: 0 };
+    if (queue.length === 0) return { ok: true, sent: 0 };
+    if (!keepalive && Date.now() < nextAllowedFlushAt) {
+      return { ok: false, sent: 0, deferred: true };
+    }
+
+    flushing = true;
+    try {
+      const okSession = await startSession({ keepalive });
+      if (!okSession) {
+        backoffMs = backoffMs > 0 ? Math.min(300000, backoffMs * 2) : 15000;
+        nextAllowedFlushAt = Date.now() + backoffMs;
+        return { ok: false, sent: 0 };
+      }
+
+      const batch = queue.slice(0, maxBatchSize);
+      const res = await fetchImpl(`${supabaseUrl}/rest/v1/tes_events`, {
+        method: "POST",
+        headers: getHeaders({ Prefer: "return=minimal" }),
+        body: JSON.stringify(batch),
+        credentials: "omit",
+        mode: "cors",
+        referrerPolicy: "no-referrer",
+        keepalive,
+      });
+      if (res && res.ok) {
+        // Delete ONLY confirmed sent items so browser storage stays clean (save is untouched)
+        queue = queue.slice(batch.length);
+        persistQueue();
+        backoffMs = 0;
+        nextAllowedFlushAt = 0;
+        return { ok: true, sent: batch.length };
+      }
+      const status = res?.status ?? 0;
+      if (status === 400 || status === 413 || status === 422) {
+        // Drop malformed poison batch instead of retrying forever
+        queue = queue.slice(batch.length);
+        persistQueue();
+      } else {
+        backoffMs = backoffMs > 0 ? Math.min(300000, backoffMs * 2) : 15000;
+        nextAllowedFlushAt = Date.now() + backoffMs;
+      }
+      return { ok: false, sent: 0, status };
+    } catch {
+      backoffMs = backoffMs > 0 ? Math.min(300000, backoffMs * 2) : 15000;
+      nextAllowedFlushAt = Date.now() + backoffMs;
+      return { ok: false, sent: 0 };
+    } finally {
+      flushing = false;
+    }
+  }
+
+  async function sendHeartbeat({ ended = false, keepalive = false } = {}) {
+    if (!isEnabled() || !fetchImpl) return false;
+    if (!sessionStarted) {
+      const ok = await startSession({ keepalive });
+      if (!ok) return false;
+    }
+    const st = engine?.state;
+    try {
+      const res = await fetchImpl(`${supabaseUrl}/rest/v1/rpc/tes_heartbeat`, {
+        method: "POST",
+        headers: getHeaders(),
+        body: JSON.stringify({
+          p_session_id: sessionId,
+          p_player_id: playerId,
+          p_ml: Math.max(1, Math.min(10000, Math.floor(st?.computerLevel ?? 1))),
+          p_so: Math.max(0, Math.min(10000, Math.floor(st?.facilityOptimizations ?? 0))),
+          p_total_sp: Math.max(0, Math.min(100000, Math.floor(st?.science?.totalSp ?? 0))),
+          p_syntheses: Math.max(0, Math.min(1000000, Math.floor(st?.science?.synthesisCount ?? 0))),
+          p_ended: Boolean(ended),
+        }),
+        credentials: "omit",
+        mode: "cors",
+        referrerPolicy: "no-referrer",
+        keepalive,
+      });
+      return Boolean(res && res.ok);
+    } catch {
+      return false;
+    }
+  }
+
+  function startTimers() {
+    stopTimers();
+    if (!isEnabled() || typeof setInterval !== "function") return;
+    heartbeatTimer = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      sendHeartbeat({ ended: false });
+    }, heartbeatMs);
+    if (typeof heartbeatTimer.unref === "function") heartbeatTimer.unref();
+    flushTimer = setInterval(() => {
+      if (queue.length > 0) flush();
+    }, flushIntervalMs);
+    if (typeof flushTimer.unref === "function") flushTimer.unref();
+  }
+
+  function stopTimers() {
+    if (heartbeatTimer) {
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
+    }
+    if (flushTimer) {
+      clearInterval(flushTimer);
+      flushTimer = null;
+    }
+  }
+
+  function bindGlobalErrorListeners() {
+    if (errorListenersBound || typeof window === "undefined") return;
+    errorListenersBound = true;
+    window.addEventListener("error", (ev) => {
+      if (!isEnabled()) return;
+      track("js_error", { message: sanitizeErrorMessage(ev?.message) });
+    });
+    window.addEventListener("unhandledrejection", (ev) => {
+      if (!isEnabled()) return;
+      track("js_error", { message: sanitizeErrorMessage(ev?.reason?.message || ev?.reason), kind: "promise" });
+    });
+  }
+
+  function activateTracking({ freshAccept = false } = {}) {
+    if (!enabledByConfig) return false;
+    if (!playerId) playerId = loadOrCreatePlayerId();
+    lastSnapshot = captureSnapshot(engine?.state);
+    bindGlobalErrorListeners();
+    startTimers();
+    track("session_start", {
+      fresh_accept: Boolean(freshAccept),
+      device_type: detectDeviceType(),
+      ml: lastSnapshot?.ml ?? 1,
+      so: lastSnapshot?.so ?? 0,
+      total_sp: lastSnapshot?.totalSp ?? 0,
+      syntheses: lastSnapshot?.synths ?? 0,
+    });
+    flush();
+    return true;
+  }
+
+  function accept() {
+    saveConsent({
+      version: consentVersion,
+      status: "accepted",
+      decidedAt: new Date().toISOString(),
+    });
+    activateTracking({ freshAccept: true });
+    return true;
+  }
+
+  function decline() {
+    saveConsent({
+      version: consentVersion,
+      status: "declined",
+      decidedAt: new Date().toISOString(),
+    });
+    stopTimers();
+    queue = [];
+    persistQueue();
+    clearPlayerId();
+    sessionId = null;
+    sessionStarted = false;
+    backoffMs = 0;
+    nextAllowedFlushAt = 0;
+    return true;
+  }
+
+  function revoke() {
+    return decline();
+  }
+
+  function endSession() {
+    if (!isEnabled() || !sessionStarted) return;
+    track("session_end", {
+      ml: Math.max(1, Math.floor(engine?.state?.computerLevel ?? 1)),
+      so: Math.max(0, Math.floor(engine?.state?.facilityOptimizations ?? 0)),
+      total_sp: Math.max(0, Math.floor(engine?.state?.science?.totalSp ?? 0)),
+    });
+    flush({ keepalive: true });
+    sendHeartbeat({ ended: true, keepalive: true });
+  }
+
+  function trackStateChanges(state = engine?.state) {
+    if (!isEnabled() || !state) return;
+    const next = captureSnapshot(state);
+    if (!lastSnapshot) {
+      lastSnapshot = next;
+      return;
+    }
+
+    if (next.tab !== lastSnapshot.tab) {
+      track("tab_switch", { tab: next.tab });
+    }
+    if (next.ml > lastSnapshot.ml) {
+      track("ml_reached", { level: next.ml, so: next.so });
+    }
+    if (next.so > lastSnapshot.so) {
+      track("so_reached", { so: next.so, ml_prev: lastSnapshot.ml });
+    }
+    if (next.synths > lastSnapshot.synths) {
+      const latest = state.science?.history?.[0];
+      track("synthesis_completed", {
+        count: next.synths,
+        total_sp: next.totalSp,
+        sp_gain: latest?.spGained ?? Math.max(0, next.totalSp - lastSnapshot.totalSp),
+        quarks_gain: String(latest?.quarksGained ?? "0"),
+        duration_sec: Math.round(Number(latest?.duration ?? 0)),
+        build: Array.from(next.perks),
+      });
+    }
+    if (next.powerCells > lastSnapshot.powerCells) {
+      track("power_cell_buy", { owned: next.powerCells, delta: next.powerCells - lastSnapshot.powerCells });
+    }
+    for (const pId of next.perks) {
+      if (!lastSnapshot.perks.has(pId)) {
+        track("perk_allocated", { perk_id: pId, total_sp: next.totalSp });
+      }
+    }
+    if (next.chActive !== lastSnapshot.chActive) {
+      if (next.chActive) {
+        track("challenge_event", { action: "start", challenge_id: next.chActive });
+      } else if (lastSnapshot.chActive) {
+        const wonNow = next.chCompleted.has(lastSnapshot.chActive) && !lastSnapshot.chCompleted.has(lastSnapshot.chActive);
+        if (!wonNow) {
+          track("challenge_event", { action: "end", challenge_id: lastSnapshot.chActive });
+        }
+      }
+    }
+    for (const chId of next.chCompleted) {
+      if (!lastSnapshot.chCompleted.has(chId)) {
+        track("challenge_event", { action: "complete", challenge_id: chId });
+      }
+    }
+
+    lastSnapshot = next;
+  }
+
+  // ---- Two-Step Consent Modal (Message from Dev -> Formal Privacy Notice) ----
+
+  function ensureModalRoot() {
+    if (typeof document === "undefined") return null;
+    if (modalRootEl && document.body.contains(modalRootEl)) return modalRootEl;
+    modalRootEl = document.createElement("div");
+    modalRootEl.id = "tes-telemetry-overlay";
+    modalRootEl.className = "tes-narrative-overlay tes-telemetry-overlay";
+    modalRootEl.setAttribute("role", "dialog");
+    modalRootEl.setAttribute("aria-modal", "true");
+    modalRootEl.setAttribute("aria-hidden", "true");
+    modalRootEl.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-tel-action]");
+      if (!btn) return;
+      const action = btn.dataset.telAction;
+      if (action === "next-step") {
+        modalStep = "formal-consent";
+        renderConsentModal();
+      } else if (action === "back-step") {
+        modalStep = "dev-message";
+        renderConsentModal();
+      } else if (action === "accept") {
+        if (!modalIsPreview) accept();
+        closeConsentModal();
+        window.__TES_RENDERER__?.refreshDrawer?.();
+      } else if (action === "decline") {
+        if (!modalIsPreview) decline();
+        closeConsentModal();
+        window.__TES_RENDERER__?.refreshDrawer?.();
+      } else if (action === "close-preview") {
+        closeConsentModal();
+      }
+    });
+    document.body.appendChild(modalRootEl);
+    return modalRootEl;
+  }
+
+  function renderConsentModal() {
+    const overlay = ensureModalRoot();
+    if (!overlay) return;
+
+    if (modalStep === "dev-message") {
+      overlay.innerHTML = `
+        <div class="tes-narrative-modal tes-telemetry-modal">
+          <h3 class="tes-narrative-title">Message from the Dev</h3>
+          <div class="tes-narrative-body">
+            <p>Hey! Thank you very much for testing <strong>The Eternal Simulation</strong>.</p>
+            <p>For game improvement, it would mean the world to me if you'd allow me to learn from your gaming. Email me at <a class="tes-tel-link" href="mailto:carlos@epyatis.com.br">carlos@epyatis.com.br</a> or reach out on social media (<strong>@cescheuer</strong> on Instagram and Threads) and let me know what could be better! <strong>Scheuer12</strong> on GitHub.</p>
+            <p>Also, I could learn from your clicks and gaming experience directly. I don't need any personal or identification data: if you allow me to save records of your clicks, your gaming time, the strategies you try, and so on, that would help a lot. All you have to do is click <strong>"Accept"</strong> in the next window. But if you'd rather not share anything except your comments, I'll understand and that's totally okay.</p>
+            <p>I hope you have fun while playing The Eternal Simulation! :D</p>
+          </div>
+          <div class="tes-narrative-actions">
+            <button type="button" class="btn-secondary" data-tel-action="${modalIsPreview ? "close-preview" : "decline"}">Not Now</button>
+            <button type="button" class="btn-primary tes-pulse-btn" data-tel-action="next-step">Continue</button>
+          </div>
+        </div>
+      `;
+    } else {
+      overlay.innerHTML = `
+        <div class="tes-narrative-modal tes-telemetry-modal">
+          <h3 class="tes-narrative-title">Anonymous Playtest Logs</h3>
+          <div class="tes-narrative-body">
+            <p>Participation is <strong>100% optional</strong> and declining has no effect on the game. With your explicit consent, the game sends strictly <strong>anonymous, de-identified gameplay logs</strong> to help balance progression and fix bugs.</p>
+            <p>No personal information, names, emails, accounts, cookies, advertising trackers, or device fingerprints are collected. Unsent logs are automatically deleted from your browser as soon as delivery is confirmed.</p>
+
+            <details class="tes-tel-details">
+              <summary>Full details: what is tracked, why, and how</summary>
+              <div class="tes-tel-details-body">
+                <h4>What IS recorded</h4>
+                <ul>
+                  <li><strong>Session activity:</strong> anonymous session start, periodic active heartbeat (every 60 s while visible), and session end to measure play time.</li>
+                  <li><strong>Interface navigation:</strong> which tabs (Energy, Devices, Science, Challenges) and drawers/modals you open.</li>
+                  <li><strong>Gameplay progression:</strong> Machine Learning levels, Setup Optimizations, Particle Syntheses (duration, SP/Quarks gained, perk build), perks allocated, Power Cell purchases, and challenge starts/completions/failures.</li>
+                  <li><strong>Technical health:</strong> generic device category (<em>desktop</em> or <em>mobile</em> only), game/ruleset version, and short JavaScript error messages if a bug occurs.</li>
+                </ul>
+
+                <h4>What is NOT recorded</h4>
+                <ul>
+                  <li>No name, email address, login, or personal identifier.</li>
+                  <li>No IP address stored in event records, no location data, and no cookies or cross-site tracking.</li>
+                  <li>No browser user-agent string, hardware specs, or equipment fingerprint — the data cannot identify you or your device.</li>
+                </ul>
+
+                <h4>Why &amp; how data is stored</h4>
+                <ul>
+                  <li><strong>Purpose:</strong> strictly for balancing game pacing, identifying confusing UI, and fixing bugs in <em>The Eternal Simulation</em>.</li>
+                  <li><strong>Storage:</strong> after you click Accept, a random anonymous UUID is generated locally. Events are sent directly to the developer's private Supabase database protected by write-only Row-Level Security (other players cannot read any data).</li>
+                  <li><strong>Automatic cleanup:</strong> the local event queue is capped in size and <strong>immediately erased from your browser</strong> once confirmed received — your save file is never bloated or altered.</li>
+                </ul>
+
+                <h4>Legal basis &amp; your rights</h4>
+                <ul>
+                  <li><strong>Legal basis:</strong> voluntary, informed opt-in consent (LGPD / GDPR aligned).</li>
+                  <li><strong>Withdrawal:</strong> you can disable logging and delete your local anonymous ID at any time under <strong>Settings → Privacy &amp; Playtest Logs</strong>.</li>
+                  <li><strong>Contact:</strong> for questions or deletion requests, email <a class="tes-tel-link" href="mailto:carlos@epyatis.com.br">carlos@epyatis.com.br</a>.</li>
+                </ul>
+              </div>
+            </details>
+          </div>
+          <div class="tes-narrative-actions">
+            <button type="button" class="btn-secondary" data-tel-action="back-step">Back</button>
+            <button type="button" class="btn-secondary" data-tel-action="${modalIsPreview ? "close-preview" : "decline"}">Decline</button>
+            <button type="button" class="btn-primary" data-tel-action="accept">${modalIsPreview ? "Accept (Preview)" : "Accept"}</button>
+          </div>
+        </div>
+      `;
+    }
+
+    overlay.classList.add("tes-narrative-overlay--active");
+    overlay.setAttribute("aria-hidden", "false");
+    const primary = overlay.querySelector(".btn-primary");
+    if (primary) primary.focus();
+  }
+
+  function openConsentModal({ isPreview = false, startStep = "dev-message" } = {}) {
+    if (!enabledByConfig && !isPreview) return false;
+    modalOpen = true;
+    modalIsPreview = Boolean(isPreview);
+    modalStep = startStep;
+    renderConsentModal();
+    return true;
+  }
+
+  function closeConsentModal() {
+    modalOpen = false;
+    modalIsPreview = false;
+    if (modalRootEl) {
+      modalRootEl.classList.remove("tes-narrative-overlay--active");
+      modalRootEl.setAttribute("aria-hidden", "true");
+    }
+  }
+
+  function init() {
+    if (isEnabled()) {
+      activateTracking({ freshAccept: false });
+    }
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", () => {
+        if (!isEnabled()) return;
+        if (document.hidden) {
+          flush({ keepalive: true });
+          sendHeartbeat({ ended: false, keepalive: true });
+        } else {
+          sendHeartbeat({ ended: false });
+        }
+      });
+    }
+    if (typeof window !== "undefined") {
+      window.addEventListener("pagehide", () => {
+        if (!isEnabled()) return;
+        endSession();
+      });
+    }
+  }
+
+  return {
+    init,
+    track,
+    trackStateChanges,
+    flush,
+    sendHeartbeat,
+    startSession,
+    endSession,
+    accept,
+    decline,
+    revoke,
+    openConsentModal,
+    closeConsentModal,
+    isEnabled,
+    isModalOpen: () => modalOpen,
+    getConsentStatus,
+    getQueueLength: () => queue.length,
+    getPlayerId: () => playerId,
+    getSessionId: () => sessionId,
   };
 }
 
@@ -21355,6 +22122,12 @@ function createRenderer(container, engine) {
 
               <!-- C. Algorithm Features Compact Stack (Section 6.3) -->
               <div class="tes-studies-stack">
+                <div class="ch-reward-strip" id="auto-study-levels-strip" style="display: none;">
+                  <label class="ch-toggle-row">
+                    <input type="checkbox" data-ch-action="toggle-auto-study-levels" data-field="auto-study-levels-checkbox" />
+                    <span><strong>Automatic Study Levels</strong> <span class="muted">(EC06 Reward — instantly claims eligible Study Levels on state changes, including offline)</span></span>
+                  </label>
+                </div>
                 <!-- 1. Algorithm Improvement (AImp) -->
                 <div class="tes-study-unit" id="study-unit-aimp">
                   <article class="tes-study-row" id="study-row-aimp">
@@ -22661,6 +23434,19 @@ function createRenderer(container, engine) {
       if (decayActive) {
         setElText(decayItem.querySelector('[data-field="energy-cap"]'), formatEnergy(cellCap));
         setElText(decayItem.querySelector('[data-field="energy-decay"]'), decayRate.gt(0) ? formatRate(decayRate.neg()) : "0 J/s");
+      }
+    }
+
+    // EC06 Reward: Automatic Study Levels toggle (lives in Studies, never rebuilds DOM -> zero flicker)
+    const autoLvStrip = container.querySelector("#auto-study-levels-strip");
+    if (autoLvStrip) {
+      const hasEC06 = Boolean(state.challenges?.completed?.ec06);
+      const wantDisplay = hasEC06 ? "block" : "none";
+      if (autoLvStrip.style.display !== wantDisplay) autoLvStrip.style.display = wantDisplay;
+      if (hasEC06) {
+        const cb = autoLvStrip.querySelector('[data-field="auto-study-levels-checkbox"]');
+        const wantChecked = Boolean(state.challenges?.autoStudyLevelsEnabled);
+        if (cb && cb.checked !== wantChecked) cb.checked = wantChecked;
       }
     }
 
@@ -24981,6 +25767,7 @@ function createRenderer(container, engine) {
                   <button class="btn-secondary" data-action="preview-narrative" data-milestone="energy100e9">Preview 100e9 J</button>
                   <button class="btn-secondary" data-action="preview-narrative" data-milestone="first-synthesis">Preview 1st Synth</button>
                   <button class="btn-secondary" data-action="preview-narrative" data-milestone="quantum-reveal">Preview Quantum</button>
+                  <button class="btn-secondary" data-action="preview-telemetry-modal">Preview Telemetry</button>
                 </div>
 
                 <div class="tes-section-header">
@@ -25081,6 +25868,24 @@ function createRenderer(container, engine) {
                 <div style="display: flex; justify-content: space-between; align-items: center; font-size: 13px;">
                   <span class="muted">Theme:</span>
                   <span style="font-weight: 600; color: var(--tes-purple-light);">Dark Minimal Sci-Fi</span>
+                </div>
+
+                <div class="tes-rail-divider"></div>
+
+                <div style="display: flex; flex-direction: column; gap: 8px;">
+                  <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="font-size: 13px; font-weight: 600; color: var(--tes-text); text-transform: uppercase; letter-spacing: 0.5px;">Privacy &amp; Playtest Logs</span>
+                    <span class="badge-status ${window.__TES_TELEMETRY__?.isEnabled?.() ? "badge-status--active" : "badge-status--off"}">
+                      ${window.__TES_TELEMETRY__?.isEnabled?.() ? "ENABLED" : "DISABLED"}
+                    </span>
+                  </div>
+                  <p class="muted" style="margin: 0; font-size: 11.5px;">Optional anonymous gameplay logs (no personal data). Confirmed logs are cleared from your browser immediately after upload.</p>
+                  <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <button class="btn-secondary" data-action="review-telemetry-details" style="font-size: 12px; padding: 6px 12px;">Review Details</button>
+                    <button class="${window.__TES_TELEMETRY__?.isEnabled?.() ? "btn-secondary" : "btn-primary"}" data-action="toggle-telemetry" style="font-size: 12px; padding: 6px 12px;">
+                      ${window.__TES_TELEMETRY__?.isEnabled?.() ? "Disable &amp; Clear ID" : "Enable Anonymous Logs"}
+                    </button>
+                  </div>
                 </div>
 
                 <div class="tes-rail-divider"></div>
@@ -25851,6 +26656,7 @@ function bindActions(app, engine, saveActions, config, renderer) {
           }
         }
         if (renderer?.openDrawer) renderer.openDrawer(drawer);
+        if (drawer) window.__TES_TELEMETRY__?.track?.("drawer_open", { drawer });
         break;
       }
       case "close-drawer": {
@@ -25883,6 +26689,25 @@ function bindActions(app, engine, saveActions, config, renderer) {
         const milestone = target.dataset.milestone;
         if (milestone && renderer?.showNarrativeModal) {
           renderer.showNarrativeModal(milestone, true);
+        }
+        break;
+      }
+      case "preview-telemetry-modal": {
+        window.__TES_TELEMETRY__?.openConsentModal?.({ isPreview: true, startStep: "dev-message" });
+        break;
+      }
+      case "review-telemetry-details": {
+        window.__TES_TELEMETRY__?.openConsentModal?.({ isPreview: false, startStep: "formal-consent" });
+        break;
+      }
+      case "toggle-telemetry": {
+        const tel = window.__TES_TELEMETRY__;
+        if (!tel) break;
+        if (tel.isEnabled()) {
+          tel.revoke();
+          if (renderer?.refreshDrawer) renderer.refreshDrawer();
+        } else {
+          tel.openConsentModal({ isPreview: false, startStep: "dev-message" });
         }
         break;
       }
@@ -26479,10 +27304,13 @@ async function start() {
     const offlineSummary = simulateOfflineProgress(state, config, { developmentMode });
     const engine = new GameEngine({ state, config, developmentMode });
     const renderer = createRenderer(app, engine);
+    const telemetry = createTelemetryClient(engine, config);
     if (typeof window !== "undefined") {
       window.__TES_ENGINE__ = engine;
       window.__TES_RENDERER__ = renderer;
+      window.__TES_TELEMETRY__ = telemetry;
     }
+    telemetry.init();
 
     bindActions(
       app,
@@ -26557,6 +27385,17 @@ async function start() {
       if (now - previousRender >= (config.timing?.renderIntervalMs ?? 50)) {
         try {
           renderer.render();
+          telemetry.trackStateChanges(engine.state);
+          // Show 2-step telemetry opt-in ONCE after player finishes Intro (never during narrative modals)
+          if (
+            !saveSuppressed &&
+            engine.state.narrative?.introCompleted &&
+            !renderer.isNarrativeModalOpen?.() &&
+            !telemetry.isModalOpen() &&
+            telemetry.getConsentStatus() === "undecided"
+          ) {
+            telemetry.openConsentModal({ isPreview: false, startStep: "dev-message" });
+          }
         } catch (err) {
           console.error("[Main] Error during tick render:", err);
         }

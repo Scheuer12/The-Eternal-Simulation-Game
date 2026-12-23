@@ -688,6 +688,12 @@ export function createRenderer(container, engine) {
 
               <!-- C. Algorithm Features Compact Stack (Section 6.3) -->
               <div class="tes-studies-stack">
+                <div class="ch-reward-strip" id="auto-study-levels-strip" style="display: none;">
+                  <label class="ch-toggle-row">
+                    <input type="checkbox" data-ch-action="toggle-auto-study-levels" data-field="auto-study-levels-checkbox" />
+                    <span><strong>Automatic Study Levels</strong> <span class="muted">(EC06 Reward — instantly claims eligible Study Levels on state changes, including offline)</span></span>
+                  </label>
+                </div>
                 <!-- 1. Algorithm Improvement (AImp) -->
                 <div class="tes-study-unit" id="study-unit-aimp">
                   <article class="tes-study-row" id="study-row-aimp">
@@ -1994,6 +2000,19 @@ export function createRenderer(container, engine) {
       if (decayActive) {
         setElText(decayItem.querySelector('[data-field="energy-cap"]'), formatEnergy(cellCap));
         setElText(decayItem.querySelector('[data-field="energy-decay"]'), decayRate.gt(0) ? formatRate(decayRate.neg()) : "0 J/s");
+      }
+    }
+
+    // EC06 Reward: Automatic Study Levels toggle (lives in Studies, never rebuilds DOM -> zero flicker)
+    const autoLvStrip = container.querySelector("#auto-study-levels-strip");
+    if (autoLvStrip) {
+      const hasEC06 = Boolean(state.challenges?.completed?.ec06);
+      const wantDisplay = hasEC06 ? "block" : "none";
+      if (autoLvStrip.style.display !== wantDisplay) autoLvStrip.style.display = wantDisplay;
+      if (hasEC06) {
+        const cb = autoLvStrip.querySelector('[data-field="auto-study-levels-checkbox"]');
+        const wantChecked = Boolean(state.challenges?.autoStudyLevelsEnabled);
+        if (cb && cb.checked !== wantChecked) cb.checked = wantChecked;
       }
     }
 
@@ -4314,6 +4333,7 @@ export function createRenderer(container, engine) {
                   <button class="btn-secondary" data-action="preview-narrative" data-milestone="energy100e9">Preview 100e9 J</button>
                   <button class="btn-secondary" data-action="preview-narrative" data-milestone="first-synthesis">Preview 1st Synth</button>
                   <button class="btn-secondary" data-action="preview-narrative" data-milestone="quantum-reveal">Preview Quantum</button>
+                  <button class="btn-secondary" data-action="preview-telemetry-modal">Preview Telemetry</button>
                 </div>
 
                 <div class="tes-section-header">
@@ -4414,6 +4434,24 @@ export function createRenderer(container, engine) {
                 <div style="display: flex; justify-content: space-between; align-items: center; font-size: 13px;">
                   <span class="muted">Theme:</span>
                   <span style="font-weight: 600; color: var(--tes-purple-light);">Dark Minimal Sci-Fi</span>
+                </div>
+
+                <div class="tes-rail-divider"></div>
+
+                <div style="display: flex; flex-direction: column; gap: 8px;">
+                  <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="font-size: 13px; font-weight: 600; color: var(--tes-text); text-transform: uppercase; letter-spacing: 0.5px;">Privacy &amp; Playtest Logs</span>
+                    <span class="badge-status ${window.__TES_TELEMETRY__?.isEnabled?.() ? "badge-status--active" : "badge-status--off"}">
+                      ${window.__TES_TELEMETRY__?.isEnabled?.() ? "ENABLED" : "DISABLED"}
+                    </span>
+                  </div>
+                  <p class="muted" style="margin: 0; font-size: 11.5px;">Optional anonymous gameplay logs (no personal data). Confirmed logs are cleared from your browser immediately after upload.</p>
+                  <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <button class="btn-secondary" data-action="review-telemetry-details" style="font-size: 12px; padding: 6px 12px;">Review Details</button>
+                    <button class="${window.__TES_TELEMETRY__?.isEnabled?.() ? "btn-secondary" : "btn-primary"}" data-action="toggle-telemetry" style="font-size: 12px; padding: 6px 12px;">
+                      ${window.__TES_TELEMETRY__?.isEnabled?.() ? "Disable &amp; Clear ID" : "Enable Anonymous Logs"}
+                    </button>
+                  </div>
                 </div>
 
                 <div class="tes-rail-divider"></div>
