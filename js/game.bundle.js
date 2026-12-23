@@ -20482,7 +20482,24 @@ function createChallengesController(engine, rootContainer) {
     host.innerHTML = "";
   }
 
-  function renderDevicePresetsSection() {
+  let lastPresetsSig = "";
+
+  function updateDevicePresetPreviewsOnly(host, state) {
+    const presets = state.devicePresets ?? [];
+    for (let i = 0; i < presets.length; i += 1) {
+      const slot = host.querySelector(`[data-preset-slot="${i}"]`);
+      if (!slot) continue;
+      const previewEl = slot.querySelector(".ch-preset-preview");
+      if (!previewEl) continue;
+      const plan = computePresetAllocation(presets[i].weights, state);
+      const previewStr = STUDY_TIE_BREAK.map((t) => `${t}: ${plan.preview[t] ?? 0}`).join(" · ");
+      if (previewEl.textContent !== previewStr) {
+        previewEl.textContent = previewStr;
+      }
+    }
+  }
+
+  function renderDevicePresetsSection(force = false) {
     const host = rootContainer.querySelector("#device-presets-panel");
     if (!host) return;
     const state = engine.state;
@@ -20490,13 +20507,30 @@ function createChallengesController(engine, rootContainer) {
     const hasEC06 = Boolean(state.challenges?.completed?.ec06);
     const hasS12 = hasSciencePerk(state, "s12");
     if (!hasEC01 && !hasEC06) {
-      host.style.display = "none";
-      host.innerHTML = "";
+      if (lastPresetsSig !== "hidden") {
+        host.style.display = "none";
+        host.innerHTML = "";
+        lastPresetsSig = "hidden";
+      }
       return;
     }
     host.style.display = "block";
     const activeIdx = state.scienceAutomation?.activePresetIndex ?? 0;
     const presets = state.devicePresets ?? [];
+    const sig = `${hasEC01 ? 1 : 0}:${hasEC06 ? 1 : 0}:${hasS12 ? 1 : 0}:${activeIdx}:${state.challenges?.autoStudyLevelsEnabled ? 1 : 0}:${JSON.stringify(presets)}`;
+
+    // Never wipe DOM (or steal focus from inputs/selects) when unchanged or while editing
+    const isEditingInside = Boolean(
+      typeof document !== "undefined" &&
+      document.activeElement &&
+      host.contains(document.activeElement) &&
+      ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName),
+    );
+    if (!force && (sig === lastPresetsSig || (isEditingInside && lastPresetsSig !== "" && lastPresetsSig !== "hidden"))) {
+      updateDevicePresetPreviewsOnly(host, state);
+      return;
+    }
+    lastPresetsSig = sig;
 
     const ec06Html = hasEC06
       ? `
@@ -20628,11 +20662,11 @@ function createChallengesController(engine, rootContainer) {
           microTarget,
           secondaryTarget: secVal || null,
         });
-        renderDevicePresetsSection();
+        renderDevicePresetsSection(true);
       } else if (action === "apply-device-preset") {
         const idx = Number(btn.dataset.idx);
         engine.applyDevicePreset(idx);
-        renderDevicePresetsSection();
+        renderDevicePresetsSection(true);
       }
     });
 
@@ -20640,7 +20674,7 @@ function createChallengesController(engine, rootContainer) {
       const target = e.target;
       if (target?.dataset?.chAction === "toggle-auto-study-levels") {
         engine.setAutoStudyLevels(target.checked);
-        renderDevicePresetsSection();
+        renderDevicePresetsSection(true);
       }
     });
 
