@@ -776,6 +776,18 @@ function getDeviceDiscountMultiplier(type, state = null, config = {}) {
   return mult;
 }
 
+export function calculateAutoCalculatorFixedCost(target = "AImp", config = {}, state = null) {
+  const discount = getDeviceDiscountMultiplier("chip", state, config);
+  const priceMap = config.devices?.chip?.autoCalculatorPrices;
+  if (priceMap && priceMap[target] !== undefined) {
+    return big(priceMap[target]).mul(discount);
+  }
+  const tierIdx = { AImp: 0, AUpg: 1, ARec: 2, ARed: 3 }[target] ?? 0;
+  const init = config.devices?.chip?.initialCost ?? 3e-11;
+  const mult = config.devices?.chip?.costMultiplier ?? 4.0;
+  return calculateGeometricCost(init, mult, tierIdx).mul(discount);
+}
+
 export function calculateDeviceCost(type, owned = 0, config = {}, state = null) {
   const discount = getDeviceDiscountMultiplier(type, state, config);
   switch (type) {

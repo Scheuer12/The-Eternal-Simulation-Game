@@ -61,7 +61,13 @@
     "chip": {
       "initialCost": 3e-11,
       "costMultiplier": 4,
-      "defaultTarget": "AImp"
+      "defaultTarget": "AImp",
+      "autoCalculatorPrices": {
+        "AImp": 3e-11,
+        "AUpg": 1.2e-10,
+        "ARec": 4.8e-10,
+        "ARed": 1.92e-9
+      }
     },
     "transistorBoard": {
       "initialCost": 5e-10,
@@ -141,11 +147,11 @@
     "generatorEnergyThreshold": 1e62,
     "quantumRevealSp": 5,
     "quantumMinQuarks": {
-      "q1": 100,
-      "q2": 100,
-      "q3": 1e8,
-      "q4": 1e6,
-      "q5": 1e18
+      "q1": 1e5,
+      "q2": 1e5,
+      "q3": 1e14,
+      "q4": 1e11,
+      "q5": 1e23
     },
     "powerCells": {
       "baseCapacity": 1e14,
@@ -201,7 +207,7 @@
       "q3LogQStep": 8,
       "q3MaxDiscount": 2,
       "q4BackpropagatorExponent": 0.15,
-      "q5DeviceCostFactorPerLogQ": 0.98,
+      "q5DeviceCostFactorPerLogQ": 0.995,
       "minConversionFactor": 8
     },
     "automation": {

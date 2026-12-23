@@ -140,7 +140,7 @@ export function calculateQuantumBonuses(currentQuarks, perksOrState, config = {}
     }
   }
 
-  const q5Factor = p.q5DeviceCostFactorPerLogQ ?? 0.98;
+  const q5Factor = p.q5DeviceCostFactorPerLogQ ?? 0.995;
   const q5CostMult = q5Active ? Math.pow(q5Factor, L) : 1;
 
   return {

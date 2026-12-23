@@ -204,7 +204,7 @@ test("§UI.8: formatNumber handles options objects, integer bounds, and prevents
   assert.equal(formatNumber(8.5, { maxDecimals: 1 }), "8.5");
   assert.equal(formatNumber(8.5, { maxDecimals: 2 }), "8.50");
   assert.equal(formatNumber(99999, { maxDecimals: 1 }), "99,999.0");
-  assert.equal(formatNumber(100000, { maxDecimals: 1 }), "100 K");
+  assert.equal(formatNumber(100000, { maxDecimals: 1 }), "100e3");
 
   // Tooltip content generation for backpropagator does not throw with or without ownership
   const engine = new GameEngine({ config });

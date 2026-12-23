@@ -376,31 +376,31 @@ test("§PT.5: First Energy Era is decay-free; post-synthesis decay matches exact
 // ============================================================================
 
 test("§PT.6: Quantum Q-minimums enforced below/exact/above, retained exemption, and Generator gate", () => {
-  assert.equal(getNodeMinQuarks("q1", config), 100);
-  assert.equal(getNodeMinQuarks("q2", config), 100);
-  assert.equal(getNodeMinQuarks("q3", config), 1e8);
-  assert.equal(getNodeMinQuarks("q4", config), 1e6);
-  assert.equal(getNodeMinQuarks("q5", config), 1e18);
+  assert.equal(getNodeMinQuarks("q1", config), 1e5);
+  assert.equal(getNodeMinQuarks("q2", config), 1e5);
+  assert.equal(getNodeMinQuarks("q3", config), 1e14);
+  assert.equal(getNodeMinQuarks("q4", config), 1e11);
+  assert.equal(getNodeMinQuarks("q5", config), 1e23);
 
   const baseDraft = new Set(["root"]);
-  // q1 below & exact
-  assert.equal(canAddNode("q1", baseDraft, 10, { config, currentQuarks: big(99) }).blockType, "quarks");
-  assert.equal(canAddNode("q1", baseDraft, 10, { config, currentQuarks: big(100) }).ok, true);
+  // q1 below & exact (100e3 = 1e5)
+  assert.equal(canAddNode("q1", baseDraft, 10, { config, currentQuarks: big(99999) }).blockType, "quarks");
+  assert.equal(canAddNode("q1", baseDraft, 10, { config, currentQuarks: big(1e5) }).ok, true);
 
-  // q4 below & exact
+  // q4 below & exact (100e9 = 1e11)
   const q2Draft = new Set(["root", "q2"]);
-  assert.equal(canAddNode("q4", q2Draft, 10, { config, currentQuarks: big(999999) }).blockType, "quarks");
-  assert.equal(canAddNode("q4", q2Draft, 10, { config, currentQuarks: big(1e6) }).ok, true);
+  assert.equal(canAddNode("q4", q2Draft, 10, { config, currentQuarks: big("9.99e10") }).blockType, "quarks");
+  assert.equal(canAddNode("q4", q2Draft, 10, { config, currentQuarks: big(1e11) }).ok, true);
 
-  // q3 below & exact
+  // q3 below & exact (100e12 = 1e14)
   const q1Draft = new Set(["root", "q1"]);
-  assert.equal(canAddNode("q3", q1Draft, 10, { config, currentQuarks: big(1e8 - 1) }).blockType, "quarks");
-  assert.equal(canAddNode("q3", q1Draft, 10, { config, currentQuarks: big(1e8) }).ok, true);
+  assert.equal(canAddNode("q3", q1Draft, 10, { config, currentQuarks: big("9.99e13") }).blockType, "quarks");
+  assert.equal(canAddNode("q3", q1Draft, 10, { config, currentQuarks: big(1e14) }).ok, true);
 
-  // q5 below & exact
+  // q5 below & exact (100e21 = 1e23)
   const q34Draft = new Set(["root", "q1", "q2", "q3", "q4"]);
-  assert.equal(canAddNode("q5", q34Draft, 20, { config, currentQuarks: big("9.99e17") }).blockType, "quarks");
-  assert.equal(canAddNode("q5", q34Draft, 20, { config, currentQuarks: big("1e18") }).ok, true);
+  assert.equal(canAddNode("q5", q34Draft, 20, { config, currentQuarks: big("9.99e22") }).blockType, "quarks");
+  assert.equal(canAddNode("q5", q34Draft, 20, { config, currentQuarks: big("1e23") }).ok, true);
 
   // Retained perk stays valid even when Q drops to 0!
   const retainedCheck = validateScienceBuild(["root", "q1", "q2"], 10, {

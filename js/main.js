@@ -509,6 +509,12 @@ function bindActions(app, engine, saveActions, config, renderer) {
         engine.setGameSpeed(speed);
         break;
       }
+      case "move-to-synthesis": {
+        if (engine.moveToNearSynthesis && engine.moveToNearSynthesis()) {
+          if (renderer?.render) renderer.render();
+        }
+        break;
+      }
       case "quicksave": {
         engine.quicksave();
         break;

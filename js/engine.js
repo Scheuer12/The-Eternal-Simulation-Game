@@ -226,7 +226,7 @@ export class GameEngine {
     } else if (developmentMode !== undefined && state === null) {
       this.state.devMode = Boolean(developmentMode);
     }
-    setGlobalNotation(this.state.settings?.notation ?? "engineering");
+    setGlobalNotation(this.state.settings?.notation ?? "engineering_num");
     this.statResolver.invalidateCache();
     this.listeners = new Set();
     this.autoSaveTimer = 0;
@@ -2417,6 +2417,90 @@ export class GameEngine {
     return true;
   }
 
+  /**
+   * Dev Mode helper: moves ONLY Energy Era state close to the Synthesis threshold (100e9 J)
+   * without touching Science Points, Quarks, active perks, Power Cells, Challenges, presets,
+   * automation, history, or narrative flags. Safe to use at any point in progression.
+   */
+  moveToNearSynthesis() {
+    if (!this.devUnlocked) return false;
+    const s = this.state;
+    const thresh = big(this.config.science?.synthesisEnergyThreshold ?? 1e11);
+    const targetEnergy = thresh.mul(0.995); // 99.5e9 J (crosses 100e9 J within seconds)
+
+    if (big(s.energy ?? 0).lt(targetEnergy)) {
+      s.energy = targetEnergy;
+    }
+    if (big(s.peakEnergy ?? 0).lt(targetEnergy)) {
+      s.peakEnergy = targetEnergy;
+    }
+
+    s.computerLevel = Math.max(s.computerLevel ?? 1, 11);
+    s.facilityOptimizations = Math.max(s.facilityOptimizations ?? 0, 2);
+
+    // Ensure Energy Era unlocks are open without altering Statistics Display or Science
+    s.unlocks.AUpg = true;
+    s.unlocks.ARec = true;
+    s.unlocks.ARed = true;
+    s.unlocks.chips = true;
+    s.unlocks.transistorBoard = true;
+    s.unlocks.microprocessor = true;
+    s.unlocks.overclocker = true;
+    s.unlocks.capacitor = true;
+    s.unlocks.processor = true;
+    s.unlocks.ram = true;
+    s.unlocks.crcGadget = true;
+    s.unlocks.backpropagator = true;
+
+    // Seed Energy Era algorithms & devices (monotonic: never reduces player's current run)
+    const ensureAlgo = (key, minOwned) => {
+      if (!s.algorithms[key]) s.algorithms[key] = { owned: 0, produced: 0 };
+      if ((s.algorithms[key].owned ?? 0) < minOwned) {
+        const diff = minOwned - (s.algorithms[key].owned ?? 0);
+        s.algorithms[key].owned = minOwned;
+        s.algorithms[key].produced = (s.algorithms[key].produced ?? 0) + diff;
+      }
+    };
+    ensureAlgo("AImp", 250000);
+    ensureAlgo("AUpg", 25000);
+    ensureAlgo("ARec", 4000);
+    ensureAlgo("ARed", 4000);
+
+    s.devices.capacitors = Math.max(s.devices.capacitors ?? 0, 32);
+    s.devices.processors = Math.max(s.devices.processors ?? 0, 4);
+    s.devices.ram = Math.max(s.devices.ram ?? 0, 7);
+    s.devices.crcGadget.owned = Math.max(s.devices.crcGadget.owned ?? 0, 1);
+    s.devices.transistorBoard.owned = true;
+    const minT = 30;
+    if ((s.devices.transistorsPurchased ?? 0) < minT) {
+      const addT = minT - (s.devices.transistorsPurchased ?? 0);
+      s.devices.transistorsPurchased = minT;
+      if (!s.devices.transistorAllocations) {
+        s.devices.transistorAllocations = { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 };
+      }
+      s.devices.transistorAllocations.AImp = (s.devices.transistorAllocations.AImp ?? 0) + addT;
+    }
+    s.devices.microprocessor.owned = Math.max(s.devices.microprocessor.owned ?? 0, 1);
+    s.devices.overclocker.owned = Math.max(s.devices.overclocker.owned ?? 0, 1);
+    if (!s.devices.backpropagator || typeof s.devices.backpropagator !== "object") {
+      s.devices.backpropagator = { owned: Math.max(Number(s.devices.backpropagator) || 0, 3) };
+    } else {
+      s.devices.backpropagator.owned = Math.max(s.devices.backpropagator.owned ?? 0, 3);
+    }
+
+    if (s.stats) {
+      s.stats.highestComputerLevel = Math.max(s.stats.highestComputerLevel ?? 1, s.computerLevel);
+    }
+    if (s.science?.records) {
+      s.science.records.devTaintedRun = true;
+    }
+
+    this.statResolver.invalidateCache();
+    this.save();
+    this.notify();
+    return true;
+  }
+
   setNotation(notation) {
     if (!["engineering", "engineering_num", "alpha"].includes(notation)) return false;
     if (!this.state.settings) this.state.settings = {};
@@ -2429,7 +2513,7 @@ export class GameEngine {
   }
 
   getNotation() {
-    return this.state.settings?.notation ?? "engineering";
+    return this.state.settings?.notation ?? "engineering_num";
   }
 
   quicksave() {

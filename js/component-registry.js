@@ -7,6 +7,7 @@
 import { big, formatEnergy } from "./numeric.js";
 import {
   calculateDeviceCost,
+  calculateAutoCalculatorFixedCost,
   calculateBulkDeviceCost,
   calculateAvailableData,
   calculateRequiredDataForNextComputerLevel,
@@ -15,6 +16,7 @@ import {
   calculateRamAImpBonus,
   calculateBulkBackpropagatorARedCost,
 } from "./formulas.js";
+import { checkChallengeActionAllowed } from "./challenges.js";
 
 export const ELEMENT_REGISTRY = new Map();
 
@@ -97,14 +99,14 @@ registerElement({
   icon: "auto-calculator-imp",
   description: "Automates Algorithm Improvement studies continuously.",
   unique: true,
-  getCost: (state, config) => calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state),
+  getCost: (state, config) => calculateAutoCalculatorFixedCost("AImp", config, state),
   getOwned: (state) => (state.devices?.chips?.allocations?.AImp > 0 ? 1 : 0),
   isRevealed: (state) => Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0,
   isUnlocked: (state) => Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0,
   isEligible: (state, config) => {
     const strictUnlocked = Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0;
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state);
+    const cost = calculateAutoCalculatorFixedCost("AImp", config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = (state.devices?.chips?.allocations?.AImp ?? 0) === 0;
     const reasons = [];
@@ -121,7 +123,7 @@ registerElement({
     };
   },
   applyPurchase: (state, config, { isForced = false } = {}) => {
-    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state);
+    const cost = calculateAutoCalculatorFixedCost("AImp", config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: (state.devices?.chips?.allocations?.AImp ?? 0), cost: big(0), count: 0 };
     }
@@ -147,14 +149,14 @@ registerElement({
   icon: "auto-calculator-upg",
   description: "Automates Algorithm Upgrade studies continuously.",
   unique: true,
-  getCost: (state, config) => calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state),
+  getCost: (state, config) => calculateAutoCalculatorFixedCost("AUpg", config, state),
   getOwned: (state) => (state.devices?.chips?.allocations?.AUpg > 0 ? 1 : 0),
   isRevealed: (state) => Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0,
   isUnlocked: (state) => Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0,
   isEligible: (state, config) => {
     const strictUnlocked = Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0;
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state);
+    const cost = calculateAutoCalculatorFixedCost("AUpg", config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = (state.devices?.chips?.allocations?.AUpg ?? 0) === 0;
     const reasons = [];
@@ -171,7 +173,7 @@ registerElement({
     };
   },
   applyPurchase: (state, config, { isForced = false } = {}) => {
-    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state);
+    const cost = calculateAutoCalculatorFixedCost("AUpg", config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: (state.devices?.chips?.allocations?.AUpg ?? 0), cost: big(0), count: 0 };
     }
@@ -197,14 +199,14 @@ registerElement({
   icon: "auto-calculator-rec",
   description: "Automates Algorithm Recalculation studies continuously.",
   unique: true,
-  getCost: (state, config) => calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state),
+  getCost: (state, config) => calculateAutoCalculatorFixedCost("ARec", config, state),
   getOwned: (state) => (state.devices?.chips?.allocations?.ARec > 0 ? 1 : 0),
   isRevealed: (state) => Boolean(state.unlocks?.ARec),
   isUnlocked: (state) => Boolean(state.unlocks?.ARec),
   isEligible: (state, config) => {
     const strictUnlocked = Boolean(state.unlocks?.ARec);
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state);
+    const cost = calculateAutoCalculatorFixedCost("ARec", config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = (state.devices?.chips?.allocations?.ARec ?? 0) === 0;
     const reasons = [];
@@ -221,7 +223,7 @@ registerElement({
     };
   },
   applyPurchase: (state, config, { isForced = false } = {}) => {
-    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state);
+    const cost = calculateAutoCalculatorFixedCost("ARec", config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: (state.devices?.chips?.allocations?.ARec ?? 0), cost: big(0), count: 0 };
     }
@@ -246,14 +248,14 @@ registerElement({
   icon: "auto-calculator-red",
   description: "Automates Algorithm Redesign studies continuously.",
   unique: true,
-  getCost: (state, config) => calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state),
+  getCost: (state, config) => calculateAutoCalculatorFixedCost("ARed", config, state),
   getOwned: (state) => (state.devices?.chips?.allocations?.ARed > 0 ? 1 : 0),
   isRevealed: (state) => Boolean(state.unlocks?.ARed && (state.facilityOptimizations ?? 0) >= 2),
   isUnlocked: (state) => Boolean(state.unlocks?.ARed && (state.facilityOptimizations ?? 0) >= 2),
   isEligible: (state, config) => {
     const strictUnlocked = Boolean(state.unlocks?.ARed && (state.facilityOptimizations ?? 0) >= 2);
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state);
+    const cost = calculateAutoCalculatorFixedCost("ARed", config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = (state.devices?.chips?.allocations?.ARed ?? 0) === 0;
     const reasons = [];
@@ -270,7 +272,7 @@ registerElement({
     };
   },
   applyPurchase: (state, config, { isForced = false } = {}) => {
-    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state);
+    const cost = calculateAutoCalculatorFixedCost("ARed", config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: (state.devices?.chips?.allocations?.ARed ?? 0), cost: big(0), count: 0 };
     }
@@ -1136,7 +1138,19 @@ export function evaluateElement(element, state, config, count = 1) {
   let visualStatus = "locked";
   let canClick = false;
 
-  if (naturallyEligible) {
+  const chCheck = checkChallengeActionAllowed(
+    state,
+    "buyDevice",
+    { elementId: element.id },
+    config,
+  );
+  const challengeBlocked = !chCheck.allowed;
+  const challengeReason = challengeBlocked ? (chCheck.reason || "Disabled by challenge") : "";
+
+  if (challengeBlocked) {
+    visualStatus = "locked";
+    canClick = false;
+  } else if (naturallyEligible) {
     visualStatus = "eligible";
     canClick = true;
   } else if (devBypassUnlocked) {
@@ -1149,6 +1163,10 @@ export function evaluateElement(element, state, config, count = 1) {
     visualStatus = "locked";
     canClick = false;
   }
+
+  const reasons = challengeBlocked
+    ? [challengeReason, ...(check.reasons ?? [])]
+    : (check.reasons ?? []);
 
   return {
     element,
@@ -1166,10 +1184,12 @@ export function evaluateElement(element, state, config, count = 1) {
     isUnlocked: check.isUnlocked,
     strictUnlocked: check.strictUnlocked,
     canAfford: check.canAfford,
-    naturallyEligible,
+    naturallyEligible: naturallyEligible && !challengeBlocked,
+    challengeBlocked,
+    challengeReason,
     visualStatus,
     canClick,
-    reasons: check.reasons ?? [],
+    reasons,
     meta: check.meta ?? {},
   };
 }

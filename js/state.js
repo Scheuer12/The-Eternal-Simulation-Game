@@ -222,6 +222,8 @@ export function createInitialState(config = {}) {
       so2Completed: false,
       energy100e9Completed: false,
       synthTeaserUnlocked: false,
+      firstSynthesisCompleted: false,
+      quantumRevealCompleted: false,
       particleGeneratorCompleted: false,
       iAmSpeedNotified: false,
     },
@@ -285,7 +287,7 @@ export function createInitialState(config = {}) {
 
     // User & Simulation Settings
     settings: {
-      notation: "engineering", // 'engineering' | 'engineering_num' | 'alpha'
+      notation: "engineering_num", // 'engineering' | 'engineering_num' | 'alpha'
     },
 
     // Developer Sandbox
@@ -755,6 +757,12 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
       synthTeaserUnlocked: raw.narrative?.synthTeaserUnlocked !== undefined
         ? Boolean(raw.narrative.synthTeaserUnlocked)
         : (energyBig.gte(100e9) || highestStoredBig.gte(100e9)),
+      firstSynthesisCompleted: raw.narrative?.firstSynthesisCompleted !== undefined
+        ? Boolean(raw.narrative.firstSynthesisCompleted)
+        : Boolean(science.synthesisCount > 0),
+      quantumRevealCompleted: raw.narrative?.quantumRevealCompleted !== undefined
+        ? Boolean(raw.narrative.quantumRevealCompleted)
+        : Boolean((science.totalSp ?? 0) >= (config.science?.quantumRevealSp ?? 5)),
       particleGeneratorCompleted: Boolean(raw.narrative?.particleGeneratorCompleted || science.particlesUnlocked),
       iAmSpeedNotified: Boolean(raw.narrative?.iAmSpeedNotified || science.records?.iAmSpeedUnlocked),
     },
@@ -814,7 +822,7 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
         ? raw.settings.notation
         : ["engineering", "engineering_num", "alpha"].includes(raw.ui?.notation)
           ? raw.ui.notation
-          : "engineering",
+          : "engineering_num",
     },
 
     devMode: raw.devMode !== undefined ? Boolean(raw.devMode) : false,

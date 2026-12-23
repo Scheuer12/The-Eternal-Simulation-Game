@@ -325,6 +325,32 @@ export function createRenderer(container, engine) {
         `;
         break;
       }
+      case "first-synthesis": {
+        titleEl.textContent = "SCIENCE TREE UNLOCKED";
+        bodyEl.innerHTML = `
+          <p>A soft female voice fills the air.</p>
+          <p style="font-style: italic; color: var(--tes-purple-light);">"You're making progress, aren't you?<br />Even crafted your own fundamental particle: a Quark. What are you going to do when you have enough of them?<br />But even on energy terms you're still crawling.</p>
+          <p style="font-style: italic; color: var(--tes-purple-light);">Come, I will leave you a hand. Welcome to the Science Tree. I hope you will learn more on every new try until you're ready for what comes next."</p>
+          <p>A huge screen lights up and reveals technology and knowledge to be obtained.</p>
+          <p style="border-left: 2px solid var(--tes-cyan); padding-left: 10px; color: var(--tes-text);">This is the Science Tree. Every time you finish a run, you will be granted Science Points (SP) and Quarks (Q) according to your progress. Quarks are granted for each 100e9 J you produce, as SP costs scale for each SP you get. Spend them on the Science tab for boosts for your next push.</p>
+        `;
+        actionsEl.innerHTML = `
+          <button class="btn-primary tes-pulse-btn" data-action="close-narrative" data-milestone="first-synthesis">Continue</button>
+        `;
+        break;
+      }
+      case "quantum-reveal": {
+        titleEl.textContent = "A NEW BRANCH REVEALS ITSELF";
+        bodyEl.innerHTML = `
+          <p>The soft voice echoes again.</p>
+          <p style="font-style: italic; color: var(--tes-purple-light);">"Keep going, Sample #0333.<br />Here. Let's give your quarks some use until you reach their real purpose."</p>
+          <p>On the Science Tree, a new branch reveals itself.</p>
+        `;
+        actionsEl.innerHTML = `
+          <button class="btn-primary tes-pulse-btn" data-action="close-narrative" data-milestone="quantum-reveal">Continue</button>
+        `;
+        break;
+      }
       case "particle-generator": {
         titleEl.textContent = "PARTICLE GENERATOR ONLINE";
         bodyEl.innerHTML = `
@@ -405,6 +431,8 @@ export function createRenderer(container, engine) {
       if (targetMilestone === "intro") engine.state.narrative.introCompleted = true;
       else if (targetMilestone === "so1") engine.state.narrative.so1Completed = true;
       else if (targetMilestone === "so2") engine.state.narrative.so2Completed = true;
+      else if (targetMilestone === "first-synthesis") engine.state.narrative.firstSynthesisCompleted = true;
+      else if (targetMilestone === "quantum-reveal") engine.state.narrative.quantumRevealCompleted = true;
       else if (targetMilestone === "particle-generator") engine.state.narrative.particleGeneratorCompleted = true;
       else if (targetMilestone === "i-am-speed") engine.state.narrative.iAmSpeedNotified = true;
       else if (targetMilestone === "energy100e9" || targetMilestone === "coming-soon") {
@@ -435,6 +463,14 @@ export function createRenderer(container, engine) {
     }
     if (state.science?.records?.iAmSpeedUnlocked && !state.narrative.iAmSpeedNotified) {
       showNarrativeModal("i-am-speed");
+      return;
+    }
+    if ((state.science?.synthesisCount ?? 0) >= 1 && !state.narrative.firstSynthesisCompleted) {
+      showNarrativeModal("first-synthesis");
+      return;
+    }
+    if ((state.science?.totalSp ?? 0) >= (engine.config.science?.quantumRevealSp ?? 5) && !state.narrative.quantumRevealCompleted) {
+      showNarrativeModal("quantum-reveal");
       return;
     }
     if (big(state.energy ?? 0).gte(100e9) && !state.narrative.energy100e9Completed) {
@@ -2886,6 +2922,11 @@ export function createRenderer(container, engine) {
             if (btn.textContent !== txt) btn.textContent = txt;
             if (btn.disabled !== true) btn.disabled = true;
             btn.removeAttribute("title");
+          } else if (evalResult.challengeBlocked) {
+            const txt = "Disabled";
+            if (btn.textContent !== txt) btn.textContent = txt;
+            if (btn.disabled !== true) btn.disabled = true;
+            btn.title = evalResult.challengeReason || "Disabled by active challenge";
           } else if (!strictUnlocked) {
             const txt = "Locked";
             if (btn.textContent !== txt) btn.textContent = txt;
@@ -2922,10 +2963,18 @@ export function createRenderer(container, engine) {
           if (pill.textContent !== txt) pill.textContent = txt;
         }
         if (btn) {
-          const txt = cost ? `Add (${formatEnergy(cost)})` : "Add";
-          if (btn.textContent !== txt) btn.textContent = txt;
-          const disabled = !canClick;
-          if (btn.disabled !== disabled) btn.disabled = disabled;
+          if (evalResult.challengeBlocked) {
+            const txt = "Disabled";
+            if (btn.textContent !== txt) btn.textContent = txt;
+            if (btn.disabled !== true) btn.disabled = true;
+            btn.title = evalResult.challengeReason || "Disabled by active challenge";
+          } else {
+            const txt = cost ? `Add (${formatEnergy(cost)})` : "Add";
+            if (btn.textContent !== txt) btn.textContent = txt;
+            const disabled = !canClick;
+            if (btn.disabled !== disabled) btn.disabled = disabled;
+            if (btn.hasAttribute("title")) btn.removeAttribute("title");
+          }
         }
         break;
       }
@@ -3087,10 +3136,18 @@ export function createRenderer(container, engine) {
           if (pill.textContent !== txt) pill.textContent = txt;
         }
         if (btn) {
-          const txt = cost ? `Add (${formatEnergy(cost)})` : "Add";
-          if (btn.textContent !== txt) btn.textContent = txt;
-          const disabled = !canClick;
-          if (btn.disabled !== disabled) btn.disabled = disabled;
+          if (evalResult.challengeBlocked) {
+            const txt = "Disabled";
+            if (btn.textContent !== txt) btn.textContent = txt;
+            if (btn.disabled !== true) btn.disabled = true;
+            btn.title = evalResult.challengeReason || "Disabled by active challenge";
+          } else {
+            const txt = cost ? `Add (${formatEnergy(cost)})` : "Add";
+            if (btn.textContent !== txt) btn.textContent = txt;
+            const disabled = !canClick;
+            if (btn.disabled !== disabled) btn.disabled = disabled;
+            if (btn.hasAttribute("title")) btn.removeAttribute("title");
+          }
         }
         break;
       }
@@ -4239,7 +4296,8 @@ export function createRenderer(container, engine) {
                   <span class="tes-section-title">STATE MILESTONES</span>
                   <div class="tes-section-line"></div>
                 </div>
-                <div style="display: flex; gap: 8px; margin-bottom: 18px;">
+                <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px;">
+                  <button class="btn-primary" data-action="move-to-synthesis">Move to Synthesis</button>
                   <button class="btn-primary" data-action="quicksave">Quicksave</button>
                   <button class="btn-secondary" data-action="restore-quicksave" ${engine.hasQuicksave && !engine.hasQuicksave() ? "disabled" : ""}>Restore Quicksave</button>
                   <button class="btn-danger" data-action="reset-all">Reset All</button>
@@ -4254,6 +4312,8 @@ export function createRenderer(container, engine) {
                   <button class="btn-secondary" data-action="preview-narrative" data-milestone="so1">Preview SO1</button>
                   <button class="btn-secondary" data-action="preview-narrative" data-milestone="so2">Preview SO2</button>
                   <button class="btn-secondary" data-action="preview-narrative" data-milestone="energy100e9">Preview 100e9 J</button>
+                  <button class="btn-secondary" data-action="preview-narrative" data-milestone="first-synthesis">Preview 1st Synth</button>
+                  <button class="btn-secondary" data-action="preview-narrative" data-milestone="quantum-reveal">Preview Quantum</button>
                 </div>
 
                 <div class="tes-section-header">
@@ -4302,7 +4362,7 @@ export function createRenderer(container, engine) {
 
       // 6. Settings Modal
       case "settings": {
-        const curNotation = state.settings?.notation || "engineering";
+        const curNotation = state.settings?.notation || "engineering_num";
         containerEl.innerHTML = `
           <div class="tes-modal-overlay" data-action="close-drawer">
             <div class="tes-modal" style="max-width: 520px; width: 100%;">

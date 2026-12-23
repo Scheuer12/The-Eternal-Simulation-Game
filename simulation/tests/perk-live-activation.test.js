@@ -70,8 +70,8 @@ function makeRichEngine(overrides = {}) {
   state.science.unlocked = true;
   state.science.synthesisCount = 3;
   state.science.totalSp = 200;
-  state.science.quarks = big("1e20");
-  state.science.lifetimeQuarks = big("1e20");
+  state.science.quarks = big("1e24");
+  state.science.lifetimeQuarks = big("1e24");
   state.science.peakEnergySinceSynthesis = big("1e20");
   state.science.activePerks = [];
 

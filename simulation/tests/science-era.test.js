@@ -316,7 +316,7 @@ test("§SCI.8: Quantum bonuses strictly use current balance Q (dropping 1e16 -> 
   assertClose(q8.q1StudyMult, 1.24, 1e-9);
   assertClose(q8.q2ProdMult, 1.40, 1e-9);
   assert.equal(q8.q3Discount, 1);
-  assertClose(q8.q5CostMult, Math.pow(0.98, 8), 1e-9);
+  assertClose(q8.q5CostMult, Math.pow(0.995, 8), 1e-9);
 
   const q16 = calculateQuantumBonuses("1e16", perks, config);
   assert.equal(q16.q3Discount, 2);
@@ -332,6 +332,57 @@ test("§SCI.8: Quantum bonuses strictly use current balance Q (dropping 1e16 -> 
   st.science.quarks = big(1);
   assert.equal(calculateEffectiveConversionFactor(st, config), 10); // only s10 active
   assert.equal(calculateQuantumBonuses(st.science.quarks, st, config).q3Discount, 0);
+
+  // Descriptions omit "held" / "not spent"
+  for (const id of ["q1", "q2", "q3", "q4", "q5"]) {
+    const desc = SCIENCE_NODE_MAP.get(id)?.effectSummary ?? "";
+    assert.equal(/\bheld\b|not spent/i.test(desc), false, `${id} description should not mention held/not spent: ${desc}`);
+  }
+});
+
+test("§SCI.19: AutoCalculator prices are fixed per device & Dev moveToNearSynthesis preserves post-Synthesis state", () => {
+  const engine = new GameEngine({ config });
+  engine.state.energy = big("1e-5");
+  engine.state.unlocks.chips = true;
+  engine.state.unlocks.ARec = true;
+  engine.state.unlocks.ARed = true;
+  engine.state.facilityOptimizations = 2;
+
+  const impBefore = engine.evaluateElement("autoCalculator_AImp").cost;
+  const upgBefore = engine.evaluateElement("autoCalculator_AUpg").cost;
+  const recBefore = engine.evaluateElement("autoCalculator_ARec").cost;
+  const redBefore = engine.evaluateElement("autoCalculator_ARed").cost;
+
+  // Buy AUpg first -> AImp, ARec, ARed prices MUST NOT change!
+  assert.equal(engine.purchaseElement("autoCalculator_AUpg", 1), true);
+  assert.equal(engine.evaluateElement("autoCalculator_AImp").cost.toString(), impBefore.toString());
+  assert.equal(engine.evaluateElement("autoCalculator_ARec").cost.toString(), recBefore.toString());
+  assert.equal(engine.evaluateElement("autoCalculator_ARed").cost.toString(), redBefore.toString());
+  assert.ok(upgBefore.gt(impBefore));
+
+  // moveToNearSynthesis preserves ALL Science/Quarks/perks/Cells/Challenges/Stats Display state
+  engine.devUnlocked = true;
+  engine.state.science.unlocked = true;
+  engine.state.science.synthesisCount = 4;
+  engine.state.science.totalSp = 12;
+  engine.state.science.quarks = big("987654");
+  engine.state.science.lifetimeQuarks = big("987654");
+  engine.state.science.powerCells = 3;
+  engine.state.science.activePerks = ["root", "e1", "s1"];
+  engine.state.challenges.completed.ec02 = true;
+  engine.state.devices.statisticsDisplay.owned = 1;
+  engine.state.energy = big(0);
+  engine.state.computerLevel = 1;
+
+  assert.equal(engine.moveToNearSynthesis(), true);
+  assert.ok(engine.state.energy.gte(big("9.9e10")) && engine.state.energy.lt(big("1e11")));
+  assert.equal(engine.state.science.totalSp, 12);
+  assert.equal(engine.state.science.synthesisCount, 4);
+  assert.equal(engine.state.science.quarks.toString(), "987654");
+  assert.equal(engine.state.science.powerCells, 3);
+  assert.deepEqual(engine.state.science.activePerks, ["root", "e1", "s1"]);
+  assert.equal(engine.state.challenges.completed.ec02, true);
+  assert.equal(engine.state.devices.statisticsDisplay.owned, 1);
 });
 
 test("§SCI.9: Energy branch interactions (e2+e6+e8 Flyback, e4, e7+e9+q4, e10+e11+e12)", () => {
