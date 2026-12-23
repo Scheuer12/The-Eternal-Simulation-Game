@@ -21680,11 +21680,11 @@ function buildMeasureBodyHtml(state, config, engine) {
     if (oc?.active && oc.target === t) tags.push("OC Active");
     return `
       <tr>
-        <td style="font-weight: 600;">${t}${tags.length ? ` <span style="font-size:10px; color:var(--tes-cyan);">(${tags.join(", ")})</span>` : ""}</td>
-        <td class="tabular">${formatInteger(tAlloc)} T (${formatNumber(tMult, 2)}x)</td>
-        <td class="tabular">Lv.${impClaimed} (${formatNumber(impMult, 2)}x)</td>
-        <td class="tabular" style="color:var(--tes-teal); font-weight:600;">${formatNumber(effSpeed, 2)}x</td>
-        <td class="tabular">${formatStudyDuration(effDur)}</td>
+        <td data-label="Study" style="font-weight: 600;">${t}${tags.length ? ` <span style="font-size:10px; color:var(--tes-cyan);">(${tags.join(", ")})</span>` : ""}</td>
+        <td data-label="Transistors" class="tabular">${formatInteger(tAlloc)} T (${formatNumber(tMult, 2)}x)</td>
+        <td data-label="Study Improve" class="tabular">Lv.${impClaimed} (${formatNumber(impMult, 2)}x)</td>
+        <td data-label="Total Speed" class="tabular" style="color:var(--tes-teal); font-weight:600;">${formatNumber(effSpeed, 2)}x</td>
+        <td data-label="Duration" class="tabular">${formatStudyDuration(effDur)}</td>
       </tr>
     `;
   }).join("");
@@ -21726,8 +21726,8 @@ function buildMeasureBodyHtml(state, config, engine) {
         ${hasQ1 ? `<div class="tes-stat-box"><span class="muted">Quantum Calc (q1):</span><strong class="tabular">${qBonuses.q1StudyMult.toFixed(2)}x</strong></div>` : ""}
         ${hasQ4 ? `<div class="tes-stat-box"><span class="muted">Entanglement (q4):</span><strong class="tabular">${formatNumber(q4Mult, 2)}x</strong></div>` : ""}
       </div>
-      <div style="overflow-x: auto; border: 1px solid var(--tes-border); border-radius: 8px;">
-        <table class="tes-table" style="font-size: 12px; width: 100%;">
+      <div class="tes-measure-table-wrap" tabindex="0" role="region" aria-label="Study Speed Breakdown">
+        <table class="tes-table tes-measure-table" style="font-size: 12px; width: 100%;">
           <thead>
             <tr><th>Study</th><th>Transistors</th><th>Study Improve</th><th>Total Speed</th><th>Duration</th></tr>
           </thead>
@@ -26371,7 +26371,7 @@ function createRenderer(container, engine) {
                     const ab = st?.abandons ?? 0;
                     const best = st?.bestTime != null ? formatChallengeClock(st.bestTime) : "—";
                     const last = st?.lastResult ? `${st.lastResult}${st.lastCause ? ` (${st.lastCause})` : ""}` : "—";
-                    return `<div class="tes-stat-box tabular" style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;"><span><strong>${ch.code}</strong> ${ch.name}</span><span>A:${att} W:${wins} F:${fails} Ab:${ab} · Best: ${best} · Last: ${last}</span></div>`;
+                    return `<div class="tes-stat-box tes-stat-box--wrap" style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;"><span><strong>${ch.code}</strong> ${ch.name}</span><span class="muted">A:${att} W:${wins} F:${fails} Ab:${ab} · Best: ${best} · Last: ${last}</span></div>`;
                   }).join("")}
                 </div>
               </div>

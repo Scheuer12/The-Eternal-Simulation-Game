@@ -66,9 +66,11 @@ html {
 
 body {
   min-height: 100vh;
+  min-height: 100dvh;
   margin: 0;
   padding: 0;
   color: var(--tes-text);
+  overflow-wrap: break-word;
   background:
     radial-gradient(circle at 50% -20%, rgba(54, 213, 250, 0.07), transparent 45rem),
     radial-gradient(circle at 10% 30%, rgba(135, 100, 255, 0.05), transparent 35rem),
@@ -143,6 +145,10 @@ body {
    ========================================================================== */
 h1, h2, h3, h4, p {
   margin: 0;
+}
+
+h1, h2, h3, .tes-modal-title {
+  text-wrap: balance;
 }
 
 .eyebrow {
@@ -290,6 +296,7 @@ button:focus-visible {
 .tes-utilities {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -543,6 +550,8 @@ button:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .tes-card-category-label {
@@ -563,12 +572,13 @@ button:focus-visible {
 }
 
 .tes-big-energy-val {
-  font-size: clamp(38px, 4.2vw, 48px);
+  font-size: clamp(1.625rem, 1.1rem + 2.8vw, 3rem);
   font-weight: 800;
   letter-spacing: -0.02em;
   color: #ffffff;
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
+  overflow-wrap: anywhere;
   text-shadow: 0 0 24px rgba(54, 213, 250, 0.25);
 }
 
@@ -712,6 +722,7 @@ button:focus-visible {
   font-weight: 700;
   color: var(--tes-cyan);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .tes-crc-growth {
@@ -1063,9 +1074,10 @@ button:focus-visible {
 
 .tes-prestige-row .tes-ml-card,
 .tes-prestige-row .tes-fo-card {
-  flex: 1 1 320px;
+  flex: 1 1 min(320px, 100%);
   max-width: 480px;
   margin: 0;
+  min-width: 0;
 }
 
 .tes-rail-progress-fill--purple {
@@ -1270,7 +1282,8 @@ button:focus-visible {
 .tes-filter-toggles {
   display: flex;
   align-items: center;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 10px 16px;
 }
 
 .tes-checkbox-label {
@@ -1540,6 +1553,7 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 12px;
   z-index: 1000;
   animation: fade-in var(--tes-motion-fast) ease;
 }
@@ -1547,6 +1561,7 @@ button:disabled {
 .tes-modal {
   width: 100%;
   max-width: 520px;
+  min-width: 0;
   background: var(--tes-surface);
   border: 1px solid var(--tes-border-active);
   border-radius: var(--tes-radius-card);
@@ -1556,24 +1571,31 @@ button:disabled {
   flex-direction: column;
   gap: 16px;
   max-height: 90vh;
+  max-height: 90dvh;
   overflow-y: auto;
 }
 
 .tes-modal--wide {
-  width: min(1040px, 96vw);
-  max-width: min(1040px, 96vw);
+  width: min(1040px, 100%);
+  max-width: min(1040px, 100%);
 }
 
 .tes-modal--measure {
-  width: min(920px, 96vw);
-  max-width: min(920px, 96vw);
+  width: min(920px, 100%);
+  max-width: min(920px, 100%);
 }
 
 .tes-stats-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
   gap: 10px;
   font-size: 13px;
+}
+
+.tes-measure-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--tes-border);
+  border-radius: 8px;
 }
 
 .tes-drawer {
@@ -1608,14 +1630,20 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   border-bottom: 1px solid var(--tes-border);
   padding-bottom: 12px;
+}
+
+.tes-modal-header .btn-icon-only {
+  flex-shrink: 0;
 }
 
 .tes-modal-title {
   font-size: 16px;
   font-weight: 700;
   color: var(--tes-text);
+  min-width: 0;
 }
 
 .tes-popover {
@@ -1721,7 +1749,7 @@ button:disabled {
   opacity: 0;
   visibility: hidden;
   transition: opacity 0.3s ease, visibility 0.3s ease;
-  padding: 20px;
+  padding: 12px;
 }
 
 .tes-narrative-overlay--active {
@@ -1734,8 +1762,9 @@ button:disabled {
   border: 1px solid rgba(96, 165, 250, 0.35);
   box-shadow: 0 0 40px rgba(56, 189, 248, 0.18), 0 25px 50px rgba(0, 0, 0, 0.85);
   border-radius: 12px;
-  width: min(580px, 92vw);
-  max-height: 85vh;
+  width: min(580px, 100%);
+  max-height: 88vh;
+  max-height: 88dvh;
   overflow-y: auto;
   padding: 32px 36px;
   display: flex;
@@ -1850,6 +1879,7 @@ button:disabled {
 .tes-narrative-actions {
   display: flex;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 12px;
   margin-top: 6px;
 }
@@ -2980,4 +3010,447 @@ button:disabled {
 @media (max-width: 960px) {
   .ch-grid { grid-template-columns: 1fr; }
   .tes-challenges-tab { width: 100%; max-width: 100%; min-width: 0; }
+  .app-shell.tes-science-expanded { max-width: 100%; }
+}
+
+/* ==========================================================================
+   Comprehensive Mobile & Small-Viewport Fit (down to 320px)
+   ========================================================================== */
+@media (max-width: 860px) {
+  .tes-header {
+    padding: 12px 0 8px;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .tes-brand {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    min-width: 0;
+  }
+
+  .tes-beta-tag {
+    margin-left: 0;
+  }
+
+  .tes-utilities {
+    gap: 6px;
+  }
+
+  .tes-rail {
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .tes-rail-currencies {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+    gap: 8px 12px;
+  }
+
+  .tes-energy-tab {
+    gap: 16px;
+  }
+
+  .tes-stored-energy-card {
+    max-width: 100%;
+  }
+
+  .tes-prestige-row .tes-ml-card,
+  .tes-prestige-row .tes-fo-card {
+    max-width: 100%;
+  }
+
+  .tes-drawer {
+    width: min(540px, 100vw);
+  }
+}
+
+@media (max-width: 760px) {
+  /* CRC Row stacks cleanly instead of squeezing title & breaking rates */
+  .tes-crc-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px 14px;
+    min-height: 0;
+  }
+
+  .tes-crc-left {
+    width: 100%;
+    min-width: 0;
+    align-items: flex-start;
+  }
+
+  .tes-crc-meta {
+    min-width: 0;
+  }
+
+  .tes-crc-right {
+    width: 100%;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    padding-top: 8px;
+  }
+
+  .tes-crc-rate-container {
+    flex-wrap: wrap;
+    gap: 4px 8px !important;
+  }
+
+  /* Study Unit + Study Row stack vertically so fixed widths never overlap */
+  .tes-study-unit {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .tes-study-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px 14px;
+    min-height: 0;
+  }
+
+  .tes-study-left {
+    flex: none;
+    width: 100%;
+    align-items: flex-start;
+  }
+
+  .tes-study-title-line {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .tes-study-name,
+  .tes-study-desc {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+
+  .tes-study-center {
+    width: 100%;
+    justify-content: space-between;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    padding-top: 8px;
+  }
+
+  .tes-study-duration {
+    text-align: left;
+  }
+
+  .tes-study-right {
+    width: 100%;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .tes-study-right .btn-primary {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+
+  /* Install Transistor becomes a sleek full-width action bar below its study */
+  .tes-install-transistor-card {
+    width: 100%;
+    min-height: 44px;
+    flex-direction: row;
+    justify-content: space-between;
+    padding: 8px 14px;
+    text-align: left;
+  }
+}
+
+@media (max-width: 640px) {
+  .tes-brand-title {
+    font-size: 13.5px;
+  }
+
+  .btn-utility {
+    padding: 6px 8px;
+    font-size: 11.5px;
+    gap: 5px;
+  }
+
+  .tes-nav-bar {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    gap: 5px;
+  }
+
+  .tes-nav-tab {
+    padding: 6px 10px;
+    font-size: 12px;
+    gap: 5px;
+  }
+
+  .tes-nav-icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  .tes-stored-energy-card {
+    padding: 16px;
+  }
+
+  .tes-energy-era-header,
+  .tes-synth-energy-cta {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+
+  .tes-section-title {
+    white-space: normal;
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+
+  /* Buttons wrap gracefully instead of clipping card edges */
+  .btn-primary,
+  .btn-secondary,
+  .btn-danger {
+    white-space: normal;
+    text-align: center;
+  }
+
+  .tes-hotkey-hint {
+    display: none;
+  }
+
+  /* Device rows stack cleanly: text on top, action button + info on bottom */
+  .tes-device-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px 14px;
+    min-height: 0;
+  }
+
+  .tes-device-row-left {
+    align-items: flex-start;
+  }
+
+  .tes-device-name {
+    white-space: normal;
+  }
+
+  .tes-device-desc {
+    -webkit-line-clamp: 3;
+  }
+
+  .tes-device-row-right {
+    width: 100%;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    padding-top: 8px;
+  }
+
+  .tes-device-row-right .btn-primary,
+  .tes-device-row-right .btn-secondary {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+
+  .tes-synth-teaser-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px 14px;
+  }
+
+  .tes-synth-teaser-left {
+    align-items: flex-start;
+  }
+
+  .tes-synth-teaser-card .btn-primary {
+    width: 100%;
+  }
+
+  .tes-ml-card,
+  .tes-fo-card {
+    padding: 14px;
+  }
+
+  .tes-fo-metrics {
+    grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+  }
+
+  /* Modals & Drawers comfortable padding on mobile */
+  .tes-modal {
+    padding: 16px;
+    gap: 12px;
+    border-radius: 10px;
+  }
+
+  .tes-modal--wide,
+  .tes-modal--measure {
+    padding: 16px !important;
+  }
+
+  .tes-modal-title {
+    font-size: 14.5px;
+  }
+
+  .tes-narrative-modal {
+    padding: 20px 16px;
+    gap: 14px;
+  }
+
+  .tes-drawer {
+    padding: 16px;
+    gap: 14px;
+  }
+
+  .ch-header-summary,
+  .ch-card-progress,
+  .ch-tier-header,
+  .ch-modal-actions,
+  .ch-banner-actions {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+
+  .ch-presets-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+  }
+
+  .sci-btn-row {
+    flex-wrap: wrap;
+  }
+
+  .sci-cells-bar {
+    padding: 8px 10px;
+  }
+
+  .sci-auto-device-row {
+    grid-template-columns: minmax(0, 1fr) 84px auto;
+    gap: 6px;
+  }
+
+  .sci-routing-row {
+    grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px;
+  }
+}
+
+/* Measure Study Speed table transforms into stacked cards on narrow phones */
+@media (max-width: 560px) {
+  .tes-measure-table-wrap {
+    border: none;
+    overflow-x: visible;
+  }
+
+  .tes-measure-table,
+  .tes-measure-table tbody,
+  .tes-measure-table tr,
+  .tes-measure-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .tes-measure-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .tes-measure-table thead th {
+    display: none;
+  }
+
+  .tes-measure-table tr {
+    background: rgba(11, 21, 35, 0.5);
+    border: 1px solid var(--tes-border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+  }
+
+  .tes-measure-table tr:last-child {
+    margin-bottom: 0;
+  }
+
+  .tes-measure-table td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    text-align: right;
+    white-space: normal;
+  }
+
+  .tes-measure-table td:last-child {
+    border-bottom: none;
+  }
+
+  .tes-measure-table td::before {
+    content: attr(data-label);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--tes-text-tertiary);
+    text-align: left;
+  }
+}
+
+@media (max-width: 480px) {
+  .sci-confirm-stats,
+  .tes-dev-cfg-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .sci-preset-weights,
+  .ch-preset-weights {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 8px;
+  }
+
+  .sci-auto-device-row {
+    grid-template-columns: 1fr auto;
+  }
+
+  .sci-routing-row {
+    grid-template-columns: 1fr;
+  }
+
+  .tes-stat-box {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+}
+
+/* Comfortable touch hit targets on phones/tablets without changing desktop density */
+@media (pointer: coarse) {
+  .btn-icon-only {
+    min-width: 36px;
+    min-height: 36px;
+  }
+
+  .tes-nav-tab,
+  .tes-filter-pill,
+  .sci-filter-btn {
+    min-height: 38px;
+  }
+
+  .btn-primary,
+  .btn-secondary,
+  .btn-danger {
+    min-height: 36px;
+  }
 }
