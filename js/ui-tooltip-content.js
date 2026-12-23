@@ -605,7 +605,7 @@ export function getTooltipContent(topic, context = {}) {
       const basePerUnit = capBonusPerUnit * 100;
       const totalBonusPct = formatNumber(big(capacitorMult).sub(1).mul(100), hasPrestigeBonus || hasFlyback ? 1 : 0);
       const fbBase = hasSupercaps
-        ? Number(config.science?.perks?.e8SupercapacitorBase ?? 1.32)
+        ? Number(config.science?.perks?.e8FlybackBase ?? 1.32)
         : Number(config.science?.perks?.e2FlybackBase ?? 1.25);
       const procs = Math.max(0, Math.floor(state.devices?.processors ?? 0));
       const indMult = hasInduction ? (Number(config.science?.perks?.e6InductionBase ?? 1.05) ** procs) : 1;

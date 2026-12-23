@@ -910,6 +910,7 @@ export class GameEngine {
 
     allocations[fromTarget] -= moveCount;
     allocations[toTarget] = (allocations[toTarget] ?? 0) + moveCount;
+    this.statResolver.invalidateCache();
     this.notify();
     return true;
   }
@@ -946,6 +947,7 @@ export class GameEngine {
 
     allocations[fromTarget] -= moveCount;
     allocations[toTarget] = (allocations[toTarget] ?? 0) + moveCount;
+    this.statResolver.invalidateCache();
     this.notify();
     return true;
   }
@@ -984,6 +986,7 @@ export class GameEngine {
       allocations[eligible[0]] += remainder;
     }
     if (lockedTarget) allocations[lockedTarget] = lockedHeld;
+    this.statResolver.invalidateCache();
     this.notify();
     return true;
   }
@@ -1002,6 +1005,7 @@ export class GameEngine {
     if (this.state.devices.microprocessor.secondaryTarget === target) {
       this.state.devices.microprocessor.secondaryTarget = null;
     }
+    this.statResolver.invalidateCache();
     if (!skipNotify) this.notify();
     return true;
   }
@@ -1010,6 +1014,7 @@ export class GameEngine {
     if (!hasSciencePerk(this.state, "s12")) return false;
     if (target === null || target === "") {
       this.state.devices.microprocessor.secondaryTarget = null;
+      this.statResolver.invalidateCache();
       if (!skipNotify) this.notify();
       return true;
     }
@@ -1018,6 +1023,7 @@ export class GameEngine {
     if (target === "ARed" && !this.state.unlocks.ARed) return false;
     if (target === this.state.devices.microprocessor.target) return false;
     this.state.devices.microprocessor.secondaryTarget = target;
+    this.statResolver.invalidateCache();
     if (!skipNotify) this.notify();
     return true;
   }
@@ -1070,6 +1076,7 @@ export class GameEngine {
         (this.state.stats.overclocker.totalActivations ?? 0) + 1;
     }
 
+    this.statResolver.invalidateCache();
     this.notify();
     return true;
   }
@@ -1199,6 +1206,8 @@ export class GameEngine {
       if (!options.automated) console.warn(`Purchase failed for '${elementId}'.`);
       return false;
     }
+
+    this.statResolver.invalidateCache();
 
     const purchasedQty = result?.count !== undefined ? Math.max(0, Number(result.count)) : k;
     const energyAfter = big(this.state.energy);
@@ -2058,6 +2067,7 @@ export class GameEngine {
 
     this.state.devices.transistorAllocations = { ...plan.allocations };
     if (auto) auto.activePresetIndex = idx;
+    this.statResolver.invalidateCache();
 
     // Apply Microprocessor target(s) only when not locked by Overclock and not overridden by explicit a9 rule
     if (!preserveMicroTarget && (this.state.devices?.microprocessor?.owned ?? 0) > 0 && !this.state.devices?.overclocker?.active) {
@@ -2363,6 +2373,7 @@ export class GameEngine {
     if (this.state.science?.records) {
       this.state.science.records.devTaintedRun = true;
     }
+    this.statResolver.invalidateCache();
     this.notify();
     return true;
   }
@@ -2376,6 +2387,7 @@ export class GameEngine {
     if (this.state.science?.records) {
       this.state.science.records.devTaintedRun = true;
     }
+    this.statResolver.invalidateCache();
     this.notify();
     return true;
   }
@@ -2389,6 +2401,7 @@ export class GameEngine {
     if (this.state.science?.records) {
       this.state.science.records.devTaintedRun = true;
     }
+    this.statResolver.invalidateCache();
     this.notify();
     return true;
   }
@@ -2399,6 +2412,7 @@ export class GameEngine {
     if (this.state.science?.records) {
       this.state.science.records.devTaintedRun = true;
     }
+    this.statResolver.invalidateCache();
     this.notify();
     return true;
   }

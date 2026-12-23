@@ -15865,6 +15865,7 @@ class GameEngine {
 
     allocations[fromTarget] -= moveCount;
     allocations[toTarget] = (allocations[toTarget] ?? 0) + moveCount;
+    this.statResolver.invalidateCache();
     this.notify();
     return true;
   }
@@ -15901,6 +15902,7 @@ class GameEngine {
 
     allocations[fromTarget] -= moveCount;
     allocations[toTarget] = (allocations[toTarget] ?? 0) + moveCount;
+    this.statResolver.invalidateCache();
     this.notify();
     return true;
   }
@@ -15939,6 +15941,7 @@ class GameEngine {
       allocations[eligible[0]] += remainder;
     }
     if (lockedTarget) allocations[lockedTarget] = lockedHeld;
+    this.statResolver.invalidateCache();
     this.notify();
     return true;
   }
@@ -15957,6 +15960,7 @@ class GameEngine {
     if (this.state.devices.microprocessor.secondaryTarget === target) {
       this.state.devices.microprocessor.secondaryTarget = null;
     }
+    this.statResolver.invalidateCache();
     if (!skipNotify) this.notify();
     return true;
   }
@@ -15965,6 +15969,7 @@ class GameEngine {
     if (!hasSciencePerk(this.state, "s12")) return false;
     if (target === null || target === "") {
       this.state.devices.microprocessor.secondaryTarget = null;
+      this.statResolver.invalidateCache();
       if (!skipNotify) this.notify();
       return true;
     }
@@ -15973,6 +15978,7 @@ class GameEngine {
     if (target === "ARed" && !this.state.unlocks.ARed) return false;
     if (target === this.state.devices.microprocessor.target) return false;
     this.state.devices.microprocessor.secondaryTarget = target;
+    this.statResolver.invalidateCache();
     if (!skipNotify) this.notify();
     return true;
   }
@@ -16025,6 +16031,7 @@ class GameEngine {
         (this.state.stats.overclocker.totalActivations ?? 0) + 1;
     }
 
+    this.statResolver.invalidateCache();
     this.notify();
     return true;
   }
@@ -16154,6 +16161,8 @@ class GameEngine {
       if (!options.automated) console.warn(`Purchase failed for '${elementId}'.`);
       return false;
     }
+
+    this.statResolver.invalidateCache();
 
     const purchasedQty = result?.count !== undefined ? Math.max(0, Number(result.count)) : k;
     const energyAfter = big(this.state.energy);
@@ -17013,6 +17022,7 @@ class GameEngine {
 
     this.state.devices.transistorAllocations = { ...plan.allocations };
     if (auto) auto.activePresetIndex = idx;
+    this.statResolver.invalidateCache();
 
     // Apply Microprocessor target(s) only when not locked by Overclock and not overridden by explicit a9 rule
     if (!preserveMicroTarget && (this.state.devices?.microprocessor?.owned ?? 0) > 0 && !this.state.devices?.overclocker?.active) {
@@ -17318,6 +17328,7 @@ class GameEngine {
     if (this.state.science?.records) {
       this.state.science.records.devTaintedRun = true;
     }
+    this.statResolver.invalidateCache();
     this.notify();
     return true;
   }
@@ -17331,6 +17342,7 @@ class GameEngine {
     if (this.state.science?.records) {
       this.state.science.records.devTaintedRun = true;
     }
+    this.statResolver.invalidateCache();
     this.notify();
     return true;
   }
@@ -17344,6 +17356,7 @@ class GameEngine {
     if (this.state.science?.records) {
       this.state.science.records.devTaintedRun = true;
     }
+    this.statResolver.invalidateCache();
     this.notify();
     return true;
   }
@@ -17354,6 +17367,7 @@ class GameEngine {
     if (this.state.science?.records) {
       this.state.science.records.devTaintedRun = true;
     }
+    this.statResolver.invalidateCache();
     this.notify();
     return true;
   }
@@ -18324,7 +18338,7 @@ function getTooltipContent(topic, context = {}) {
       const basePerUnit = capBonusPerUnit * 100;
       const totalBonusPct = formatNumber(big(capacitorMult).sub(1).mul(100), hasPrestigeBonus || hasFlyback ? 1 : 0);
       const fbBase = hasSupercaps
-        ? Number(config.science?.perks?.e8SupercapacitorBase ?? 1.32)
+        ? Number(config.science?.perks?.e8FlybackBase ?? 1.32)
         : Number(config.science?.perks?.e2FlybackBase ?? 1.25);
       const procs = Math.max(0, Math.floor(state.devices?.processors ?? 0));
       const indMult = hasInduction ? (Number(config.science?.perks?.e6InductionBase ?? 1.05) ** procs) : 1;
@@ -23491,7 +23505,7 @@ function createRenderer(container, engine) {
         const hasFlyback = hasSciencePerk(state, "e2");
         const hasSupercaps = hasSciencePerk(state, "e8");
         const fbBase = hasSupercaps
-          ? Number(config.science?.perks?.e8SupercapacitorBase ?? 1.32)
+          ? Number(config.science?.perks?.e8FlybackBase ?? 1.32)
           : Number(config.science?.perks?.e2FlybackBase ?? 1.25);
         const hasPrestigeBonus = deviceMultiplier > 1.0001;
         const effBonusPerUnit = baseBonusPerUnit * deviceMultiplier;
