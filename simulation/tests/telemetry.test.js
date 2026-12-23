@@ -190,3 +190,119 @@ test("§TEL.6: Security hardening — allowlist, prototype pollution, PII scrub,
   await new Promise((r) => setTimeout(r, 15));
   assert.equal(badTel.getQueueLength(), 0, "400 poison batch must be dropped instead of looping forever");
 });
+
+test("§TEL.7: Orphaned previous-session queue in localStorage is discarded on reload (prevents RLS 42501)", async () => {
+  const storage = createMemoryStorage();
+  const pid = "11111111-1111-4111-8111-111111111111";
+  const staleSid = "99999999-9999-4999-8999-999999999999";
+  storage.setItem("tes.telemetry.consent", JSON.stringify({ version: 1, status: "accepted", decidedAt: new Date().toISOString() }));
+  storage.setItem("tes.telemetry.playerId", pid);
+  storage.setItem("tes.telemetry.queue", JSON.stringify([
+    { session_id: staleSid, player_id: pid, ts: new Date().toISOString(), event_type: "session_end", payload: {} },
+    { session_id: staleSid, player_id: pid, ts: new Date().toISOString(), event_type: "tab_switch", payload: { tab: "devices" } },
+  ]));
+
+  const sentEvents = [];
+  const fetchImpl = async (url, opts) => {
+    if (url.endsWith("/rest/v1/tes_events")) sentEvents.push(...JSON.parse(opts.body));
+    return { ok: true, status: 201 };
+  };
+  const engine = new GameEngine({ config, state: createInitialState(config), enableAutosave: false });
+  const tel = createTelemetryClient(engine, config, { storage, fetchImpl });
+
+  assert.equal(tel.getQueueLength(), 0, "Stale previous-session queue must be purged on construction");
+  assert.equal(storage.getItem("tes.telemetry.queue"), null);
+
+  tel.init();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.ok(sentEvents.length >= 1, "Fresh session_start must still be sent cleanly");
+  assert.ok(sentEvents.every((e) => e.session_id !== staleSid), "No stale session_id may ever be sent");
+  assert.ok(sentEvents.every((e) => e.session_id === tel.getSessionId()), "All events must belong to the open session");
+});
+
+test("§TEL.8: RLS 42501 (401/403) drops rejected batch and applies cooldown instead of infinite retry loop", async () => {
+  const storage = createMemoryStorage();
+  let eventPosts = 0;
+  let sessionPosts = 0;
+  const fetchImpl = async (url) => {
+    if (url.endsWith("/rest/v1/tes_sessions")) {
+      sessionPosts += 1;
+      return { ok: true, status: 201 };
+    }
+    if (url.endsWith("/rest/v1/tes_events")) {
+      eventPosts += 1;
+      return {
+        ok: false,
+        status: 401,
+        clone() { return this; },
+        async json() { return { code: "42501", message: 'new row violates row-level security policy for table "tes_events"' }; },
+      };
+    }
+    return { ok: true, status: 200 };
+  };
+  const engine = new GameEngine({ config, state: createInitialState(config), enableAutosave: false });
+  const tel = createTelemetryClient(engine, config, { storage, fetchImpl });
+
+  tel.accept();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(tel.getQueueLength(), 0, "42501-rejected batch must be dropped");
+  assert.equal(sessionPosts, 1, "Must NOT spam new tes_sessions on 42501");
+
+  // Enqueue another event during cooldown -> flush must defer instead of hammering Supabase
+  tel.track("tab_switch", { tab: "devices" });
+  const res = await tel.flush();
+  assert.equal(res.deferred, true, "Must respect 60s cooldown after 42501");
+  assert.equal(eventPosts, 1, "Must NOT immediately retry after 42501");
+});
+
+test("§TEL.9: endSession never persists session_end to localStorage and dispatches heartbeat after events", async () => {
+  const storage = createMemoryStorage();
+  const order = [];
+  const fetchImpl = async (url, opts) => {
+    if (url.endsWith("/rest/v1/tes_sessions")) { order.push("session"); return { ok: true, status: 201 }; }
+    if (url.endsWith("/rest/v1/tes_events")) {
+      const body = JSON.parse(opts.body);
+      order.push(`event:${body[0]?.event_type}`);
+      return { ok: true, status: 201 };
+    }
+    if (url.endsWith("/rest/v1/rpc/tes_heartbeat")) { order.push("heartbeat_end"); return { ok: true, status: 200 }; }
+    return { ok: true, status: 200 };
+  };
+  const engine = new GameEngine({ config, state: createInitialState(config), enableAutosave: false });
+  const tel = createTelemetryClient(engine, config, { storage, fetchImpl });
+
+  tel.accept();
+  await new Promise((r) => setTimeout(r, 20));
+  tel.endSession();
+  await new Promise((r) => setTimeout(r, 30));
+
+  assert.equal(storage.getItem("tes.telemetry.queue"), null, "session_end must never linger in localStorage");
+  const endIdx = order.indexOf("event:session_end");
+  const hbIdx = order.indexOf("heartbeat_end");
+  assert.ok(endIdx !== -1 && hbIdx !== -1 && endIdx < hbIdx, `session_end must precede closing heartbeat, got: ${order.join(",")}`);
+});
+
+test("§TEL.10: Client-side rate limiter caps bursts below server 120/min and deduplicates js_error", async () => {
+  const storage = createMemoryStorage();
+  const fetchImpl = async () => ({ ok: true, status: 201 });
+  const engine = new GameEngine({ config, state: createInitialState(config), enableAutosave: false });
+  const tel = createTelemetryClient(engine, config, { storage, fetchImpl });
+
+  tel.accept();
+  await new Promise((r) => setTimeout(r, 15));
+
+  // Same js_error repeated 10 times -> only 1 queued
+  let errAccepted = 0;
+  for (let i = 0; i < 10; i += 1) {
+    if (tel.track("js_error", { message: "boom" })) errAccepted += 1;
+  }
+  assert.equal(errAccepted, 1, "Duplicate js_error within 60s must be deduplicated");
+
+  // Rapid burst of 200 tab_switches -> capped strictly below 120/min server limit
+  let accepted = 0;
+  for (let i = 0; i < 200; i += 1) {
+    if (tel.track("tab_switch", { i })) accepted += 1;
+  }
+  assert.ok(accepted <= 90, `Client burst exceeded safe cap: ${accepted}`);
+  assert.ok(accepted >= 80, `Expected ~88 accepted events, got ${accepted}`);
+});

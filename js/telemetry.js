@@ -17,6 +17,10 @@ const TELEMETRY_QUEUE_KEY = "tes.telemetry.queue";
 const TELEMETRY_MAX_QUEUE_BYTES = 32768;
 const TELEMETRY_MAX_EVENT_BYTES = 1536;
 const TELEMETRY_MAX_STRING_LEN = 120;
+const TELEMETRY_MAX_EVENTS_PER_MIN = 90;
+const TELEMETRY_MAX_EVENTS_PER_SESSION = 800;
+const TELEMETRY_ERROR_DEDUP_MS = 60000;
+const TELEMETRY_RLS_COOLDOWN_MS = 60000;
 const TELEMETRY_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const ALLOWED_EVENT_TYPES = new Set([
@@ -145,8 +149,16 @@ export function createTelemetryClient(engine, config = {}, options = {}) {
   let playerId = consent?.status === "accepted" ? loadOrCreatePlayerId() : null;
   let sessionId = null;
   let sessionStarted = false;
+  let sessionEnded = false;
   let sessionStartPromise = null;
-  let queue = consent?.status === "accepted" ? loadQueue() : [];
+  let sessionEventCount = 0;
+  let recentEventTimestamps = [];
+  const recentErrorMap = new Map();
+  let queue = [];
+  // Immediately discard any orphaned previous-session queue left over from a prior reload/crash
+  if (consent?.status === "accepted") {
+    try { storage?.removeItem?.(TELEMETRY_QUEUE_KEY); } catch {}
+  }
   let flushing = false;
   let backoffMs = 0;
   let nextAllowedFlushAt = 0;
@@ -329,17 +341,60 @@ export function createTelemetryClient(engine, config = {}, options = {}) {
     return sessionStartPromise;
   }
 
+  function checkClientRateLimit(eventType, sanitizedPayload) {
+    if (sessionEventCount >= TELEMETRY_MAX_EVENTS_PER_SESSION) return false;
+    const now = Date.now();
+    // Sliding 60s window keeps client safely below Supabase's 120/min/session RLS limit
+    recentEventTimestamps = recentEventTimestamps.filter((ts) => now - ts < 60000);
+    if (recentEventTimestamps.length >= TELEMETRY_MAX_EVENTS_PER_MIN) return false;
+    if (eventType === "js_error") {
+      const key = `${sanitizedPayload?.kind || "err"}:${sanitizedPayload?.message || ""}`;
+      const lastTs = recentErrorMap.get(key) ?? 0;
+      if (now - lastTs < TELEMETRY_ERROR_DEDUP_MS) return false;
+      recentErrorMap.set(key, now);
+      if (recentErrorMap.size > 50) {
+        for (const [k, t] of recentErrorMap) {
+          if (now - t >= TELEMETRY_ERROR_DEDUP_MS) recentErrorMap.delete(k);
+        }
+      }
+    }
+    recentEventTimestamps.push(now);
+    sessionEventCount += 1;
+    return true;
+  }
+
+  async function isRlsViolationResponse(res) {
+    const status = res?.status ?? 0;
+    if (status !== 401 && status !== 403) return false;
+    try {
+      if (typeof res?.clone === "function") {
+        const body = await res.clone().json().catch(() => null);
+        if (body?.code === "42501") return true;
+        if (typeof body?.message === "string" && /row-level security/i.test(body.message)) return true;
+      } else if (typeof res?.json === "function") {
+        const body = await res.json().catch(() => null);
+        if (body?.code === "42501") return true;
+        if (typeof body?.message === "string" && /row-level security/i.test(body.message)) return true;
+      }
+    } catch {
+      // ignore unparseable error body
+    }
+    return false;
+  }
+
   function track(eventType, payload = {}) {
-    if (!isEnabled()) return false;
+    if (!isEnabled() || sessionEnded) return false;
     const type = String(eventType || "");
     if (!ALLOWED_EVENT_TYPES.has(type)) return false;
+    const sanitized = sanitizePayload(payload);
+    if (!checkClientRateLimit(type, sanitized)) return false;
     if (!sessionId) sessionId = generateUuid();
     const ev = {
       session_id: sessionId,
       player_id: playerId,
       ts: new Date().toISOString(),
       event_type: type,
-      payload: sanitizePayload(payload),
+      payload: sanitized,
     };
     queue.push(ev);
     if (queue.length > maxQueueSize) {
@@ -368,6 +423,16 @@ export function createTelemetryClient(engine, config = {}, options = {}) {
         return { ok: false, sent: 0 };
       }
 
+      // Strictly isolate current open session & player so an orphaned row can NEVER poison a batch (RLS 42501)
+      const validQueue = queue.filter(
+        (ev) => ev && ev.session_id === sessionId && ev.player_id === playerId && isValidQueuedEvent(ev),
+      );
+      if (validQueue.length !== queue.length) {
+        queue = validQueue;
+        persistQueue();
+      }
+      if (queue.length === 0) return { ok: true, sent: 0 };
+
       const batch = queue.slice(0, maxBatchSize);
       const res = await fetchImpl(`${supabaseUrl}/rest/v1/tes_events`, {
         method: "POST",
@@ -387,15 +452,22 @@ export function createTelemetryClient(engine, config = {}, options = {}) {
         return { ok: true, sent: batch.length };
       }
       const status = res?.status ?? 0;
+      const isRls = await isRlsViolationResponse(res);
       if (status === 400 || status === 413 || status === 422) {
         // Drop malformed poison batch instead of retrying forever
         queue = queue.slice(batch.length);
         persistQueue();
+      } else if (isRls) {
+        // Drop RLS-rejected batch (closed session / rate-limit 42501) + cool down so it NEVER loops forever or spams session quota
+        queue = queue.slice(batch.length);
+        persistQueue();
+        backoffMs = Math.max(backoffMs, TELEMETRY_RLS_COOLDOWN_MS);
+        nextAllowedFlushAt = Date.now() + backoffMs;
       } else {
         backoffMs = backoffMs > 0 ? Math.min(300000, backoffMs * 2) : 15000;
         nextAllowedFlushAt = Date.now() + backoffMs;
       }
-      return { ok: false, sent: 0, status };
+      return { ok: false, sent: 0, status, rlsViolation: isRls };
     } catch {
       backoffMs = backoffMs > 0 ? Math.min(300000, backoffMs * 2) : 15000;
       nextAllowedFlushAt = Date.now() + backoffMs;
@@ -477,6 +549,15 @@ export function createTelemetryClient(engine, config = {}, options = {}) {
   function activateTracking({ freshAccept = false } = {}) {
     if (!enabledByConfig) return false;
     if (!playerId) playerId = loadOrCreatePlayerId();
+    // Fresh session on every activation: clear any leftover events from prior closed sessions
+    sessionId = generateUuid();
+    sessionStarted = false;
+    sessionEnded = false;
+    sessionEventCount = 0;
+    recentEventTimestamps = [];
+    recentErrorMap.clear();
+    queue = [];
+    persistQueue();
     lastSnapshot = captureSnapshot(engine?.state);
     bindGlobalErrorListeners();
     startTimers();
@@ -514,6 +595,10 @@ export function createTelemetryClient(engine, config = {}, options = {}) {
     clearPlayerId();
     sessionId = null;
     sessionStarted = false;
+    sessionEnded = false;
+    sessionEventCount = 0;
+    recentEventTimestamps = [];
+    recentErrorMap.clear();
     backoffMs = 0;
     nextAllowedFlushAt = 0;
     return true;
@@ -524,14 +609,43 @@ export function createTelemetryClient(engine, config = {}, options = {}) {
   }
 
   function endSession() {
-    if (!isEnabled() || !sessionStarted) return;
-    track("session_end", {
+    if (!isEnabled() || !sessionStarted || sessionEnded) return;
+    sessionEnded = true;
+    const endedSid = sessionId;
+    const endedPid = playerId;
+    const endPayload = sanitizePayload({
       ml: Math.max(1, Math.floor(engine?.state?.computerLevel ?? 1)),
       so: Math.max(0, Math.floor(engine?.state?.facilityOptimizations ?? 0)),
       total_sp: Math.max(0, Math.floor(engine?.state?.science?.totalSp ?? 0)),
     });
-    flush({ keepalive: true });
-    sendHeartbeat({ ended: true, keepalive: true });
+
+    // Clear persisted queue before unload so a failed/raced event can NEVER poison the next page load
+    const flushPromise = flush({ keepalive: true });
+    let endEventPromise = Promise.resolve();
+    if (fetchImpl && endedSid && endedPid) {
+      endEventPromise = Promise.resolve(
+        fetchImpl(`${supabaseUrl}/rest/v1/tes_events`, {
+          method: "POST",
+          headers: getHeaders({ Prefer: "return=minimal" }),
+          body: JSON.stringify([{
+            session_id: endedSid,
+            player_id: endedPid,
+            ts: new Date().toISOString(),
+            event_type: "session_end",
+            payload: endPayload,
+          }]),
+          credentials: "omit",
+          mode: "cors",
+          referrerPolicy: "no-referrer",
+          keepalive: true,
+        }),
+      ).catch(() => null);
+    }
+
+    // Wait for flush + session_end dispatch before closing ended_at so tes_session_is_open stays true during INSERT
+    Promise.allSettled([flushPromise, endEventPromise]).finally(() => {
+      sendHeartbeat({ ended: true, keepalive: true });
+    });
   }
 
   function trackStateChanges(state = engine?.state) {
