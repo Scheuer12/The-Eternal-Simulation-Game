@@ -1844,6 +1844,41 @@ export function createRenderer(container, engine) {
       dom._lastChTab = activeTab;
     }
 
+    // One-time save migration notice (works across ALL tabs so Dismiss always removes it immediately)
+    let migBanner = container.querySelector("#tes-migration-banner");
+    const mig = state.migrationNotice;
+    if (mig && !mig.dismissed) {
+      if (!migBanner) {
+        const viewport = container.querySelector(".tes-tab-viewport");
+        if (viewport) {
+          migBanner = document.createElement("div");
+          migBanner.id = "tes-migration-banner";
+          migBanner.className = "tes-migration-banner";
+          viewport.prepend(migBanner);
+        }
+      }
+      if (migBanner && !migBanner.dataset.rendered) {
+        migBanner.dataset.rendered = "1";
+        const bodyMsg = mig.message
+          ? mig.message
+          : mig.hardDisksFound > 0
+            ? `Converted ${mig.hardDisksFound} Hard Disk(s) → ${mig.ramGranted} RAM (cap ${mig.maxUsefulAtSo}). Obsolete buffer (${formatInteger(mig.bufferDiscarded ?? 0)}) &amp; drain removed.`
+            : `Hard Disk system replaced by passive RAM. Obsolete energy-paid Power Cells are not converted to Quark-paid Cells.`;
+        migBanner.innerHTML = `
+          <div>
+            <strong>Save migrated (v${mig.fromVersion} → v${mig.toVersion}):</strong>
+            ${bodyMsg}
+          </div>
+          <div style="display:flex; gap:8px; flex-shrink:0;">
+            ${engine.getPreMigrationBackupRaw?.() ? `<button type="button" class="btn-secondary sci-btn-xs" data-action="export-pre-migration-save">Export Old Save</button>` : ""}
+            <button type="button" class="btn-primary sci-btn-xs" data-action="dismiss-migration-notice">Dismiss</button>
+          </div>
+        `;
+      }
+    } else if (migBanner) {
+      migBanner.remove();
+    }
+
     const appShellEl = container.querySelector(".app-shell") || container;
     if (appShellEl?.classList) {
       appShellEl.classList.toggle("tes-science-expanded", activeTab === "science");
@@ -1924,38 +1959,6 @@ export function createRenderer(container, engine) {
         setElText(decayItem.querySelector('[data-field="energy-cap"]'), formatEnergy(cellCap));
         setElText(decayItem.querySelector('[data-field="energy-decay"]'), decayRate.gt(0) ? formatRate(decayRate.neg()) : "0 J/s");
       }
-    }
-
-    // One-time save migration notice (Hard Disk -> RAM, pre-migration backup export)
-    let migBanner = container.querySelector("#tes-migration-banner");
-    const mig = state.migrationNotice;
-    if (mig && !mig.dismissed) {
-      if (!migBanner) {
-        const viewport = container.querySelector(".tes-tab-viewport");
-        if (viewport) {
-          migBanner = document.createElement("div");
-          migBanner.id = "tes-migration-banner";
-          migBanner.className = "tes-migration-banner";
-          viewport.prepend(migBanner);
-        }
-      }
-      if (migBanner && !migBanner.dataset.rendered) {
-        migBanner.dataset.rendered = "1";
-        migBanner.innerHTML = `
-          <div>
-            <strong>Save migrated (v${mig.fromVersion} → v${mig.toVersion}):</strong>
-            ${mig.hardDisksFound > 0
-              ? `Converted ${mig.hardDisksFound} Hard Disk(s) → ${mig.ramGranted} RAM (cap ${mig.maxUsefulAtSo}). Obsolete buffer (${formatInteger(mig.bufferDiscarded ?? 0)}) &amp; drain removed.`
-              : `Hard Disk system replaced by passive RAM. Obsolete energy-paid Power Cells are not converted to Quark-paid Cells.`}
-          </div>
-          <div style="display:flex; gap:8px; flex-shrink:0;">
-            ${engine.getPreMigrationBackupRaw?.() ? `<button type="button" class="btn-secondary sci-btn-xs" data-action="export-pre-migration-save">Export Old Save</button>` : ""}
-            <button type="button" class="btn-primary sci-btn-xs" data-action="dismiss-migration-notice">Dismiss</button>
-          </div>
-        `;
-      }
-    } else if (migBanner) {
-      migBanner.remove();
     }
 
     if (dom.energyNet) {

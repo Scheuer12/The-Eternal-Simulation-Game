@@ -335,6 +335,7 @@ function bindActions(app, engine, saveActions, config, renderer) {
       }
       case "dismiss-migration-notice": {
         engine.dismissMigrationNotice();
+        document.getElementById("tes-migration-banner")?.remove();
         renderer?.render?.();
         break;
       }
