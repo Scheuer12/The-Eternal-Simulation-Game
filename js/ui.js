@@ -688,6 +688,12 @@ export function createRenderer(container, engine) {
 
               <!-- C. Algorithm Features Compact Stack (Section 6.3) -->
               <div class="tes-studies-stack">
+                <div class="ch-reward-strip" id="auto-study-levels-strip" style="display: none;">
+                  <label class="ch-toggle-row">
+                    <input type="checkbox" data-ch-action="toggle-auto-study-levels" data-field="auto-study-levels-checkbox" />
+                    <span><strong>Automatic Study Levels</strong> <span class="muted">(EC06 Reward — instantly claims eligible Study Levels on state changes, including offline)</span></span>
+                  </label>
+                </div>
                 <!-- 1. Algorithm Improvement (AImp) -->
                 <div class="tes-study-unit" id="study-unit-aimp">
                   <article class="tes-study-row" id="study-row-aimp">
@@ -1994,6 +2000,19 @@ export function createRenderer(container, engine) {
       if (decayActive) {
         setElText(decayItem.querySelector('[data-field="energy-cap"]'), formatEnergy(cellCap));
         setElText(decayItem.querySelector('[data-field="energy-decay"]'), decayRate.gt(0) ? formatRate(decayRate.neg()) : "0 J/s");
+      }
+    }
+
+    // EC06 Reward: Automatic Study Levels toggle (lives in Studies, never rebuilds DOM -> zero flicker)
+    const autoLvStrip = container.querySelector("#auto-study-levels-strip");
+    if (autoLvStrip) {
+      const hasEC06 = Boolean(state.challenges?.completed?.ec06);
+      const wantDisplay = hasEC06 ? "block" : "none";
+      if (autoLvStrip.style.display !== wantDisplay) autoLvStrip.style.display = wantDisplay;
+      if (hasEC06) {
+        const cb = autoLvStrip.querySelector('[data-field="auto-study-levels-checkbox"]');
+        const wantChecked = Boolean(state.challenges?.autoStudyLevelsEnabled);
+        if (cb && cb.checked !== wantChecked) cb.checked = wantChecked;
       }
     }
 
