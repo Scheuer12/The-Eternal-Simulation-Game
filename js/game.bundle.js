@@ -5827,7 +5827,11 @@
       "baseCapacity": 100000000000000,
       "capacityMultiplier": 10,
       "initialQuarkCost": 10000,
-      "costMultiplier": 9,
+      "secondQuarkCost": 1500000,
+      "ratioLinearBase": 7.5,
+      "ratioLinearSlope": 0.105,
+      "ratioDecayAmp": 20,
+      "ratioDecayExpBase": 0.18,
       "maxCells": 48,
       "decayRate": 0.01
     },
@@ -5877,13 +5881,20 @@
       "minConversionFactor": 8
     },
     "automation": {
-      "defaultIntervalMs": 2000,
-      "a10IntervalMs": 1000,
-      "a11IntervalMs": 500,
-      "a13IntervalMs": 100,
+      "defaultIntervalMs": 5000,
+      "a4IntervalMs": 2000,
+      "a7IntervalMs": 500,
+      "a10IntervalMs": 100,
       "a14IntervalMs": 10,
       "bulkOrderLimit": 10,
-      "parallelOrderLimit": 4,
+      "devicePresetSlots": 5,
+      "automationProfileSlots": 5,
+      "peakEnergyGates": {
+        "a4": 100000000000000,
+        "a7": 1e+23,
+        "a10": 1e+38,
+        "a14": 1e+53
+      },
       "defaultPresets": [
         {
           "name": "Push Energy",
@@ -5913,6 +5924,22 @@
           }
         }
       ]
+    },
+    "challenges": {
+      "tierUnlockSp": {
+        "1": 1,
+        "2": 4,
+        "3": 8
+      },
+      "ec01AllowShortRoute": true,
+      "ec04MaxTransistors": 15,
+      "ec05MaxARecProduced": 200,
+      "ec06MaxStudyLevelPurchases": 5,
+      "ec07TargetBackpropLevel": 3,
+      "ec07FailComputerLevel": 12,
+      "ec08TargetComputerLevel": 6,
+      "ec09TargetSo": 3,
+      "ec09LimitSeconds": 3600
     }
   }
 };
@@ -7543,187 +7570,209 @@ const SCIENCE_NODES = Object.freeze([
     revealCondition: "Reach 100e60 J (1e62 J) Stored Energy",
   },
 
-  // Automation (14 nodes, 25 SP)
+  // Automation (14 nodes, 25 SP) — 3 tracks: Buying, Allocation, Clock
   {
     id: "a1",
     name: "Auto Buyer",
     branch: "automation",
+    track: "buying",
     cost: 1,
     requires: ["root"],
     requiresMode: "AND",
     row: 1,
-    col: 1,
-    effectSummary: "Buys 1 unit of the first eligible Device in priority order each cycle (2 s base).",
-    formulaText: "1 eligible device purchase / 2 s cycle",
+    col: 0.55,
+    effectSummary: "Buys 1 unit per enabled Device type each cycle in priority order (includes RAM up to useful cap). Excludes Transistors, Backpropagator, Power Cells, and resets.",
+    formulaText: "1 unit/enabled type per 5 s base cycle",
     target: "Automation Controller",
   },
   {
     id: "a2",
     name: "Bulk Orders",
     branch: "automation",
+    track: "buying",
     cost: 1,
     requires: ["a1"],
     requiresMode: "AND",
     row: 2,
-    col: 0.5,
-    effectSummary: "Buys up to 10 units of the selected Device per cycle, respecting limits.",
-    formulaText: "Bulk mode: up to 10 units / cycle",
+    col: -1.0,
+    effectSummary: "Unlocks Buy 1, Buy 10, and Buy Max modes per Device, respecting balance, reserves, limits, and Challenge rules.",
+    formulaText: "Per-device mode: 1 | 10 | Max",
     target: "Auto Buyer",
   },
   {
     id: "a3",
-    name: "Transistor Presets",
+    name: "Auto-Allocation",
     branch: "automation",
+    track: "allocation",
     cost: 1,
     requires: ["a1"],
     requiresMode: "AND",
     row: 2,
-    col: 2,
-    effectSummary: "Saves 3 weighted Transistor presets for AImp, AUpg, ARec, and ARed (1-click apply).",
-    formulaText: "3 configurable weight presets",
+    col: 0.55,
+    effectSummary: "Buys and allocates Transistors using the active preset (or a single Study before EC01). Separate buy/alloc toggles, cap, and bulk mode.",
+    formulaText: "Separate Transistor buy & allocate per cycle",
     target: "Transistor Board",
   },
   {
     id: "a4",
-    name: "Buy Max",
+    name: "Clock Divider",
     branch: "automation",
+    track: "clock",
+    cost: 1,
+    requires: ["a1"],
+    requiresMode: "AND",
+    requiresPeakEnergy: 1e14,
+    row: 2,
+    col: 2.1,
+    effectSummary: "Reduces the shared automation cycle interval from 5 s to 2 s.",
+    formulaText: "Cycle interval: 5 s -> 2 s (peak 1e14 J)",
+    target: "Automation Clock",
+  },
+  {
+    id: "a5",
+    name: "Smart Procurement",
+    branch: "automation",
+    track: "buying",
     cost: 2,
     requires: ["a2"],
     requiresMode: "AND",
     row: 3,
-    col: 0,
-    effectSummary: "Buys the maximum affordable units of the chosen Device per cycle, up to its limit.",
-    formulaText: "Max affordable units / cycle (capped by limit)",
+    col: -1.0,
+    effectSummary: "Adds start/stop conditions per Device and Energy Reserve protection for your priority purchase.",
+    formulaText: "Per-device rules & priority reserve",
     target: "Auto Buyer",
   },
   {
-    id: "a5",
-    name: "Auto Allocation",
+    id: "a6",
+    name: "Auto-Relocation",
     branch: "automation",
+    track: "allocation",
+    cost: 2,
+    requires: ["a3"],
+    requiresMode: "AND",
+    requiresChallenge: "ec01",
+    row: 3,
+    col: 0.05,
+    effectSummary: "Automatically switches between your 5 Device Presets using trigger rules (fires once per selected scope).",
+    formulaText: "Trigger -> Device Preset swap (requires EC01)",
+    target: "Device Presets",
+  },
+  {
+    id: "a7",
+    name: "Servo Motors",
+    branch: "automation",
+    track: "clock",
+    cost: 2,
+    requires: ["a4"],
+    requiresMode: "AND",
+    requiresPeakEnergy: 1e23,
+    row: 3,
+    col: 2.1,
+    effectSummary: "Reduces the shared automation cycle interval from 2 s to 500 ms.",
+    formulaText: "Cycle interval: 2 s -> 500 ms (peak 1e23 J)",
+    target: "Automation Clock",
+  },
+  {
+    id: "a8",
+    name: "Auto Backpropagation",
+    branch: "automation",
+    track: "buying",
+    cost: 2,
+    requires: ["a5"],
+    requiresMode: "AND",
+    requiresChallenge: "ec07",
+    row: 4,
+    col: -1.0,
+    effectSummary: "Buys up to 1 Backpropagator level per cycle in ARed with cap and Immediate, Safe (default), or Reserved mode.",
+    formulaText: "Safe simulates post-buy mult >= current (requires EC07)",
+    target: "Backpropagator",
+  },
+  {
+    id: "a9",
+    name: "Auto-Targeting",
+    branch: "automation",
+    track: "allocation",
     cost: 1,
     requires: ["a3"],
     requiresMode: "AND",
     row: 3,
-    col: 2,
-    effectSummary: "Distributes free Transistors and reallocates non-reserved ones by active preset each cycle.",
-    formulaText: "Apply active preset each cycle (respects Overclock lock)",
-    target: "Transistor Board",
-  },
-  {
-    id: "a6",
-    name: "Energy Reserve",
-    branch: "automation",
-    cost: 1,
-    requires: ["a2"],
-    requiresMode: "AND",
-    row: 3,
-    col: 1,
-    effectSummary: "Reserves Stored Energy for the priority Device; other auto-buys cannot spend it.",
-    formulaText: "Protected balance = cost(priorityDevice)",
-    target: "Auto Buyer",
-  },
-  {
-    id: "a7",
-    name: "Auto Routing",
-    branch: "automation",
-    cost: 2,
-    requires: ["a5"],
-    requiresMode: "AND",
-    row: 4,
-    col: 2,
-    effectSummary: "Automatically switches preset and Microprocessor target when SO stage changes.",
-    formulaText: "SO stage -> (Preset, Microprocessor target)",
-    target: "Automation Controller",
-  },
-  {
-    id: "a8",
-    name: "Auto ML",
-    branch: "automation",
-    cost: 2,
-    requires: ["a4", "a6"],
-    requiresMode: "OR",
-    row: 5,
-    col: 0.5,
-    effectSummary: "Runs Machine Learning when eligible, up to the configured Computer Level (max 1/cycle).",
-    formulaText: "Auto ML while ComputerLevel < targetML",
-    target: "Machine Learning",
-  },
-  {
-    id: "a9",
-    name: "Auto SO",
-    branch: "automation",
-    cost: 2,
-    requires: ["a7"],
-    requiresMode: "AND",
-    row: 5,
-    col: 2,
-    effectSummary: "Runs Setup Optimization when eligible, up to the configured SO stage (max 1/cycle).",
-    formulaText: "Auto SO while SO < targetSO",
-    target: "Setup Optimization",
+    col: 1.08,
+    effectSummary: "Switches Microprocessor target (and s12 secondary target) by trigger rules independently of Transistor allocation.",
+    formulaText: "Explicit target overrides preset target",
+    target: "Microprocessor",
   },
   {
     id: "a10",
-    name: "Clock Divider",
+    name: "Photonics",
     branch: "automation",
-    cost: 1,
-    requires: ["a8", "a9"],
-    requiresMode: "OR",
-    row: 6,
-    col: 1.25,
-    effectSummary: "Reduces the shared automation cycle interval from 2 s to 1 s.",
-    formulaText: "Cycle interval: 2000 ms -> 1000 ms",
+    track: "clock",
+    cost: 2,
+    requires: ["a7"],
+    requiresMode: "AND",
+    requiresPeakEnergy: 1e38,
+    row: 4,
+    col: 2.1,
+    effectSummary: "Reduces the shared automation cycle interval from 500 ms to 100 ms.",
+    formulaText: "Cycle interval: 500 ms -> 100 ms (peak 1e38 J)",
     target: "Automation Clock",
   },
   {
     id: "a11",
-    name: "Servo Motors",
+    name: "Automation Presets",
     branch: "automation",
+    track: "allocation",
     cost: 2,
-    requires: ["a10"],
+    requires: ["a6", "a9"],
     requiresMode: "AND",
-    row: 7,
-    col: 0.5,
-    effectSummary: "Reduces the shared automation cycle interval from 1 s to 500 ms.",
-    formulaText: "Cycle interval: 1000 ms -> 500 ms",
-    target: "Automation Clock",
+    row: 4,
+    col: 0.55,
+    effectSummary: "Saves 5 complete Automation Profiles (rules, buy order, limits, reserves, active preset, targets, toggles, BP, ML, SO).",
+    formulaText: "5 switchable full automation profiles",
+    target: "Automation Controller",
   },
   {
     id: "a12",
-    name: "Parallel Orders",
+    name: "Machine Learning Autobuyer",
     branch: "automation",
+    track: "buying",
     cost: 2,
-    requires: ["a10"],
-    requiresMode: "AND",
-    row: 7,
-    col: 2,
-    effectSummary: "Processes up to 4 distinct Device types per cycle in priority order.",
-    formulaText: "Up to 4 distinct device orders / cycle",
-    target: "Auto Buyer",
+    requires: ["a5", "a11"],
+    requiresMode: "OR",
+    requiresChallenge: "ec08",
+    row: 5,
+    col: -0.25,
+    effectSummary: "Runs Machine Learning automatically with max ML per SO stage and minimum interval between resets.",
+    formulaText: "Auto ML (requires (a5 OR a11) AND EC08)",
+    target: "Machine Learning",
   },
   {
     id: "a13",
-    name: "Photonics",
+    name: "Setup Optimization Autobuyer",
     branch: "automation",
+    track: "buying",
     cost: 3,
-    requires: ["a11"],
+    requires: ["a12"],
     requiresMode: "AND",
-    row: 8,
-    col: 0.5,
-    effectSummary: "Reduces the shared automation cycle interval from 500 ms to 100 ms.",
-    formulaText: "Cycle interval: 500 ms -> 100 ms",
-    target: "Automation Clock",
+    requiresChallenge: "ec09",
+    row: 6,
+    col: -0.25,
+    effectSummary: "Runs Setup Optimization automatically with max SO, min ML, minimum interval, and energy stop threshold.",
+    formulaText: "Auto SO (requires a12 AND EC09)",
+    target: "Setup Optimization",
   },
   {
     id: "a14",
     name: "Singularity",
     branch: "automation",
-    cost: 4,
-    requires: ["a13", "a12"],
+    track: "clock",
+    cost: 3,
+    requires: ["a10", "a13"],
     requiresMode: "AND",
-    row: 9,
-    col: 1.25,
-    effectSummary: "Reduces automation cycle interval to 10 ms (up to 100 cycles/s).",
-    formulaText: "Cycle interval: 100 ms -> 10 ms (sub-tick chronologic execution)",
+    requiresPeakEnergy: 1e53,
+    row: 7,
+    col: 0.9,
+    effectSummary: "Reduces the shared automation cycle interval from 100 ms to 10 ms (up to 100 cycles/s).",
+    formulaText: "Cycle interval: 100 ms -> 10 ms (peak 1e53 J)",
     target: "Automation Clock",
   },
 
@@ -8211,6 +8260,50 @@ function getNodeMinQuarks(nodeOrId, config = {}) {
   return Math.max(0, Number(node.minQuarks ?? 0));
 }
 
+function getNodePeakEnergyReq(nodeOrId, config = {}) {
+  const node = typeof nodeOrId === "string" ? SCIENCE_NODE_MAP.get(nodeOrId) : nodeOrId;
+  if (!node) return 0;
+  const cfgGate = config.science?.automation?.peakEnergyGates?.[node.id];
+  if (cfgGate !== undefined && Number.isFinite(Number(cfgGate))) {
+    return Math.max(0, Number(cfgGate));
+  }
+  return Math.max(0, Number(node.requiresPeakEnergy ?? 0));
+}
+
+function getNodeChallengeReq(nodeOrId) {
+  const node = typeof nodeOrId === "string" ? SCIENCE_NODE_MAP.get(nodeOrId) : nodeOrId;
+  if (!node) return null;
+  return node.requiresChallenge || null;
+}
+
+function isPeakEnergyMet(peakEnergy, reqEnergy) {
+  if (!reqEnergy || reqEnergy <= 0) return true;
+  if (peakEnergy === null || peakEnergy === undefined) return false;
+  if (typeof peakEnergy === "object" && typeof peakEnergy.gte === "function") {
+    return peakEnergy.gte(reqEnergy);
+  }
+  const n = Number(peakEnergy);
+  if (Number.isFinite(n)) return n >= reqEnergy;
+  const parsed = Number(String(peakEnergy));
+  return Number.isFinite(parsed) ? parsed >= reqEnergy : false;
+}
+
+function isChallengeReqMet(completedChallenges, reqChallenge) {
+  if (!reqChallenge) return true;
+  if (!completedChallenges) return false;
+  if (completedChallenges instanceof Set) return completedChallenges.has(reqChallenge);
+  if (Array.isArray(completedChallenges)) return completedChallenges.includes(reqChallenge);
+  if (typeof completedChallenges === "object") return Boolean(completedChallenges[reqChallenge]);
+  return false;
+}
+
+function formatCompactSci(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return String(val);
+  if (n >= 1e6) return n.toExponential(0).replace("+", "");
+  return String(n);
+}
+
 function getNodeDisplayInfo(nodeOrId, config = {}) {
   const node = typeof nodeOrId === "string" ? SCIENCE_NODE_MAP.get(nodeOrId) : nodeOrId;
   if (!node) return { effectSummary: "", formulaText: "" };
@@ -8249,7 +8342,14 @@ function canAddNode(
   nodeId,
   draftSet,
   totalBudgetSp,
-  { milestone1e62 = false, config = {}, currentQuarks = null, retainedPerks = null } = {},
+  {
+    milestone1e62 = false,
+    config = {},
+    currentQuarks = null,
+    retainedPerks = null,
+    peakEnergy = null,
+    completedChallenges = null,
+  } = {},
 ) {
   const node = SCIENCE_NODE_MAP.get(nodeId);
   if (!node) return { ok: false, reason: "Unknown technology", blockType: "unknown" };
@@ -8267,10 +8367,31 @@ function canAddNode(
     return { ok: false, reason: `Requires ${reqNames.join(sep)}`, blockType: "prereq" };
   }
 
-  const minQ = getNodeMinQuarks(node, config);
   const isRetained = retainedPerks
     ? (retainedPerks instanceof Set ? retainedPerks.has(nodeId) : Boolean(retainedPerks.includes?.(nodeId)))
     : false;
+
+  const reqChallenge = getNodeChallengeReq(node);
+  if (reqChallenge && completedChallenges !== null && !isChallengeReqMet(completedChallenges, reqChallenge)) {
+    return {
+      ok: false,
+      reason: `Requires completing ${reqChallenge.toUpperCase()}`,
+      blockType: "challenge",
+      requiredChallenge: reqChallenge,
+    };
+  }
+
+  const reqPeak = getNodePeakEnergyReq(node, config);
+  if (reqPeak > 0 && peakEnergy !== null && !isRetained && !isPeakEnergyMet(peakEnergy, reqPeak)) {
+    return {
+      ok: false,
+      reason: `Requires ${formatCompactSci(reqPeak)} J peak Energy since Synthesis`,
+      blockType: "peak_energy",
+      requiredPeakEnergy: reqPeak,
+    };
+  }
+
+  const minQ = getNodeMinQuarks(node, config);
   const quarksMet = isRetained || isQuarksRequirementMet(currentQuarks, minQ);
 
   const used = computeBuildCost(draftSet);
@@ -8280,7 +8401,7 @@ function canAddNode(
   if (!quarksMet && !spMet) {
     return {
       ok: false,
-      reason: `Needs ${node.cost} SP (${free} free) & ${minQ.toExponential(0)} Q held`,
+      reason: `Needs ${node.cost} SP (${free} free) & ${formatCompactSci(minQ)} Q held`,
       blockType: "sp_and_quarks",
       missingSp: true,
       missingQuarks: true,
@@ -8290,7 +8411,7 @@ function canAddNode(
   if (!quarksMet) {
     return {
       ok: false,
-      reason: `Requires ${minQ >= 1e6 ? minQ.toExponential(0).replace("+", "") : minQ} Q held (not spent)`,
+      reason: `Requires ${formatCompactSci(minQ)} Q held (not spent)`,
       blockType: "quarks",
       missingSp: false,
       missingQuarks: true,
@@ -8343,7 +8464,15 @@ function computeCascadeRemoval(nodeId, draftSet) {
 function validateScienceBuild(
   perkIds,
   totalBudgetSp,
-  { milestone1e62 = false, requireRoot = true, config = {}, currentQuarks = null, retainedPerks = null } = {},
+  {
+    milestone1e62 = false,
+    requireRoot = true,
+    config = {},
+    currentQuarks = null,
+    retainedPerks = null,
+    peakEnergy = null,
+    completedChallenges = null,
+  } = {},
 ) {
   const errors = [];
   const rawList = Array.isArray(perkIds) ? perkIds : Array.from(perkIds || []);
@@ -8372,10 +8501,18 @@ function validateScienceBuild(
     if (!areNodePrerequisitesMet(node, set)) {
       errors.push(`Missing prerequisites for ${node.name}.`);
     }
+    const reqChallenge = getNodeChallengeReq(node);
+    if (reqChallenge && completedChallenges !== null && !isChallengeReqMet(completedChallenges, reqChallenge)) {
+      errors.push(`${node.name} requires completing ${reqChallenge.toUpperCase()}.`);
+    }
+    const reqPeak = getNodePeakEnergyReq(node, config);
+    if (reqPeak > 0 && peakEnergy !== null && !retainedSet.has(id) && !isPeakEnergyMet(peakEnergy, reqPeak)) {
+      errors.push(`${node.name} requires reaching ${formatCompactSci(reqPeak)} J peak Energy since Synthesis.`);
+    }
     const minQ = getNodeMinQuarks(node, config);
     if (minQ > 0 && currentQuarks !== null && currentQuarks !== undefined && !retainedSet.has(id)) {
       if (!isQuarksRequirementMet(currentQuarks, minQ)) {
-        errors.push(`${node.name} requires holding at least ${minQ >= 1e6 ? minQ.toExponential(0).replace("+", "") : minQ} Quarks (not spent).`);
+        errors.push(`${node.name} requires holding at least ${formatCompactSci(minQ)} Quarks (not spent).`);
       }
     }
   }
@@ -8646,9 +8783,45 @@ function calculateFlybackCapacitorNthCost(n = 1, config = {}, costMultiplier = 1
  * Power Cells & Energy Overflow Decay (active only after first confirmed Particle Synthesis).
  *  - Free base protected capacity: 1e14 J (0 paid Cells)
  *  - n paid Cells protect C(n) = 10^(14 + n) J
- *  - Cost of next Cell when n owned: 100 * 9^n current Quarks (no energy discounts)
+ *  - Variable-ratio precomputed BigNum table (48 cells):
+ *      P(0) = 10000
+ *      P(1) = 1500000
+ *      P(n+1) = ceil(P(n) * (7.5 + 0.105 * n) * 20^(0.18^n))  for n = 1..maxCells-2
  *  - Max purchasable Cells cap: config.science.powerCells.maxCells (default 48 => 1e62 J)
  */
+const _powerCellTableCache = new Map();
+
+function getPowerCellParams(config = {}) {
+  const pc = config.science?.powerCells ?? {};
+  const maxCells = Math.max(2, Math.floor(Number(pc.maxCells ?? 48) || 48));
+  const p0 = Number(pc.initialQuarkCost ?? 10000);
+  const p1 = Number(pc.secondQuarkCost ?? 1500000);
+  const linearBase = Number(pc.ratioLinearBase ?? 7.5);
+  const linearSlope = Number(pc.ratioLinearSlope ?? 0.105);
+  const decayAmp = Number(pc.ratioDecayAmp ?? 20);
+  const decayExpBase = Number(pc.ratioDecayExpBase ?? 0.18);
+  return { maxCells, p0, p1, linearBase, linearSlope, decayAmp, decayExpBase };
+}
+
+function buildPowerCellPriceTable(config = {}) {
+  const params = getPowerCellParams(config);
+  const key = `${params.maxCells}|${params.p0}|${params.p1}|${params.linearBase}|${params.linearSlope}|${params.decayAmp}|${params.decayExpBase}`;
+  if (_powerCellTableCache.has(key)) {
+    return _powerCellTableCache.get(key);
+  }
+  const table = new Array(params.maxCells);
+  table[0] = big(params.p0).ceil();
+  if (params.maxCells > 1) {
+    table[1] = big(params.p1).ceil();
+  }
+  for (let n = 1; n <= params.maxCells - 2; n += 1) {
+    const ratio = (params.linearBase + params.linearSlope * n) * Math.pow(params.decayAmp, Math.pow(params.decayExpBase, n));
+    table[n + 1] = table[n].mul(big(ratio)).ceil();
+  }
+  _powerCellTableCache.set(key, table);
+  return table;
+}
+
 function calculatePowerCellCapacity(cellsOwned = 0, config = {}) {
   const pc = config.science?.powerCells ?? {};
   const baseCap = big(pc.baseCapacity ?? 1e14);
@@ -8659,48 +8832,44 @@ function calculatePowerCellCapacity(cellsOwned = 0, config = {}) {
 }
 
 function calculatePowerCellCost(cellsOwned = 0, config = {}) {
-  const pc = config.science?.powerCells ?? {};
-  const initCost = big(pc.initialQuarkCost ?? 100);
-  const ratio = big(pc.costMultiplier ?? 9);
+  const table = buildPowerCellPriceTable(config);
   const n = Math.max(0, Math.floor(Number(cellsOwned) || 0));
-  return initCost.mul(ratio.pow(n));
+  if (n >= table.length) return table[table.length - 1];
+  return table[n];
 }
 
 function calculateBulkPowerCellCost(cellsOwned = 0, count = 1, config = {}) {
   const k = Math.max(0, Math.floor(Number(count) || 0));
   if (k <= 0) return big(0);
-  const pc = config.science?.powerCells ?? {};
-  const initCost = big(pc.initialQuarkCost ?? 100);
-  const ratio = big(pc.costMultiplier ?? 9);
+  const table = buildPowerCellPriceTable(config);
   const n = Math.max(0, Math.floor(Number(cellsOwned) || 0));
-  if (k === 1) return initCost.mul(ratio.pow(n));
-  if (ratio.eq(1)) return initCost.mul(k);
-  return initCost.mul(ratio.pow(n)).mul(ratio.pow(k).sub(1)).div(ratio.sub(1));
+  const end = Math.min(table.length, n + k);
+  let total = big(0);
+  for (let i = n; i < end; i += 1) {
+    total = total.add(table[i]);
+  }
+  return total;
 }
 
 function calculateMaxAffordablePowerCells(cellsOwned = 0, availableQuarks = 0, config = {}) {
-  const pc = config.science?.powerCells ?? {};
-  const maxCells = Math.max(0, Math.floor(Number(pc.maxCells ?? 48) || 48));
+  const table = buildPowerCellPriceTable(config);
   const n = Math.max(0, Math.floor(Number(cellsOwned) || 0));
-  const remaining = Math.max(0, maxCells - n);
+  const remaining = Math.max(0, table.length - n);
   if (remaining <= 0) return 0;
 
   const Q = big(availableQuarks ?? 0);
-  const firstCost = calculatePowerCellCost(n, config);
-  if (Q.lt(firstCost)) return 0;
-
-  // Binary search in [1, remaining] using exact BigNum bulk cost
-  let low = 1;
-  let high = remaining;
-  while (low < high) {
-    const mid = Math.floor((low + high + 1) / 2);
-    if (Q.gte(calculateBulkPowerCellCost(n, mid, config))) {
-      low = mid;
+  let spent = big(0);
+  let bought = 0;
+  for (let i = n; i < table.length; i += 1) {
+    const nextTotal = spent.add(table[i]);
+    if (Q.gte(nextTotal)) {
+      spent = nextTotal;
+      bought += 1;
     } else {
-      high = mid - 1;
+      break;
     }
   }
-  return low;
+  return bought;
 }
 
 function calculateOverflowDecayRate(energy = 0, capacity = 1e14, config = {}) {
@@ -10827,6 +10996,15 @@ registerElement({
   },
 });
 
+function hasAnyAutoCalculator(state) {
+  const chips = state?.devices?.chips;
+  if (!chips) return false;
+  if ((chips.owned ?? 0) >= 1) return true;
+  const a = chips.allocations;
+  if (!a) return false;
+  return (a.AImp ?? 0) > 0 || (a.AUpg ?? 0) > 0 || (a.ARec ?? 0) > 0 || (a.ARed ?? 0) > 0;
+}
+
 // ----------------------------------------------------------------------------
 // 2. Transistor Board
 // ----------------------------------------------------------------------------
@@ -10840,13 +11018,13 @@ registerElement({
   unique: true,
   getCost: (state, config) => calculateDeviceCost("transistorBoard", 0, config, state),
   getOwned: (state) => (state.devices?.transistorBoard?.owned ? 1 : 0),
-  isRevealed: (state) => Boolean(state.unlocks?.transistorBoard) || (state.devices?.chips?.owned ?? 0) >= 1,
-  isUnlocked: (state, config) => {
+  isRevealed: (state) => Boolean(state.unlocks?.transistorBoard) || hasAnyAutoCalculator(state),
+  isUnlocked: (state) => {
     if (state.unlocks?.transistorBoard) return true;
-    return (state.devices?.chips?.owned ?? 0) >= 1;
+    return hasAnyAutoCalculator(state);
   },
   isEligible: (state, config) => {
-    const strictUnlocked = (state.unlocks?.transistorBoard) || (state.devices?.chips?.owned ?? 0) >= 1;
+    const strictUnlocked = (state.unlocks?.transistorBoard) || hasAnyAutoCalculator(state);
     const unlocked = strictUnlocked || Boolean(state.devMode);
     const cost = calculateDeviceCost("transistorBoard", 0, config, state);
     const canAfford = big(state.energy).gte(cost);
@@ -11588,6 +11766,7 @@ registerElement({
     // 5. Remove conventional purchased hardware
     state.devices.chips.owned = 0;
     state.devices.chips.allocations = { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 };
+    state.devices.chips.freePersistent = { AImp: false, AUpg: false, ARec: false, ARed: false };
     state.devices.transistorBoard.owned = false;
     state.devices.transistorsPurchased = 0;
     state.devices.transistorAllocations = { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 };
@@ -11705,14 +11884,687 @@ function evaluateElement(element, state, config, count = 1) {
 }
 
 
+// ---- js/challenges.js ----
+/**
+ * challenges.js
+ * Energy Challenges (EC01–EC09) declarative catalog, state normalization,
+ * pure restriction evaluator, progress formatters, and terminal transition checks.
+ *
+ * All UI copy is in US English.
+ */
+
+const CHALLENGE_TIERS = Object.freeze([
+  { tier: 1, label: "Tier I", roman: "I", defaultUnlockSp: 1 },
+  { tier: 2, label: "Tier II", roman: "II", defaultUnlockSp: 4 },
+  { tier: 3, label: "Tier III", roman: "III", defaultUnlockSp: 8 },
+]);
+
+const ENERGY_CHALLENGES = Object.freeze([
+  {
+    id: "ec01",
+    code: "EC01",
+    era: "energy",
+    tier: 1,
+    name: "Make It Count",
+    goal: "Reach ML4 without reassigning Transistors, or install your first two Transistors on different Studies.",
+    goalPure: "Reach ML4 without reassigning Transistors.",
+    restrictions: "No moving, returning, swapping, rebalancing, Auto-Relocation, or preset redistribution of existing Transistors. Installing new Transistors directly and changing Microprocessor target remain allowed.",
+    rewardText: "5 Device Presets (persistent, accessible in Devices even without a1).",
+    rewardType: "feature",
+    rewardTarget: "devicePresets",
+    perkLink: null,
+    isTimed: false,
+  },
+  {
+    id: "ec02",
+    code: "EC02",
+    era: "energy",
+    tier: 1,
+    name: "Static Electricity",
+    goal: "Reach SO1 without buying Capacitors.",
+    restrictions: "Capacitors are disabled for the entire attempt.",
+    rewardText: "Persistent AImp AutoCalculator (free after Synthesis, SO, and Challenge resets once unlocked).",
+    rewardType: "autoCalculator",
+    rewardTarget: "AImp",
+    perkLink: null,
+    isTimed: false,
+  },
+  {
+    id: "ec03",
+    code: "EC03",
+    era: "energy",
+    tier: 1,
+    name: "Tunnel Vision",
+    goal: "Reach ML3 without assigning Transistors to Algorithm Improvements.",
+    restrictions: "Installing or allocating Transistors onto AImp is disabled (including presets and automation). Microprocessor targeting remains allowed.",
+    rewardText: "Persistent AUpg AutoCalculator (free after Synthesis, SO, and Challenge resets once unlocked).",
+    rewardType: "autoCalculator",
+    rewardTarget: "AUpg",
+    perkLink: null,
+    isTimed: false,
+  },
+  {
+    id: "ec04",
+    code: "EC04",
+    era: "energy",
+    tier: 2,
+    name: "A Little Goes a Long Way",
+    goal: "Reach ML8 with at most 15 Transistors purchased across the entire challenge.",
+    restrictions: "Cumulative Transistor purchases are capped at 15. Overclock consumption and Setup Optimization do not refund this allowance.",
+    rewardText: "Persistent ARec AutoCalculator (free after Synthesis, SO, and Challenge resets once unlocked).",
+    rewardType: "autoCalculator",
+    rewardTarget: "ARec",
+    perkLink: null,
+    isTimed: false,
+  },
+  {
+    id: "ec05",
+    code: "EC05",
+    era: "energy",
+    tier: 2,
+    name: "Less Is More",
+    goal: "Reach ML9 with fewer than 200 Algorithm Recalculations produced since SO1.",
+    restrictions: "Every ARec produced from SO1 onward counts (manual and automated, never current balance). Persists across ML and conversions. Producing the 200th ARec fails the challenge.",
+    rewardText: "Persistent ARed AutoCalculator (free after Synthesis, SO, and Challenge resets once unlocked).",
+    rewardType: "autoCalculator",
+    rewardTarget: "ARed",
+    perkLink: null,
+    isTimed: false,
+  },
+  {
+    id: "ec06",
+    code: "EC06",
+    era: "energy",
+    tier: 2,
+    name: "Academic Dropout",
+    goal: "Reach ML9 with at most 5 Study Level purchases across all Studies and resets.",
+    restrictions: "Shared allowance of 5 total Study Level upgrades across all Studies and ML resets. Basic Studies remain allowed.",
+    rewardText: "Automatic Study Levels (global toggle; instantly claims eligible Study Levels on state changes, including offline).",
+    rewardType: "feature",
+    rewardTarget: "autoStudyLevels",
+    perkLink: null,
+    isTimed: false,
+  },
+  {
+    id: "ec07",
+    code: "EC07",
+    era: "energy",
+    tier: 3,
+    name: "Reverse Engineering",
+    goal: "Reach Backpropagator Level 3 before reaching ML12.",
+    restrictions: "ML12 remains allowed with a warning. Entering ML12 before reaching Backpropagator Level 3 fails the challenge.",
+    rewardText: "Unlocks purchasing Auto Backpropagation (a8) in the Science Tree.",
+    rewardType: "perkUnlock",
+    rewardTarget: "a8",
+    perkLink: "a8",
+    isTimed: false,
+  },
+  {
+    id: "ec08",
+    code: "EC08",
+    era: "energy",
+    tier: 3,
+    name: "Unsupervised Learning",
+    goal: "Reach ML6 without purchasing a Microprocessor.",
+    restrictions: "Microprocessor is disabled for the entire attempt.",
+    rewardText: "Unlocks purchasing Machine Learning Autobuyer (a12) in the Science Tree.",
+    rewardType: "perkUnlock",
+    rewardTarget: "a12",
+    perkLink: "a12",
+    isTimed: false,
+  },
+  {
+    id: "ec09",
+    code: "EC09",
+    era: "energy",
+    tier: 3,
+    name: "Déjà Vu",
+    goal: "Reach SO3 in under 60 minutes.",
+    restrictions: "Effective simulation time counts continuously from Start (including offline progress). Reach SO3 strictly before 60:00.",
+    rewardText: "Unlocks purchasing Setup Optimization Autobuyer (a13) in the Science Tree.",
+    rewardType: "perkUnlock",
+    rewardTarget: "a13",
+    perkLink: "a13",
+    isTimed: true,
+  },
+]);
+
+const CHALLENGE_MAP = new Map(ENERGY_CHALLENGES.map((c) => [c.id, c]));
+
+const CHALLENGE_START_WARNING =
+  "Starting this challenge will reset your current run. You won’t earn Science Points or Quarks for this reset. Your permanent progress and loadout will be kept.";
+
+const CHALLENGE_VERSION = 1;
+
+function getChallengeConfig(config = {}) {
+  const ch = config.science?.challenges ?? {};
+  return {
+    tierUnlockSp: {
+      1: Number(ch.tierUnlockSp?.["1"] ?? 1),
+      2: Number(ch.tierUnlockSp?.["2"] ?? 4),
+      3: Number(ch.tierUnlockSp?.["3"] ?? 8),
+    },
+    ec01AllowShortRoute: ch.ec01AllowShortRoute !== false,
+    ec04MaxTransistors: Math.max(1, Math.floor(Number(ch.ec04MaxTransistors ?? 15) || 15)),
+    ec05MaxARecProduced: Math.max(1, Math.floor(Number(ch.ec05MaxARecProduced ?? 200) || 200)),
+    ec06MaxStudyLevelPurchases: Math.max(0, Math.floor(Number(ch.ec06MaxStudyLevelPurchases ?? 5))),
+    ec07TargetBackpropLevel: Math.max(1, Math.floor(Number(ch.ec07TargetBackpropLevel ?? 3) || 3)),
+    ec07FailComputerLevel: Math.max(2, Math.floor(Number(ch.ec07FailComputerLevel ?? 12) || 12)),
+    ec08TargetComputerLevel: Math.max(2, Math.floor(Number(ch.ec08TargetComputerLevel ?? 6) || 6)),
+    ec09TargetSo: Math.max(1, Math.floor(Number(ch.ec09TargetSo ?? 3) || 3)),
+    ec09LimitSeconds: Math.max(1, Number(ch.ec09LimitSeconds ?? 3600) || 3600),
+  };
+}
+
+function getChallengeGoalText(challengeOrId, config = {}) {
+  const ch = typeof challengeOrId === "string" ? CHALLENGE_MAP.get(challengeOrId) : challengeOrId;
+  if (!ch) return "";
+  const cfg = getChallengeConfig(config);
+  if (ch.id === "ec01") return cfg.ec01AllowShortRoute ? ch.goal : ch.goalPure;
+  if (ch.id === "ec04") return `Reach ML8 with at most ${cfg.ec04MaxTransistors} Transistors purchased across the entire challenge.`;
+  if (ch.id === "ec05") return `Reach ML9 with fewer than ${cfg.ec05MaxARecProduced} Algorithm Recalculations produced since SO1.`;
+  if (ch.id === "ec06") return `Reach ML9 with at most ${cfg.ec06MaxStudyLevelPurchases} Study Level purchases across all Studies and resets.`;
+  if (ch.id === "ec07") return `Reach Backpropagator Level ${cfg.ec07TargetBackpropLevel} before reaching ML${cfg.ec07FailComputerLevel}.`;
+  if (ch.id === "ec08") return `Reach ML${cfg.ec08TargetComputerLevel} without purchasing a Microprocessor.`;
+  if (ch.id === "ec09") {
+    const mins = Math.round((cfg.ec09LimitSeconds / 60) * 100) / 100;
+    return `Reach SO${cfg.ec09TargetSo} in under ${mins} minutes.`;
+  }
+  return ch.goal;
+}
+
+function createDefaultChallengeStats() {
+  const map = {};
+  for (const ch of ENERGY_CHALLENGES) {
+    map[ch.id] = {
+      attempts: 0,
+      wins: 0,
+      fails: 0,
+      abandons: 0,
+      bestTime: null,
+      lastResult: null, // 'completed' | 'failed' | 'abandoned' | null
+      lastCause: null,
+      lastAtGameTime: null,
+    };
+  }
+  return map;
+}
+
+function createInitialChallengesState() {
+  return {
+    version: CHALLENGE_VERSION,
+    discovered: false,
+    active: null, // Active attempt object or null
+    completed: {}, // { ec01: { completedAtGameTime, completionTime, completedAt } }
+    stats: createDefaultChallengeStats(),
+    pendingModals: [], // Queue of { type: 'completed'|'failed', challengeId, name, rewardText, cause, observed, target, time }
+    autoStudyLevelsEnabled: false,
+  };
+}
+
+function normalizeChallengesState(raw = null, scienceUnlocked = false) {
+  const base = createInitialChallengesState();
+  if (!raw || typeof raw !== "object") {
+    base.discovered = Boolean(scienceUnlocked);
+    return base;
+  }
+
+  const completed = {};
+  if (raw.completed && typeof raw.completed === "object") {
+    for (const [id, entry] of Object.entries(raw.completed)) {
+      if (!CHALLENGE_MAP.has(id) || !entry) continue;
+      completed[id] = {
+        completedAtGameTime: Number(entry.completedAtGameTime ?? 0),
+        completionTime: entry.completionTime != null ? Number(entry.completionTime) : null,
+        completedAt: Number(entry.completedAt ?? Date.now()),
+      };
+    }
+  }
+
+  const stats = createDefaultChallengeStats();
+  if (raw.stats && typeof raw.stats === "object") {
+    for (const ch of ENERGY_CHALLENGES) {
+      const s = raw.stats[ch.id];
+      if (!s || typeof s !== "object") continue;
+      stats[ch.id] = {
+        attempts: Math.max(0, Math.floor(Number(s.attempts ?? 0) || 0)),
+        wins: Math.max(0, Math.floor(Number(s.wins ?? 0) || 0)),
+        fails: Math.max(0, Math.floor(Number(s.fails ?? 0) || 0)),
+        abandons: Math.max(0, Math.floor(Number(s.abandons ?? 0) || 0)),
+        bestTime: s.bestTime != null && Number.isFinite(Number(s.bestTime)) ? Number(s.bestTime) : null,
+        lastResult: ["completed", "failed", "abandoned"].includes(s.lastResult) ? s.lastResult : null,
+        lastCause: typeof s.lastCause === "string" ? s.lastCause : null,
+        lastAtGameTime: s.lastAtGameTime != null ? Number(s.lastAtGameTime) : null,
+      };
+    }
+  }
+
+  let active = null;
+  if (raw.active && typeof raw.active === "object" && CHALLENGE_MAP.has(raw.active.id)) {
+    const a = raw.active;
+    active = {
+      id: a.id,
+      version: Number(a.version ?? CHALLENGE_VERSION),
+      startedAt: Number(a.startedAt ?? Date.now()),
+      startedAtGameTime: Number(a.startedAtGameTime ?? 0),
+      elapsedSeconds: Math.max(0, Number(a.elapsedSeconds ?? 0)),
+      transistorsPurchasedTotal: Math.max(0, Math.floor(Number(a.transistorsPurchasedTotal ?? 0) || 0)),
+      firstTwoInstallDestinations: Array.isArray(a.firstTwoInstallDestinations)
+        ? a.firstTwoInstallDestinations.filter((d) => ["AImp", "AUpg", "ARec", "ARed"].includes(d)).slice(0, 2)
+        : [],
+      aRecProducedSinceSo1: Math.max(0, Math.floor(Number(a.aRecProducedSinceSo1 ?? 0) || 0)),
+      so1Reached: Boolean(a.so1Reached),
+      studyLevelPurchasesTotal: Math.max(0, Math.floor(Number(a.studyLevelPurchasesTotal ?? 0) || 0)),
+      terminalHandled: Boolean(a.terminalHandled),
+    };
+  }
+
+  const pendingModals = Array.isArray(raw.pendingModals)
+    ? raw.pendingModals.filter((m) => m && typeof m === "object" && CHALLENGE_MAP.has(m.challengeId)).slice(0, 10)
+    : [];
+
+  return {
+    version: CHALLENGE_VERSION,
+    discovered: Boolean(raw.discovered || scienceUnlocked || Object.keys(completed).length > 0 || active),
+    active,
+    completed,
+    stats,
+    pendingModals,
+    autoStudyLevelsEnabled: Boolean(raw.autoStudyLevelsEnabled),
+  };
+}
+
+function isChallengeCompleted(state, challengeId) {
+  return Boolean(state?.challenges?.completed?.[challengeId]);
+}
+
+function getChallengeUnlockRequirementSp(challengeOrId, config = {}) {
+  const ch = typeof challengeOrId === "string" ? CHALLENGE_MAP.get(challengeOrId) : challengeOrId;
+  if (!ch) return Infinity;
+  const cfg = getChallengeConfig(config);
+  return cfg.tierUnlockSp[ch.tier] ?? 1;
+}
+
+function isChallengeUnlocked(state, challengeOrId, config = {}) {
+  if (!state?.science?.unlocked && !state?.challenges?.discovered) return false;
+  const reqSp = getChallengeUnlockRequirementSp(challengeOrId, config);
+  const totalSp = Math.max(0, Math.floor(Number(state?.science?.totalSp ?? 0) || 0));
+  return totalSp >= reqSp;
+}
+
+function getChallengeStatus(state, challengeOrId, config = {}) {
+  const ch = typeof challengeOrId === "string" ? CHALLENGE_MAP.get(challengeOrId) : challengeOrId;
+  if (!ch) return "locked";
+  if (state?.challenges?.active?.id === ch.id) return "active";
+  if (isChallengeCompleted(state, ch.id)) return "completed";
+  if (isChallengeUnlocked(state, ch, config)) return "available";
+  return "locked";
+}
+
+function getActiveChallenge(state) {
+  const active = state?.challenges?.active;
+  if (!active || active.terminalHandled) return null;
+  const def = CHALLENGE_MAP.get(active.id);
+  if (!def) return null;
+  return { ...def, attempt: active };
+}
+
+function createChallengeAttempt(challengeId, gameTime = 0, now = Date.now()) {
+  return {
+    id: challengeId,
+    version: CHALLENGE_VERSION,
+    startedAt: now,
+    startedAtGameTime: Number(gameTime ?? 0),
+    elapsedSeconds: 0,
+    transistorsPurchasedTotal: 0,
+    firstTwoInstallDestinations: [],
+    aRecProducedSinceSo1: 0,
+    so1Reached: false,
+    studyLevelPurchasesTotal: 0,
+    terminalHandled: false,
+  };
+}
+
+/**
+ * Shared command/UI/automation restriction gate.
+ * action types:
+ *  - 'buyDevice' { elementId }
+ *  - 'buyTransistor' { target, count }
+ *  - 'reassignTransistor' { fromTarget, toTarget }
+ *  - 'rebalanceTransistors'
+ *  - 'applyPreset' { weights, targetAllocations? }
+ *  - 'claimStudyImprove' { target }
+ *  - 'synthesize'
+ *
+ * Returns { allowed, reason, maxAllowed? }
+ */
+function checkChallengeActionAllowed(state, action, payload = {}, config = {}) {
+  const active = getActiveChallenge(state);
+  if (!active) return { allowed: true, reason: "", maxAllowed: Infinity };
+  const cfg = getChallengeConfig(config);
+  const disabledMsg = `Disabled by ${active.name}`;
+
+  if (action === "synthesize") {
+    return {
+      allowed: false,
+      reason: `Particle Synthesis is disabled during ${active.name}. Abandon the challenge first.`,
+    };
+  }
+
+  switch (active.id) {
+    case "ec01":
+      if (action === "reassignTransistor" || action === "rebalanceTransistors" || action === "applyPreset") {
+        return { allowed: false, reason: disabledMsg };
+      }
+      break;
+    case "ec02":
+      if (action === "buyDevice" && payload.elementId === "capacitor") {
+        return { allowed: false, reason: disabledMsg };
+      }
+      break;
+    case "ec03":
+      if (action === "buyTransistor" && payload.target === "AImp") {
+        return { allowed: false, reason: disabledMsg };
+      }
+      if (action === "reassignTransistor" && payload.toTarget === "AImp") {
+        return { allowed: false, reason: disabledMsg };
+      }
+      if (action === "applyPreset" && payload.targetAllocations && (payload.targetAllocations.AImp ?? 0) > 0) {
+        return { allowed: false, reason: disabledMsg };
+      }
+      break;
+    case "ec04":
+      if (action === "buyTransistor" || (action === "buyDevice" && payload.elementId === "transistor")) {
+        const bought = active.attempt.transistorsPurchasedTotal ?? 0;
+        const remaining = Math.max(0, cfg.ec04MaxTransistors - bought);
+        if (remaining <= 0) {
+          return { allowed: false, reason: `${disabledMsg} (${cfg.ec04MaxTransistors}/${cfg.ec04MaxTransistors} used)`, maxAllowed: 0 };
+        }
+        return { allowed: true, reason: "", maxAllowed: remaining };
+      }
+      break;
+    case "ec06":
+      if (action === "claimStudyImprove") {
+        const used = active.attempt.studyLevelPurchasesTotal ?? 0;
+        if (used >= cfg.ec06MaxStudyLevelPurchases) {
+          return {
+            allowed: false,
+            reason: `${disabledMsg} (${used}/${cfg.ec06MaxStudyLevelPurchases} Study Levels used)`,
+            maxAllowed: 0,
+          };
+        }
+        return { allowed: true, reason: "", maxAllowed: cfg.ec06MaxStudyLevelPurchases - used };
+      }
+      break;
+    case "ec08":
+      if (action === "buyDevice" && payload.elementId === "microprocessor") {
+        return { allowed: false, reason: disabledMsg };
+      }
+      break;
+    default:
+      break;
+  }
+
+  return { allowed: true, reason: "", maxAllowed: Infinity };
+}
+
+/**
+ * Pure victory/failure evaluator.
+ * Checks chronological priority carefully (e.g., victory vs fail inside same tick).
+ * Returns null OR { outcome: 'completed'|'failed', cause, observed, target }.
+ */
+function evaluateChallengeTerminal(state, config = {}) {
+  const active = getActiveChallenge(state);
+  if (!active) return null;
+  const att = active.attempt;
+  const cfg = getChallengeConfig(config);
+  const ml = state.computerLevel ?? 1;
+  const so = state.facilityOptimizations ?? 0;
+  const bpLevel = Math.max(0, Math.floor(Number(state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0) || 0));
+
+  switch (active.id) {
+    case "ec01": {
+      if (cfg.ec01AllowShortRoute && att.firstTwoInstallDestinations.length >= 2) {
+        if (att.firstTwoInstallDestinations[0] !== att.firstTwoInstallDestinations[1]) {
+          return {
+            outcome: "completed",
+            cause: "Installed first two Transistors on different Studies.",
+            observed: `${att.firstTwoInstallDestinations[0]} & ${att.firstTwoInstallDestinations[1]}`,
+            target: "2 different Studies",
+          };
+        }
+      }
+      if (ml >= 4) {
+        return {
+          outcome: "completed",
+          cause: "Reached ML4 without reassigning Transistors.",
+          observed: `ML${ml}`,
+          target: "ML4",
+        };
+      }
+      return null;
+    }
+    case "ec02": {
+      if (so >= 1) {
+        return {
+          outcome: "completed",
+          cause: "Reached SO1 without buying Capacitors.",
+          observed: `SO${so}`,
+          target: "SO1",
+        };
+      }
+      return null;
+    }
+    case "ec03": {
+      if (ml >= 3) {
+        return {
+          outcome: "completed",
+          cause: "Reached ML3 without assigning Transistors to AImp.",
+          observed: `ML${ml}`,
+          target: "ML3",
+        };
+      }
+      return null;
+    }
+    case "ec04": {
+      if (ml >= 8 && att.transistorsPurchasedTotal <= cfg.ec04MaxTransistors) {
+        return {
+          outcome: "completed",
+          cause: `Reached ML8 with ${att.transistorsPurchasedTotal}/${cfg.ec04MaxTransistors} Transistors purchased.`,
+          observed: `${att.transistorsPurchasedTotal} purchased`,
+          target: `<= ${cfg.ec04MaxTransistors}`,
+        };
+      }
+      return null;
+    }
+    case "ec05": {
+      if (att.aRecProducedSinceSo1 >= cfg.ec05MaxARecProduced) {
+        return {
+          outcome: "failed",
+          cause: `Produced ${cfg.ec05MaxARecProduced} or more Algorithm Recalculations since SO1.`,
+          observed: `${att.aRecProducedSinceSo1} ARec produced`,
+          target: `< ${cfg.ec05MaxARecProduced}`,
+        };
+      }
+      if (ml >= 9) {
+        return {
+          outcome: "completed",
+          cause: `Reached ML9 with ${att.aRecProducedSinceSo1} Algorithm Recalculations produced since SO1.`,
+          observed: `${att.aRecProducedSinceSo1} ARec produced`,
+          target: `< ${cfg.ec05MaxARecProduced}`,
+        };
+      }
+      return null;
+    }
+    case "ec06": {
+      if (ml >= 9 && att.studyLevelPurchasesTotal <= cfg.ec06MaxStudyLevelPurchases) {
+        return {
+          outcome: "completed",
+          cause: `Reached ML9 with ${att.studyLevelPurchasesTotal}/${cfg.ec06MaxStudyLevelPurchases} Study Level purchases.`,
+          observed: `${att.studyLevelPurchasesTotal} bought`,
+          target: `<= ${cfg.ec06MaxStudyLevelPurchases}`,
+        };
+      }
+      return null;
+    }
+    case "ec07": {
+      if (bpLevel >= cfg.ec07TargetBackpropLevel) {
+        return {
+          outcome: "completed",
+          cause: `Reached Backpropagator Level ${bpLevel} before ML${cfg.ec07FailComputerLevel}.`,
+          observed: `Backpropagator Lv. ${bpLevel}`,
+          target: `Lv. ${cfg.ec07TargetBackpropLevel}`,
+        };
+      }
+      if (ml >= cfg.ec07FailComputerLevel) {
+        return {
+          outcome: "failed",
+          cause: `Entered ML${ml} before reaching Backpropagator Level ${cfg.ec07TargetBackpropLevel}.`,
+          observed: `ML${ml}, Backpropagator Lv. ${bpLevel}`,
+          target: `Lv. ${cfg.ec07TargetBackpropLevel} before ML${cfg.ec07FailComputerLevel}`,
+        };
+      }
+      return null;
+    }
+    case "ec08": {
+      if (ml >= cfg.ec08TargetComputerLevel) {
+        return {
+          outcome: "completed",
+          cause: `Reached ML${ml} without purchasing a Microprocessor.`,
+          observed: `ML${ml}`,
+          target: `ML${cfg.ec08TargetComputerLevel}`,
+        };
+      }
+      return null;
+    }
+    case "ec09": {
+      // Strictly < limitSeconds wins; >= limitSeconds fails.
+      // Check SO3 before time if elapsed < limitSeconds; otherwise fail.
+      if (so >= cfg.ec09TargetSo && att.elapsedSeconds < cfg.ec09LimitSeconds) {
+        return {
+          outcome: "completed",
+          cause: `Reached SO${so} in under ${Math.round(cfg.ec09LimitSeconds / 60)} minutes.`,
+          observed: `${att.elapsedSeconds.toFixed(2)} s`,
+          target: `< ${cfg.ec09LimitSeconds} s`,
+        };
+      }
+      if (att.elapsedSeconds >= cfg.ec09LimitSeconds) {
+        return {
+          outcome: "failed",
+          cause: `Time limit of ${Math.round(cfg.ec09LimitSeconds / 60)} minutes expired before reaching SO${cfg.ec09TargetSo}.`,
+          observed: `${att.elapsedSeconds.toFixed(2)} s (SO${so})`,
+          target: `SO${cfg.ec09TargetSo} in < ${cfg.ec09LimitSeconds} s`,
+        };
+      }
+      return null;
+    }
+    default:
+      return null;
+  }
+}
+
+function getChallengeProgressInfo(state, challengeOrId, config = {}) {
+  const ch = typeof challengeOrId === "string" ? CHALLENGE_MAP.get(challengeOrId) : challengeOrId;
+  if (!ch) return { label: "", warning: null, remainingSeconds: null };
+  const cfg = getChallengeConfig(config);
+  const att = state?.challenges?.active?.id === ch.id ? state.challenges.active : null;
+  const ml = state?.computerLevel ?? 1;
+  const so = state?.facilityOptimizations ?? 0;
+  const bpLevel = Math.max(0, Math.floor(Number(state?.devices?.backpropagator?.owned ?? state?.devices?.backpropagator ?? 0) || 0));
+
+  switch (ch.id) {
+    case "ec01": {
+      const dests = att?.firstTwoInstallDestinations ?? [];
+      if (cfg.ec01AllowShortRoute) {
+        return {
+          label: `ML${ml}/4 · First 2 installs: ${dests.length > 0 ? dests.join(", ") : "none"}`,
+          warning: dests.length === 1 ? `Next Transistor on a different Study completes EC01.` : null,
+          remainingSeconds: null,
+        };
+      }
+      return { label: `ML${ml}/4 · No Transistor reassignment`, warning: null, remainingSeconds: null };
+    }
+    case "ec02":
+      return { label: `SO${so}/1 · Capacitors disabled`, warning: null, remainingSeconds: null };
+    case "ec03":
+      return { label: `ML${ml}/3 · AImp Transistors disabled`, warning: null, remainingSeconds: null };
+    case "ec04": {
+      const used = att?.transistorsPurchasedTotal ?? 0;
+      const rem = Math.max(0, cfg.ec04MaxTransistors - used);
+      return {
+        label: `ML${ml}/8 · Transistors: ${used}/${cfg.ec04MaxTransistors} (${rem} left)`,
+        warning: rem <= 3 && so < 1 ? `Only ${rem} Transistors left before SO resets hardware.` : null,
+        remainingSeconds: null,
+      };
+    }
+    case "ec05": {
+      const prod = att?.aRecProducedSinceSo1 ?? 0;
+      const rem = Math.max(0, cfg.ec05MaxARecProduced - prod);
+      const chipActive = (state?.devices?.chips?.allocations?.ARec ?? 0) > 0 && state?.devices?.chips?.enabled?.ARec !== false;
+      let warning = null;
+      if (prod >= cfg.ec05MaxARecProduced - 25) {
+        warning = `Danger: ${prod}/${cfg.ec05MaxARecProduced} ARec produced (${rem} before failure).`;
+      } else if (chipActive && so >= 1) {
+        warning = "ARec AutoCalculator is active — watch produced count carefully.";
+      }
+      return {
+        label: `ML${ml}/9 · ARec produced since SO1: ${prod}/${cfg.ec05MaxARecProduced}`,
+        warning,
+        remainingSeconds: null,
+      };
+    }
+    case "ec06": {
+      const used = att?.studyLevelPurchasesTotal ?? 0;
+      const rem = Math.max(0, cfg.ec06MaxStudyLevelPurchases - used);
+      return {
+        label: `ML${ml}/9 · Study Levels: ${used}/${cfg.ec06MaxStudyLevelPurchases}`,
+        warning: "Note: Machine Learning resets Study Levels without refunding purchases.",
+        remainingSeconds: null,
+      };
+    }
+    case "ec07":
+      return {
+        label: `Backpropagator Lv. ${bpLevel}/${cfg.ec07TargetBackpropLevel} · ML${ml}/${cfg.ec07FailComputerLevel}`,
+        warning: ml >= cfg.ec07FailComputerLevel - 1
+          ? `Warning: entering ML${cfg.ec07FailComputerLevel} before Lv. ${cfg.ec07TargetBackpropLevel} fails EC07!`
+          : null,
+        remainingSeconds: null,
+      };
+    case "ec08":
+      return { label: `ML${ml}/${cfg.ec08TargetComputerLevel} · Microprocessor disabled`, warning: null, remainingSeconds: null };
+    case "ec09": {
+      const elapsed = att?.elapsedSeconds ?? 0;
+      const rem = Math.max(0, cfg.ec09LimitSeconds - elapsed);
+      return {
+        label: `SO${so}/${cfg.ec09TargetSo}`,
+        warning: rem > 0 && rem <= 300 ? `Under ${Math.ceil(rem / 60)} min remaining!` : null,
+        remainingSeconds: rem,
+      };
+    }
+    default:
+      return { label: "", warning: null, remainingSeconds: null };
+  }
+}
+
+function formatChallengeClock(seconds) {
+  const s = Math.max(0, Number(seconds) || 0);
+  const mins = Math.floor(s / 60);
+  const secs = Math.floor(s % 60);
+  const tenths = Math.floor((s * 10) % 10);
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${tenths}`;
+}
+
+
 // ---- js/automation-controller.js ----
 /**
  * automation-controller.js
- * Deterministic cycle-based Science Automation (a1..a14) & Transistor Presets (a3).
+ * Deterministic cycle-based Science Automation (new a1..a14), 5 Device Presets (EC01),
+ * 5 Automation Profiles (a11), Rule Engine (a6/a9), and Safe Backpropagator (a8).
  * Never runs setInterval per perk; driven strictly by simulation clock inside GameEngine.
  */
 
 
+// Excludes Transistors, Backpropagator, Power Cells, and resets (a1 spec)
 const AUTOMATION_DEVICE_ORDER = Object.freeze([
   "crcGadget",
   "autoCalculator_AImp",
@@ -11720,25 +12572,154 @@ const AUTOMATION_DEVICE_ORDER = Object.freeze([
   "autoCalculator_ARec",
   "autoCalculator_ARed",
   "transistorBoard",
-  "transistor",
   "microprocessor",
   "overclocker",
   "capacitor",
   "processor",
   "ram",
-  "backpropagator",
   "statisticsDisplay",
 ]);
 
 const STUDY_TIE_BREAK = Object.freeze(["AImp", "AUpg", "ARec", "ARed"]);
 
+const RULE_TRIGGER_TYPES = Object.freeze([
+  { id: "timeSinceMl", label: "Time since ML (s)" },
+  { id: "timeSinceSo", label: "Time since SO (s)" },
+  { id: "timeSinceSynth", label: "Time since Synthesis (s)" },
+  { id: "storedEnergy", label: "Stored Energy (J)" },
+  { id: "grossEnergyEra", label: "Gross Energy since Synthesis (J)" },
+  { id: "studyBalance", label: "Selected Study balance" },
+  { id: "studyLevel", label: "Selected Study Level" },
+  { id: "computerLevel", label: "Machine Learning (ML)" },
+  { id: "soStage", label: "Setup Optimization (SO)" },
+]);
+
+const RULE_SCOPES = Object.freeze([
+  { id: "ml", label: "Once per ML" },
+  { id: "so", label: "Once per SO" },
+  { id: "synthesis", label: "Once per Synthesis" },
+]);
+
+const DEFAULT_DEVICE_PRESETS = Object.freeze([
+  { name: "Push Energy", weights: { AImp: 70, AUpg: 20, ARec: 8, ARed: 2 }, microTarget: "AImp", secondaryTarget: null },
+  { name: "Balanced", weights: { AImp: 40, AUpg: 30, ARec: 20, ARed: 10 }, microTarget: "AImp", secondaryTarget: null },
+  { name: "Equal Split", weights: { AImp: 25, AUpg: 25, ARec: 25, ARed: 25 }, microTarget: "AImp", secondaryTarget: null },
+  { name: "Deep Push", weights: { AImp: 10, AUpg: 20, ARec: 30, ARed: 40 }, microTarget: "ARed", secondaryTarget: null },
+  { name: "Custom Slot 5", weights: { AImp: 25, AUpg: 25, ARec: 25, ARed: 25 }, microTarget: "AImp", secondaryTarget: null },
+]);
+
+function createDefaultDevicePresets(config = {}) {
+  const fromCfg = config.science?.automation?.defaultPresets;
+  const slots = [];
+  for (let i = 0; i < 5; i += 1) {
+    const src = (Array.isArray(fromCfg) && fromCfg[i]) ? fromCfg[i] : DEFAULT_DEVICE_PRESETS[i];
+    slots.push({
+      name: src?.name || `Preset ${i + 1}`,
+      weights: normalizeWeightsTo100(src?.weights ?? { AImp: 25, AUpg: 25, ARec: 25, ARed: 25 }),
+      microTarget: STUDY_TIE_BREAK.includes(src?.microTarget) ? src.microTarget : "AImp",
+      secondaryTarget: STUDY_TIE_BREAK.includes(src?.secondaryTarget) && src.secondaryTarget !== src.microTarget
+        ? src.secondaryTarget
+        : null,
+    });
+  }
+  return slots;
+}
+
+function normalizeWeightsTo100(rawWeights = {}) {
+  const w = {
+    AImp: Math.max(0, Math.floor(Number(rawWeights?.AImp ?? 0) || 0)),
+    AUpg: Math.max(0, Math.floor(Number(rawWeights?.AUpg ?? 0) || 0)),
+    ARec: Math.max(0, Math.floor(Number(rawWeights?.ARec ?? 0) || 0)),
+    ARed: Math.max(0, Math.floor(Number(rawWeights?.ARed ?? 0) || 0)),
+  };
+  const sum = w.AImp + w.AUpg + w.ARec + w.ARed;
+  if (sum === 100) return w;
+  if (sum <= 0) return { AImp: 25, AUpg: 25, ARec: 25, ARed: 25 };
+  const exact = STUDY_TIE_BREAK.map((t, idx) => {
+    const val = (100 * w[t]) / sum;
+    return { t, floor: Math.floor(val), frac: val - Math.floor(val), idx };
+  });
+  let assigned = exact.reduce((s, e) => s + e.floor, 0);
+  exact.sort((a, b) => (Math.abs(b.frac - a.frac) > 1e-12 ? b.frac - a.frac : a.idx - b.idx));
+  const out = {};
+  for (const e of exact) out[e.t] = e.floor;
+  for (let i = 0; assigned < 100; i += 1) {
+    out[exact[i % exact.length].t] += 1;
+    assigned += 1;
+  }
+  return out;
+}
+
+function normalizeDevicePresets(raw = null, config = {}) {
+  const base = createDefaultDevicePresets(config);
+  if (!Array.isArray(raw)) return base;
+  return base.map((def, i) => {
+    const src = raw[i];
+    if (!src || typeof src !== "object") return def;
+    const microTarget = STUDY_TIE_BREAK.includes(src.microTarget) ? src.microTarget : def.microTarget;
+    const secondaryTarget = STUDY_TIE_BREAK.includes(src.secondaryTarget) && src.secondaryTarget !== microTarget
+      ? src.secondaryTarget
+      : null;
+    return {
+      name: typeof src.name === "string" && src.name.trim() ? src.name.trim().slice(0, 32) : def.name,
+      weights: normalizeWeightsTo100(src.weights ?? def.weights),
+      microTarget,
+      secondaryTarget,
+    };
+  });
+}
+
+function createDefaultAutomationProfileSnapshot(name = "Profile 1") {
+  const buyLimits = {};
+  const buyModes = {};
+  const buyEnabled = {};
+  const deviceConditions = {};
+  for (const id of AUTOMATION_DEVICE_ORDER) {
+    buyLimits[id] = null;
+    buyModes[id] = "unit";
+    buyEnabled[id] = true;
+    deviceConditions[id] = { startTrigger: null, startValue: null, stopTrigger: null, stopValue: null };
+  }
+  return {
+    name,
+    buyOrder: [...AUTOMATION_DEVICE_ORDER],
+    buyEnabled,
+    buyLimits,
+    buyModes,
+    deviceConditions,
+    energyReserveEnabled: false,
+    energyReserveDeviceId: null,
+    activePresetIndex: 0,
+    transistorBuyEnabled: false,
+    transistorAllocEnabled: false,
+    transistorBuyMode: "unit",
+    transistorCap: null,
+    transistorSingleTarget: "AImp",
+    backpropEnabled: false,
+    backpropMode: "safe", // 'safe' | 'immediate' | 'reserved'
+    backpropCap: 12,
+    backpropReserveARed: 1500,
+    autoMlEnabled: false,
+    autoMlMaxBySo: { "0": 6, "1": 9, "2": 12, "3": 15 },
+    autoMlMinInterval: 0,
+    autoSoEnabled: false,
+    autoSoMax: 3,
+    autoSoMinMl: 6,
+    autoSoMinInterval: 0,
+    autoSoStopEnergy: null,
+    cycleOverrideMs: null,
+    rules: [],
+  };
+}
+
 function createDefaultScienceAutomation(config = {}) {
+  const baseProfile = createDefaultAutomationProfileSnapshot("Profile 1");
+  const profiles = [];
+  for (let i = 0; i < 5; i += 1) {
+    profiles.push(createDefaultAutomationProfileSnapshot(`Profile ${i + 1}`));
+  }
   const autoCfg = config.science?.automation ?? {};
-  const defaultPresets = (autoCfg.defaultPresets ?? [
-    { name: "Push Energy", weights: { AImp: 70, AUpg: 20, ARec: 8, ARed: 2 } },
-    { name: "Balanced", weights: { AImp: 40, AUpg: 30, ARec: 20, ARed: 10 } },
-    { name: "Equal Split", weights: { AImp: 25, AUpg: 25, ARec: 25, ARed: 25 } },
-  ]).map((p, idx) => ({
+  const legacyPresets = (autoCfg.defaultPresets ?? DEFAULT_DEVICE_PRESETS.slice(0, 3)).map((p, idx) => ({
     name: p.name || `Preset ${idx + 1}`,
     weights: {
       AImp: Math.max(0, Math.floor(p.weights?.AImp ?? 25)),
@@ -11748,49 +12729,140 @@ function createDefaultScienceAutomation(config = {}) {
     },
   }));
 
-  const buyLimits = {};
-  for (const id of AUTOMATION_DEVICE_ORDER) {
-    buyLimits[id] = null; // null = unlimited (unique devices still cap at 1)
-  }
-
   return {
     masterEnabled: false,
     cycleAccumulator: 0,
+    cycleOverrideMs: null, // Optional slower cycle override (never faster than global!)
     autoBuyerEnabled: false,
-    buyMode: "unit", // 'unit' | 'bulk10' | 'max'
-    buyOrder: [...AUTOMATION_DEVICE_ORDER],
-    buyEnabled: Object.fromEntries(AUTOMATION_DEVICE_ORDER.map((id) => [id, true])),
-    buyLimits,
+    buyMode: "unit", // legacy fallback
+    buyOrder: baseProfile.buyOrder,
+    buyEnabled: baseProfile.buyEnabled,
+    buyLimits: baseProfile.buyLimits,
+    buyModes: baseProfile.buyModes,
+    deviceConditions: baseProfile.deviceConditions,
     energyReserveEnabled: false,
     energyReserveDeviceId: null,
-    presets: defaultPresets,
+    // Legacy presets kept synced for backward compat
+    presets: legacyPresets,
     activePresetIndex: 0,
+    // a3: Transistor buy & alloc split
     autoAllocationEnabled: false,
-    autoRoutingEnabled: false,
-    routingRules: {
-      "0": { presetIndex: 0, microTarget: "AImp" },
-      "1": { presetIndex: 1, microTarget: "ARec" },
-      "2": { presetIndex: 2, microTarget: "ARed" },
-      "3": { presetIndex: 2, microTarget: "ARed" },
-    },
-    lastRoutedSo: null,
+    transistorBuyEnabled: false,
+    transistorAllocEnabled: false,
+    transistorBuyMode: "unit",
+    transistorCap: null,
+    transistorSingleTarget: "AImp",
+    // a6 / a9: Rules & scope-once execution tracking
+    rulesEnabled: false,
+    rules: [],
+    firedRuleKeys: {}, // { [ruleId]: "ml:5" | "so:2" | "syn:3" }
+    // a8: Auto Backpropagation
+    backpropEnabled: false,
+    backpropMode: "safe", // 'safe' | 'immediate' | 'reserved'
+    backpropCap: 12,
+    backpropReserveARed: 1500,
+    // a11: 5 full Automation Profiles
+    profiles,
+    activeProfileIndex: 0,
+    // a12: Auto ML
     autoMlEnabled: false,
     targetMlLevel: 6,
+    autoMlMaxBySo: { "0": 6, "1": 9, "2": 12, "3": 15 },
+    autoMlMinInterval: 0,
+    // a13: Auto SO
     autoSoEnabled: false,
     targetSoLevel: 3,
+    autoSoMax: 3,
+    autoSoMinMl: 6,
+    autoSoMinInterval: 0,
+    autoSoStopEnergy: null,
+    // Legacy routing fields kept inert
+    autoRoutingEnabled: false,
+    routingRules: {},
+    lastRoutedSo: null,
     lastResults: {
       buyer: "Idle",
       allocation: "Idle",
-      routing: "Idle",
+      rules: "Idle",
+      backprop: "Idle",
       ml: "Idle",
       so: "Idle",
+      routing: "Idle",
     },
+    ruleWaitReasons: {},
+  };
+}
+
+function normalizeRule(r, idx) {
+  if (!r || typeof r !== "object") return null;
+  const action = ["switchPreset", "switchMicroTarget", "switchSecondaryTarget"].includes(r.action)
+    ? r.action
+    : "switchPreset";
+  const trigger = RULE_TRIGGER_TYPES.some((t) => t.id === r.trigger) ? r.trigger : "soStage";
+  const op = [">=", "<=", ">", "<", "=="].includes(r.op) ? r.op : ">=";
+  const scope = ["ml", "so", "synthesis"].includes(r.scope) ? r.scope : "so";
+  return {
+    id: typeof r.id === "string" && r.id ? r.id : `rule-${idx + 1}`,
+    enabled: r.enabled !== false,
+    action,
+    targetValue: r.targetValue ?? (action === "switchPreset" ? 0 : "AImp"),
+    trigger,
+    studyTarget: STUDY_TIE_BREAK.includes(r.studyTarget) ? r.studyTarget : "AImp",
+    op,
+    value: Number.isFinite(Number(r.value)) ? Number(r.value) : 0,
+    scope,
   };
 }
 
 function normalizeScienceAutomation(raw = null, config = {}) {
   const base = createDefaultScienceAutomation(config);
   if (!raw || typeof raw !== "object") return base;
+
+  const buyOrder = Array.isArray(raw.buyOrder)
+    ? [
+        ...raw.buyOrder.filter((id) => AUTOMATION_DEVICE_ORDER.includes(id)),
+        ...AUTOMATION_DEVICE_ORDER.filter((id) => !raw.buyOrder.includes(id)),
+      ]
+    : base.buyOrder;
+
+  const buyEnabled = { ...base.buyEnabled };
+  const buyLimits = { ...base.buyLimits };
+  const buyModes = { ...base.buyModes };
+  const deviceConditions = { ...base.deviceConditions };
+  for (const id of AUTOMATION_DEVICE_ORDER) {
+    if (raw.buyEnabled?.[id] !== undefined) buyEnabled[id] = Boolean(raw.buyEnabled[id]);
+    const lim = raw.buyLimits?.[id];
+    buyLimits[id] = lim === null || lim === undefined || lim === "" ? null : Math.max(0, Math.floor(Number(lim) || 0));
+    if (["unit", "bulk10", "max"].includes(raw.buyModes?.[id])) {
+      buyModes[id] = raw.buyModes[id];
+    } else if (["unit", "bulk10", "max"].includes(raw.buyMode)) {
+      buyModes[id] = raw.buyMode;
+    }
+    const dc = raw.deviceConditions?.[id];
+    if (dc && typeof dc === "object") {
+      deviceConditions[id] = {
+        startTrigger: RULE_TRIGGER_TYPES.some((t) => t.id === dc.startTrigger) ? dc.startTrigger : null,
+        startValue: dc.startValue !== null && dc.startValue !== undefined && dc.startValue !== "" ? Number(dc.startValue) : null,
+        stopTrigger: RULE_TRIGGER_TYPES.some((t) => t.id === dc.stopTrigger) ? dc.stopTrigger : null,
+        stopValue: dc.stopValue !== null && dc.stopValue !== undefined && dc.stopValue !== "" ? Number(dc.stopValue) : null,
+      };
+    }
+  }
+
+  const rules = Array.isArray(raw.rules)
+    ? raw.rules.map(normalizeRule).filter(Boolean).slice(0, 40)
+    : [];
+
+  const profiles = base.profiles.map((def, i) => {
+    const p = raw.profiles?.[i];
+    if (!p || typeof p !== "object") return def;
+    return {
+      ...def,
+      ...p,
+      name: typeof p.name === "string" && p.name.trim() ? p.name.trim().slice(0, 32) : def.name,
+      rules: Array.isArray(p.rules) ? p.rules.map(normalizeRule).filter(Boolean).slice(0, 40) : def.rules,
+    };
+  });
 
   const presets = [];
   for (let i = 0; i < 3; i += 1) {
@@ -11806,93 +12878,108 @@ function normalizeScienceAutomation(raw = null, config = {}) {
     });
   }
 
-  const buyOrder = Array.isArray(raw.buyOrder)
-    ? [
-        ...raw.buyOrder.filter((id) => AUTOMATION_DEVICE_ORDER.includes(id)),
-        ...AUTOMATION_DEVICE_ORDER.filter((id) => !raw.buyOrder.includes(id)),
-      ]
-    : base.buyOrder;
-
-  const buyEnabled = { ...base.buyEnabled };
-  if (raw.buyEnabled && typeof raw.buyEnabled === "object") {
-    for (const id of AUTOMATION_DEVICE_ORDER) {
-      if (raw.buyEnabled[id] !== undefined) buyEnabled[id] = Boolean(raw.buyEnabled[id]);
-    }
-  }
-
-  const buyLimits = { ...base.buyLimits };
-  if (raw.buyLimits && typeof raw.buyLimits === "object") {
-    for (const id of AUTOMATION_DEVICE_ORDER) {
-      const v = raw.buyLimits[id];
-      buyLimits[id] = v === null || v === undefined || v === "" ? null : Math.max(0, Math.floor(Number(v) || 0));
-    }
-  }
-
-  const routingRules = { ...base.routingRules };
-  if (raw.routingRules && typeof raw.routingRules === "object") {
-    for (const [k, v] of Object.entries(raw.routingRules)) {
-      if (v && typeof v === "object") {
-        routingRules[String(k)] = {
-          presetIndex: Math.min(2, Math.max(0, Math.floor(Number(v.presetIndex) || 0))),
-          microTarget: STUDY_TIE_BREAK.includes(v.microTarget) ? v.microTarget : "AImp",
-        };
-      }
-    }
-  }
+  const rawMaxBySo = raw.autoMlMaxBySo && typeof raw.autoMlMaxBySo === "object" ? raw.autoMlMaxBySo : {};
+  const autoMlMaxBySo = {
+    "0": Math.max(1, Math.floor(Number(rawMaxBySo["0"] ?? raw.targetMlLevel ?? 6) || 6)),
+    "1": Math.max(1, Math.floor(Number(rawMaxBySo["1"] ?? 9) || 9)),
+    "2": Math.max(1, Math.floor(Number(rawMaxBySo["2"] ?? 12) || 12)),
+    "3": Math.max(1, Math.floor(Number(rawMaxBySo["3"] ?? 15) || 15)),
+  };
 
   return {
     masterEnabled: Boolean(raw.masterEnabled),
     cycleAccumulator: Math.max(0, Number(raw.cycleAccumulator) || 0),
+    cycleOverrideMs: raw.cycleOverrideMs != null && Number(raw.cycleOverrideMs) > 0 ? Math.floor(Number(raw.cycleOverrideMs)) : null,
     autoBuyerEnabled: Boolean(raw.autoBuyerEnabled),
     buyMode: ["unit", "bulk10", "max"].includes(raw.buyMode) ? raw.buyMode : "unit",
     buyOrder,
     buyEnabled,
     buyLimits,
+    buyModes,
+    deviceConditions,
     energyReserveEnabled: Boolean(raw.energyReserveEnabled),
     energyReserveDeviceId: AUTOMATION_DEVICE_ORDER.includes(raw.energyReserveDeviceId)
       ? raw.energyReserveDeviceId
       : null,
     presets,
-    activePresetIndex: Math.min(2, Math.max(0, Math.floor(Number(raw.activePresetIndex) || 0))),
+    activePresetIndex: Math.min(4, Math.max(0, Math.floor(Number(raw.activePresetIndex) || 0))),
     autoAllocationEnabled: Boolean(raw.autoAllocationEnabled),
-    autoRoutingEnabled: Boolean(raw.autoRoutingEnabled),
-    routingRules,
-    lastRoutedSo: raw.lastRoutedSo !== null && raw.lastRoutedSo !== undefined ? Number(raw.lastRoutedSo) : null,
+    transistorBuyEnabled: Boolean(raw.transistorBuyEnabled),
+    transistorAllocEnabled: Boolean(raw.transistorAllocEnabled ?? raw.autoAllocationEnabled),
+    transistorBuyMode: ["unit", "bulk10", "max"].includes(raw.transistorBuyMode) ? raw.transistorBuyMode : "unit",
+    transistorCap: raw.transistorCap === null || raw.transistorCap === undefined || raw.transistorCap === ""
+      ? null
+      : Math.max(0, Math.floor(Number(raw.transistorCap) || 0)),
+    transistorSingleTarget: STUDY_TIE_BREAK.includes(raw.transistorSingleTarget) ? raw.transistorSingleTarget : "AImp",
+    rulesEnabled: Boolean(raw.rulesEnabled),
+    rules,
+    firedRuleKeys: raw.firedRuleKeys && typeof raw.firedRuleKeys === "object" ? { ...raw.firedRuleKeys } : {},
+    backpropEnabled: Boolean(raw.backpropEnabled),
+    backpropMode: ["safe", "immediate", "reserved"].includes(raw.backpropMode) ? raw.backpropMode : "safe",
+    backpropCap: Math.min(12, Math.max(0, Math.floor(Number(raw.backpropCap ?? 12) || 12))),
+    backpropReserveARed: Math.max(0, Math.floor(Number(raw.backpropReserveARed ?? 1500) || 0)),
+    profiles,
+    activeProfileIndex: Math.min(4, Math.max(0, Math.floor(Number(raw.activeProfileIndex) || 0))),
     autoMlEnabled: Boolean(raw.autoMlEnabled),
     targetMlLevel: Math.max(1, Math.floor(Number(raw.targetMlLevel ?? 6) || 6)),
+    autoMlMaxBySo,
+    autoMlMinInterval: Math.max(0, Number(raw.autoMlMinInterval ?? 0) || 0),
     autoSoEnabled: Boolean(raw.autoSoEnabled),
     targetSoLevel: Math.max(0, Math.floor(Number(raw.targetSoLevel ?? 3) || 0)),
+    autoSoMax: Math.max(0, Math.floor(Number(raw.autoSoMax ?? raw.targetSoLevel ?? 3) || 0)),
+    autoSoMinMl: Math.max(1, Math.floor(Number(raw.autoSoMinMl ?? 6) || 6)),
+    autoSoMinInterval: Math.max(0, Number(raw.autoSoMinInterval ?? 0) || 0),
+    autoSoStopEnergy: raw.autoSoStopEnergy != null && Number(raw.autoSoStopEnergy) > 0 ? Number(raw.autoSoStopEnergy) : null,
+    autoRoutingEnabled: false,
+    routingRules: {},
+    lastRoutedSo: null,
     lastResults: {
       buyer: String(raw.lastResults?.buyer ?? "Idle"),
       allocation: String(raw.lastResults?.allocation ?? "Idle"),
-      routing: String(raw.lastResults?.routing ?? "Idle"),
+      rules: String(raw.lastResults?.rules ?? "Idle"),
+      backprop: String(raw.lastResults?.backprop ?? "Idle"),
       ml: String(raw.lastResults?.ml ?? "Idle"),
       so: String(raw.lastResults?.so ?? "Idle"),
+      routing: String(raw.lastResults?.routing ?? "Idle"),
     },
+    ruleWaitReasons: {},
   };
 }
 
 /**
- * Shared automation cycle interval in seconds (origin separated from application for future Challenges).
+ * Shared automation cycle interval (5 s -> 2 s -> 500 ms -> 100 ms -> 10 ms).
+ * Allows optional slower preset/user override (NEVER faster than global).
  */
 function getAutomationIntervalSources(state = {}, config = {}) {
   const autoCfg = config.science?.automation ?? {};
-  let baseMs = autoCfg.defaultIntervalMs ?? 2000;
-  let source = "Base (2 s)";
+  let globalMs = autoCfg.defaultIntervalMs ?? 5000;
+  let source = "Base (5 s)";
   if (hasSciencePerk(state, "a14")) {
-    baseMs = autoCfg.a14IntervalMs ?? 10;
+    globalMs = autoCfg.a14IntervalMs ?? 10;
     source = "Singularity (a14)";
-  } else if (hasSciencePerk(state, "a13")) {
-    baseMs = autoCfg.a13IntervalMs ?? 100;
-    source = "Photonics (a13)";
-  } else if (hasSciencePerk(state, "a11")) {
-    baseMs = autoCfg.a11IntervalMs ?? 500;
-    source = "Servo Motors (a11)";
   } else if (hasSciencePerk(state, "a10")) {
-    baseMs = autoCfg.a10IntervalMs ?? 1000;
-    source = "Clock Divider (a10)";
+    globalMs = autoCfg.a10IntervalMs ?? 100;
+    source = "Photonics (a10)";
+  } else if (hasSciencePerk(state, "a7")) {
+    globalMs = autoCfg.a7IntervalMs ?? 500;
+    source = "Servo Motors (a7)";
+  } else if (hasSciencePerk(state, "a4")) {
+    globalMs = autoCfg.a4IntervalMs ?? 2000;
+    source = "Clock Divider (a4)";
   }
-  return { intervalMs: baseMs, intervalSeconds: baseMs / 1000, source };
+
+  const overrideMs = Number(state?.scienceAutomation?.cycleOverrideMs ?? 0);
+  const effectiveMs = overrideMs > globalMs ? overrideMs : globalMs;
+  if (overrideMs > globalMs) {
+    source = `${source} · Slow override (${(overrideMs / 1000).toFixed(overrideMs % 1000 === 0 ? 0 : 2)} s)`;
+  }
+
+  return {
+    globalIntervalMs: globalMs,
+    intervalMs: effectiveMs,
+    intervalSeconds: effectiveMs / 1000,
+    source,
+  };
 }
 
 function getAutomationIntervalSeconds(state = {}, config = {}) {
@@ -11904,8 +12991,8 @@ function isAnyAutomationPerkOwned(state = {}) {
 }
 
 /**
- * Pure preset distribution solver using largest-remainder method with tie-break AImp -> AUpg -> ARec -> ARed.
- * Respects locked studies and currently Overclock-reserved target (kept intact, excluded from redistribution).
+ * Largest-remainder preset allocation solver with tie-break AImp > AUpg > ARec > ARed.
+ * Preserves Overclocker target & reserved Transistors. Renormalizes only among unlocked eligible targets.
  */
 function computePresetAllocation(presetWeights = {}, state = {}) {
   const totalPurchased = Math.max(0, Math.floor(state.devices?.transistorsPurchased ?? 0));
@@ -11916,13 +13003,12 @@ function computePresetAllocation(presetWeights = {}, state = {}) {
     : 0;
   const currentAlloc = state.devices?.transistorAllocations ?? { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 };
 
-  // Locked target keeps its current physical allocation (subset includes reserved transistors)
   const lockedHeld = lockedTarget ? Math.max(reservedCount, Math.floor(currentAlloc[lockedTarget] ?? 0)) : 0;
   const distributable = Math.max(0, totalPurchased - lockedHeld);
 
   const eligible = STUDY_TIE_BREAK.filter((t) => {
     if (t === lockedTarget) return false;
-    if (t === "AImp") return true;
+    if (t === "AImp" || t === "AUpg") return Boolean(state.unlocks?.[t] ?? true);
     return Boolean(state.unlocks?.[t]);
   });
 
@@ -11963,7 +13049,7 @@ function computePresetAllocation(presetWeights = {}, state = {}) {
     });
   }
 
-  let leftover = distributable - assigned;
+  const leftover = distributable - assigned;
   remainders.sort((a, b) => {
     if (Math.abs(b.frac - a.frac) > 1e-12) return b.frac - a.frac;
     return a.order - b.order;
@@ -11982,6 +13068,106 @@ function computePresetAllocation(presetWeights = {}, state = {}) {
     lockedTarget,
     total: totalPurchased,
   };
+}
+
+/**
+ * Pure Backpropagator Safe/Immediate/Reserved purchase evaluator (never mutates state!).
+ * Used identically by automation a8 and UI preview.
+ */
+function evaluateBackpropagatorAutoBuy(state = {}, config = {}, autoCfg = null) {
+  const auto = autoCfg || state.scienceAutomation || {};
+  const mode = auto.backpropMode || "safe";
+  const bpCfg = config.devices?.backpropagator ?? {};
+  const maxLevel = Math.max(0, Math.floor(Number(bpCfg.maxLevel ?? 12) || 12));
+  const userCap = Math.min(maxLevel, Math.max(0, Math.floor(Number(auto.backpropCap ?? maxLevel))));
+  const level = Math.max(0, Math.floor(Number(state.devices?.backpropagator?.owned ?? 0) || 0));
+  const curARed = Math.max(0, Math.floor(Number(state.algorithms?.ARed?.owned ?? 0) || 0));
+  const revealARed = Math.max(0, Math.floor(Number(bpCfg.revealARedThreshold ?? 3000) || 3000));
+  const revealed = Boolean(state.unlocks?.backpropagator) || level > 0 || curARed >= revealARed;
+  const cost = calculateBackpropagatorARedCost(level, config);
+  const afterARed = curARed - cost;
+
+  const beforeDetails = calculateBackpropagatorDetails(state, config);
+  const simulatedState = {
+    ...state,
+    algorithms: {
+      ...(state.algorithms ?? {}),
+      ARed: { ...(state.algorithms?.ARed ?? {}), owned: Math.max(0, afterARed) },
+    },
+    devices: {
+      ...(state.devices ?? {}),
+      backpropagator: { owned: level + 1 },
+    },
+  };
+  const afterDetails = calculateBackpropagatorDetails(simulatedState, config);
+  const beforeMult = beforeDetails.activeMult;
+  const afterMult = afterDetails.activeMult;
+  const hasGainPotential = afterDetails.capMult.gt(beforeDetails.capMult) && beforeDetails.uncappedMult.gt(beforeDetails.capMult);
+  const hasFuturePotential = afterDetails.capMult.gt(beforeDetails.capMult) && afterDetails.uncappedMult.gt(1);
+
+  const preview = {
+    level,
+    nextLevel: level + 1,
+    userCap,
+    mode,
+    cost,
+    curARed,
+    afterARed,
+    beforeMult,
+    afterMult,
+    hasGainPotential,
+    revealed,
+    canBuy: false,
+    reason: "",
+  };
+
+  if (!revealed) {
+    preview.reason = `Requires ${revealARed} ARed to reveal.`;
+    return preview;
+  }
+  if (level >= maxLevel) {
+    preview.reason = `Max Backpropagator level (${maxLevel}) reached.`;
+    return preview;
+  }
+  if (level >= userCap) {
+    preview.reason = `Reached configured cap (Lv. ${userCap}).`;
+    return preview;
+  }
+  if (curARed < cost) {
+    preview.reason = `Needs ${cost} ARed (have ${curARed}).`;
+    return preview;
+  }
+
+  if (mode === "immediate") {
+    preview.canBuy = true;
+    preview.reason = "Immediate mode ready.";
+    return preview;
+  }
+
+  if (mode === "reserved") {
+    const reserve = Math.max(0, Math.floor(Number(auto.backpropReserveARed ?? 1500) || 0));
+    if (afterARed < reserve) {
+      preview.reason = `Would leave ${afterARed} ARed (below ${reserve} reserve).`;
+      return preview;
+    }
+    preview.canBuy = true;
+    preview.reason = `Leaves ${afterARed} ARed (>= ${reserve} reserve).`;
+    return preview;
+  }
+
+  // Safe mode (default):
+  // Purchase ONLY if post-purchase multiplier >= current multiplier AND gain potential exists.
+  if (afterMult.lt(beforeMult)) {
+    preview.reason = `Safe mode blocked: spending ${cost} ARed would drop mult from ${beforeMult.toNumber().toFixed(2)}× to ${afterMult.toNumber().toFixed(2)}×.`;
+    return preview;
+  }
+  if (!hasGainPotential && !hasFuturePotential) {
+    preview.reason = "Safe mode waiting: no multiplier gain potential with current build.";
+    return preview;
+  }
+  preview.canBuy = true;
+  preview.reason = `Safe: ${beforeMult.toNumber().toFixed(2)}× → ${afterMult.toNumber().toFixed(2)}×.`;
+  return preview;
 }
 
 function getBuyLimitForDevice(autoState, deviceId, state = null, config = null) {
@@ -12008,7 +13194,6 @@ function computeMaxAffordableCount(element, state, config, budgetEnergy, remaini
     return budget.gte(cost) ? 1 : 0;
   }
 
-  // Exact iterative check with exponential bracketing + binary search for large quantities
   const c1 = element.getCost(state, config, 1);
   if (budget.lt(c1)) return 0;
 
@@ -12039,9 +13224,64 @@ function computeMaxAffordableCount(element, state, config, budgetEnergy, remaini
   return low;
 }
 
+function readTriggerValue(trigger, state, studyTarget = "AImp") {
+  switch (trigger) {
+    case "timeSinceMl": return Number(state.stats?.timeSinceLastML ?? 0);
+    case "timeSinceSo": return Number(state.stats?.timeSinceLastSO ?? 0);
+    case "timeSinceSynth": return Number(state.stats?.timeInCurrentEra ?? 0);
+    case "storedEnergy": return big(state.energy ?? 0);
+    case "grossEnergyEra": return big(state.stats?.totalEnergyProducedEra ?? 0);
+    case "studyBalance": return Number(state.algorithms?.[studyTarget]?.owned ?? 0);
+    case "studyLevel": return Number(state.studyImproves?.[studyTarget]?.claimed ?? 0);
+    case "computerLevel": return Number(state.computerLevel ?? 1);
+    case "soStage": return Number(state.facilityOptimizations ?? 0);
+    default: return 0;
+  }
+}
+
+function evaluateRuleCondition(trigger, op, threshold, state, studyTarget = "AImp") {
+  if (!trigger || threshold === null || threshold === undefined || Number.isNaN(Number(threshold))) {
+    return true;
+  }
+  const cur = readTriggerValue(trigger, state, studyTarget);
+  if (cur && typeof cur === "object" && typeof cur.cmp === "function") {
+    const t = big(threshold);
+    const c = cur.cmp(t);
+    if (op === ">=") return c >= 0;
+    if (op === "<=") return c <= 0;
+    if (op === ">") return c > 0;
+    if (op === "<") return c < 0;
+    if (op === "==") return c === 0;
+    return c >= 0;
+  }
+  const a = Number(cur);
+  const b = Number(threshold);
+  if (op === ">=") return a >= b;
+  if (op === "<=") return a <= b;
+  if (op === ">") return a > b;
+  if (op === "<") return a < b;
+  if (op === "==") return Math.abs(a - b) < 1e-9;
+  return a >= b;
+}
+
+function getScopeToken(scope, state) {
+  const syn = state.science?.synthesisCount ?? 0;
+  const so = state.facilityOptimizations ?? 0;
+  const ml = state.computerLevel ?? 1;
+  if (scope === "synthesis") return `syn:${syn}`;
+  if (scope === "so") return `syn:${syn}|so:${so}`;
+  return `syn:${syn}|so:${so}|ml:${ml}`;
+}
+
 /**
  * Executes a single deterministic automation cycle.
- * Order: (1) SO or ML (max 1 reset) -> (2) Auto Routing -> (3) Auto Buyer -> (4) Auto Allocation
+ * Order:
+ *  (1) SO before ML (max 1 reset/cycle) — re-evaluates state
+ *  (2) Rules: Device Preset (a6) & Microprocessor Target (a9) — explicit a9 overrides preset target, max 1 switch/target/cycle, scope-once
+ *  (3) Device Auto Buyer (a1, a2, a5) — 1 unit (or bulk/max with a2) per enabled type in priority order
+ *  (4) Transistor Buy & Allocate (a3)
+ *  (5) Auto Backpropagation (a8) — max 1 level/cycle
+ * Halts immediately on terminal challenge transition!
  */
 function executeAutomationCycle(engine) {
   const state = engine.state;
@@ -12057,15 +13297,23 @@ function executeAutomationCycle(engine) {
     autoMlCount: 0,
     autoSoCount: 0,
     autoReallocations: 0,
+    autoPresetChanges: 0,
+    autoBackpropBuys: 0,
   });
 
   statsAuto.cyclesExecuted = (statsAuto.cyclesExecuted ?? 0) + 1;
 
-  // 1. Reset phase: SO takes priority over ML; at most one reset per cycle
+  // 1. Reset phase: SO before ML; max 1 reset per cycle
   let didReset = false;
-  if (hasSciencePerk(state, "a9") && auto.autoSoEnabled) {
+  if (hasSciencePerk(state, "a13") && auto.autoSoEnabled) {
     const curSo = state.facilityOptimizations ?? 0;
-    if (curSo < auto.targetSoLevel) {
+    const maxSo = auto.autoSoMax ?? auto.targetSoLevel ?? 3;
+    const minMl = auto.autoSoMinMl ?? 6;
+    const minInt = Number(auto.autoSoMinInterval ?? 0);
+    const sinceSo = Number(state.stats?.timeSinceLastSO ?? 0);
+    const stopE = auto.autoSoStopEnergy;
+    const belowStopE = !stopE || big(state.energy ?? 0).lt(stopE);
+    if (curSo < maxSo && (state.computerLevel ?? 1) >= minMl && sinceSo >= minInt && belowStopE) {
       const soEval = engine.evaluateElement("facilityOptimization", 1);
       if (soEval?.strictUnlocked && soEval?.naturallyEligible) {
         const ok = engine.purchaseElement("facilityOptimization", 1, false, { automated: true, skipSave: true });
@@ -12073,14 +13321,19 @@ function executeAutomationCycle(engine) {
           didReset = true;
           statsAuto.autoSoCount = (statsAuto.autoSoCount ?? 0) + 1;
           auto.lastResults.so = `SO ${state.facilityOptimizations}`;
+          if (state.challenges?.active?.terminalHandled) return { executed: true, didReset: true, terminal: true };
         }
       }
     }
   }
 
-  if (!didReset && hasSciencePerk(state, "a8") && auto.autoMlEnabled) {
+  if (!didReset && hasSciencePerk(state, "a12") && auto.autoMlEnabled) {
+    const curSo = state.facilityOptimizations ?? 0;
+    const maxMlForSo = Number(auto.autoMlMaxBySo?.[String(curSo)] ?? auto.autoMlMaxBySo?.["3"] ?? auto.targetMlLevel ?? 6);
     const curMl = state.computerLevel ?? 1;
-    if (curMl < auto.targetMlLevel) {
+    const minInt = Number(auto.autoMlMinInterval ?? 0);
+    const sinceMl = Number(state.stats?.timeSinceLastML ?? 0);
+    if (curMl < maxMlForSo && sinceMl >= minInt) {
       const mlEval = engine.evaluateElement("machineLearning", 1);
       if (mlEval?.strictUnlocked && mlEval?.naturallyEligible) {
         const ok = engine.purchaseElement("machineLearning", 1, false, { automated: true, skipSave: true });
@@ -12088,73 +13341,149 @@ function executeAutomationCycle(engine) {
           didReset = true;
           statsAuto.autoMlCount = (statsAuto.autoMlCount ?? 0) + 1;
           auto.lastResults.ml = `Level ${state.computerLevel}`;
+          if (state.challenges?.active?.terminalHandled) return { executed: true, didReset: true, terminal: true };
         }
       }
     }
   }
 
-  // 2. Auto Routing (a7): check SO stage transition or restore pending micro target
-  if (hasSciencePerk(state, "a7") && auto.autoRoutingEnabled) {
-    const curSo = state.facilityOptimizations ?? 0;
-    const rule = auto.routingRules?.[String(curSo)] ?? auto.routingRules?.[String(Math.min(3, curSo))];
-    if (rule) {
-      if (auto.lastRoutedSo !== curSo) {
-        auto.activePresetIndex = rule.presetIndex;
-        auto.lastRoutedSo = curSo;
-        auto.lastResults.routing = `SO ${curSo} → Preset ${rule.presetIndex + 1}`;
+  // 2. Rules engine: a6 (Device Preset switch) & a9 (Microprocessor target switch)
+  const waitReasons = {};
+  const canA6 = hasSciencePerk(state, "a6") && Boolean(state.challenges?.completed?.ec01);
+  const canA9 = hasSciencePerk(state, "a9");
+  let switchedPreset = false;
+  let switchedPrimary = false;
+  let switchedSecondary = false;
+  let explicitPrimaryTarget = null;
+
+  if ((canA6 || canA9) && auto.rulesEnabled && Array.isArray(auto.rules)) {
+    if (!auto.firedRuleKeys) auto.firedRuleKeys = {};
+    for (const rule of auto.rules) {
+      if (!rule || !rule.enabled) continue;
+      if (rule.action === "switchPreset" && !canA6) {
+        waitReasons[rule.id] = "Requires a6 & EC01";
+        continue;
       }
-      if ((state.devices?.microprocessor?.owned ?? 0) > 0 && !state.devices?.overclocker?.active) {
-        const desired = rule.microTarget;
-        const isUnlocked = desired === "AImp" || desired === "AUpg" || Boolean(state.unlocks?.[desired]);
-        const targetToUse = isUnlocked ? desired : "AImp";
-        if (state.devices.microprocessor.target !== targetToUse) {
-          engine.setMicroprocessorTarget(targetToUse, { skipNotify: true });
-          auto.lastResults.routing = `SO ${curSo} → ${targetToUse}${isUnlocked ? "" : " (pending)"}`;
+      if ((rule.action === "switchMicroTarget" || rule.action === "switchSecondaryTarget") && !canA9) {
+        waitReasons[rule.id] = "Requires a9";
+        continue;
+      }
+      const token = getScopeToken(rule.scope, state);
+      if (auto.firedRuleKeys[rule.id] === token) {
+        waitReasons[rule.id] = `Already fired (${rule.scope})`;
+        continue;
+      }
+      if (!evaluateRuleCondition(rule.trigger, rule.op, rule.value, state, rule.studyTarget)) {
+        waitReasons[rule.id] = `Waiting for ${rule.trigger} ${rule.op} ${rule.value}`;
+        continue;
+      }
+
+      if (rule.action === "switchPreset") {
+        if (switchedPreset) {
+          waitReasons[rule.id] = "Another preset rule fired this cycle";
+          continue;
         }
+        const idx = Math.min(4, Math.max(0, Math.floor(Number(rule.targetValue) || 0)));
+        const chAllow = checkChallengeActionAllowed(state, "applyPreset", {}, config);
+        if (!chAllow.allowed) {
+          waitReasons[rule.id] = chAllow.reason;
+          continue;
+        }
+        auto.activePresetIndex = idx;
+        auto.firedRuleKeys[rule.id] = token;
+        switchedPreset = true;
+        statsAuto.autoPresetChanges = (statsAuto.autoPresetChanges ?? 0) + 1;
+        auto.lastResults.rules = `Preset ${idx + 1}`;
+        waitReasons[rule.id] = `Fired (${rule.scope})`;
+      } else if (rule.action === "switchMicroTarget") {
+        if (switchedPrimary) {
+          waitReasons[rule.id] = "Another target rule fired this cycle";
+          continue;
+        }
+        const target = String(rule.targetValue);
+        const unlocked = target === "AImp" || target === "AUpg" || Boolean(state.unlocks?.[target]);
+        if (!unlocked) {
+          waitReasons[rule.id] = `${target} not unlocked yet`;
+          continue;
+        }
+        if ((state.devices?.microprocessor?.owned ?? 0) <= 0 || state.devices?.overclocker?.active) {
+          waitReasons[rule.id] = state.devices?.overclocker?.active ? "Overclocker active" : "Microprocessor not owned";
+          continue;
+        }
+        engine.setMicroprocessorTarget(target, { skipNotify: true });
+        explicitPrimaryTarget = target;
+        auto.firedRuleKeys[rule.id] = token;
+        switchedPrimary = true;
+        auto.lastResults.rules = `Target → ${target}`;
+        waitReasons[rule.id] = `Fired (${rule.scope})`;
+      } else if (rule.action === "switchSecondaryTarget") {
+        if (!hasSciencePerk(state, "s12")) {
+          waitReasons[rule.id] = "Requires Artificial Intelligence (s12)";
+          continue;
+        }
+        if (switchedSecondary) {
+          waitReasons[rule.id] = "Another secondary rule fired this cycle";
+          continue;
+        }
+        const target = String(rule.targetValue);
+        const unlocked = target === "AImp" || target === "AUpg" || Boolean(state.unlocks?.[target]);
+        if (!unlocked || target === state.devices?.microprocessor?.target) {
+          waitReasons[rule.id] = !unlocked ? `${target} not unlocked` : "Matches primary target";
+          continue;
+        }
+        engine.setMicroprocessorSecondaryTarget(target, { skipNotify: true });
+        auto.firedRuleKeys[rule.id] = token;
+        switchedSecondary = true;
+        auto.lastResults.rules = `2nd Target → ${target}`;
+        waitReasons[rule.id] = `Fired (${rule.scope})`;
       }
     }
   }
+  auto.ruleWaitReasons = waitReasons;
 
-  // 3. Auto Buyer (a1, a2, a4, a6, a12)
+  // 3. Device Auto Buyer (a1, a2, a5) — 1 purchase per enabled type in priority order
   let purchasedAny = false;
   if (hasSciencePerk(state, "a1") && auto.autoBuyerEnabled) {
-    const canBulk10 = hasSciencePerk(state, "a2");
-    const canBuyMax = hasSciencePerk(state, "a4");
-    const canReserve = hasSciencePerk(state, "a6") && auto.energyReserveEnabled && auto.energyReserveDeviceId;
-    const maxTypes = hasSciencePerk(state, "a12") ? (config.science?.automation?.parallelOrderLimit ?? 4) : 1;
+    const canBulk = hasSciencePerk(state, "a2");
+    const canSmart = hasSciencePerk(state, "a5");
+    const canReserve = canSmart && auto.energyReserveEnabled && auto.energyReserveDeviceId;
 
-    // Determine effective reserve cost if a6 active and target is eligible (strictly unlocked, not maxed)
     let reserveCost = big(0);
     let reserveDevice = null;
     if (canReserve) {
       const rEl = getElement(auto.energyReserveDeviceId);
       if (rEl && auto.buyEnabled[rEl.id] !== false) {
+        const chCheck = checkChallengeActionAllowed(state, "buyDevice", { elementId: rEl.id }, config);
         const rOwned = rEl.getOwned(state);
         const rLimit = getBuyLimitForDevice(auto, rEl.id, state, config);
         const rEval = evaluateElement(rEl, state, config, 1);
-        if (rOwned < rLimit && rEval.strictUnlocked && (!rEl.unique || rOwned === 0)) {
+        if (chCheck.allowed && rOwned < rLimit && rEval.strictUnlocked && (!rEl.unique || rOwned === 0)) {
           reserveCost = big(rEval.cost ?? 0);
           reserveDevice = rEl.id;
         }
       }
     }
 
-    const effectiveMode =
-      auto.buyMode === "max" && canBuyMax
-        ? "max"
-        : auto.buyMode === "bulk10" && canBulk10
-          ? "bulk10"
-          : "unit";
-
-    let typesBought = 0;
     const actionsSummary = [];
-
     for (const deviceId of auto.buyOrder) {
-      if (typesBought >= maxTypes) break;
       if (auto.buyEnabled[deviceId] === false) continue;
 
       const el = getElement(deviceId);
-      if (!el || el.currency === "ARed") continue;
+      if (!el || el.currency === "ARed" || deviceId === "transistor" || deviceId === "backpropagator") continue;
+
+      const chCheck = checkChallengeActionAllowed(state, "buyDevice", { elementId: deviceId }, config);
+      if (!chCheck.allowed) continue;
+
+      // Smart procurement start/stop conditions (a5)
+      if (canSmart) {
+        const cond = auto.deviceConditions?.[deviceId];
+        if (cond?.startTrigger && !evaluateRuleCondition(cond.startTrigger, ">=", cond.startValue, state)) {
+          continue;
+        }
+        if (cond?.stopTrigger && evaluateRuleCondition(cond.stopTrigger, ">=", cond.stopValue, state)) {
+          continue;
+        }
+      }
 
       const owned = el.getOwned(state);
       const limit = getBuyLimitForDevice(auto, deviceId, state, config);
@@ -12171,47 +13500,110 @@ function executeAutomationCycle(engine) {
       if (spendable.lt(eval1.cost ?? 0)) continue;
 
       const remainingCap = Math.max(0, limit - owned);
+      const mode = canBulk ? (auto.buyModes?.[deviceId] ?? auto.buyMode ?? "unit") : "unit";
       let desiredQty = 1;
-      if (effectiveMode === "bulk10") {
+      if (mode === "bulk10") {
         desiredQty = Math.min(config.science?.automation?.bulkOrderLimit ?? 10, remainingCap);
         desiredQty = Math.min(desiredQty, computeMaxAffordableCount(el, state, config, spendable, desiredQty));
-      } else if (effectiveMode === "max") {
+      } else if (mode === "max") {
         desiredQty = computeMaxAffordableCount(el, state, config, spendable, remainingCap);
       }
 
       if (desiredQty <= 0) continue;
-
       const ok = engine.purchaseElement(deviceId, desiredQty, false, { automated: true, skipSave: true });
       if (ok) {
         purchasedAny = true;
-        typesBought += 1;
         statsAuto.autoBuyActions = (statsAuto.autoBuyActions ?? 0) + 1;
         statsAuto.autoBuyUnits = (statsAuto.autoBuyUnits ?? 0) + desiredQty;
         actionsSummary.push(`${desiredQty}× ${el.name}`);
       }
     }
-
     auto.lastResults.buyer = actionsSummary.length > 0 ? actionsSummary.join(", ") : "Waiting";
   }
 
-  // 4. Auto Allocation (a5)
-  if (hasSciencePerk(state, "a5") && auto.autoAllocationEnabled && (state.devices?.transistorsPurchased ?? 0) > 0) {
-    const preset = auto.presets?.[auto.activePresetIndex];
-    if (preset) {
-      const before = { ...(state.devices?.transistorAllocations ?? {}) };
-      const res = engine.applyTransistorPreset(auto.activePresetIndex, { skipNotify: true });
-      if (res?.ok) {
-        const after = state.devices.transistorAllocations;
-        const changed = STUDY_TIE_BREAK.some((t) => (before[t] ?? 0) !== (after[t] ?? 0));
-        if (changed) {
-          statsAuto.autoReallocations = (statsAuto.autoReallocations ?? 0) + 1;
-          auto.lastResults.allocation = `Applied ${preset.name}`;
-        } else {
-          auto.lastResults.allocation = `Synced (${preset.name})`;
+  // 4. Transistor Buy & Allocation (a3, EC01 optional)
+  if (hasSciencePerk(state, "a3")) {
+    const hasPresets = Boolean(state.challenges?.completed?.ec01);
+    const canBulk = hasSciencePerk(state, "a2");
+
+    // 4a. Buy Transistors separately if enabled
+    if (auto.transistorBuyEnabled && state.devices?.transistorBoard?.owned) {
+      const owned = state.devices.transistorsPurchased ?? 0;
+      const cap = auto.transistorCap === null ? Infinity : auto.transistorCap;
+      let rem = Math.max(0, cap - owned);
+
+      const chBuy = checkChallengeActionAllowed(state, "buyTransistor", { target: auto.transistorSingleTarget }, config);
+      if (chBuy.allowed && rem > 0) {
+        rem = Math.min(rem, chBuy.maxAllowed);
+        const tEl = getElement("transistor");
+        const mode = canBulk ? (auto.transistorBuyMode || "unit") : "unit";
+        let qty = 1;
+        if (mode === "bulk10") qty = Math.min(10, rem, computeMaxAffordableCount(tEl, state, config, state.energy, rem));
+        else if (mode === "max") qty = computeMaxAffordableCount(tEl, state, config, state.energy, rem);
+        else qty = computeMaxAffordableCount(tEl, state, config, state.energy, 1);
+
+        if (qty > 0) {
+          // Pick target: single Study before EC01, or highest-weight eligible from active preset
+          let buyTarget = auto.transistorSingleTarget || "AImp";
+          if (hasPresets) {
+            const preset = state.devicePresets?.[auto.activePresetIndex];
+            if (preset?.weights) {
+              const sorted = [...STUDY_TIE_BREAK]
+                .filter((t) => (t === "AImp" || t === "AUpg" || state.unlocks?.[t]))
+                .filter((t) => checkChallengeActionAllowed(state, "buyTransistor", { target: t }, config).allowed)
+                .sort((a, b) => (preset.weights[b] ?? 0) - (preset.weights[a] ?? 0));
+              if (sorted.length > 0) buyTarget = sorted[0];
+            }
+          }
+          if (checkChallengeActionAllowed(state, "buyTransistor", { target: buyTarget }, config).allowed) {
+            const ok = engine.purchaseElement("transistor", qty, false, { automated: true, skipSave: true, target: buyTarget });
+            if (ok) {
+              purchasedAny = true;
+              statsAuto.autoBuyActions = (statsAuto.autoBuyActions ?? 0) + 1;
+              statsAuto.autoBuyUnits = (statsAuto.autoBuyUnits ?? 0) + qty;
+              auto.lastResults.allocation = `Bought ${qty}× T → ${buyTarget}`;
+            }
+          }
         }
-      } else {
-        auto.lastResults.allocation = res?.reason || "Skipped";
       }
+    }
+
+    // 4b. Allocate/Reallocate existing Transistors if enabled
+    if (auto.transistorAllocEnabled && (state.devices?.transistorsPurchased ?? 0) > 0) {
+      if (hasPresets) {
+        const chCheck = checkChallengeActionAllowed(state, "applyPreset", {}, config);
+        if (chCheck.allowed) {
+          const before = { ...(state.devices?.transistorAllocations ?? {}) };
+          const res = engine.applyDevicePreset(auto.activePresetIndex, {
+            skipNotify: true,
+            preserveMicroTarget: Boolean(explicitPrimaryTarget || switchedPrimary),
+          });
+          if (res?.ok) {
+            const after = state.devices.transistorAllocations;
+            const changed = STUDY_TIE_BREAK.some((t) => (before[t] ?? 0) !== (after[t] ?? 0));
+            if (changed) {
+              statsAuto.autoReallocations = (statsAuto.autoReallocations ?? 0) + 1;
+              auto.lastResults.allocation = `Synced Preset ${auto.activePresetIndex + 1}`;
+            }
+          } else if (res?.reason) {
+            auto.lastResults.allocation = res.reason;
+          }
+        }
+      }
+    }
+  }
+
+  // 5. Auto Backpropagation (a8 & EC07) — max 1 level per cycle
+  if (hasSciencePerk(state, "a8") && Boolean(state.challenges?.completed?.ec07) && auto.backpropEnabled) {
+    const bpEval = evaluateBackpropagatorAutoBuy(state, config, auto);
+    if (bpEval.canBuy) {
+      const ok = engine.purchaseElement("backpropagator", 1, false, { automated: true, skipSave: true });
+      if (ok) {
+        statsAuto.autoBackpropBuys = (statsAuto.autoBackpropBuys ?? 0) + 1;
+        auto.lastResults.backprop = `Bought Lv. ${bpEval.nextLevel}`;
+      }
+    } else {
+      auto.lastResults.backprop = bpEval.reason;
     }
   }
 
@@ -12232,7 +13624,13 @@ function executeAutomationCycle(engine) {
  */
 
 
-const SAVE_VERSION = 6;
+const SAVE_VERSION = 7;
+
+// Exact costs of the replaced v6 Automation branch (for transparent migration refund notice only; totalSp is never increased).
+const LEGACY_V6_AUTOMATION_COSTS = Object.freeze({
+  a1: 1, a2: 1, a3: 1, a4: 2, a5: 1, a6: 1, a7: 2,
+  a8: 2, a9: 2, a10: 1, a11: 2, a12: 2, a13: 3, a14: 4,
+});
 
 /**
  * Guarantees a snapshot JSON string NEVER embeds nested quicksaveSnapshot data.
@@ -12272,12 +13670,14 @@ function createInitialScienceState(config = {}) {
     lifetimeQuarks: big(0),   // Historical Quarks total (telemetry ONLY)
     powerCells: 0,            // Permanent Quark-paid Power Cells in Science Era
     totalQuarksSpentOnCells: big(0), // Telemetry: total Q spent on Power Cells
+    peakEnergySinceSynthesis: big(0), // Max Stored Energy since last Synthesis or Challenge start (never reset by SO!)
     milestone1e62Reached: false,
     milestone1e62Time: null,
     particlesUnlocked: false,
     generatorUnlockedAt: null,
     singleClickAllocate: false,
     resetSpOnNextSynthesis: false,
+    automationV7Migrated: true,
     history: [],              // Last 20 synthesis snapshots (descending)
     records: {
       fastestSynthesisTime: null,
@@ -12411,6 +13811,12 @@ function createInitialState(config = {}) {
     // Science Automation & Presets (persistent across Energy Era resets)
     scienceAutomation: createDefaultScienceAutomation(config),
 
+    // 5 Device Presets (EC01 reward — persistent across resets)
+    devicePresets: createDefaultDevicePresets(config),
+
+    // Energy Challenges (EC01–EC09 — persistent across resets)
+    challenges: createInitialChallengesState(),
+
     // Narrative Milestone Progression
     narrative: {
       introCompleted: false,
@@ -12458,6 +13864,8 @@ function createInitialState(config = {}) {
         autoMlCount: 0,
         autoSoCount: 0,
         autoReallocations: 0,
+        autoPresetChanges: 0,
+        autoBackpropBuys: 0,
       },
     },
 
@@ -12539,12 +13947,14 @@ function normalizeScienceState(raw = {}, config = {}) {
     lifetimeQuarks: big(raw.lifetimeQuarks ?? raw.quarks ?? 0),
     powerCells: Math.min(maxCells, Math.max(0, Math.floor(Number(raw.powerCells ?? 0) || 0))),
     totalQuarksSpentOnCells: big(raw.totalQuarksSpentOnCells ?? 0),
+    peakEnergySinceSynthesis: big(raw.peakEnergySinceSynthesis ?? 0),
     milestone1e62Reached: Boolean(raw.milestone1e62Reached),
     milestone1e62Time: raw.milestone1e62Time != null ? Number(raw.milestone1e62Time) : null,
     particlesUnlocked: Boolean(raw.particlesUnlocked),
     generatorUnlockedAt: raw.generatorUnlockedAt != null ? Number(raw.generatorUnlockedAt) : null,
     singleClickAllocate: Boolean(raw.singleClickAllocate),
     resetSpOnNextSynthesis: Boolean(raw.resetSpOnNextSynthesis),
+    automationV7Migrated: Boolean(raw.automationV7Migrated),
     history,
     records: {
       fastestSynthesisTime: raw.records?.fastestSynthesisTime != null ? Number(raw.records.fastestSynthesisTime) : null,
@@ -12660,6 +14070,70 @@ function normalizeState(raw = {}, config = {}, { isLegacyMigration = false } = {
       at: Date.now(),
       dismissed: false,
     };
+  }
+
+  // Always preserve peakEnergySinceSynthesis >= peakEnergy/energy when migrating from older saves
+  const energyBigNow = big(raw.energy ?? initial.energy);
+  const peakBigNow = big(raw.peakEnergy ?? initial.peakEnergy);
+  if (big(science.peakEnergySinceSynthesis ?? 0).lt(peakBigNow)) {
+    science.peakEnergySinceSynthesis = peakBigNow;
+  }
+  if (big(science.peakEnergySinceSynthesis ?? 0).lt(energyBigNow)) {
+    science.peakEnergySinceSynthesis = energyBigNow;
+  }
+
+  // Idempotent v6 -> v7 Automation branch migration:
+  // Remove legacy a1..a14 allocations and return their exact old SP cost to free SP (NEVER increasing totalSp or double-refunding).
+  const rawSaveVer = Number(raw.saveVersion ?? 0);
+  let refundedAutomationSp = 0;
+  let removedAutomationPerks = [];
+  if (rawSaveVer < 7 && !science.automationV7Migrated) {
+    const kept = [];
+    for (const id of science.activePerks) {
+      if (Object.prototype.hasOwnProperty.call(LEGACY_V6_AUTOMATION_COSTS, id)) {
+        refundedAutomationSp += LEGACY_V6_AUTOMATION_COSTS[id];
+        removedAutomationPerks.push(id);
+      } else {
+        kept.push(id);
+      }
+    }
+    science.activePerks = kept;
+    science.automationV7Migrated = true;
+    if (removedAutomationPerks.length > 0 && !migrationNotice) {
+      migrationNotice = {
+        fromVersion: rawSaveVer,
+        toVersion: SAVE_VERSION,
+        hardDisksFound: 0,
+        ramGranted: ramOwned,
+        maxUsefulAtSo: computeRamMaxUsefulUnitsForMigration(soCount, hasS7, config),
+        bufferDiscarded: 0,
+        refundedAutomationSp,
+        removedAutomationPerks,
+        message: `The Automation branch was redesigned. ${removedAutomationPerks.length} legacy Automation perk(s) were removed and ${refundedAutomationSp} SP returned to your free SP balance for redistribution.`,
+        at: Date.now(),
+        dismissed: false,
+      };
+    } else if (removedAutomationPerks.length > 0 && migrationNotice) {
+      migrationNotice.refundedAutomationSp = refundedAutomationSp;
+      migrationNotice.removedAutomationPerks = removedAutomationPerks;
+    }
+  } else {
+    science.automationV7Migrated = true;
+  }
+
+  // Convert legacy 3 presets into Device Preset slots 1-3 if devicePresets not present yet
+  let rawDevicePresets = raw.devicePresets;
+  if (!Array.isArray(rawDevicePresets) && Array.isArray(raw.scienceAutomation?.presets)) {
+    const defaults = createDefaultDevicePresets(config);
+    rawDevicePresets = defaults.map((def, i) => {
+      const legacy = raw.scienceAutomation.presets[i];
+      if (!legacy) return def;
+      return {
+        ...def,
+        name: legacy.name || def.name,
+        weights: legacy.weights || def.weights,
+      };
+    });
   }
 
   // Always flatten quicksaveSnapshot to single depth so nested bloat can never persist
@@ -12864,6 +14338,8 @@ function normalizeState(raw = {}, config = {}, { isLegacyMigration = false } = {
 
     science,
     scienceAutomation: normalizeScienceAutomation(remappedAuto, config),
+    devicePresets: normalizeDevicePresets(rawDevicePresets, config),
+    challenges: normalizeChallengesState(raw.challenges, science.unlocked),
 
     narrative: {
       introCompleted: raw.narrative?.introCompleted !== undefined
@@ -12925,6 +14401,8 @@ function normalizeState(raw = {}, config = {}, { isLegacyMigration = false } = {
         autoMlCount: Math.max(0, Math.floor(Number(raw.stats?.automation?.autoMlCount ?? 0) || 0)),
         autoSoCount: Math.max(0, Math.floor(Number(raw.stats?.automation?.autoSoCount ?? 0) || 0)),
         autoReallocations: Math.max(0, Math.floor(Number(raw.stats?.automation?.autoReallocations ?? 0) || 0)),
+        autoPresetChanges: Math.max(0, Math.floor(Number(raw.stats?.automation?.autoPresetChanges ?? 0) || 0)),
+        autoBackpropBuys: Math.max(0, Math.floor(Number(raw.stats?.automation?.autoBackpropBuys ?? 0) || 0)),
       },
     },
 
@@ -13535,8 +15013,22 @@ class GameEngine {
       if (oc?.active && oc.remainingDuration > 0) {
         dtStep = Math.min(dtStep, oc.remainingDuration);
       }
-      if (autoActive && Number.isFinite(interval) && interval > 0) {
-        const untilCycle = Math.max(0, interval - (autoState.cycleAccumulator ?? 0));
+
+      // Split exactly at EC09 timer deadline so large ticks never miss 3600.0 s boundary
+      const activeCh = getActiveChallenge(this.state);
+      if (activeCh && activeCh.id === "ec09") {
+        const limitSec = getChallengeConfig(this.config).ec09LimitSeconds;
+        const left = limitSec - (activeCh.attempt.elapsedSeconds ?? 0);
+        if (left > 1e-12) {
+          dtStep = Math.min(dtStep, left);
+        }
+      }
+
+      const curInterval = (autoState?.masterEnabled && isAnyAutomationPerkOwned(this.state))
+        ? getAutomationIntervalSeconds(this.state, this.config)
+        : Infinity;
+      if (Number.isFinite(curInterval) && curInterval > 0) {
+        const untilCycle = Math.max(0, curInterval - (autoState.cycleAccumulator ?? 0));
         if (untilCycle > 0) {
           dtStep = Math.min(dtStep, untilCycle);
         }
@@ -13547,10 +15039,10 @@ class GameEngine {
       this._advanceContinuousStep(dtStep);
       remaining -= dtStep;
 
-      if (autoActive && Number.isFinite(interval) && interval > 0) {
+      if (Number.isFinite(curInterval) && curInterval > 0 && autoState?.masterEnabled && isAnyAutomationPerkOwned(this.state)) {
         autoState.cycleAccumulator = (autoState.cycleAccumulator ?? 0) + dtStep;
-        if (autoState.cycleAccumulator >= interval - 1e-11) {
-          autoState.cycleAccumulator = Math.max(0, autoState.cycleAccumulator - interval);
+        if (autoState.cycleAccumulator >= curInterval - 1e-11) {
+          autoState.cycleAccumulator = Math.max(0, autoState.cycleAccumulator - curInterval);
           executeAutomationCycle(this);
         }
       }
@@ -13594,6 +15086,16 @@ class GameEngine {
     // Net balance after decay drives peaks, milestones, purchases, and syntheses
     if (energyAfter.gt(this.state.peakEnergy ?? 0)) {
       this.state.peakEnergy = energyAfter;
+    }
+    // peakEnergySinceSynthesis is preserved across ML and SO (only cleared on Synthesis confirmation or Challenge start)
+    if (this.state.science && energyAfter.gt(this.state.science.peakEnergySinceSynthesis ?? 0)) {
+      this.state.science.peakEnergySinceSynthesis = energyAfter;
+    }
+
+    // Track active Challenge elapsed simulation time (strictly effective sim time, including offline)
+    const activeCh = getActiveChallenge(this.state);
+    if (activeCh) {
+      activeCh.attempt.elapsedSeconds = (activeCh.attempt.elapsedSeconds ?? 0) + delta;
     }
 
     // Advance clocks ONCE per simulated step
@@ -13674,8 +15176,15 @@ class GameEngine {
     // 5. Overclocker gradual reservation & cumulative consumption
     this._tickOverclocker(delta);
 
-    // 6. Check Technological Unlock Milestones
+    // 6. Check Technological Unlock Milestones & Persistent Challenge Rewards
     this._evaluateUnlocks();
+    this._grantPersistentChallengeAutoCalculators();
+
+    // 7. EC06 reward: Automatic Study Levels (global toggle, independent of automation cycle)
+    this._runAutoStudyLevelsIfEnabled();
+
+    // 8. Evaluate terminal Challenge conditions (win/fail atomically)
+    this._checkChallengeTerminal();
   }
 
   _tickOverclocker(delta) {
@@ -13815,7 +15324,9 @@ class GameEngine {
 
   _tickAutoChips(delta) {
     const chips = this.state.devices?.chips;
-    if (!chips || chips.owned <= 0) return;
+    if (!chips) return;
+    const totalAlloc = Object.values(chips.allocations ?? {}).reduce((s, v) => s + (Number(v) || 0), 0);
+    if ((chips.owned ?? 0) <= 0 && totalAlloc <= 0) return;
 
     const factor = calculateEffectiveConversionFactor(this.state, this.config);
 
@@ -13857,6 +15368,7 @@ class GameEngine {
             this.state.algorithms[inputKey].owned -= maxAffordable * factor;
             this.state.algorithms[target].owned += maxAffordable;
             this.state.algorithms[target].produced += maxAffordable;
+            if (target === "ARec") this._recordARecProducedForChallenge(maxAffordable);
             if (this.state.stats?.studiesCompleted) {
               this.state.stats.studiesCompleted[target] =
                 (this.state.stats.studiesCompleted[target] ?? 0) + maxAffordable;
@@ -13899,6 +15411,7 @@ class GameEngine {
       this.state.algorithms[inputKey].owned -= factor;
       this.state.algorithms[target].owned += 1;
       this.state.algorithms[target].produced += 1;
+      if (target === "ARec") this._recordARecProducedForChallenge(1);
       if (this.state.stats?.studiesCompleted) {
         this.state.stats.studiesCompleted[target] =
           (this.state.stats.studiesCompleted[target] ?? 0) + 1;
@@ -13920,7 +15433,8 @@ class GameEngine {
     if (!u.chips && ((a.AUpg?.produced ?? 0) > 0 || (a.AUpg?.owned ?? 0) > 0)) {
       u.chips = true;
     }
-    if (!u.transistorBoard && (d.chips?.owned ?? 0) > 0) {
+    const anyChipAlloc = (d.chips?.allocations?.AImp ?? 0) > 0 || (d.chips?.allocations?.AUpg ?? 0) > 0 || (d.chips?.allocations?.ARec ?? 0) > 0 || (d.chips?.allocations?.ARed ?? 0) > 0;
+    if (!u.transistorBoard && ((d.chips?.owned ?? 0) > 0 || anyChipAlloc)) {
       u.transistorBoard = true;
     }
     const reqT = this.config.devices?.microprocessor?.transistorsRequiredToUnlock ?? 0;
@@ -14137,6 +15651,9 @@ class GameEngine {
     if (toTarget === "ARec" && !this.state.unlocks.ARec) return false;
     if (toTarget === "ARed" && !this.state.unlocks.ARed) return false;
 
+    const chCheck = checkChallengeActionAllowed(this.state, "reassignTransistor", { fromTarget, toTarget }, this.config);
+    if (!chCheck.allowed) return false;
+
     // Exclude Overclocker-reserved transistors from redistribution
     const oc = this.state.devices?.overclocker;
     const reserved = oc?.active && oc.target === fromTarget ? Math.max(0, Math.floor(oc.reservedTransistors ?? 0)) : 0;
@@ -14155,6 +15672,9 @@ class GameEngine {
   rebalanceTransistors() {
     const allocations = this.state.devices?.transistorAllocations;
     if (!allocations) return false;
+
+    const chCheck = checkChallengeActionAllowed(this.state, "rebalanceTransistors", {}, this.config);
+    if (!chCheck.allowed) return false;
 
     const oc = this.state.devices?.overclocker;
     const lockedTarget = oc?.active && oc.target ? oc.target : null;
@@ -14350,7 +15870,23 @@ class GameEngine {
       return false;
     }
 
-    const k = Math.max(1, Math.floor(count ?? 1));
+    let k = Math.max(1, Math.floor(count ?? 1));
+
+    // Shared Challenge restriction gate (applies to manual, bulk, hotkeys, automation, and direct calls)
+    if (!isForced) {
+      if (elementId === "transistor") {
+        const chCheck = checkChallengeActionAllowed(this.state, "buyTransistor", { target: options.target ?? "AImp", count: k }, this.config);
+        if (!chCheck.allowed) return false;
+        if (Number.isFinite(chCheck.maxAllowed)) {
+          k = Math.min(k, chCheck.maxAllowed);
+          if (k <= 0) return false;
+        }
+      } else {
+        const chCheck = checkChallengeActionAllowed(this.state, "buyDevice", { elementId }, this.config);
+        if (!chCheck.allowed) return false;
+      }
+    }
+
     const evalResult = evaluateElement(element, this.state, this.config, k);
 
     if (!isForced) {
@@ -14388,6 +15924,26 @@ class GameEngine {
     const debited = energyBefore.sub(energyAfter);
     this.state.stats.totalPurchases = (this.state.stats.totalPurchases ?? 0) + purchasedQty;
 
+    // Challenge cumulative counters & immediate state-transition checks
+    const activeCh = getActiveChallenge(this.state);
+    if (activeCh) {
+      if (elementId === "transistor" && purchasedQty > 0) {
+        activeCh.attempt.transistorsPurchasedTotal = (activeCh.attempt.transistorsPurchasedTotal ?? 0) + purchasedQty;
+        const dest = ["AImp", "AUpg", "ARec", "ARed"].includes(options.target) ? options.target : "AImp";
+        for (let i = 0; i < purchasedQty && activeCh.attempt.firstTwoInstallDestinations.length < 2; i += 1) {
+          activeCh.attempt.firstTwoInstallDestinations.push(dest);
+        }
+      }
+      if (elementId === "facilityOptimization" && (this.state.facilityOptimizations ?? 0) >= 1) {
+        activeCh.attempt.so1Reached = true;
+      }
+    }
+
+    // Re-grant persistent EC02-EC05 AutoCalculators after SO / unlock & auto-level EC06 reward
+    this._grantPersistentChallengeAutoCalculators();
+    this._runAutoStudyLevelsIfEnabled();
+    this._checkChallengeTerminal();
+
     if (!options.automated) {
       recordPurchaseAudit(this.state, this.config, {
         actionType: "PURCHASE",
@@ -14418,12 +15974,15 @@ class GameEngine {
     return this.purchaseElement("facilityOptimization", 1);
   }
 
-  claimStudyImprove(target) {
+  claimStudyImprove(target, { skipSave = false, skipNotify = false } = {}) {
     if (!["AImp", "AUpg", "ARec", "ARed"].includes(target)) return false;
     if (target === "AUpg" && !this.state.unlocks?.AUpg) return false;
     if (target === "ARec" && !this.state.unlocks?.ARec) return false;
     if (target === "ARed" && !this.state.unlocks?.ARed) return false;
     if (this.config.studyImprove?.enabled === false) return false;
+
+    const chCheck = checkChallengeActionAllowed(this.state, "claimStudyImprove", { target }, this.config);
+    if (!chCheck.allowed) return false;
 
     if (!this.state.studyImproves) {
       this.state.studyImproves = {
@@ -14444,9 +16003,13 @@ class GameEngine {
     if (currentStudies < nextMilestone) return false;
 
     current.claimed += 1;
+    const activeCh = getActiveChallenge(this.state);
+    if (activeCh && activeCh.id === "ec06") {
+      activeCh.attempt.studyLevelPurchasesTotal = (activeCh.attempt.studyLevelPurchasesTotal ?? 0) + 1;
+    }
     this.statResolver.invalidateCache();
-    this.save();
-    this.notify();
+    if (!skipSave) this.save();
+    if (!skipNotify) this.notify();
     return true;
   }
 
@@ -14455,6 +16018,9 @@ class GameEngine {
     if (target === "AUpg" && !this.state.unlocks?.AUpg) return false;
     if (target === "ARec" && !this.state.unlocks?.ARec) return false;
     if (target === "ARed" && !this.state.unlocks?.ARed) return false;
+
+    const chCheck = checkChallengeActionAllowed(this.state, "buyTransistor", { target, count: 1 }, this.config);
+    if (!chCheck.allowed) return false;
 
     const boardOwned = Boolean(this.state.devices?.transistorBoard?.owned);
     if (!boardOwned && !this.state.devMode) {
@@ -14527,6 +16093,8 @@ class GameEngine {
       config: this.config,
       currentQuarks: big(sc.quarks ?? 0),
       retainedPerks: activeSet,
+      peakEnergy: big(sc.peakEnergySinceSynthesis ?? this.state.peakEnergy ?? 0),
+      completedChallenges: this.state.challenges?.completed ?? {},
     });
     if (!check.ok) {
       return { ok: false, reason: check.reason, blockType: check.blockType };
@@ -14563,6 +16131,10 @@ class GameEngine {
   confirmParticleSynthesis(draftPerkIds = null, options = {}) {
     if (this._synthesizing) {
       return { ok: false, reason: "Synthesis already in progress." };
+    }
+    const chSyn = checkChallengeActionAllowed(this.state, "synthesize", {}, this.config);
+    if (!chSyn.allowed) {
+      return { ok: false, reason: chSyn.reason };
     }
     this._synthesizing = true;
     try {
@@ -14611,13 +16183,16 @@ class GameEngine {
           ? []
           : previousBuild;
 
-      // Enforce SP, parents, milestone, AND Quantum min Q balance (retained perks exempt!)
+      // Enforce SP, parents, milestone, peak energy, challenges, AND Quantum min Q balance (retained perks exempt!)
+      const peakForGate = big(oldSc.peakEnergySinceSynthesis ?? this.state.peakEnergy ?? 0);
       const validation = validateScienceBuild(requestedBuild, newTotalSp, {
         milestone1e62,
         requireRoot: explicitDraft,
         config: this.config,
         currentQuarks: newQuarks,
         retainedPerks: previousBuild,
+        peakEnergy: peakForGate.gt(E) ? peakForGate : E,
+        completedChallenges: this.state.challenges?.completed ?? {},
       });
       if (!validation.valid) {
         return { ok: false, reason: validation.errors.join(" "), errors: validation.errors };
@@ -14681,12 +16256,14 @@ class GameEngine {
         lifetimeQuarks: newLifetimeQuarks,
         powerCells: newCellsOwned,
         totalQuarksSpentOnCells: newSpentOnCells,
+        peakEnergySinceSynthesis: big(0),
         milestone1e62Reached: milestone1e62,
         milestone1e62Time: oldSc.milestone1e62Time ?? (milestone1e62 ? Number(this.state.stats?.gameTime ?? 0) : null),
         particlesUnlocked: Boolean(oldSc.particlesUnlocked || validation.perks.includes("gen")),
         generatorUnlockedAt: oldSc.generatorUnlockedAt ?? (unlockedGenNow ? Date.now() : null),
         singleClickAllocate: Boolean(oldSc.singleClickAllocate),
         resetSpOnNextSynthesis: false,
+        automationV7Migrated: true,
         history: [historyEntry, ...(oldSc.history ?? [])].slice(0, historyLimit),
         records: {
           fastestSynthesisTime:
@@ -14707,11 +16284,19 @@ class GameEngine {
         rulesetVersion: this.config.science?.rulesetVersion ?? "playtest-ram-cells-quarks-v1",
       };
 
-      // Preserve Automation rules & presets (but reset cycleAccumulator cleanly)
+      // Preserve Automation rules, presets, and profiles (reset cycleAccumulator & scope tokens cleanly)
       fresh.scienceAutomation = {
         ...this.state.scienceAutomation,
         cycleAccumulator: 0,
         lastRoutedSo: null,
+        firedRuleKeys: {},
+      };
+      fresh.devicePresets = Array.isArray(this.state.devicePresets)
+        ? this.state.devicePresets.map((p) => ({ ...p, weights: { ...p.weights } }))
+        : fresh.devicePresets;
+      fresh.challenges = {
+        ...(this.state.challenges ?? createInitialChallengesState()),
+        discovered: true,
       };
 
       // Preserve Statistics Display ownership if acquired
@@ -14780,6 +16365,7 @@ class GameEngine {
       this._synthesisSnapshot = null;
 
       this.state = fresh;
+      this._grantPersistentChallengeAutoCalculators();
       this.statResolver.invalidateCache();
       const saveRes = this.save();
       if (!saveRes.ok) {
@@ -14817,21 +16403,413 @@ class GameEngine {
   }
 
   // ==========================================================================
-  // TRANSISTOR PRESETS & AUTOMATION COMMANDS
+  // ENERGY CHALLENGES (EC01–EC09) & PERSISTENT REWARDS
   // ==========================================================================
 
+  _grantPersistentChallengeAutoCalculators() {
+    const completed = this.state.challenges?.completed;
+    if (!completed) return;
+    const chips = this.state.devices?.chips;
+    if (!chips) return;
+    if (!chips.allocations) chips.allocations = { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 };
+    if (!chips.enabled) chips.enabled = { AImp: true, AUpg: true, ARec: true, ARed: true };
+    if (!chips.freePersistent) chips.freePersistent = { AImp: false, AUpg: false, ARec: false, ARed: false };
+
+    const grants = [
+      { ch: "ec02", target: "AImp", unlocked: true },
+      { ch: "ec03", target: "AUpg", unlocked: Boolean(this.state.unlocks?.AUpg ?? true) },
+      { ch: "ec04", target: "ARec", unlocked: Boolean(this.state.unlocks?.ARec) },
+      { ch: "ec05", target: "ARed", unlocked: Boolean(this.state.unlocks?.ARed) },
+    ];
+    for (const g of grants) {
+      if (completed[g.ch] && g.unlocked && !chips.freePersistent[g.target]) {
+        chips.freePersistent[g.target] = true;
+        if ((chips.allocations[g.target] ?? 0) <= 0) {
+          chips.allocations[g.target] = 1;
+        }
+        // Preserve player's ON/OFF preference; never charge or increment paid chips.owned!
+      }
+    }
+  }
+
+  _runAutoStudyLevelsIfEnabled() {
+    if (!this.state.challenges?.completed?.ec06) return;
+    if (!this.state.challenges?.autoStudyLevelsEnabled) return;
+    if (this._runningAutoStudyLevels) return;
+    this._runningAutoStudyLevels = true;
+    try {
+      const targets = ["AImp", "AUpg", "ARec", "ARed"];
+      let changed = false;
+      for (const target of targets) {
+        if (target === "AUpg" && !this.state.unlocks?.AUpg) continue;
+        if (target === "ARec" && !this.state.unlocks?.ARec) continue;
+        if (target === "ARed" && !this.state.unlocks?.ARed) continue;
+        let guard = 0;
+        while (guard < 200) {
+          guard += 1;
+          const ok = this.claimStudyImprove(target, { skipSave: true, skipNotify: true });
+          if (!ok) break;
+          changed = true;
+        }
+      }
+      if (changed) {
+        this.statResolver.invalidateCache();
+      }
+    } finally {
+      this._runningAutoStudyLevels = false;
+    }
+  }
+
+  _recordARecProducedForChallenge(units) {
+    if (!units || units <= 0) return;
+    const activeCh = getActiveChallenge(this.state);
+    if (!activeCh || activeCh.id !== "ec05") return;
+    if ((this.state.facilityOptimizations ?? 0) >= 1 || activeCh.attempt.so1Reached) {
+      activeCh.attempt.so1Reached = true;
+      activeCh.attempt.aRecProducedSinceSo1 = (activeCh.attempt.aRecProducedSinceSo1 ?? 0) + units;
+      this._checkChallengeTerminal();
+    }
+  }
+
+  _checkChallengeTerminal() {
+    const activeCh = getActiveChallenge(this.state);
+    if (!activeCh) return null;
+    const outcome = evaluateChallengeTerminal(this.state, this.config);
+    if (!outcome) return null;
+
+    // Atomic single terminal transition (idempotent)
+    const chState = this.state.challenges;
+    if (!chState || !chState.active || chState.active.terminalHandled) return null;
+    chState.active.terminalHandled = true;
+    const elapsed = Math.max(0, Number(chState.active.elapsedSeconds ?? 0));
+    const def = CHALLENGE_MAP.get(activeCh.id);
+    const stat = chState.stats?.[activeCh.id];
+
+    if (outcome.outcome === "completed") {
+      if (!chState.completed) chState.completed = {};
+      if (!chState.completed[activeCh.id]) {
+        chState.completed[activeCh.id] = {
+          completedAtGameTime: Number(this.state.stats?.gameTime ?? 0),
+          completionTime: elapsed,
+          completedAt: Date.now(),
+        };
+      }
+      if (stat) {
+        stat.wins = (stat.wins ?? 0) + 1;
+        stat.bestTime = stat.bestTime == null || elapsed < stat.bestTime ? elapsed : stat.bestTime;
+        stat.lastResult = "completed";
+        stat.lastCause = outcome.cause;
+        stat.lastAtGameTime = Number(this.state.stats?.gameTime ?? 0);
+      }
+      chState.active = null;
+      this._grantPersistentChallengeAutoCalculators();
+      chState.pendingModals = [
+        ...(chState.pendingModals ?? []),
+        {
+          type: "completed",
+          challengeId: def.id,
+          code: def.code,
+          name: def.name,
+          rewardText: def.rewardText,
+          perkLink: def.perkLink,
+          cause: outcome.cause,
+          observed: outcome.observed,
+          target: outcome.target,
+          time: elapsed,
+        },
+      ].slice(0, 10);
+      this.state.log = [
+        {
+          id: `ch-win-${def.id}-${Date.now()}`,
+          message: `Challenge Complete: ${def.name} — ${def.rewardText}`,
+          tone: "discovery",
+          at: this.state.stats?.gameTime ?? 0,
+        },
+        ...(this.state.log ?? []),
+      ].slice(0, 60);
+    } else {
+      if (stat) {
+        stat.fails = (stat.fails ?? 0) + 1;
+        stat.lastResult = "failed";
+        stat.lastCause = outcome.cause;
+        stat.lastAtGameTime = Number(this.state.stats?.gameTime ?? 0);
+      }
+      chState.active = null;
+      chState.pendingModals = [
+        ...(chState.pendingModals ?? []),
+        {
+          type: "failed",
+          challengeId: def.id,
+          code: def.code,
+          name: def.name,
+          rewardText: def.rewardText,
+          perkLink: def.perkLink,
+          cause: outcome.cause,
+          observed: outcome.observed,
+          target: outcome.target,
+          time: elapsed,
+        },
+      ].slice(0, 10);
+      this.state.log = [
+        {
+          id: `ch-fail-${def.id}-${Date.now()}`,
+          message: `Challenge Failed: ${def.name} (${outcome.cause})`,
+          tone: "warning",
+          at: this.state.stats?.gameTime ?? 0,
+        },
+        ...(this.state.log ?? []),
+      ].slice(0, 60);
+    }
+
+    this.statResolver.invalidateCache();
+    this.save();
+    this.notify();
+    return outcome;
+  }
+
+  startChallenge(challengeId) {
+    if (this._startingChallenge) return { ok: false, reason: "Challenge transition already in progress." };
+    const def = CHALLENGE_MAP.get(challengeId);
+    if (!def) return { ok: false, reason: "Unknown challenge." };
+    if (getActiveChallenge(this.state)) {
+      return { ok: false, reason: "Another challenge is already active. Abandon it first." };
+    }
+    if (!isChallengeUnlocked(this.state, def, this.config)) {
+      return { ok: false, reason: "Challenge is locked." };
+    }
+
+    this._startingChallenge = true;
+    try {
+      const prevStateRef = this.state;
+      const prevTimers = { ...this.chipTimers };
+      const prevContinuous = new Set(this.continuousStudyTargets);
+      const prevHotkeys = new Set(this.heldHotkeys);
+
+      // Build clean Energy Era run reusing same persistence policy as Synthesis,
+      // but awarding ZERO SP, Quarks, Synthesis count, or Synthesis records!
+      const fresh = createInitialState(this.config);
+      fresh.science = {
+        ...this.state.science,
+        peakEnergySinceSynthesis: big(0),
+        records: {
+          ...(this.state.science?.records ?? fresh.science.records),
+          iAmSpeedDisqualified: true, // Challenge start never awards Synthesis I Am Speed
+          devTaintedRun: Boolean(this.state.science?.records?.devTaintedRun),
+        },
+      };
+      fresh.scienceAutomation = {
+        ...this.state.scienceAutomation,
+        cycleAccumulator: 0,
+        lastRoutedSo: null,
+        firedRuleKeys: {},
+      };
+      fresh.devicePresets = Array.isArray(this.state.devicePresets)
+        ? this.state.devicePresets.map((p) => ({ ...p, weights: { ...p.weights } }))
+        : fresh.devicePresets;
+
+      const prevCh = this.state.challenges ?? createInitialChallengesState();
+      const nextStats = { ...(prevCh.stats ?? {}) };
+      const curStat = nextStats[challengeId] ?? { attempts: 0, wins: 0, fails: 0, abandons: 0, bestTime: null, lastResult: null, lastCause: null, lastAtGameTime: null };
+      nextStats[challengeId] = { ...curStat, attempts: (curStat.attempts ?? 0) + 1 };
+
+      fresh.challenges = {
+        ...prevCh,
+        discovered: true,
+        active: createChallengeAttempt(challengeId, this.state.stats?.gameTime ?? 0, Date.now()),
+        stats: nextStats,
+        pendingModals: [],
+      };
+
+      const hasStatsDisplay = (this.state.devices?.statisticsDisplay?.owned ?? 0) >= 1;
+      fresh.devices.statisticsDisplay.owned = hasStatsDisplay ? 1 : 0;
+      fresh.unlocks.statisticsDisplay = true;
+
+      // Preserve lifetime stats, clear run-local metrics
+      fresh.stats = {
+        ...fresh.stats,
+        gameTime: this.state.stats?.gameTime ?? 0,
+        totalEnergyProduced: big(this.state.stats?.totalEnergyProduced ?? 0),
+        totalDecayLoss: big(this.state.stats?.totalDecayLoss ?? 0),
+        highestComputerLevel: Math.max(this.state.stats?.highestComputerLevel ?? 1, this.state.computerLevel ?? 1),
+        highestStoredEnergy: big(this.state.stats?.highestStoredEnergy ?? 0),
+        highestGrossEnergyRate: big(this.state.stats?.highestGrossEnergyRate ?? 0),
+        totalPurchases: this.state.stats?.totalPurchases ?? 0,
+        totalMachineLearnings: this.state.stats?.totalMachineLearnings ?? 0,
+        totalFacilityOptimizations: this.state.stats?.totalFacilityOptimizations ?? 0,
+        fastest100e9Time: this.state.stats?.fastest100e9Time ?? null,
+        overclocker: { ...(this.state.stats?.overclocker ?? fresh.stats.overclocker) },
+        automation: { ...(this.state.stats?.automation ?? fresh.stats.automation) },
+      };
+      fresh.narrative = { ...this.state.narrative, introCompleted: true };
+      fresh.settings = { ...(this.state.settings ?? fresh.settings) };
+      fresh.ui = { ...this.state.ui, activeTab: "energy" };
+      fresh.devMode = Boolean(this.state.devMode);
+      fresh.gameSpeed = this.state.gameSpeed ?? 1.0;
+      fresh.migrationNotice = this.state.migrationNotice ?? null;
+      fresh.quicksaveSnapshot = this.state.quicksaveSnapshot ?? null;
+      fresh.log = [
+        {
+          id: `ch-start-${def.id}-${Date.now()}`,
+          message: `Started Challenge ${def.code}: ${def.name} — ${getChallengeGoalText(def, this.config)}`,
+          tone: "discovery",
+          at: fresh.stats.gameTime,
+        },
+        ...(this.state.log ?? []),
+      ].slice(0, 60);
+
+      this.chipTimers = { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 };
+      this.continuousStudyTargets.clear();
+      this.heldHotkeys.clear();
+      this._synthesisSnapshot = null;
+
+      this.state = fresh;
+      this._grantPersistentChallengeAutoCalculators();
+      this.statResolver.invalidateCache();
+      const saveRes = this.save();
+      if (!saveRes.ok) {
+        this.state = prevStateRef;
+        this.chipTimers = prevTimers;
+        this.continuousStudyTargets = prevContinuous;
+        this.heldHotkeys = prevHotkeys;
+        this.statResolver.invalidateCache();
+        return { ok: false, reason: `Could not save Challenge start: ${saveRes.error || "Storage error"}` };
+      }
+
+      this.notify();
+      return { ok: true, challengeId, challenge: def };
+    } finally {
+      this._startingChallenge = false;
+    }
+  }
+
+  abandonChallenge() {
+    const activeCh = getActiveChallenge(this.state);
+    if (!activeCh) return { ok: false, reason: "No active challenge." };
+    const chState = this.state.challenges;
+    const stat = chState.stats?.[activeCh.id];
+    if (stat) {
+      stat.abandons = (stat.abandons ?? 0) + 1;
+      stat.lastResult = "abandoned";
+      stat.lastCause = "Abandoned by player";
+      stat.lastAtGameTime = Number(this.state.stats?.gameTime ?? 0);
+    }
+    chState.active = null;
+    this.state.log = [
+      {
+        id: `ch-abandon-${activeCh.id}-${Date.now()}`,
+        message: `Abandoned Challenge ${activeCh.code}: ${activeCh.name}. Current run preserved.`,
+        tone: "warning",
+        at: this.state.stats?.gameTime ?? 0,
+      },
+      ...(this.state.log ?? []),
+    ].slice(0, 60);
+    this.statResolver.invalidateCache();
+    this.save();
+    this.notify();
+    return { ok: true, challengeId: activeCh.id };
+  }
+
+  dismissChallengeModal() {
+    const chState = this.state.challenges;
+    if (!chState || !Array.isArray(chState.pendingModals) || chState.pendingModals.length === 0) return false;
+    chState.pendingModals.shift();
+    this.save();
+    this.notify();
+    return true;
+  }
+
+  setAutoStudyLevels(enabled) {
+    if (!this.state.challenges?.completed?.ec06) return false;
+    this.state.challenges.autoStudyLevelsEnabled = Boolean(enabled);
+    if (this.state.challenges.autoStudyLevelsEnabled) {
+      this._runAutoStudyLevelsIfEnabled();
+    }
+    this.save();
+    this.notify();
+    return true;
+  }
+
+  // ==========================================================================
+  // 5 DEVICE PRESETS (EC01 reward) & AUTOMATION PROFILES (a11) / RULES
+  // ==========================================================================
+
+  saveDevicePreset(index, patch = {}) {
+    if (!this.state.challenges?.completed?.ec01 && !hasSciencePerk(this.state, "a3")) {
+      return { ok: false, reason: "Complete EC01 (Make It Count) to unlock 5 Device Presets." };
+    }
+    const idx = Math.floor(Number(index));
+    if (!Array.isArray(this.state.devicePresets) || idx < 0 || idx >= 5) {
+      return { ok: false, reason: "Invalid preset slot." };
+    }
+    const cur = this.state.devicePresets[idx];
+    const weights = patch.weights ? normalizeWeightsTo100(patch.weights) : cur.weights;
+    const microTarget = STUDY_TIE_BREAK.includes(patch.microTarget) ? patch.microTarget : cur.microTarget;
+    const secondaryTarget = patch.secondaryTarget === null
+      ? null
+      : STUDY_TIE_BREAK.includes(patch.secondaryTarget) && patch.secondaryTarget !== microTarget
+        ? patch.secondaryTarget
+        : cur.secondaryTarget === microTarget ? null : cur.secondaryTarget;
+    this.state.devicePresets[idx] = {
+      name: typeof patch.name === "string" && patch.name.trim() ? patch.name.trim().slice(0, 32) : cur.name,
+      weights,
+      microTarget,
+      secondaryTarget,
+    };
+    this.save();
+    this.notify();
+    return { ok: true, preset: this.state.devicePresets[idx] };
+  }
+
+  applyDevicePreset(index = null, { skipNotify = false, preserveMicroTarget = false } = {}) {
+    if (!this.state.challenges?.completed?.ec01) {
+      return { ok: false, reason: "Complete EC01 (Make It Count) to unlock Device Presets." };
+    }
+    const auto = this.state.scienceAutomation;
+    const idx = index !== null ? Math.floor(Number(index)) : (auto?.activePresetIndex ?? 0);
+    const preset = this.state.devicePresets?.[idx];
+    if (!preset) return { ok: false, reason: "Preset slot not found." };
+
+    const plan = computePresetAllocation(preset.weights, this.state);
+    if (!plan.ok) return plan;
+
+    const chAllow = checkChallengeActionAllowed(this.state, "applyPreset", { weights: preset.weights, targetAllocations: plan.allocations }, this.config);
+    if (!chAllow.allowed) return { ok: false, reason: chAllow.reason };
+
+    this.state.devices.transistorAllocations = { ...plan.allocations };
+    if (auto) auto.activePresetIndex = idx;
+
+    // Apply Microprocessor target(s) only when not locked by Overclock and not overridden by explicit a9 rule
+    if (!preserveMicroTarget && (this.state.devices?.microprocessor?.owned ?? 0) > 0 && !this.state.devices?.overclocker?.active) {
+      const mTarget = preset.microTarget;
+      const mUnlocked = mTarget === "AImp" || mTarget === "AUpg" || Boolean(this.state.unlocks?.[mTarget]);
+      if (mUnlocked) {
+        this.setMicroprocessorTarget(mTarget, { skipNotify: true });
+      }
+      if (hasSciencePerk(this.state, "s12") && preset.secondaryTarget) {
+        const sTarget = preset.secondaryTarget;
+        const sUnlocked = sTarget === "AImp" || sTarget === "AUpg" || Boolean(this.state.unlocks?.[sTarget]);
+        if (sUnlocked && sTarget !== this.state.devices.microprocessor.target) {
+          this.setMicroprocessorSecondaryTarget(sTarget, { skipNotify: true });
+        }
+      }
+    }
+
+    if (!skipNotify) {
+      this.save();
+      this.notify();
+    }
+    return { ok: true, allocations: plan.allocations, plan, preset };
+  }
+
   saveTransistorPreset(index, name, weights) {
+    if (Array.isArray(this.state.devicePresets) && index >= 0 && index < 5) {
+      this.saveDevicePreset(index, { name, weights });
+    }
     const auto = this.state.scienceAutomation;
     if (!auto || index < 0 || index > 2) return false;
-    const cleanWeights = {
-      AImp: Math.max(0, Math.floor(Number(weights?.AImp ?? 0) || 0)),
-      AUpg: Math.max(0, Math.floor(Number(weights?.AUpg ?? 0) || 0)),
-      ARec: Math.max(0, Math.floor(Number(weights?.ARec ?? 0) || 0)),
-      ARed: Math.max(0, Math.floor(Number(weights?.ARed ?? 0) || 0)),
-    };
     auto.presets[index] = {
       name: typeof name === "string" && name.trim() ? name.trim().slice(0, 32) : `Preset ${index + 1}`,
-      weights: cleanWeights,
+      weights: normalizeWeightsTo100(weights),
     };
     this.save();
     this.notify();
@@ -14839,21 +16817,141 @@ class GameEngine {
   }
 
   applyTransistorPreset(index = null, { skipNotify = false } = {}) {
-    if (!hasSciencePerk(this.state, "a3")) {
-      return { ok: false, reason: "Requires Transistor Presets (a3)." };
+    if (this.state.challenges?.completed?.ec01) {
+      return this.applyDevicePreset(index, { skipNotify });
     }
+    return { ok: false, reason: "Complete EC01 (Make It Count) to unlock Device Presets." };
+  }
+
+  saveAutomationProfile(index, name = null) {
+    if (!hasSciencePerk(this.state, "a11")) return { ok: false, reason: "Requires Automation Presets (a11)." };
     const auto = this.state.scienceAutomation;
-    const idx = index !== null ? index : (auto?.activePresetIndex ?? 0);
-    const preset = auto?.presets?.[idx];
-    if (!preset) return { ok: false, reason: "Preset not found." };
+    const idx = Math.floor(Number(index));
+    if (!auto || idx < 0 || idx >= 5) return { ok: false, reason: "Invalid profile index." };
+    const snapshot = createDefaultAutomationProfileSnapshot(
+      typeof name === "string" && name.trim() ? name.trim().slice(0, 32) : (auto.profiles?.[idx]?.name || `Profile ${idx + 1}`),
+    );
+    snapshot.buyOrder = [...auto.buyOrder];
+    snapshot.buyEnabled = { ...auto.buyEnabled };
+    snapshot.buyLimits = { ...auto.buyLimits };
+    snapshot.buyModes = { ...auto.buyModes };
+    snapshot.deviceConditions = JSON.parse(JSON.stringify(auto.deviceConditions ?? {}));
+    snapshot.energyReserveEnabled = Boolean(auto.energyReserveEnabled);
+    snapshot.energyReserveDeviceId = auto.energyReserveDeviceId;
+    snapshot.activePresetIndex = auto.activePresetIndex;
+    snapshot.transistorBuyEnabled = Boolean(auto.transistorBuyEnabled);
+    snapshot.transistorAllocEnabled = Boolean(auto.transistorAllocEnabled);
+    snapshot.transistorBuyMode = auto.transistorBuyMode;
+    snapshot.transistorCap = auto.transistorCap;
+    snapshot.transistorSingleTarget = auto.transistorSingleTarget;
+    snapshot.backpropEnabled = Boolean(auto.backpropEnabled);
+    snapshot.backpropMode = auto.backpropMode;
+    snapshot.backpropCap = auto.backpropCap;
+    snapshot.backpropReserveARed = auto.backpropReserveARed;
+    snapshot.autoMlEnabled = Boolean(auto.autoMlEnabled);
+    snapshot.autoMlMaxBySo = { ...(auto.autoMlMaxBySo ?? {}) };
+    snapshot.autoMlMinInterval = auto.autoMlMinInterval;
+    snapshot.autoSoEnabled = Boolean(auto.autoSoEnabled);
+    snapshot.autoSoMax = auto.autoSoMax;
+    snapshot.autoSoMinMl = auto.autoSoMinMl;
+    snapshot.autoSoMinInterval = auto.autoSoMinInterval;
+    snapshot.autoSoStopEnergy = auto.autoSoStopEnergy;
+    snapshot.cycleOverrideMs = auto.cycleOverrideMs;
+    snapshot.rules = JSON.parse(JSON.stringify(auto.rules ?? []));
+    auto.profiles[idx] = snapshot;
+    auto.activeProfileIndex = idx;
+    this.save();
+    this.notify();
+    return { ok: true, profile: snapshot };
+  }
 
-    const plan = computePresetAllocation(preset.weights, this.state);
-    if (!plan.ok) return plan;
+  loadAutomationProfile(index) {
+    if (!hasSciencePerk(this.state, "a11")) return { ok: false, reason: "Requires Automation Presets (a11)." };
+    const auto = this.state.scienceAutomation;
+    const idx = Math.floor(Number(index));
+    const p = auto?.profiles?.[idx];
+    if (!p) return { ok: false, reason: "Profile not found." };
+    auto.buyOrder = [...(p.buyOrder ?? auto.buyOrder)];
+    auto.buyEnabled = { ...(p.buyEnabled ?? auto.buyEnabled) };
+    auto.buyLimits = { ...(p.buyLimits ?? auto.buyLimits) };
+    auto.buyModes = { ...(p.buyModes ?? auto.buyModes) };
+    auto.deviceConditions = JSON.parse(JSON.stringify(p.deviceConditions ?? auto.deviceConditions));
+    auto.energyReserveEnabled = Boolean(p.energyReserveEnabled);
+    auto.energyReserveDeviceId = p.energyReserveDeviceId ?? null;
+    auto.activePresetIndex = p.activePresetIndex ?? 0;
+    auto.transistorBuyEnabled = Boolean(p.transistorBuyEnabled);
+    auto.transistorAllocEnabled = Boolean(p.transistorAllocEnabled);
+    auto.transistorBuyMode = p.transistorBuyMode ?? "unit";
+    auto.transistorCap = p.transistorCap ?? null;
+    auto.transistorSingleTarget = p.transistorSingleTarget ?? "AImp";
+    auto.backpropEnabled = Boolean(p.backpropEnabled);
+    auto.backpropMode = p.backpropMode ?? "safe";
+    auto.backpropCap = p.backpropCap ?? 12;
+    auto.backpropReserveARed = p.backpropReserveARed ?? 1500;
+    auto.autoMlEnabled = Boolean(p.autoMlEnabled);
+    auto.autoMlMaxBySo = { ...(p.autoMlMaxBySo ?? auto.autoMlMaxBySo) };
+    auto.autoMlMinInterval = p.autoMlMinInterval ?? 0;
+    auto.autoSoEnabled = Boolean(p.autoSoEnabled);
+    auto.autoSoMax = p.autoSoMax ?? 3;
+    auto.autoSoMinMl = p.autoSoMinMl ?? 6;
+    auto.autoSoMinInterval = p.autoSoMinInterval ?? 0;
+    auto.autoSoStopEnergy = p.autoSoStopEnergy ?? null;
+    auto.cycleOverrideMs = p.cycleOverrideMs ?? null;
+    auto.rules = JSON.parse(JSON.stringify(p.rules ?? []));
+    auto.activeProfileIndex = idx;
+    this.save();
+    this.notify();
+    return { ok: true };
+  }
 
-    this.state.devices.transistorAllocations = { ...plan.allocations };
-    auto.activePresetIndex = idx;
-    if (!skipNotify) this.notify();
-    return { ok: true, allocations: plan.allocations, plan };
+  upsertAutomationRule(rule) {
+    const auto = this.state.scienceAutomation;
+    if (!auto) return false;
+    if (!Array.isArray(auto.rules)) auto.rules = [];
+    const id = rule.id || `rule-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    const clean = {
+      id,
+      enabled: rule.enabled !== false,
+      action: ["switchPreset", "switchMicroTarget", "switchSecondaryTarget"].includes(rule.action) ? rule.action : "switchPreset",
+      targetValue: rule.targetValue ?? (rule.action === "switchPreset" ? 0 : "AImp"),
+      trigger: rule.trigger || "soStage",
+      studyTarget: STUDY_TIE_BREAK.includes(rule.studyTarget) ? rule.studyTarget : "AImp",
+      op: [">=", "<=", ">", "<", "=="].includes(rule.op) ? rule.op : ">=",
+      value: Number.isFinite(Number(rule.value)) ? Number(rule.value) : 0,
+      scope: ["ml", "so", "synthesis"].includes(rule.scope) ? rule.scope : "so",
+    };
+    const idx = auto.rules.findIndex((r) => r.id === id);
+    if (idx >= 0) auto.rules[idx] = clean;
+    else auto.rules.push(clean);
+    this.save();
+    this.notify();
+    return clean;
+  }
+
+  deleteAutomationRule(ruleId) {
+    const auto = this.state.scienceAutomation;
+    if (!auto || !Array.isArray(auto.rules)) return false;
+    auto.rules = auto.rules.filter((r) => r.id !== ruleId);
+    if (auto.firedRuleKeys) delete auto.firedRuleKeys[ruleId];
+    this.save();
+    this.notify();
+    return true;
+  }
+
+  moveAutomationRule(ruleId, direction) {
+    const auto = this.state.scienceAutomation;
+    if (!auto || !Array.isArray(auto.rules)) return false;
+    const idx = auto.rules.findIndex((r) => r.id === ruleId);
+    if (idx < 0) return false;
+    const next = idx + (direction < 0 ? -1 : 1);
+    if (next < 0 || next >= auto.rules.length) return false;
+    const copy = [...auto.rules];
+    const [item] = copy.splice(idx, 1);
+    copy.splice(next, 0, item);
+    auto.rules = copy;
+    this.save();
+    this.notify();
+    return true;
   }
 
   setAutomationConfig(patch = {}) {
@@ -15194,15 +17292,18 @@ function simulateOfflineProgress(
     const autoActive = Boolean(st.scienceAutomation?.masterEnabled && isAnyAutomationPerkOwned(st));
 
     let step;
-    if (!ocActive && !chipsOwned && !manualActive && !autoActive) {
+    if (st.challenges?.active?.id === "ec09" && !ocActive && !autoActive && !chipsOwned && !manualActive) {
+      const limitSec = Number(config.science?.challenges?.ec09LimitSeconds ?? 3600);
+      const left = Math.max(0.05, limitSec - (st.challenges.active.elapsedSeconds ?? 0));
+      step = Math.min(remaining, left);
+    } else if (!ocActive && !chipsOwned && !manualActive && !autoActive) {
       // Pure steady-state production: exact analytical jump (including exact expm1 decay if active)
       step = remaining;
     } else if (autoActive) {
       const interval = getAutomationIntervalSeconds(st, config);
-      // Cap batch size so Singularity (10 ms) over long offline never freezes UI thread,
-      // while remaining strictly chronological inside engine.tick().
-      const batch = Math.max(baseStepSeconds, Math.min(remaining, Math.max(interval * 50, 1.0)));
-      step = Math.min(batch, remaining);
+      // Batch offline simulation cleanly for Singularity (10 ms) without dropping time to maxSubsteps
+      const maxBatch = Math.min(remaining, Math.max(interval * 1000, 10.0));
+      step = Math.min(maxBatch, remaining);
     } else if (ocActive) {
       step = Math.min(remaining, Math.max(0.05, Math.min(baseStepSeconds, st.devices.overclocker.remainingDuration || baseStepSeconds)));
     } else {
@@ -16442,6 +18543,8 @@ function createScienceController(engine, rootContainer) {
       config: engine.config,
       currentQuarks: big(state.science?.quarks ?? 0),
       retainedPerks: getActivePerkSet(state),
+      peakEnergy: big(state.science?.peakEnergySinceSynthesis ?? state.peakEnergy ?? 0),
+      completedChallenges: state.challenges?.completed ?? {},
     };
   }
 
@@ -16498,7 +18601,10 @@ function createScienceController(engine, rootContainer) {
     const addCheck = canAddNode(node.id, budget.activeSet, budget.total, revealCtx);
     const displayInfo = getNodeDisplayInfo(node, engine.config);
     const minQ = getNodeMinQuarks(node, engine.config);
+    const reqPeak = getNodePeakEnergyReq(node, engine.config);
+    const reqCh = getNodeChallengeReq(node);
     const curQ = big(state.science?.quarks ?? 0);
+    const peakE = big(state.science?.peakEnergySinceSynthesis ?? state.peakEnergy ?? 0);
     const singleClick = Boolean(state.science?.singleClickAllocate);
 
     const statusLabel = owned
@@ -16541,6 +18647,18 @@ function createScienceController(engine, rootContainer) {
         <div class="sci-tip-block tabular">
           <div class="sci-tip-label">Quarks Held (not spent)</div>
           <div>Min: <strong>${formatNumber(minQ, 0)} Q</strong> · Current: <strong style="color:${curQ.gte(minQ) ? "var(--tes-teal)" : "var(--tes-danger)"};">${formatNumber(curQ, 2)} Q</strong></div>
+        </div>
+      ` : ""}
+      ${reqPeak > 0 ? `
+        <div class="sci-tip-block tabular">
+          <div class="sci-tip-label">Peak Energy Gate (since Synthesis)</div>
+          <div>Req: <strong>${formatEnergy(reqPeak)}</strong> · Peak: <strong style="color:${peakE.gte(reqPeak) || owned ? "var(--tes-teal)" : "var(--tes-danger)"};">${formatEnergy(peakE)}</strong></div>
+        </div>
+      ` : ""}
+      ${reqCh ? `
+        <div class="sci-tip-block">
+          <div class="sci-tip-label">Challenge Requirement</div>
+          <div>${reqCh.toUpperCase()}: <strong style="color:${state.challenges?.completed?.[reqCh] ? "var(--tes-teal)" : "var(--tes-danger)"};">${state.challenges?.completed?.[reqCh] ? "Completed ✓" : "Not completed"}</strong></div>
         </div>
       ` : ""}
       ${node.requiresMilestone === "energy1e62" ? `
@@ -16647,6 +18765,8 @@ function createScienceController(engine, rootContainer) {
     const owned = budget.activeSet.has(node.id);
     const prereqsMet = areNodePrerequisitesMet(node, budget.activeSet);
     const minQ = getNodeMinQuarks(node, engine.config);
+    const reqCh = getNodeChallengeReq(node);
+    const reqPeak = getNodePeakEnergyReq(node, engine.config);
     const addCheck = canAddNode(node.id, budget.activeSet, budget.total, revealCtx);
 
     let statusKey = "locked";
@@ -16657,6 +18777,12 @@ function createScienceController(engine, rootContainer) {
     } else if (addCheck.ok) {
       statusKey = "available";
       statusText = "OPEN";
+    } else if (addCheck.blockType === "challenge") {
+      statusKey = "locked";
+      statusText = reqCh ? reqCh.toUpperCase() : "CHAL";
+    } else if (addCheck.blockType === "peak_energy") {
+      statusKey = "locked";
+      statusText = "PEAK E";
     } else if (addCheck.blockType === "sp_and_quarks") {
       statusKey = "nosp";
       statusText = "SP+Q";
@@ -16669,6 +18795,11 @@ function createScienceController(engine, rootContainer) {
     }
 
     const qPart = minQ > 0 ? ` · ${formatNumber(minQ, 0)}Q` : "";
+    const extraBadge = reqCh && !owned
+      ? ` · ${reqCh.toUpperCase()}`
+      : reqPeak > 0 && !owned && addCheck.blockType === "peak_energy"
+        ? ` · ${formatEnergy(reqPeak)}`
+        : "";
 
     return `
       <button
@@ -16677,10 +18808,10 @@ function createScienceController(engine, rootContainer) {
         style="left:${pos.x}px; top:${pos.y}px; width:${NODE_W}px; height:${NODE_H}px;"
         data-sci-action="node-click"
         data-node-id="${node.id}"
-        aria-label="${escapeHtml(`${node.name} (${node.cost} SP${qPart}) — ${statusText}`)}"
+        aria-label="${escapeHtml(`${node.name} (${node.cost} SP${qPart}${extraBadge}) — ${statusText}`)}"
       >
         <div class="sci-node-top">
-          <span class="sci-node-cost tabular">${node.cost} SP${qPart}</span>
+          <span class="sci-node-cost tabular">${node.cost} SP${qPart}${extraBadge}</span>
           <span class="sci-node-badge">${statusText}</span>
         </div>
         <div class="sci-node-name">${escapeHtml(node.name)}</div>
@@ -16694,13 +18825,14 @@ function createScienceController(engine, rootContainer) {
     const hasA1 = hasSciencePerk(state, "a1");
     const hasA2 = hasSciencePerk(state, "a2");
     const hasA3 = hasSciencePerk(state, "a3");
-    const hasA4 = hasSciencePerk(state, "a4");
     const hasA5 = hasSciencePerk(state, "a5");
-    const hasA6 = hasSciencePerk(state, "a6");
-    const hasA7 = hasSciencePerk(state, "a7");
-    const hasA8 = hasSciencePerk(state, "a8");
+    const hasA6 = hasSciencePerk(state, "a6") && Boolean(state.challenges?.completed?.ec01);
+    const hasA8 = hasSciencePerk(state, "a8") && Boolean(state.challenges?.completed?.ec07);
     const hasA9 = hasSciencePerk(state, "a9");
-    const hasA12 = hasSciencePerk(state, "a12");
+    const hasA11 = hasSciencePerk(state, "a11");
+    const hasA12 = hasSciencePerk(state, "a12") && Boolean(state.challenges?.completed?.ec08);
+    const hasA13 = hasSciencePerk(state, "a13") && Boolean(state.challenges?.completed?.ec09);
+    const hasEC01 = Boolean(state.challenges?.completed?.ec01);
     const hasS12 = hasSciencePerk(state, "s12");
     const intervalInfo = getAutomationIntervalSources(state, engine.config);
     const pct = intervalInfo.intervalSeconds > 0
@@ -16711,7 +18843,7 @@ function createScienceController(engine, rootContainer) {
       return `
         <div class="sci-auto-empty">
           <h3>Automation Locked</h3>
-          <p>Allocate <strong>Auto Buyer (a1)</strong> in the Life Quality branch to unlock cycle-based automation and Transistor presets.</p>
+          <p>Allocate <strong>Auto Buyer (a1)</strong> in the Life Quality branch to unlock cycle-based automation.</p>
         </div>
       `;
     }
@@ -16722,16 +18854,24 @@ function createScienceController(engine, rootContainer) {
         if (!el) return "";
         const checked = auto.buyEnabled[deviceId] !== false;
         const limitVal = auto.buyLimits[deviceId] ?? "";
+        const curMode = auto.buyModes?.[deviceId] ?? "unit";
         return `
           <div class="sci-auto-device-row">
             <label class="sci-auto-check">
               <input type="checkbox" data-sci-auto-device-enable="${deviceId}" ${checked ? "checked" : ""} />
               <span>${escapeHtml(el.name)}</span>
             </label>
+            ${hasA2 && !el.unique ? `
+              <select class="sci-input sci-input--sm" data-sci-auto-device-mode="${deviceId}">
+                <option value="unit" ${curMode === "unit" ? "selected" : ""}>Buy 1</option>
+                <option value="bulk10" ${curMode === "bulk10" ? "selected" : ""}>Buy 10</option>
+                <option value="max" ${curMode === "max" ? "selected" : ""}>Buy Max</option>
+              </select>
+            ` : `<span class="muted" style="font-size:0.75rem;">${el.unique ? "Unique" : "1 / cycle"}</span>`}
             <input
               type="number"
               min="0"
-              placeholder="${el.unique ? "1 (Unique)" : "No limit"}"
+              placeholder="${el.unique ? "1" : "No limit"}"
               value="${limitVal}"
               class="sci-input sci-input--sm"
               data-sci-auto-device-limit="${deviceId}"
@@ -16746,50 +18886,24 @@ function createScienceController(engine, rootContainer) {
       })
       .join("");
 
-    const presetCards = auto.presets
-      .map((p, idx) => {
-        const plan = computePresetAllocation(p.weights, state);
-        const isActive = auto.activePresetIndex === idx;
-        return `
-          <div class="sci-preset-card ${isActive ? "sci-preset-card--active" : ""}">
-            <div class="sci-preset-head">
-              <input type="text" maxlength="32" value="${escapeHtml(p.name)}" class="sci-input" data-sci-preset-name="${idx}" aria-label="Preset ${idx + 1} name" />
-              <button type="button" class="btn-primary sci-btn-xs" data-sci-action="apply-preset" data-preset-idx="${idx}" ${hasA3 ? "" : "disabled"}>Apply</button>
-            </div>
-            <div class="sci-preset-weights">
-              ${STUDY_TIE_BREAK.map((t) => `
-                <label class="sci-weight-field">
-                  <span>${t}</span>
-                  <input type="number" min="0" step="1" value="${p.weights[t] ?? 0}" class="sci-input sci-input--sm" data-sci-preset-weight="${idx}:${t}" />
-                </label>
-              `).join("")}
-            </div>
-            <div class="sci-preset-preview tabular">
-              ${plan.ok
-                ? `Preview: ${STUDY_TIE_BREAK.map((t) => `${t} ${plan.allocations[t] ?? 0}`).join(" · ")} (Reserved: ${plan.reserved})`
-                : `<span class="sci-warn-text">${escapeHtml(plan.reason)}</span>`}
-            </div>
-          </div>
-        `;
-      })
-      .join("");
+    const bpPreview = hasA8 ? evaluateBackpropagatorAutoBuy(state, engine.config, auto) : null;
 
-    const routingRows = [0, 1, 2, 3]
-      .map((so) => {
-        const rule = auto.routingRules?.[String(so)] ?? { presetIndex: 0, microTarget: "AImp" };
-        return `
-          <div class="sci-routing-row">
-            <span class="tabular">SO ${so}${so === 3 ? "+" : ""}</span>
-            <select class="sci-input sci-input--sm" data-sci-routing-preset="${so}">
-              ${auto.presets.map((p, i) => `<option value="${i}" ${rule.presetIndex === i ? "selected" : ""}>${escapeHtml(p.name)}</option>`).join("")}
-            </select>
-            <select class="sci-input sci-input--sm" data-sci-routing-target="${so}">
-              ${STUDY_TIE_BREAK.map((t) => `<option value="${t}" ${rule.microTarget === t ? "selected" : ""}>${t}</option>`).join("")}
-            </select>
-          </div>
-        `;
-      })
-      .join("");
+    const rulesRows = (auto.rules ?? []).map((r, idx) => {
+      const waitMsg = auto.ruleWaitReasons?.[r.id] || "Pending next cycle";
+      return `
+        <div class="sci-routing-row" style="grid-template-columns: auto 1fr auto auto auto auto;">
+          <input type="checkbox" data-sci-rule-toggle="${r.id}" ${r.enabled ? "checked" : ""} aria-label="Enable rule ${idx + 1}" />
+          <span class="tabular" style="font-size:0.78rem;">
+            <strong>${idx + 1}.</strong> If <em>${escapeHtml(r.trigger)}</em> ${escapeHtml(r.op)} ${r.value} →
+            <strong>${r.action === "switchPreset" ? `Preset ${Number(r.targetValue) + 1}` : `${r.action === "switchSecondaryTarget" ? "2nd Target" : "Target"} ${escapeHtml(r.targetValue)}`}</strong>
+            <span class="muted">(${escapeHtml(r.scope)} · ${escapeHtml(waitMsg)})</span>
+          </span>
+          <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="move-rule" data-rule-id="${r.id}" data-dir="-1" ${idx === 0 ? "disabled" : ""}>↑</button>
+          <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="move-rule" data-rule-id="${r.id}" data-dir="1" ${idx === auto.rules.length - 1 ? "disabled" : ""}>↓</button>
+          <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="delete-rule" data-rule-id="${r.id}">✕</button>
+        </div>
+      `;
+    }).join("");
 
     return `
       <div class="sci-auto-grid">
@@ -16803,16 +18917,39 @@ function createScienceController(engine, rootContainer) {
           </div>
           <div class="sci-auto-status-row tabular">
             <span>Cycle: <strong>${intervalInfo.intervalMs} ms</strong> (${escapeHtml(intervalInfo.source)})</span>
-            <span>Orders/cycle: <strong>${hasA12 ? 4 : 1}</strong></span>
+            <span>Global: <strong>${intervalInfo.globalIntervalMs} ms</strong></span>
+          </div>
+          <div class="sci-btn-row" style="margin-top:6px; gap:8px; align-items:center;">
+            <span class="muted" style="font-size:0.75rem;">Slow override (ms):</span>
+            <input type="number" min="${intervalInfo.globalIntervalMs}" step="100" placeholder="Global (${intervalInfo.globalIntervalMs})" value="${auto.cycleOverrideMs ?? ""}" class="sci-input sci-input--sm" data-sci-auto-override />
           </div>
           <div class="sci-cycle-bar"><div class="sci-cycle-bar-fill" style="width:${pct.toFixed(1)}%"></div></div>
           <div class="sci-last-results">
             <div>Buyer: <strong>${escapeHtml(auto.lastResults.buyer)}</strong></div>
             <div>Allocation: <strong>${escapeHtml(auto.lastResults.allocation)}</strong></div>
-            <div>Routing: <strong>${escapeHtml(auto.lastResults.routing)}</strong></div>
+            <div>Rules: <strong>${escapeHtml(auto.lastResults.rules ?? "Idle")}</strong></div>
+            <div>BP: <strong>${escapeHtml(auto.lastResults.backprop ?? "Idle")}</strong></div>
             <div>ML: <strong>${escapeHtml(auto.lastResults.ml)}</strong> · SO: <strong>${escapeHtml(auto.lastResults.so)}</strong></div>
           </div>
         </section>
+
+        ${hasA11 ? `
+          <section class="sci-auto-card">
+            <h3>Automation Presets (a11)</h3>
+            <p class="muted">Save or load 5 complete automation profiles.</p>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              ${(auto.profiles ?? []).map((p, i) => `
+                <div class="sci-btn-row" style="justify-content:space-between; align-items:center;">
+                  <span>${i === auto.activeProfileIndex ? "● " : ""}${escapeHtml(p.name)}</span>
+                  <div class="sci-btn-row">
+                    <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="save-profile" data-idx="${i}">Save</button>
+                    <button type="button" class="btn-primary sci-btn-xs" data-sci-action="load-profile" data-idx="${i}">Load</button>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          </section>
+        ` : ""}
 
         ${hasS12 ? `
           <section class="sci-auto-card">
@@ -16830,27 +18967,24 @@ function createScienceController(engine, rootContainer) {
         ${hasA1 ? `
           <section class="sci-auto-card sci-auto-card--wide">
             <div class="sci-auto-card-head">
-              <h3>Auto Buyer (a1)</h3>
+              <h3>Auto Buyer (a1${hasA2 ? ", a2" : ""}${hasA5 ? ", a5" : ""})</h3>
               <label class="sci-toggle">
                 <input type="checkbox" data-sci-auto-toggle="autoBuyerEnabled" ${auto.autoBuyerEnabled ? "checked" : ""} />
                 <span>${auto.autoBuyerEnabled ? "ON" : "OFF"}</span>
               </label>
             </div>
-            <div class="sci-btn-row" style="margin-bottom:10px; flex-wrap:wrap;">
-              <button type="button" class="btn-secondary sci-btn-xs ${auto.buyMode === "unit" ? "sci-chip-active" : ""}" data-sci-action="set-buy-mode" data-mode="unit">Unit (1)</button>
-              <button type="button" class="btn-secondary sci-btn-xs ${auto.buyMode === "bulk10" ? "sci-chip-active" : ""}" data-sci-action="set-buy-mode" data-mode="bulk10" ${hasA2 ? "" : "disabled"}>Bulk 10 ${hasA2 ? "" : "(a2)"}</button>
-              <button type="button" class="btn-secondary sci-btn-xs ${auto.buyMode === "max" ? "sci-chip-active" : ""}" data-sci-action="set-buy-mode" data-mode="max" ${hasA4 ? "" : "disabled"}>Buy Max ${hasA4 ? "" : "(a4)"}</button>
-              ${hasA6 ? `
-                <label class="sci-toggle" style="margin-left:auto;">
+            ${hasA5 ? `
+              <div class="sci-btn-row" style="margin-bottom:10px; flex-wrap:wrap; align-items:center;">
+                <label class="sci-toggle">
                   <input type="checkbox" data-sci-auto-toggle="energyReserveEnabled" ${auto.energyReserveEnabled ? "checked" : ""} />
-                  <span>Reserve (a6):</span>
+                  <span>Priority Reserve (a5):</span>
                 </label>
                 <select class="sci-input sci-input--sm" data-sci-reserve-device>
                   <option value="">None</option>
                   ${AUTOMATION_DEVICE_ORDER.map((id) => `<option value="${id}" ${auto.energyReserveDeviceId === id ? "selected" : ""}>${escapeHtml(getElement(id)?.name ?? id)}</option>`).join("")}
                 </select>
-              ` : ""}
-            </div>
+              </div>
+            ` : ""}
             <div class="sci-auto-device-list">${deviceRows}</div>
           </section>
         ` : ""}
@@ -16858,56 +18992,148 @@ function createScienceController(engine, rootContainer) {
         ${hasA3 ? `
           <section class="sci-auto-card sci-auto-card--wide">
             <div class="sci-auto-card-head">
-              <h3>Transistor Presets (a3)</h3>
-              ${hasA5 ? `
+              <h3>Auto-Allocation &amp; Transistors (a3)</h3>
+              <div class="sci-btn-row" style="gap:12px;">
                 <label class="sci-toggle">
-                  <input type="checkbox" data-sci-auto-toggle="autoAllocationEnabled" ${auto.autoAllocationEnabled ? "checked" : ""} />
-                  <span>Auto Allocate (a5)</span>
+                  <input type="checkbox" data-sci-auto-toggle="transistorBuyEnabled" ${auto.transistorBuyEnabled ? "checked" : ""} />
+                  <span>Buy Transistors</span>
+                </label>
+                <label class="sci-toggle">
+                  <input type="checkbox" data-sci-auto-toggle="transistorAllocEnabled" ${auto.transistorAllocEnabled ? "checked" : ""} />
+                  <span>Allocate Preset</span>
+                </label>
+              </div>
+            </div>
+            <div class="sci-btn-row" style="flex-wrap:wrap; gap:10px; align-items:center;">
+              ${hasA2 ? `
+                <label class="sci-weight-field"><span>Buy Mode</span>
+                  <select class="sci-input sci-input--sm" data-sci-auto-select="transistorBuyMode">
+                    <option value="unit" ${auto.transistorBuyMode === "unit" ? "selected" : ""}>Buy 1</option>
+                    <option value="bulk10" ${auto.transistorBuyMode === "bulk10" ? "selected" : ""}>Buy 10</option>
+                    <option value="max" ${auto.transistorBuyMode === "max" ? "selected" : ""}>Buy Max</option>
+                  </select>
                 </label>
               ` : ""}
+              <label class="sci-weight-field"><span>Cap</span>
+                <input type="number" min="0" placeholder="No cap" value="${auto.transistorCap ?? ""}" class="sci-input sci-input--sm" data-sci-auto-optnum="transistorCap" />
+              </label>
+              ${!hasEC01 ? `
+                <label class="sci-weight-field"><span>Target Study</span>
+                  <select class="sci-input sci-input--sm" data-sci-auto-select="transistorSingleTarget">
+                    ${STUDY_TIE_BREAK.map((t) => `<option value="${t}" ${auto.transistorSingleTarget === t ? "selected" : ""}>${t}</option>`).join("")}
+                  </select>
+                </label>
+              ` : `<span class="muted" style="font-size:0.78rem;">Using Device Preset <strong>${escapeHtml(state.devicePresets?.[auto.activePresetIndex]?.name ?? `Preset ${auto.activePresetIndex + 1}`)}</strong> (manage in Devices tab).</span>`}
             </div>
-            <div class="sci-presets-grid">${presetCards}</div>
           </section>
         ` : ""}
 
-        ${hasA7 || hasA8 || hasA9 ? `
+        ${hasA8 && bpPreview ? `
           <section class="sci-auto-card sci-auto-card--wide">
-            <h3>Reset & Routing Controllers</h3>
+            <div class="sci-auto-card-head">
+              <h3>Auto Backpropagation (a8)</h3>
+              <label class="sci-toggle">
+                <input type="checkbox" data-sci-auto-toggle="backpropEnabled" ${auto.backpropEnabled ? "checked" : ""} />
+                <span>${auto.backpropEnabled ? "ON" : "OFF"}</span>
+              </label>
+            </div>
+            <div class="sci-btn-row" style="flex-wrap:wrap; gap:10px; align-items:center;">
+              <label class="sci-weight-field"><span>Mode</span>
+                <select class="sci-input sci-input--sm" data-sci-auto-select="backpropMode">
+                  <option value="safe" ${auto.backpropMode === "safe" ? "selected" : ""}>Safe (default)</option>
+                  <option value="immediate" ${auto.backpropMode === "immediate" ? "selected" : ""}>Immediate</option>
+                  <option value="reserved" ${auto.backpropMode === "reserved" ? "selected" : ""}>Reserved</option>
+                </select>
+              </label>
+              <label class="sci-weight-field"><span>Max Level</span>
+                <input type="number" min="0" max="12" value="${auto.backpropCap ?? 12}" class="sci-input sci-input--sm" data-sci-auto-num="backpropCap" />
+              </label>
+              ${auto.backpropMode === "reserved" ? `
+                <label class="sci-weight-field"><span>Reserve ARed</span>
+                  <input type="number" min="0" value="${auto.backpropReserveARed ?? 1500}" class="sci-input sci-input--sm" data-sci-auto-num="backpropReserveARed" />
+                </label>
+              ` : ""}
+            </div>
+            <div class="tabular muted" style="margin-top:8px; font-size:0.8rem;">
+              Preview Lv. ${bpPreview.level} → ${bpPreview.nextLevel}: ARed ${bpPreview.curARed} → ${bpPreview.afterARed} · Mult ${bpPreview.beforeMult.toNumber().toFixed(2)}× → ${bpPreview.afterMult.toNumber().toFixed(2)}× — <strong>${escapeHtml(bpPreview.reason)}</strong>
+            </div>
+          </section>
+        ` : ""}
+
+        ${hasA6 || hasA9 ? `
+          <section class="sci-auto-card sci-auto-card--wide">
+            <div class="sci-auto-card-head">
+              <h3>Rules Editor (${hasA6 ? "a6 Presets" : ""}${hasA6 && hasA9 ? " · " : ""}${hasA9 ? "a9 Targets" : ""})</h3>
+              <label class="sci-toggle">
+                <input type="checkbox" data-sci-auto-toggle="rulesEnabled" ${auto.rulesEnabled ? "checked" : ""} />
+                <span>${auto.rulesEnabled ? "ON" : "OFF"}</span>
+              </label>
+            </div>
+            <div class="sci-routing-list">${rulesRows || `<div class="muted" style="font-size:0.8rem;">No rules configured yet.</div>`}</div>
+            <div class="sci-btn-row" style="margin-top:10px; flex-wrap:wrap; gap:6px; align-items:center;" id="sci-rule-builder">
+              <select class="sci-input sci-input--sm" data-rule-new="trigger">
+                ${RULE_TRIGGER_TYPES.map((t) => `<option value="${t.id}">${escapeHtml(t.label)}</option>`).join("")}
+              </select>
+              <select class="sci-input sci-input--sm" data-rule-new="op">
+                <option value=">=">&gt;=</option><option value="<=">&lt;=</option><option value=">">&gt;</option><option value="<">&lt;</option><option value="==">==</option>
+              </select>
+              <input type="number" value="1" class="sci-input sci-input--sm" style="width:90px;" data-rule-new="value" placeholder="Value" />
+              <select class="sci-input sci-input--sm" data-rule-new="action">
+                ${hasA6 ? `<option value="switchPreset">Switch Preset</option>` : ""}
+                ${hasA9 ? `<option value="switchMicroTarget">Switch Micro Target</option>` : ""}
+                ${hasA9 && hasS12 ? `<option value="switchSecondaryTarget">Switch 2nd Target</option>` : ""}
+              </select>
+              <input type="text" value="0" class="sci-input sci-input--sm" style="width:80px;" data-rule-new="targetValue" placeholder="0-4 or AImp" />
+              <select class="sci-input sci-input--sm" data-rule-new="scope">
+                ${RULE_SCOPES.map((s) => `<option value="${s.id}">${escapeHtml(s.label)}</option>`).join("")}
+              </select>
+              <button type="button" class="btn-primary sci-btn-xs" data-sci-action="add-rule">Add Rule</button>
+            </div>
+          </section>
+        ` : ""}
+
+        ${hasA12 || hasA13 ? `
+          <section class="sci-auto-card sci-auto-card--wide">
+            <h3>Reset Autobuyers</h3>
             <div class="sci-reset-auto-grid">
-              ${hasA8 ? `
+              ${hasA12 ? `
                 <div class="sci-mini-ctrl">
                   <label class="sci-toggle">
                     <input type="checkbox" data-sci-auto-toggle="autoMlEnabled" ${auto.autoMlEnabled ? "checked" : ""} />
-                    <span>Auto ML (a8)</span>
+                    <span>Auto ML (a12)</span>
                   </label>
-                  <label class="sci-weight-field">
-                    <span>Max Level</span>
-                    <input type="number" min="1" value="${auto.targetMlLevel}" class="sci-input sci-input--sm" data-sci-auto-num="targetMlLevel" />
+                  <label class="sci-weight-field"><span>Min Interval (s)</span>
+                    <input type="number" min="0" step="1" value="${auto.autoMlMinInterval ?? 0}" class="sci-input sci-input--sm" data-sci-auto-num="autoMlMinInterval" />
                   </label>
+                  <div class="sci-btn-row" style="flex-wrap:wrap; gap:6px;">
+                    ${["0", "1", "2", "3"].map((so) => `
+                      <label class="sci-weight-field"><span>SO${so}${so === "3" ? "+" : ""} Max</span>
+                        <input type="number" min="1" value="${auto.autoMlMaxBySo?.[so] ?? 6}" class="sci-input sci-input--sm" style="width:58px;" data-sci-ml-by-so="${so}" />
+                      </label>
+                    `).join("")}
+                  </div>
                 </div>
               ` : ""}
-              ${hasA9 ? `
+              ${hasA13 ? `
                 <div class="sci-mini-ctrl">
                   <label class="sci-toggle">
                     <input type="checkbox" data-sci-auto-toggle="autoSoEnabled" ${auto.autoSoEnabled ? "checked" : ""} />
-                    <span>Auto SO (a9)</span>
+                    <span>Auto SO (a13)</span>
                   </label>
-                  <label class="sci-weight-field">
-                    <span>Max SO</span>
-                    <input type="number" min="0" value="${auto.targetSoLevel}" class="sci-input sci-input--sm" data-sci-auto-num="targetSoLevel" />
-                  </label>
+                  <div class="sci-btn-row" style="flex-wrap:wrap; gap:6px;">
+                    <label class="sci-weight-field"><span>Max SO</span>
+                      <input type="number" min="0" value="${auto.autoSoMax ?? 3}" class="sci-input sci-input--sm" style="width:58px;" data-sci-auto-num="autoSoMax" />
+                    </label>
+                    <label class="sci-weight-field"><span>Min ML</span>
+                      <input type="number" min="1" value="${auto.autoSoMinMl ?? 6}" class="sci-input sci-input--sm" style="width:58px;" data-sci-auto-num="autoSoMinMl" />
+                    </label>
+                    <label class="sci-weight-field"><span>Min Int (s)</span>
+                      <input type="number" min="0" value="${auto.autoSoMinInterval ?? 0}" class="sci-input sci-input--sm" style="width:64px;" data-sci-auto-num="autoSoMinInterval" />
+                    </label>
+                  </div>
                 </div>
               ` : ""}
             </div>
-            ${hasA7 ? `
-              <div style="margin-top:12px;">
-                <label class="sci-toggle" style="margin-bottom:8px;">
-                  <input type="checkbox" data-sci-auto-toggle="autoRoutingEnabled" ${auto.autoRoutingEnabled ? "checked" : ""} />
-                  <span>Auto Routing by SO Stage (a7)</span>
-                </label>
-                <div class="sci-routing-list">${routingRows}</div>
-              </div>
-            ` : ""}
           </section>
         ` : ""}
       </div>
@@ -17290,10 +19516,42 @@ function createScienceController(engine, rootContainer) {
           break;
         case "apply-preset": {
           const idx = Number(btn.dataset.presetIdx);
-          engine.applyTransistorPreset(idx);
+          engine.applyDevicePreset(idx);
           render(true);
           break;
         }
+        case "save-profile": {
+          engine.saveAutomationProfile(Number(btn.dataset.idx));
+          render(true);
+          break;
+        }
+        case "load-profile": {
+          engine.loadAutomationProfile(Number(btn.dataset.idx));
+          render(true);
+          break;
+        }
+        case "add-rule": {
+          const box = hostEl?.querySelector("#sci-rule-builder");
+          if (!box) break;
+          engine.upsertAutomationRule({
+            trigger: box.querySelector('[data-rule-new="trigger"]')?.value || "soStage",
+            op: box.querySelector('[data-rule-new="op"]')?.value || ">=",
+            value: Number(box.querySelector('[data-rule-new="value"]')?.value ?? 1),
+            action: box.querySelector('[data-rule-new="action"]')?.value || "switchPreset",
+            targetValue: box.querySelector('[data-rule-new="targetValue"]')?.value ?? "0",
+            scope: box.querySelector('[data-rule-new="scope"]')?.value || "so",
+          });
+          render(true);
+          break;
+        }
+        case "delete-rule":
+          engine.deleteAutomationRule(btn.dataset.ruleId);
+          render(true);
+          break;
+        case "move-rule":
+          engine.moveAutomationRule(btn.dataset.ruleId, Number(btn.dataset.dir));
+          render(true);
+          break;
       }
     });
 
@@ -17359,6 +19617,34 @@ function createScienceController(engine, rootContainer) {
         const val = el.value.trim();
         auto.buyLimits[el.dataset.sciAutoDeviceLimit] = val === "" ? null : Math.max(0, Math.floor(Number(val) || 0));
         engine.save();
+      } else if (el.dataset.sciAutoDeviceMode !== undefined) {
+        if (!auto.buyModes) auto.buyModes = {};
+        auto.buyModes[el.dataset.sciAutoDeviceMode] = el.value;
+        engine.save();
+      } else if (el.dataset.sciAutoOverride !== undefined) {
+        const val = el.value.trim();
+        auto.cycleOverrideMs = val === "" ? null : Math.max(0, Math.floor(Number(val) || 0));
+        engine.save();
+        render(true);
+      } else if (el.dataset.sciAutoSelect) {
+        auto[el.dataset.sciAutoSelect] = el.value;
+        engine.save();
+        render(true);
+      } else if (el.dataset.sciAutoOptnum) {
+        const val = el.value.trim();
+        auto[el.dataset.sciAutoOptnum] = val === "" ? null : Math.max(0, Math.floor(Number(val) || 0));
+        engine.save();
+      } else if (el.dataset.sciMlBySo !== undefined) {
+        if (!auto.autoMlMaxBySo) auto.autoMlMaxBySo = {};
+        auto.autoMlMaxBySo[el.dataset.sciMlBySo] = Math.max(1, Math.floor(Number(el.value) || 1));
+        engine.save();
+      } else if (el.dataset.sciRuleToggle) {
+        const r = (auto.rules ?? []).find((x) => x.id === el.dataset.sciRuleToggle);
+        if (r) {
+          r.enabled = el.checked;
+          engine.save();
+          render(true);
+        }
       } else if (el.dataset.sciReserveDevice !== undefined) {
         auto.energyReserveDeviceId = el.value || null;
         engine.save();
@@ -17471,6 +19757,483 @@ function createScienceController(engine, rootContainer) {
 }
 
 
+// ---- js/ui-challenges.js ----
+/**
+ * ui-challenges.js
+ * Challenges Tab UI (Energy Challenges EC01–EC09), Start/Abandon/Terminal Modals,
+ * Compact Persistent Active-Challenge Banner (timer strictly on EC09 only),
+ * 5 Device Presets Panel (EC01 reward), and Automatic Study Levels Toggle (EC06 reward).
+ *
+ * 100% US English UI.
+ */
+
+
+function escapeChHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function createChallengesController(engine, rootContainer) {
+  let pendingStartId = null;
+  let abandonConfirmOpen = false;
+  let bound = false;
+
+  function openStartModal(challengeId) {
+    if (getActiveChallenge(engine.state)) return;
+    const def = CHALLENGE_MAP.get(challengeId);
+    if (!def) return;
+    pendingStartId = challengeId;
+    abandonConfirmOpen = false;
+    renderModals();
+    // Initial focus strictly on Cancel button (spec requirement)
+    const cancelBtn = rootContainer.querySelector("#ch-modal-cancel");
+    if (cancelBtn) cancelBtn.focus();
+  }
+
+  function closeStartModal() {
+    pendingStartId = null;
+    abandonConfirmOpen = false;
+    renderModals();
+  }
+
+  function openAbandonModal() {
+    if (!getActiveChallenge(engine.state)) return;
+    abandonConfirmOpen = true;
+    pendingStartId = null;
+    renderModals();
+    const cancelBtn = rootContainer.querySelector("#ch-abandon-cancel");
+    if (cancelBtn) cancelBtn.focus();
+  }
+
+  function renderActiveBanner() {
+    const bannerEl = rootContainer.querySelector("#ch-active-banner");
+    if (!bannerEl) return;
+    const active = getActiveChallenge(engine.state);
+    if (!active) {
+      bannerEl.style.display = "none";
+      bannerEl.innerHTML = "";
+      return;
+    }
+    const info = getChallengeProgressInfo(engine.state, active, engine.config);
+    const clockHtml = active.isTimed
+      ? `<span class="ch-banner-clock tabular" data-ch-clock="1">Time left: ${formatChallengeClock(info.remainingSeconds ?? 0)}</span>`
+      : "";
+    const warnHtml = info.warning
+      ? `<span class="ch-banner-warn">${escapeChHtml(info.warning)}</span>`
+      : "";
+
+    bannerEl.style.display = "flex";
+    bannerEl.innerHTML = `
+      <div class="ch-banner-main">
+        <span class="ch-banner-badge">ACTIVE · ${escapeChHtml(active.code)}</span>
+        <strong class="ch-banner-name">${escapeChHtml(active.name)}</strong>
+        <span class="ch-banner-goal">${escapeChHtml(info.label)}</span>
+        ${clockHtml}
+        ${warnHtml}
+      </div>
+      <div class="ch-banner-actions">
+        <button type="button" class="btn-utility btn-sm" data-action="set-tab" data-tab="challenges">Details</button>
+        <button type="button" class="btn-utility btn-sm ch-btn-danger" data-ch-action="open-abandon">Abandon</button>
+      </div>
+    `;
+  }
+
+  function updateBannerClockOnly() {
+    const active = getActiveChallenge(engine.state);
+    if (!active || !active.isTimed) return;
+    const clockEl = rootContainer.querySelector("[data-ch-clock='1']");
+    if (!clockEl) return;
+    const info = getChallengeProgressInfo(engine.state, active, engine.config);
+    clockEl.textContent = `Time left: ${formatChallengeClock(info.remainingSeconds ?? 0)}`;
+  }
+
+  function renderTab() {
+    const tabEl = rootContainer.querySelector("#tab-challenges");
+    if (!tabEl) return;
+    const state = engine.state;
+    const config = engine.config;
+    const activeCh = getActiveChallenge(state);
+    const totalSp = Math.max(0, Math.floor(state.science?.totalSp ?? 0));
+
+    const tierBlocks = CHALLENGE_TIERS.map((tier) => {
+      const reqSp = getChallengeUnlockRequirementSp(ENERGY_CHALLENGES.find((c) => c.tier === tier.tier), config);
+      const unlocked = totalSp >= reqSp;
+      const cards = ENERGY_CHALLENGES.filter((c) => c.tier === tier.tier)
+        .map((ch) => {
+          const status = getChallengeStatus(state, ch, config);
+          const goalText = getChallengeGoalText(ch, config);
+          const stat = state.challenges?.stats?.[ch.id];
+          const progress = status === "active" ? getChallengeProgressInfo(state, ch, config) : null;
+          const statusLabel = status.charAt(0).toUpperCase() + status.slice(1);
+
+          let actionHtml = "";
+          if (status === "active") {
+            actionHtml = `<button type="button" class="btn-secondary btn-sm ch-btn-danger" data-ch-action="open-abandon">Abandon</button>`;
+          } else if (status === "completed") {
+            const perkLinkHtml = ch.perkLink
+              ? `<button type="button" class="btn-utility btn-sm" data-ch-action="jump-perk" data-perk-id="${ch.perkLink}">View ${escapeChHtml(ch.perkLink)}</button>`
+              : "";
+            actionHtml = `
+              <span class="ch-reward-badge">Reward Owned</span>
+              ${perkLinkHtml}
+            `;
+          } else if (status === "available") {
+            const disabledOther = Boolean(activeCh);
+            actionHtml = `
+              <button
+                type="button"
+                class="btn-primary btn-sm"
+                data-ch-action="open-start"
+                data-challenge-id="${ch.id}"
+                ${disabledOther ? `disabled title="Finish or abandon ${escapeChHtml(activeCh.name)} first"` : ""}
+              >Start Challenge</button>
+            `;
+          } else {
+            actionHtml = `<span class="ch-lock-reason">Requires ${reqSp} historical SP (have ${totalSp})</span>`;
+          }
+
+          const progressHtml = progress
+            ? `
+              <div class="ch-card-progress tabular">
+                <span>${escapeChHtml(progress.label)}</span>
+                ${ch.isTimed ? `<span class="ch-card-clock" data-ch-clock="1">${formatChallengeClock(progress.remainingSeconds ?? 0)} left</span>` : ""}
+              </div>
+              ${progress.warning ? `<div class="ch-card-warning">${escapeChHtml(progress.warning)}</div>` : ""}
+            `
+            : "";
+
+          const statLine = stat && (stat.attempts > 0 || stat.wins > 0)
+            ? `<div class="ch-card-meta tabular">Attempts: ${stat.attempts} · Wins: ${stat.wins} · Fails: ${stat.fails}${stat.bestTime != null ? ` · Best: ${formatChallengeClock(stat.bestTime)}` : ""}</div>`
+            : "";
+
+          return `
+            <article class="ch-card ch-card--${status}" data-challenge-card="${ch.id}">
+              <div class="ch-card-top">
+                <div class="ch-card-heading">
+                  <span class="ch-card-code">${escapeChHtml(ch.code)}</span>
+                  <h4 class="ch-card-title">${escapeChHtml(ch.name)}</h4>
+                </div>
+                <span class="ch-status-pill ch-status-pill--${status}">${statusLabel}</span>
+              </div>
+              <p class="ch-card-goal">${escapeChHtml(goalText)}</p>
+              <p class="ch-card-restrictions"><strong>Restrictions:</strong> ${escapeChHtml(ch.restrictions)}</p>
+              <p class="ch-card-reward"><strong>Reward:</strong> ${escapeChHtml(ch.rewardText)}</p>
+              ${progressHtml}
+              ${statLine}
+              <div class="ch-card-actions">${actionHtml}</div>
+            </article>
+          `;
+        })
+        .join("");
+
+      return `
+        <section class="ch-tier-section">
+          <div class="ch-tier-header">
+            <h3>${escapeChHtml(tier.label)}</h3>
+            <span class="ch-tier-gate ${unlocked ? "ch-tier-gate--open" : ""}">
+              ${unlocked ? `Unlocked (${reqSp} SP)` : `Unlocks at ${reqSp} historical SP (${totalSp}/${reqSp})`}
+            </span>
+          </div>
+          <div class="ch-grid">${cards}</div>
+        </section>
+      `;
+    }).join("");
+
+    tabEl.innerHTML = `
+      <div class="ch-panel">
+        <div class="ch-header">
+          <div>
+            <p class="eyebrow">CHALLENGES</p>
+            <h2>Energy Challenges</h2>
+            <p class="muted">Complete self-contained constraint runs to permanently unlock AutoCalculators, presets, and advanced Automation perks. Only one Challenge can be active at a time.</p>
+          </div>
+          <div class="ch-header-summary tabular">
+            <div><span class="muted">Completed</span> <strong>${Object.keys(state.challenges?.completed ?? {}).length} / ${ENERGY_CHALLENGES.length}</strong></div>
+            <div><span class="muted">Historical SP</span> <strong>${totalSp} SP</strong></div>
+          </div>
+        </div>
+        ${activeCh ? `<div class="ch-active-callout"><strong>Active:</strong> ${escapeChHtml(activeCh.code)} ${escapeChHtml(activeCh.name)} — Particle Synthesis is disabled until you finish or abandon this attempt.</div>` : ""}
+        ${tierBlocks}
+      </div>
+    `;
+  }
+
+  function renderModals() {
+    const host = rootContainer.querySelector("#ch-modals-host");
+    if (!host) return;
+    const state = engine.state;
+    const config = engine.config;
+
+    // 1. Start Challenge Confirmation Modal
+    if (pendingStartId) {
+      const def = CHALLENGE_MAP.get(pendingStartId);
+      if (def) {
+        host.innerHTML = `
+          <div class="ch-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="ch-start-title">
+            <div class="ch-modal">
+              <p class="eyebrow">${escapeChHtml(def.code)} · TIER ${def.tier}</p>
+              <h3 id="ch-start-title">${escapeChHtml(def.name)}</h3>
+              <p><strong>Goal:</strong> ${escapeChHtml(getChallengeGoalText(def, config))}</p>
+              <p><strong>Restrictions:</strong> ${escapeChHtml(def.restrictions)}</p>
+              <p><strong>Reward:</strong> ${escapeChHtml(def.rewardText)}</p>
+              <div class="ch-warning-box">${escapeChHtml(CHALLENGE_START_WARNING)}</div>
+              <div class="ch-modal-actions">
+                <button type="button" class="btn-secondary" id="ch-modal-cancel" data-ch-action="cancel-start">Cancel</button>
+                <button type="button" class="btn-primary ch-btn-danger" id="ch-modal-confirm" data-ch-action="confirm-start" data-challenge-id="${def.id}">Reset &amp; Start</button>
+              </div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+    }
+
+    // 2. Abandon Confirmation Modal
+    if (abandonConfirmOpen) {
+      const active = getActiveChallenge(state);
+      if (active) {
+        host.innerHTML = `
+          <div class="ch-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="ch-abandon-title">
+            <div class="ch-modal">
+              <p class="eyebrow">ABANDON CHALLENGE</p>
+              <h3 id="ch-abandon-title">Abandon ${escapeChHtml(active.name)}?</h3>
+              <p>Your current run, Energy, and devices will be preserved. No reward will be granted, and restrictions will be removed immediately.</p>
+              <div class="ch-modal-actions">
+                <button type="button" class="btn-secondary" id="ch-abandon-cancel" data-ch-action="cancel-abandon">Cancel</button>
+                <button type="button" class="btn-primary ch-btn-danger" data-ch-action="confirm-abandon">Abandon Challenge</button>
+              </div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+    }
+
+    // 3. Pending Terminal Result Modal (Challenge Complete / Challenge Failed)
+    const pending = state.challenges?.pendingModals?.[0];
+    if (pending) {
+      const isWin = pending.type === "completed";
+      host.innerHTML = `
+        <div class="ch-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="ch-result-title">
+          <div class="ch-modal ch-modal--${isWin ? "win" : "fail"}">
+            <p class="eyebrow">${escapeChHtml(pending.code)}</p>
+            <h3 id="ch-result-title">${isWin ? "Challenge Complete" : "Challenge Failed"}: ${escapeChHtml(pending.name)}</h3>
+            <p><strong>${isWin ? "Result" : "Cause"}:</strong> ${escapeChHtml(pending.cause || "")}</p>
+            ${pending.observed ? `<p class="tabular"><strong>Observed:</strong> ${escapeChHtml(pending.observed)} · <strong>Target:</strong> ${escapeChHtml(pending.target || "")}</p>` : ""}
+            ${isWin ? `<div class="ch-reward-box"><strong>Permanent Reward Granted:</strong> ${escapeChHtml(pending.rewardText || "")}</div>` : `<p class="muted">No reward granted. Your current run has been preserved and all restrictions have been lifted.</p>`}
+            <div class="ch-modal-actions">
+              <button type="button" class="btn-primary" data-ch-action="dismiss-result">Continue</button>
+            </div>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    host.innerHTML = "";
+  }
+
+  function renderDevicePresetsSection() {
+    const host = rootContainer.querySelector("#device-presets-panel");
+    if (!host) return;
+    const state = engine.state;
+    const hasEC01 = Boolean(state.challenges?.completed?.ec01);
+    const hasEC06 = Boolean(state.challenges?.completed?.ec06);
+    const hasS12 = hasSciencePerk(state, "s12");
+    if (!hasEC01 && !hasEC06) {
+      host.style.display = "none";
+      host.innerHTML = "";
+      return;
+    }
+    host.style.display = "block";
+    const activeIdx = state.scienceAutomation?.activePresetIndex ?? 0;
+    const presets = state.devicePresets ?? [];
+
+    const ec06Html = hasEC06
+      ? `
+        <div class="ch-reward-strip">
+          <label class="ch-toggle-row">
+            <input type="checkbox" data-ch-action="toggle-auto-study-levels" ${state.challenges?.autoStudyLevelsEnabled ? "checked" : ""} />
+            <span><strong>Automatic Study Levels</strong> <span class="muted">(EC06 Reward — instantly claims eligible Study Levels on state changes, including offline)</span></span>
+          </label>
+        </div>
+      `
+      : "";
+
+    const presetsHtml = hasEC01
+      ? `
+        <div class="ch-presets-header">
+          <h4>Device Presets <span class="muted">(EC01 Reward — 5 persistent slots)</span></h4>
+        </div>
+        <div class="ch-presets-grid">
+          ${presets.map((p, i) => {
+            const plan = computePresetAllocation(p.weights, state);
+            const previewStr = STUDY_TIE_BREAK.map((t) => `${t}: ${plan.preview[t] ?? 0}`).join(" · ");
+            return `
+              <div class="ch-preset-slot ${i === activeIdx ? "ch-preset-slot--active" : ""}" data-preset-slot="${i}">
+                <div class="ch-preset-top">
+                  <input type="text" class="ch-preset-name" data-preset-field="name" data-idx="${i}" value="${escapeChHtml(p.name)}" maxlength="32" aria-label="Preset ${i + 1} name" />
+                  <button type="button" class="btn-primary btn-sm" data-ch-action="apply-device-preset" data-idx="${i}">Apply</button>
+                </div>
+                <div class="ch-preset-weights">
+                  ${STUDY_TIE_BREAK.map((t) => `
+                    <label>
+                      <span>${t}%</span>
+                      <input type="number" min="0" max="100" step="1" data-preset-field="w-${t}" data-idx="${i}" value="${p.weights[t] ?? 0}" />
+                    </label>
+                  `).join("")}
+                </div>
+                <div class="ch-preset-targets">
+                  <label>
+                    <span>Micro:</span>
+                    <select data-preset-field="micro" data-idx="${i}">
+                      ${STUDY_TIE_BREAK.map((t) => `<option value="${t}" ${p.microTarget === t ? "selected" : ""}>${t}</option>`).join("")}
+                    </select>
+                  </label>
+                  ${hasS12 ? `
+                    <label>
+                      <span>2nd:</span>
+                      <select data-preset-field="secondary" data-idx="${i}">
+                        <option value="" ${!p.secondaryTarget ? "selected" : ""}>None</option>
+                        ${STUDY_TIE_BREAK.map((t) => `<option value="${t}" ${p.secondaryTarget === t ? "selected" : ""}>${t}</option>`).join("")}
+                      </select>
+                    </label>
+                  ` : ""}
+                  <button type="button" class="btn-utility btn-sm" data-ch-action="save-device-preset" data-idx="${i}">Save</button>
+                </div>
+                <div class="ch-preset-preview tabular">${escapeChHtml(previewStr)}</div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `
+      : "";
+
+    host.innerHTML = `${ec06Html}${presetsHtml}`;
+  }
+
+  function bindEvents() {
+    if (bound) return;
+    bound = true;
+
+    rootContainer.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-ch-action]");
+      if (!btn) return;
+      const action = btn.dataset.chAction;
+
+      if (action === "open-start") {
+        openStartModal(btn.dataset.challengeId);
+      } else if (action === "cancel-start") {
+        closeStartModal();
+      } else if (action === "confirm-start") {
+        const chId = btn.dataset.challengeId;
+        const res = engine.startChallenge(chId);
+        pendingStartId = null;
+        if (res.ok) {
+          engine.state.ui.activeTab = "energy";
+          window.__TES_RENDERER__?.render?.();
+        }
+        renderAll();
+      } else if (action === "open-abandon") {
+        openAbandonModal();
+      } else if (action === "cancel-abandon") {
+        closeStartModal();
+      } else if (action === "confirm-abandon") {
+        abandonConfirmOpen = false;
+        engine.abandonChallenge();
+        renderAll();
+      } else if (action === "dismiss-result") {
+        engine.dismissChallengeModal();
+        renderAll();
+      } else if (action === "jump-perk") {
+        const perkId = btn.dataset.perkId;
+        engine.state.ui.activeTab = "science";
+        engine.state.ui.scienceSubtab = "perks";
+        window.__TES_RENDERER__?.render?.();
+        const sc = window.__TES_RENDERER__?.getScienceController?.();
+        if (sc) {
+          sc.render?.(true);
+          if (perkId) {
+            setTimeout(() => {
+              const nodeEl = rootContainer.querySelector(`[data-node-id="${perkId}"]`);
+              if (nodeEl) nodeEl.focus();
+            }, 40);
+          }
+        }
+      } else if (action === "save-device-preset") {
+        const idx = Number(btn.dataset.idx);
+        const slot = rootContainer.querySelector(`[data-preset-slot="${idx}"]`);
+        if (!slot) return;
+        const name = slot.querySelector('[data-preset-field="name"]')?.value ?? `Preset ${idx + 1}`;
+        const weights = {
+          AImp: Number(slot.querySelector('[data-preset-field="w-AImp"]')?.value ?? 0),
+          AUpg: Number(slot.querySelector('[data-preset-field="w-AUpg"]')?.value ?? 0),
+          ARec: Number(slot.querySelector('[data-preset-field="w-ARec"]')?.value ?? 0),
+          ARed: Number(slot.querySelector('[data-preset-field="w-ARed"]')?.value ?? 0),
+        };
+        const microTarget = slot.querySelector('[data-preset-field="micro"]')?.value ?? "AImp";
+        const secVal = slot.querySelector('[data-preset-field="secondary"]')?.value ?? "";
+        engine.saveDevicePreset(idx, {
+          name,
+          weights,
+          microTarget,
+          secondaryTarget: secVal || null,
+        });
+        renderDevicePresetsSection();
+      } else if (action === "apply-device-preset") {
+        const idx = Number(btn.dataset.idx);
+        engine.applyDevicePreset(idx);
+        renderDevicePresetsSection();
+      }
+    });
+
+    rootContainer.addEventListener("change", (e) => {
+      const target = e.target;
+      if (target?.dataset?.chAction === "toggle-auto-study-levels") {
+        engine.setAutoStudyLevels(target.checked);
+        renderDevicePresetsSection();
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        if (pendingStartId || abandonConfirmOpen) {
+          closeStartModal();
+        }
+      }
+    });
+  }
+
+  function renderAll() {
+    bindEvents();
+    renderActiveBanner();
+    if (engine.state.ui?.activeTab === "challenges") {
+      renderTab();
+    }
+    if (engine.state.ui?.activeTab === "devices") {
+      renderDevicePresetsSection();
+    }
+    renderModals();
+  }
+
+  return {
+    bindEvents,
+    renderAll,
+    renderTab,
+    renderActiveBanner,
+    updateBannerClockOnly,
+    renderModals,
+    renderDevicePresetsSection,
+    openStartModal,
+    closeStartModal,
+    hasOpenModal: () => Boolean(pendingStartId || abandonConfirmOpen || engine.state.challenges?.pendingModals?.length),
+  };
+}
+
+
 // ---- js/ui.js ----
 /**
  * ui.js
@@ -17573,7 +20336,8 @@ class CrcGrowthTracker {
 function createRenderer(container, engine) {
   let isMounted = false;
   let activeDrawer = null;
-  let scienceController = null; // 'dev' | 'transistor' | 'microprocessor' | 'harddisk' | 'settings' | 'stats' | 'overclock'
+  let scienceController = null;
+  let challengesController = null;
   let activePopover = null; // { title, content, x, y }
   let currentNewsItem = null;
   let newsHistory = [];
@@ -17937,11 +20701,16 @@ function createRenderer(container, engine) {
               <img src="${tesIconPath("nav-particles")}" alt="" class="tes-nav-icon" aria-hidden="true" />
               <span data-field="nav-particles-label">???</span>
             </button>
-            <button class="tes-nav-tab" data-action="open-drawer" data-drawer="settings" title="More Options">
-              <img src="${tesIconPath("nav-more")}" alt="" class="tes-nav-icon" aria-hidden="true" />
-              <span>...</span>
+            <button class="tes-nav-tab tes-nav-tab--disabled" id="nav-tab-challenges" data-action="set-tab" data-tab="challenges" disabled aria-label="Unknown locked system" title="Unlock via Particle Synthesis">
+              <img src="${tesIconPath("icon-target")}" alt="" class="tes-nav-icon" aria-hidden="true" />
+              <span data-field="nav-challenges-label">???</span>
+            </button>
+            <button class="tes-nav-tab" id="nav-btn-settings" data-action="open-drawer" data-drawer="settings" aria-label="Settings" title="Settings">
+              <img src="${tesIconPath("icon-settings")}" alt="" class="tes-nav-icon" aria-hidden="true" />
+              <span>Settings</span>
             </button>
           </nav>
+          <div class="ch-active-banner" id="ch-active-banner" style="display: none;" role="region" aria-label="Active Challenge"></div>
         </header>
 
         <!-- MAIN SHELL: Sticky Rail + Content (Section 5) -->
@@ -18381,6 +21150,9 @@ function createRenderer(container, engine) {
                 </button>
               </div>
 
+              <!-- Device Presets (EC01) & Automatic Study Levels (EC06) -->
+              <div id="device-presets-panel" class="ch-presets-panel" style="display: none;"></div>
+
               <!-- Filter Bar (Section 7.3) -->
               <div class="tes-filter-bar">
                 <div class="tes-category-pills">
@@ -18739,8 +21511,13 @@ function createRenderer(container, engine) {
                 <div class="sci-particles-summary tabular" data-field="particles-era-summary"></div>
               </article>
             </section>
+            <!-- TAB 5: CHALLENGES -->
+            <section class="tes-challenges-tab" id="tab-challenges" style="display: none;"></section>
           </div>
         </main>
+
+        <!-- CHALLENGES MODALS HOST -->
+        <div id="ch-modals-host"></div>
 
         <!-- DRAWERS & MODALS CONTAINER -->
         <div id="tes-drawers-container"></div>
@@ -18821,10 +21598,13 @@ function createRenderer(container, engine) {
       tabDevices: container.querySelector("#tab-devices"),
       tabScience: container.querySelector("#tab-science"),
       tabParticles: container.querySelector("#tab-particles"),
+      tabChallenges: container.querySelector("#tab-challenges"),
       navTabScience: container.querySelector("#nav-tab-science"),
       navScienceLabel: container.querySelector('[data-field="nav-science-label"]'),
       navTabParticles: container.querySelector("#nav-tab-particles"),
       navParticlesLabel: container.querySelector('[data-field="nav-particles-label"]'),
+      navTabChallenges: container.querySelector("#nav-tab-challenges"),
+      navChallengesLabel: container.querySelector('[data-field="nav-challenges-label"]'),
       railRowSp: container.querySelector("#rail-row-sp"),
       railSp: container.querySelector('[data-field="rail-sp"]'),
       railRowQuarks: container.querySelector("#rail-row-quarks"),
@@ -19223,6 +22003,34 @@ function createRenderer(container, engine) {
       }
     }
 
+    const chUnlocked = Boolean(state.science?.unlocked || state.challenges?.discovered);
+    if (dom.navTabChallenges) {
+      dom.navTabChallenges.disabled = !chUnlocked;
+      dom.navTabChallenges.classList.toggle("tes-nav-tab--disabled", !chUnlocked);
+      if (dom.navChallengesLabel) setElText(dom.navChallengesLabel, chUnlocked ? "Challenges" : "???");
+      dom.navTabChallenges.title = chUnlocked ? "Energy Challenges" : "Unlock via Particle Synthesis";
+    }
+    if (!challengesController) challengesController = createChallengesController(engine, container);
+    challengesController.bindEvents();
+    const chSig = `${state.challenges?.active?.id ?? ""}:${state.challenges?.active?.transistorsPurchasedTotal ?? 0}:${state.challenges?.active?.aRecProducedSinceSo1 ?? 0}:${state.challenges?.active?.studyLevelPurchasesTotal ?? 0}:${state.computerLevel ?? 1}:${state.facilityOptimizations ?? 0}:${Object.keys(state.challenges?.completed ?? {}).length}:${state.challenges?.pendingModals?.length ?? 0}:${state.science?.totalSp ?? 0}`;
+    if (dom._lastChSig !== chSig) {
+      dom._lastChSig = chSig;
+      challengesController.renderActiveBanner();
+      challengesController.renderModals();
+      if (activeTab === "challenges") challengesController.renderTab();
+      if (activeTab === "devices") challengesController.renderDevicePresetsSection();
+    } else {
+      challengesController.updateBannerClockOnly();
+    }
+    if (dom.tabChallenges) {
+      const showCh = activeTab === "challenges";
+      dom.tabChallenges.style.display = showCh ? "flex" : "none";
+      if (showCh && dom._lastChTab !== "challenges") {
+        challengesController.renderTab();
+      }
+      dom._lastChTab = activeTab;
+    }
+
     const appShellEl = container.querySelector(".app-shell") || container;
     if (appShellEl?.classList) {
       appShellEl.classList.toggle("tes-science-expanded", activeTab === "science");
@@ -19232,13 +22040,14 @@ function createRenderer(container, engine) {
       updateEnergyTab(state, config, compLevel, currentData, reqData, dataRatio);
     } else if (activeTab === "devices") {
       updateDevicesFilterAndRows(state, config);
+      challengesController.renderDevicePresetsSection();
     } else if (activeTab === "science") {
       if (!scienceController) scienceController = createScienceController(engine, container);
       scienceController.updateCycleBarOnly();
       scienceController.updateLiveSummary?.();
       if (!scienceController.isPlanning()) {
         // Avoid re-rendering the entire SVG graph every 50 ms frame
-        const sig = `${state.science?.totalSp ?? 0}:${(state.science?.activePerks ?? []).join(",")}:${state.science?.milestone1e62Reached ? 1 : 0}:${state.science?.powerCells ?? 0}`;
+        const sig = `${state.science?.totalSp ?? 0}:${(state.science?.activePerks ?? []).join(",")}:${state.science?.milestone1e62Reached ? 1 : 0}:${state.science?.powerCells ?? 0}:${Object.keys(state.challenges?.completed ?? {}).join(",")}`;
         if (dom._lastSciSig !== sig) {
           dom._lastSciSig = sig;
           scienceController.render(true);
@@ -21932,6 +24741,31 @@ function createRenderer(container, engine) {
                   <div class="tes-stat-box"><span class="muted">Cycles Executed:</span><strong class="tabular">${formatInteger(state.stats?.automation?.cyclesExecuted ?? 0)}</strong></div>
                   <div class="tes-stat-box"><span class="muted">Auto-Buy Actions / Units:</span><strong class="tabular">${formatInteger(state.stats?.automation?.autoBuyActions ?? 0)} / ${formatInteger(state.stats?.automation?.autoBuyUnits ?? 0)}</strong></div>
                   <div class="tes-stat-box"><span class="muted">Auto ML / SO:</span><strong class="tabular">${formatInteger(state.stats?.automation?.autoMlCount ?? 0)} / ${formatInteger(state.stats?.automation?.autoSoCount ?? 0)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Preset Switches / Auto BP:</span><strong class="tabular">${formatInteger(state.stats?.automation?.autoPresetChanges ?? 0)} / ${formatInteger(state.stats?.automation?.autoBackpropBuys ?? 0)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Peak E Since Synthesis:</span><strong class="tabular">${formatEnergy(state.science?.peakEnergySinceSynthesis ?? 0)}</strong></div>
+                </div>
+              </div>
+              ` : ""}
+
+              ${state.challenges?.discovered ? `
+              <div class="tes-stats-section" style="margin-top: 16px;">
+                <div class="tes-section-header">
+                  <span class="tes-section-title">ENERGY CHALLENGES</span>
+                  <div class="tes-section-line"></div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr; gap: 6px; font-size: 12px;">
+                  ${ENERGY_CHALLENGES.map((ch) => {
+                    const st = state.challenges?.stats?.[ch.id];
+                    const done = Boolean(state.challenges?.completed?.[ch.id]);
+                    if (!st && !done) return "";
+                    const att = st?.attempts ?? 0;
+                    const wins = st?.wins ?? 0;
+                    const fails = st?.fails ?? 0;
+                    const ab = st?.abandons ?? 0;
+                    const best = st?.bestTime != null ? formatChallengeClock(st.bestTime) : "—";
+                    const last = st?.lastResult ? `${st.lastResult}${st.lastCause ? ` (${st.lastCause})` : ""}` : "—";
+                    return `<div class="tes-stat-box tabular" style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;"><span><strong>${ch.code}</strong> ${ch.name}</span><span>A:${att} W:${wins} F:${fails} Ab:${ab} · Best: ${best} · Last: ${last}</span></div>`;
+                  }).join("")}
                 </div>
               </div>
               ` : ""}

@@ -76,15 +76,18 @@ export function simulateOfflineProgress(
     const autoActive = Boolean(st.scienceAutomation?.masterEnabled && isAnyAutomationPerkOwned(st));
 
     let step;
-    if (!ocActive && !chipsOwned && !manualActive && !autoActive) {
+    if (st.challenges?.active?.id === "ec09" && !ocActive && !autoActive && !chipsOwned && !manualActive) {
+      const limitSec = Number(config.science?.challenges?.ec09LimitSeconds ?? 3600);
+      const left = Math.max(0.05, limitSec - (st.challenges.active.elapsedSeconds ?? 0));
+      step = Math.min(remaining, left);
+    } else if (!ocActive && !chipsOwned && !manualActive && !autoActive) {
       // Pure steady-state production: exact analytical jump (including exact expm1 decay if active)
       step = remaining;
     } else if (autoActive) {
       const interval = getAutomationIntervalSeconds(st, config);
-      // Cap batch size so Singularity (10 ms) over long offline never freezes UI thread,
-      // while remaining strictly chronological inside engine.tick().
-      const batch = Math.max(baseStepSeconds, Math.min(remaining, Math.max(interval * 50, 1.0)));
-      step = Math.min(batch, remaining);
+      // Batch offline simulation cleanly for Singularity (10 ms) without dropping time to maxSubsteps
+      const maxBatch = Math.min(remaining, Math.max(interval * 1000, 10.0));
+      step = Math.min(maxBatch, remaining);
     } else if (ocActive) {
       step = Math.min(remaining, Math.max(0.05, Math.min(baseStepSeconds, st.devices.overclocker.remainingDuration || baseStepSeconds)));
     } else {

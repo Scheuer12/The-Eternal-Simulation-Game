@@ -13,6 +13,8 @@ import { formatEnergy, formatRate, formatInteger, formatNumber, formatDuration, 
 import { selectNextNews } from "./news.js";
 import { getTooltipContent } from "./ui-tooltip-content.js";
 import { createScienceController } from "./ui-science.js";
+import { createChallengesController } from "./ui-challenges.js";
+import { ENERGY_CHALLENGES, formatChallengeClock } from "./challenges.js";
 import { SCIENCE_NODE_MAP, hasSciencePerk, computeBuildCost, computeBranchCosts } from "./science-tree.js";
 import { calculateSynthesisPreview, calculateNextSpRequirement, calculatePowerCellCapacity, calculateOverflowDecayRate } from "./science-economy.js";
 import { getAutomationIntervalSources } from "./automation-controller.js";
@@ -147,7 +149,8 @@ class CrcGrowthTracker {
 export function createRenderer(container, engine) {
   let isMounted = false;
   let activeDrawer = null;
-  let scienceController = null; // 'dev' | 'transistor' | 'microprocessor' | 'harddisk' | 'settings' | 'stats' | 'overclock'
+  let scienceController = null;
+  let challengesController = null;
   let activePopover = null; // { title, content, x, y }
   let currentNewsItem = null;
   let newsHistory = [];
@@ -511,11 +514,16 @@ export function createRenderer(container, engine) {
               <img src="${tesIconPath("nav-particles")}" alt="" class="tes-nav-icon" aria-hidden="true" />
               <span data-field="nav-particles-label">???</span>
             </button>
-            <button class="tes-nav-tab" data-action="open-drawer" data-drawer="settings" title="More Options">
-              <img src="${tesIconPath("nav-more")}" alt="" class="tes-nav-icon" aria-hidden="true" />
-              <span>...</span>
+            <button class="tes-nav-tab tes-nav-tab--disabled" id="nav-tab-challenges" data-action="set-tab" data-tab="challenges" disabled aria-label="Unknown locked system" title="Unlock via Particle Synthesis">
+              <img src="${tesIconPath("icon-target")}" alt="" class="tes-nav-icon" aria-hidden="true" />
+              <span data-field="nav-challenges-label">???</span>
+            </button>
+            <button class="tes-nav-tab" id="nav-btn-settings" data-action="open-drawer" data-drawer="settings" aria-label="Settings" title="Settings">
+              <img src="${tesIconPath("icon-settings")}" alt="" class="tes-nav-icon" aria-hidden="true" />
+              <span>Settings</span>
             </button>
           </nav>
+          <div class="ch-active-banner" id="ch-active-banner" style="display: none;" role="region" aria-label="Active Challenge"></div>
         </header>
 
         <!-- MAIN SHELL: Sticky Rail + Content (Section 5) -->
@@ -955,6 +963,9 @@ export function createRenderer(container, engine) {
                 </button>
               </div>
 
+              <!-- Device Presets (EC01) & Automatic Study Levels (EC06) -->
+              <div id="device-presets-panel" class="ch-presets-panel" style="display: none;"></div>
+
               <!-- Filter Bar (Section 7.3) -->
               <div class="tes-filter-bar">
                 <div class="tes-category-pills">
@@ -1313,8 +1324,13 @@ export function createRenderer(container, engine) {
                 <div class="sci-particles-summary tabular" data-field="particles-era-summary"></div>
               </article>
             </section>
+            <!-- TAB 5: CHALLENGES -->
+            <section class="tes-challenges-tab" id="tab-challenges" style="display: none;"></section>
           </div>
         </main>
+
+        <!-- CHALLENGES MODALS HOST -->
+        <div id="ch-modals-host"></div>
 
         <!-- DRAWERS & MODALS CONTAINER -->
         <div id="tes-drawers-container"></div>
@@ -1395,10 +1411,13 @@ export function createRenderer(container, engine) {
       tabDevices: container.querySelector("#tab-devices"),
       tabScience: container.querySelector("#tab-science"),
       tabParticles: container.querySelector("#tab-particles"),
+      tabChallenges: container.querySelector("#tab-challenges"),
       navTabScience: container.querySelector("#nav-tab-science"),
       navScienceLabel: container.querySelector('[data-field="nav-science-label"]'),
       navTabParticles: container.querySelector("#nav-tab-particles"),
       navParticlesLabel: container.querySelector('[data-field="nav-particles-label"]'),
+      navTabChallenges: container.querySelector("#nav-tab-challenges"),
+      navChallengesLabel: container.querySelector('[data-field="nav-challenges-label"]'),
       railRowSp: container.querySelector("#rail-row-sp"),
       railSp: container.querySelector('[data-field="rail-sp"]'),
       railRowQuarks: container.querySelector("#rail-row-quarks"),
@@ -1797,6 +1816,34 @@ export function createRenderer(container, engine) {
       }
     }
 
+    const chUnlocked = Boolean(state.science?.unlocked || state.challenges?.discovered);
+    if (dom.navTabChallenges) {
+      dom.navTabChallenges.disabled = !chUnlocked;
+      dom.navTabChallenges.classList.toggle("tes-nav-tab--disabled", !chUnlocked);
+      if (dom.navChallengesLabel) setElText(dom.navChallengesLabel, chUnlocked ? "Challenges" : "???");
+      dom.navTabChallenges.title = chUnlocked ? "Energy Challenges" : "Unlock via Particle Synthesis";
+    }
+    if (!challengesController) challengesController = createChallengesController(engine, container);
+    challengesController.bindEvents();
+    const chSig = `${state.challenges?.active?.id ?? ""}:${state.challenges?.active?.transistorsPurchasedTotal ?? 0}:${state.challenges?.active?.aRecProducedSinceSo1 ?? 0}:${state.challenges?.active?.studyLevelPurchasesTotal ?? 0}:${state.computerLevel ?? 1}:${state.facilityOptimizations ?? 0}:${Object.keys(state.challenges?.completed ?? {}).length}:${state.challenges?.pendingModals?.length ?? 0}:${state.science?.totalSp ?? 0}`;
+    if (dom._lastChSig !== chSig) {
+      dom._lastChSig = chSig;
+      challengesController.renderActiveBanner();
+      challengesController.renderModals();
+      if (activeTab === "challenges") challengesController.renderTab();
+      if (activeTab === "devices") challengesController.renderDevicePresetsSection();
+    } else {
+      challengesController.updateBannerClockOnly();
+    }
+    if (dom.tabChallenges) {
+      const showCh = activeTab === "challenges";
+      dom.tabChallenges.style.display = showCh ? "flex" : "none";
+      if (showCh && dom._lastChTab !== "challenges") {
+        challengesController.renderTab();
+      }
+      dom._lastChTab = activeTab;
+    }
+
     const appShellEl = container.querySelector(".app-shell") || container;
     if (appShellEl?.classList) {
       appShellEl.classList.toggle("tes-science-expanded", activeTab === "science");
@@ -1806,13 +1853,14 @@ export function createRenderer(container, engine) {
       updateEnergyTab(state, config, compLevel, currentData, reqData, dataRatio);
     } else if (activeTab === "devices") {
       updateDevicesFilterAndRows(state, config);
+      challengesController.renderDevicePresetsSection();
     } else if (activeTab === "science") {
       if (!scienceController) scienceController = createScienceController(engine, container);
       scienceController.updateCycleBarOnly();
       scienceController.updateLiveSummary?.();
       if (!scienceController.isPlanning()) {
         // Avoid re-rendering the entire SVG graph every 50 ms frame
-        const sig = `${state.science?.totalSp ?? 0}:${(state.science?.activePerks ?? []).join(",")}:${state.science?.milestone1e62Reached ? 1 : 0}:${state.science?.powerCells ?? 0}`;
+        const sig = `${state.science?.totalSp ?? 0}:${(state.science?.activePerks ?? []).join(",")}:${state.science?.milestone1e62Reached ? 1 : 0}:${state.science?.powerCells ?? 0}:${Object.keys(state.challenges?.completed ?? {}).join(",")}`;
         if (dom._lastSciSig !== sig) {
           dom._lastSciSig = sig;
           scienceController.render(true);
@@ -4506,6 +4554,31 @@ export function createRenderer(container, engine) {
                   <div class="tes-stat-box"><span class="muted">Cycles Executed:</span><strong class="tabular">${formatInteger(state.stats?.automation?.cyclesExecuted ?? 0)}</strong></div>
                   <div class="tes-stat-box"><span class="muted">Auto-Buy Actions / Units:</span><strong class="tabular">${formatInteger(state.stats?.automation?.autoBuyActions ?? 0)} / ${formatInteger(state.stats?.automation?.autoBuyUnits ?? 0)}</strong></div>
                   <div class="tes-stat-box"><span class="muted">Auto ML / SO:</span><strong class="tabular">${formatInteger(state.stats?.automation?.autoMlCount ?? 0)} / ${formatInteger(state.stats?.automation?.autoSoCount ?? 0)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Preset Switches / Auto BP:</span><strong class="tabular">${formatInteger(state.stats?.automation?.autoPresetChanges ?? 0)} / ${formatInteger(state.stats?.automation?.autoBackpropBuys ?? 0)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">Peak E Since Synthesis:</span><strong class="tabular">${formatEnergy(state.science?.peakEnergySinceSynthesis ?? 0)}</strong></div>
+                </div>
+              </div>
+              ` : ""}
+
+              ${state.challenges?.discovered ? `
+              <div class="tes-stats-section" style="margin-top: 16px;">
+                <div class="tes-section-header">
+                  <span class="tes-section-title">ENERGY CHALLENGES</span>
+                  <div class="tes-section-line"></div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr; gap: 6px; font-size: 12px;">
+                  ${ENERGY_CHALLENGES.map((ch) => {
+                    const st = state.challenges?.stats?.[ch.id];
+                    const done = Boolean(state.challenges?.completed?.[ch.id]);
+                    if (!st && !done) return "";
+                    const att = st?.attempts ?? 0;
+                    const wins = st?.wins ?? 0;
+                    const fails = st?.fails ?? 0;
+                    const ab = st?.abandons ?? 0;
+                    const best = st?.bestTime != null ? formatChallengeClock(st.bestTime) : "—";
+                    const last = st?.lastResult ? `${st.lastResult}${st.lastCause ? ` (${st.lastCause})` : ""}` : "—";
+                    return `<div class="tes-stat-box tabular" style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;"><span><strong>${ch.code}</strong> ${ch.name}</span><span>A:${att} W:${wins} F:${fails} Ab:${ab} · Best: ${best} · Last: ${last}</span></div>`;
+                  }).join("")}
                 </div>
               </div>
               ` : ""}

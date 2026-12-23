@@ -14,9 +14,21 @@ import { SCIENCE_NODE_MAP } from "./science-tree.js";
 import {
   createDefaultScienceAutomation,
   normalizeScienceAutomation,
+  createDefaultDevicePresets,
+  normalizeDevicePresets,
 } from "./automation-controller.js";
+import {
+  createInitialChallengesState,
+  normalizeChallengesState,
+} from "./challenges.js";
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
+
+// Exact costs of the replaced v6 Automation branch (for transparent migration refund notice only; totalSp is never increased).
+export const LEGACY_V6_AUTOMATION_COSTS = Object.freeze({
+  a1: 1, a2: 1, a3: 1, a4: 2, a5: 1, a6: 1, a7: 2,
+  a8: 2, a9: 2, a10: 1, a11: 2, a12: 2, a13: 3, a14: 4,
+});
 
 /**
  * Guarantees a snapshot JSON string NEVER embeds nested quicksaveSnapshot data.
@@ -56,12 +68,14 @@ export function createInitialScienceState(config = {}) {
     lifetimeQuarks: big(0),   // Historical Quarks total (telemetry ONLY)
     powerCells: 0,            // Permanent Quark-paid Power Cells in Science Era
     totalQuarksSpentOnCells: big(0), // Telemetry: total Q spent on Power Cells
+    peakEnergySinceSynthesis: big(0), // Max Stored Energy since last Synthesis or Challenge start (never reset by SO!)
     milestone1e62Reached: false,
     milestone1e62Time: null,
     particlesUnlocked: false,
     generatorUnlockedAt: null,
     singleClickAllocate: false,
     resetSpOnNextSynthesis: false,
+    automationV7Migrated: true,
     history: [],              // Last 20 synthesis snapshots (descending)
     records: {
       fastestSynthesisTime: null,
@@ -195,6 +209,12 @@ export function createInitialState(config = {}) {
     // Science Automation & Presets (persistent across Energy Era resets)
     scienceAutomation: createDefaultScienceAutomation(config),
 
+    // 5 Device Presets (EC01 reward — persistent across resets)
+    devicePresets: createDefaultDevicePresets(config),
+
+    // Energy Challenges (EC01–EC09 — persistent across resets)
+    challenges: createInitialChallengesState(),
+
     // Narrative Milestone Progression
     narrative: {
       introCompleted: false,
@@ -242,6 +262,8 @@ export function createInitialState(config = {}) {
         autoMlCount: 0,
         autoSoCount: 0,
         autoReallocations: 0,
+        autoPresetChanges: 0,
+        autoBackpropBuys: 0,
       },
     },
 
@@ -323,12 +345,14 @@ function normalizeScienceState(raw = {}, config = {}) {
     lifetimeQuarks: big(raw.lifetimeQuarks ?? raw.quarks ?? 0),
     powerCells: Math.min(maxCells, Math.max(0, Math.floor(Number(raw.powerCells ?? 0) || 0))),
     totalQuarksSpentOnCells: big(raw.totalQuarksSpentOnCells ?? 0),
+    peakEnergySinceSynthesis: big(raw.peakEnergySinceSynthesis ?? 0),
     milestone1e62Reached: Boolean(raw.milestone1e62Reached),
     milestone1e62Time: raw.milestone1e62Time != null ? Number(raw.milestone1e62Time) : null,
     particlesUnlocked: Boolean(raw.particlesUnlocked),
     generatorUnlockedAt: raw.generatorUnlockedAt != null ? Number(raw.generatorUnlockedAt) : null,
     singleClickAllocate: Boolean(raw.singleClickAllocate),
     resetSpOnNextSynthesis: Boolean(raw.resetSpOnNextSynthesis),
+    automationV7Migrated: Boolean(raw.automationV7Migrated),
     history,
     records: {
       fastestSynthesisTime: raw.records?.fastestSynthesisTime != null ? Number(raw.records.fastestSynthesisTime) : null,
@@ -444,6 +468,70 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
       at: Date.now(),
       dismissed: false,
     };
+  }
+
+  // Always preserve peakEnergySinceSynthesis >= peakEnergy/energy when migrating from older saves
+  const energyBigNow = big(raw.energy ?? initial.energy);
+  const peakBigNow = big(raw.peakEnergy ?? initial.peakEnergy);
+  if (big(science.peakEnergySinceSynthesis ?? 0).lt(peakBigNow)) {
+    science.peakEnergySinceSynthesis = peakBigNow;
+  }
+  if (big(science.peakEnergySinceSynthesis ?? 0).lt(energyBigNow)) {
+    science.peakEnergySinceSynthesis = energyBigNow;
+  }
+
+  // Idempotent v6 -> v7 Automation branch migration:
+  // Remove legacy a1..a14 allocations and return their exact old SP cost to free SP (NEVER increasing totalSp or double-refunding).
+  const rawSaveVer = Number(raw.saveVersion ?? 0);
+  let refundedAutomationSp = 0;
+  let removedAutomationPerks = [];
+  if (rawSaveVer < 7 && !science.automationV7Migrated) {
+    const kept = [];
+    for (const id of science.activePerks) {
+      if (Object.prototype.hasOwnProperty.call(LEGACY_V6_AUTOMATION_COSTS, id)) {
+        refundedAutomationSp += LEGACY_V6_AUTOMATION_COSTS[id];
+        removedAutomationPerks.push(id);
+      } else {
+        kept.push(id);
+      }
+    }
+    science.activePerks = kept;
+    science.automationV7Migrated = true;
+    if (removedAutomationPerks.length > 0 && !migrationNotice) {
+      migrationNotice = {
+        fromVersion: rawSaveVer,
+        toVersion: SAVE_VERSION,
+        hardDisksFound: 0,
+        ramGranted: ramOwned,
+        maxUsefulAtSo: computeRamMaxUsefulUnitsForMigration(soCount, hasS7, config),
+        bufferDiscarded: 0,
+        refundedAutomationSp,
+        removedAutomationPerks,
+        message: `The Automation branch was redesigned. ${removedAutomationPerks.length} legacy Automation perk(s) were removed and ${refundedAutomationSp} SP returned to your free SP balance for redistribution.`,
+        at: Date.now(),
+        dismissed: false,
+      };
+    } else if (removedAutomationPerks.length > 0 && migrationNotice) {
+      migrationNotice.refundedAutomationSp = refundedAutomationSp;
+      migrationNotice.removedAutomationPerks = removedAutomationPerks;
+    }
+  } else {
+    science.automationV7Migrated = true;
+  }
+
+  // Convert legacy 3 presets into Device Preset slots 1-3 if devicePresets not present yet
+  let rawDevicePresets = raw.devicePresets;
+  if (!Array.isArray(rawDevicePresets) && Array.isArray(raw.scienceAutomation?.presets)) {
+    const defaults = createDefaultDevicePresets(config);
+    rawDevicePresets = defaults.map((def, i) => {
+      const legacy = raw.scienceAutomation.presets[i];
+      if (!legacy) return def;
+      return {
+        ...def,
+        name: legacy.name || def.name,
+        weights: legacy.weights || def.weights,
+      };
+    });
   }
 
   // Always flatten quicksaveSnapshot to single depth so nested bloat can never persist
@@ -648,6 +736,8 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
 
     science,
     scienceAutomation: normalizeScienceAutomation(remappedAuto, config),
+    devicePresets: normalizeDevicePresets(rawDevicePresets, config),
+    challenges: normalizeChallengesState(raw.challenges, science.unlocked),
 
     narrative: {
       introCompleted: raw.narrative?.introCompleted !== undefined
@@ -709,6 +799,8 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
         autoMlCount: Math.max(0, Math.floor(Number(raw.stats?.automation?.autoMlCount ?? 0) || 0)),
         autoSoCount: Math.max(0, Math.floor(Number(raw.stats?.automation?.autoSoCount ?? 0) || 0)),
         autoReallocations: Math.max(0, Math.floor(Number(raw.stats?.automation?.autoReallocations ?? 0) || 0)),
+        autoPresetChanges: Math.max(0, Math.floor(Number(raw.stats?.automation?.autoPresetChanges ?? 0) || 0)),
+        autoBackpropBuys: Math.max(0, Math.floor(Number(raw.stats?.automation?.autoBackpropBuys ?? 0) || 0)),
       },
     },
 
