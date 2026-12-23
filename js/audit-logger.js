@@ -97,7 +97,7 @@ export function recordPurchaseAudit(state, config, {
   if (!state.auditLogs) state.auditLogs = [];
   state.auditLogs.push(entry);
 
-  const maxLogs = 1000;
+  const maxLogs = 50;
   if (state.auditLogs.length > maxLogs) {
     state.auditLogs.splice(0, state.auditLogs.length - maxLogs);
   }

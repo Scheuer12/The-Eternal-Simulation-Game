@@ -819,7 +819,7 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
 
     devMode: raw.devMode !== undefined ? Boolean(raw.devMode) : false,
     gameSpeed: Number(raw.gameSpeed ?? 1.0),
-    auditLogs: Array.isArray(raw.auditLogs) ? raw.auditLogs : [],
+    auditLogs: Array.isArray(raw.auditLogs) ? raw.auditLogs.slice(-50) : [],
     quicksaveSnapshot: cleanSnapshot,
     lastSavedAt: Number.isFinite(Number(raw.lastSavedAt)) ? Number(raw.lastSavedAt) : Date.now(),
     log: Array.isArray(raw.log) ? raw.log : [],
