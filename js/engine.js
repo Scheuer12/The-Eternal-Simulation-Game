@@ -17,7 +17,7 @@ import { defaultStatResolver } from "./stat-resolver.js";
 import { defaultEffectRegistry } from "./effect-registry.js";
 import { registerStandardEffects } from "./effect-system.js";
 import { recordPurchaseAudit, exportAuditLogsAsJSON, exportAuditLogsAsCSV } from "./audit-logger.js";
-import { quicksaveState, loadQuicksaveState, hasQuicksaveState, saveState, getPreMigrationSaveRaw } from "./save-system.js";
+import { quicksaveState, loadQuicksaveState, hasQuicksaveState, saveState, getPreMigrationSaveRaw, markExplicitReset } from "./save-system.js";
 import {
   calculateEnergyProduction,
   calculateEffectiveStudyDuration,
@@ -2460,6 +2460,7 @@ export class GameEngine {
     this.continuousStudyTargets.clear();
     this.heldHotkeys.clear();
     this._synthesisSnapshot = null;
+    markExplicitReset(this.developmentMode);
     this.save();
     this.notify();
   }

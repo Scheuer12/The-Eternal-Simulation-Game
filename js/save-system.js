@@ -51,6 +51,46 @@ export function getPreMigrationBackupKey(developmentMode, legacyVersion) {
   return `${getSavePrefix(developmentMode)}.pre-migration.v${legacyVersion}`;
 }
 
+export function getExplicitResetKey(developmentMode) {
+  return `${getSavePrefix(developmentMode)}.explicit-reset`;
+}
+
+export function markExplicitReset(developmentMode = false) {
+  try {
+    getStorage().setItem(getExplicitResetKey(developmentMode), String(Date.now()));
+  } catch {
+    // ignore storage quota errors on marker flag
+  }
+}
+
+export function clearExplicitReset(developmentMode = false) {
+  try {
+    getStorage().removeItem(getExplicitResetKey(developmentMode));
+  } catch {
+    // ignore
+  }
+}
+
+function wasExplicitlyReset(developmentMode = false) {
+  try {
+    return Boolean(getStorage().getItem(getExplicitResetKey(developmentMode)));
+  } catch {
+    return false;
+  }
+}
+
+function hasMeaningfulProgress(raw) {
+  if (!raw || typeof raw !== "object") return false;
+  if ((Number(raw.computerLevel) || 1) > 1) return true;
+  if ((Number(raw.facilityOptimizations) || 0) > 0) return true;
+  if (raw.science?.unlocked) return true;
+  if ((Number(raw.science?.totalSp) || 0) > 0) return true;
+  if ((Number(raw.science?.synthesisCount) || 0) > 0) return true;
+  if ((Number(raw.stats?.totalPurchases) || 0) > 0) return true;
+  if ((Number(raw.stats?.gameTime) || 0) > 60) return true;
+  return false;
+}
+
 export function getLastSaveError() {
   return lastSaveError;
 }
@@ -102,12 +142,25 @@ export function loadState(config, developmentMode) {
     const primaryRaw = storage.getItem(saveKey);
     const backupRaw = storage.getItem(getSaveBackupKey(developmentMode));
     const primaryCandidate = tryParseJson(primaryRaw);
+    const backupCandidate = tryParseJson(backupRaw);
+    const explicitReset = wasExplicitlyReset(developmentMode);
 
     const primaryNeedsRecovery =
       primaryCandidate?.saveVersion === SAVE_VERSION &&
       !isValidBig(primaryCandidate.energy);
 
-    const candidates = primaryNeedsRecovery
+    // Protect against accidental empty primary (e.g. written after a previous failed load/migration)
+    const primaryAccidentallyEmpty =
+      !explicitReset &&
+      primaryCandidate?.saveVersion === SAVE_VERSION &&
+      !hasMeaningfulProgress(primaryCandidate);
+
+    const preferBackupOverEmpty =
+      primaryAccidentallyEmpty &&
+      backupCandidate?.saveVersion === SAVE_VERSION &&
+      hasMeaningfulProgress(backupCandidate);
+
+    const candidates = (primaryNeedsRecovery || preferBackupOverEmpty)
       ? [
           [backupRaw, true],
           [primaryRaw, false],
@@ -117,6 +170,8 @@ export function loadState(config, developmentMode) {
           [backupRaw, true],
         ];
 
+    // Before accepting an empty primary (without explicit reset), check if a legacy version holds real progress!
+    let emptyPrimaryFallback = null;
     for (const [raw, isBackup] of candidates) {
       if (!raw) continue;
 
@@ -124,6 +179,10 @@ export function loadState(config, developmentMode) {
         const candidate = JSON.parse(raw);
         if (candidate?.saveVersion === SAVE_VERSION) {
           const state = normalizeState(candidate, config);
+          if (primaryAccidentallyEmpty && !hasMeaningfulProgress(candidate) && !isBackup) {
+            emptyPrimaryFallback = state;
+            continue;
+          }
           if (isBackup) {
             const writeRes = saveState(state, developmentMode);
             if (!writeRes.ok) {
@@ -211,6 +270,10 @@ export function loadState(config, developmentMode) {
       }
     }
 
+    if (emptyPrimaryFallback) {
+      return emptyPrimaryFallback;
+    }
+
     return normalizeState(null, config);
   } catch (error) {
     lastSaveError = error?.message || String(error);
@@ -227,11 +290,21 @@ export function saveState(state, developmentMode) {
       lastSaveError = errMsg;
       return { ok: false, error: errMsg, bytes: 0 };
     }
+    if (!isValidBig(state.energy)) {
+      const errMsg = "Cannot save invalid or NaN energy value (existing save preserved).";
+      lastSaveError = errMsg;
+      return { ok: false, error: errMsg, bytes: 0 };
+    }
     if (!state.stats) state.stats = {};
     const prevSavedAt = state.lastSavedAt;
     state.lastSavedAt = Date.now();
     const saveKey = getSaveKey(developmentMode);
     const backupKey = getSaveBackupKey(developmentMode);
+
+    // Clear explicit-reset marker once real progress is being saved
+    if (hasMeaningfulProgress(state)) {
+      clearExplicitReset(developmentMode);
+    }
 
     // Serialize first and validate non-empty JSON before touching storage
     const serialized = serializeState(state);
@@ -243,7 +316,11 @@ export function saveState(state, developmentMode) {
     }
 
     const previousPrimary = storage.getItem(saveKey);
-    const previousValid = Boolean(previousPrimary && tryParseJson(previousPrimary)?.saveVersion === SAVE_VERSION);
+    const previousObj = tryParseJson(previousPrimary);
+    const existingBackupObj = tryParseJson(storage.getItem(backupKey));
+    const previousValid = Boolean(previousObj?.saveVersion === SAVE_VERSION && isValidBig(previousObj.energy));
+    // Never overwrite a meaningful backup with an empty primary snapshot!
+    const safeToRotateBackup = previousValid && !(hasMeaningfulProgress(existingBackupObj) && !hasMeaningfulProgress(previousObj));
 
     // Write new primary first so the existing backup stays untouched if quota fails.
     // On QuotaExceededError, compact auditLogs (never game progress) and retry once.
@@ -271,7 +348,7 @@ export function saveState(state, developmentMode) {
     }
 
     // Only rotate the previous valid primary into backup AFTER new primary write succeeded
-    if (previousValid) {
+    if (safeToRotateBackup) {
       try {
         storage.setItem(backupKey, previousPrimary);
       } catch (backupError) {
@@ -300,6 +377,7 @@ export function deleteState(developmentMode) {
       storage.removeItem(key);
     }
     storage.removeItem(getSaveBackupKey(developmentMode));
+    markExplicitReset(developmentMode);
   } catch (error) {
     lastSaveError = error?.message || String(error);
     console.warn("The save could not be deleted.", error);
