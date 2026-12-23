@@ -14,6 +14,8 @@ import {
   loadState,
   saveState,
   importSaveJson,
+  exportSaveCode,
+  importSaveCode,
   deleteAllStates,
   clearExplicitReset,
 } from "../../js/save-system.js";
@@ -144,4 +146,35 @@ test("§SAFE.5: importSaveJson rejects malformed JSON cleanly and preserves Scie
   assert.equal(r2.science.totalSp, 9);
   assert.equal(r2.science.quarks.toString(), "5000");
   assert.deepEqual(r2.science.activePerks, ["root", "s1", "e1"]);
+});
+
+test("§SAFE.6: exportSaveCode/importSaveCode round-trip, checksum integrity, and autosave interval setting", () => {
+  resetStorage();
+  const engine = new GameEngine({ config, enableAutosave: true });
+  engine.state.computerLevel = 8;
+  engine.state.science.unlocked = true;
+  engine.state.science.totalSp = 6;
+  engine.state.science.quarks = big("12345");
+  engine.state.science.activePerks = ["root", "e1"];
+  assert.equal(engine.setAutosaveInterval(30), true);
+  assert.equal(engine.getAutosaveInterval(), 30);
+  assert.equal(engine.setAutosaveInterval(0), true);
+  assert.equal(engine.getAutosaveInterval(), 0);
+  assert.equal(engine.setAutosaveInterval(10), true);
+
+  const code = exportSaveCode(engine.state);
+  assert.ok(code.startsWith("TES1:"), "Save code must use TES1: prefix");
+
+  // Tampered checksum rejected without overwriting save
+  const tampered = code.slice(0, -2) + (code.endsWith("AA") ? "BB" : "AA");
+  assert.equal(importSaveCode(tampered, config, false).ok, false);
+  assert.equal(importSaveCode("NOTACODE", config, false).ok, false);
+
+  // Valid round-trip preserves Science & settings
+  const res = importSaveCode(code, config, false);
+  assert.equal(res.ok, true);
+  assert.equal(res.state.computerLevel, 8);
+  assert.equal(res.state.science.totalSp, 6);
+  assert.equal(res.state.science.quarks.toString(), "12345");
+  assert.equal(res.state.settings.autosaveIntervalSeconds, 10);
 });

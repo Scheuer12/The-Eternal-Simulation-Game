@@ -329,12 +329,15 @@ export class GameEngine {
       }
     }
 
-    // 7. Auto-save every 5 seconds (when autosave is enabled)
+    // 7. Configurable Auto-save (0 = Off)
     if (this.enableAutosave) {
-      this.autoSaveTimer += rawDelta;
-      if (this.autoSaveTimer >= 5.0) {
-        this.autoSaveTimer = 0;
-        this.save();
+      const intervalSec = Number(this.state.settings?.autosaveIntervalSeconds ?? 5);
+      if (intervalSec > 0) {
+        this.autoSaveTimer += rawDelta;
+        if (this.autoSaveTimer >= intervalSec) {
+          this.autoSaveTimer = 0;
+          this.save();
+        }
       }
     }
   }
@@ -2516,6 +2519,24 @@ export class GameEngine {
     return this.state.settings?.notation ?? "engineering_num";
   }
 
+  setAutosaveInterval(seconds) {
+    const raw = Number(seconds);
+    if (!Number.isFinite(raw)) return false;
+    const clamped = raw <= 0 ? 0 : Math.min(300, Math.max(1, Math.floor(raw)));
+    if (!this.state.settings) this.state.settings = {};
+    this.state.settings.autosaveIntervalSeconds = clamped;
+    this.autoSaveTimer = 0;
+    this.save();
+    this.notify();
+    return true;
+  }
+
+  getAutosaveInterval() {
+    const v = Number(this.state.settings?.autosaveIntervalSeconds);
+    if (!Number.isFinite(v)) return 5;
+    return v <= 0 ? 0 : Math.min(300, Math.max(1, Math.floor(v)));
+  }
+
   quicksave() {
     return quicksaveState(this.state);
   }
@@ -2583,6 +2604,7 @@ export class GameEngine {
       this.state.devices.chips.timers.ARec = this.chipTimers.ARec;
       this.state.devices.chips.timers.ARed = this.chipTimers.ARed;
     }
+    this.state.lastSavedAt = Date.now();
     return saveState(this.state, this.developmentMode);
   }
 

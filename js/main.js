@@ -6,6 +6,8 @@ import {
   loadState,
   saveState,
   importSaveJson,
+  exportSaveCode,
+  importSaveCode,
 } from "./save-system.js";
 import { serializeState } from "./state.js";
 import { simulateOfflineProgress } from "./offline-progress.js";
@@ -544,6 +546,77 @@ function bindActions(app, engine, saveActions, config, renderer) {
         engine.restoreQuicksave();
         break;
       }
+      case "set-autosave-interval": {
+        const sec = parseInt(target.value ?? target.dataset.seconds ?? "5", 10);
+        if (engine.setAutosaveInterval && engine.setAutosaveInterval(sec)) {
+          if (renderer?.refreshDrawer) renderer.refreshDrawer();
+        }
+        break;
+      }
+      case "copy-save-code": {
+        const statusEl = document.getElementById("tes-import-save-status");
+        const codeInput = document.getElementById("tes-save-code-input");
+        try {
+          const code = exportSaveCode(engine.state);
+          if (codeInput) codeInput.value = code;
+          if (navigator.clipboard?.writeText) {
+            navigator.clipboard.writeText(code).then(() => {
+              if (statusEl) {
+                statusEl.textContent = `Save code copied (${(code.length / 1024).toFixed(1)} KB).`;
+                statusEl.style.color = "var(--tes-teal)";
+                statusEl.style.display = "block";
+              }
+            }).catch(() => {
+              if (codeInput) { codeInput.focus(); codeInput.select(); }
+              if (statusEl) {
+                statusEl.textContent = "Save code generated in the box below — press Ctrl+C to copy.";
+                statusEl.style.color = "var(--tes-cyan)";
+                statusEl.style.display = "block";
+              }
+            });
+          } else {
+            if (codeInput) { codeInput.focus(); codeInput.select(); }
+            if (statusEl) {
+              statusEl.textContent = "Save code generated in the box below — press Ctrl+C to copy.";
+              statusEl.style.color = "var(--tes-cyan)";
+              statusEl.style.display = "block";
+            }
+          }
+        } catch (err) {
+          if (statusEl) {
+            statusEl.textContent = `Save code export failed: ${err?.message || err}`;
+            statusEl.style.color = "var(--tes-danger)";
+            statusEl.style.display = "block";
+          }
+        }
+        break;
+      }
+      case "import-save-code": {
+        const statusEl = document.getElementById("tes-import-save-status");
+        const codeInput = document.getElementById("tes-save-code-input");
+        const rawCode = codeInput?.value ?? "";
+        const res = importSaveCode(rawCode, config, engine.developmentMode);
+        if (!res.ok) {
+          if (statusEl) {
+            statusEl.textContent = `Import failed: ${res.error}`;
+            statusEl.style.color = "var(--tes-danger)";
+            statusEl.style.display = "block";
+          }
+          break;
+        }
+        engine.state = res.state;
+        engine.chipTimers = {
+          AImp: Number(res.state.devices?.chips?.timers?.AImp ?? 0),
+          AUpg: Number(res.state.devices?.chips?.timers?.AUpg ?? 0),
+          ARec: Number(res.state.devices?.chips?.timers?.ARec ?? 0),
+          ARed: Number(res.state.devices?.chips?.timers?.ARed ?? 0),
+        };
+        engine.statResolver.invalidateCache();
+        engine.notify();
+        if (renderer?.closeDrawer) renderer.closeDrawer();
+        if (renderer?.render) renderer.render();
+        break;
+      }
       case "set-notation": {
         const notation = target.dataset.notation || target.value;
         if (notation) {
@@ -891,8 +964,12 @@ async function start() {
         previousRender = now;
       }
 
-      if (now - previousSave >= (config.timing?.autosaveIntervalMs ?? 5000)) {
-        if (!saveSuppressed) saveState(engine.state, developmentMode);
+      const autosaveSec = engine.getAutosaveInterval ? engine.getAutosaveInterval() : (engine.state.settings?.autosaveIntervalSeconds ?? 5);
+      if (autosaveSec > 0 && now - previousSave >= autosaveSec * 1000) {
+        if (!saveSuppressed) {
+          engine.state.lastSavedAt = Date.now();
+          saveState(engine.state, developmentMode);
+        }
         previousSave = now;
       }
 

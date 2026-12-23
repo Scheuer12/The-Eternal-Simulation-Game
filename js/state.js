@@ -288,6 +288,7 @@ export function createInitialState(config = {}) {
     // User & Simulation Settings
     settings: {
       notation: "engineering_num", // 'engineering' | 'engineering_num' | 'alpha'
+      autosaveIntervalSeconds: 5, // 0 = Off, else seconds (5..120)
     },
 
     // Developer Sandbox
@@ -823,6 +824,12 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
         : ["engineering", "engineering_num", "alpha"].includes(raw.ui?.notation)
           ? raw.ui.notation
           : "engineering_num",
+      autosaveIntervalSeconds: (() => {
+        const v = Number(raw.settings?.autosaveIntervalSeconds);
+        if (!Number.isFinite(v)) return 5;
+        if (v <= 0) return 0;
+        return Math.min(300, Math.max(1, Math.floor(v)));
+      })(),
     },
 
     devMode: raw.devMode !== undefined ? Boolean(raw.devMode) : false,
