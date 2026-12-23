@@ -3067,7 +3067,7 @@ export function createRenderer(container, engine) {
         const hasFlyback = hasSciencePerk(state, "e2");
         const hasSupercaps = hasSciencePerk(state, "e8");
         const fbBase = hasSupercaps
-          ? Number(config.science?.perks?.e8SupercapacitorBase ?? 1.32)
+          ? Number(config.science?.perks?.e8FlybackBase ?? 1.32)
           : Number(config.science?.perks?.e2FlybackBase ?? 1.25);
         const hasPrestigeBonus = deviceMultiplier > 1.0001;
         const effBonusPerUnit = baseBonusPerUnit * deviceMultiplier;
