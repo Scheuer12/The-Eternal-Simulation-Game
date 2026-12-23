@@ -143,39 +143,60 @@ export function loadState(config, developmentMode) {
       }
     }
 
-    // Check for previous save versions and migrate once with pre-migration backup
+    // Check for previous save versions (including pre-migration backups) and migrate once safely.
+    // NEVER discard a successfully migrated state just because storage.setItem hits QuotaExceededError!
     for (let v = SAVE_VERSION - 1; v >= 1; v -= 1) {
       const legacyKey = `${getSavePrefix(developmentMode)}.v${v}`;
       const legacyBackupKey = `${legacyKey}.backup`;
-      for (const key of [legacyKey, legacyBackupKey]) {
+      const preMigFallbackKey = getPreMigrationBackupKey(developmentMode, v);
+      for (const key of [legacyKey, legacyBackupKey, preMigFallbackKey]) {
         const raw = storage.getItem(key);
         if (!raw) continue;
+        let candidate;
+        let state;
         try {
-          const candidate = JSON.parse(raw);
-          if (candidate?.saveVersion && candidate.saveVersion < SAVE_VERSION) {
-            // Preserve original save verbatim BEFORE migration (never overwrite existing pre-migration copy)
-            const preMigKey = getPreMigrationBackupKey(developmentMode, candidate.saveVersion);
-            if (!storage.getItem(preMigKey)) {
-              try {
-                storage.setItem(preMigKey, raw);
-              } catch (backupErr) {
-                const msg = `Pre-migration backup failed: ${backupErr?.message || backupErr}`;
-                lastSaveError = msg;
-                console.error(msg);
-              }
-            }
-
-            const state = normalizeState(candidate, config, { isLegacyMigration: true, legacyKey });
-            const serialized = serializeState(state);
-            // Verify round-trip parses before committing migrated primary
-            JSON.parse(serialized);
-            storage.setItem(saveKey, serialized);
-            return state;
-          }
+          candidate = JSON.parse(raw);
+          if (!candidate?.saveVersion || candidate.saveVersion >= SAVE_VERSION) continue;
+          state = normalizeState(candidate, config, { isLegacyMigration: true, legacyKey });
         } catch (error) {
           lastSaveError = error?.message || String(error);
           console.warn(`Legacy save ${key} could not be parsed.`, error);
+          continue;
         }
+
+        // Best-effort pre-migration backup (compact if full)
+        const preMigKey = getPreMigrationBackupKey(developmentMode, candidate.saveVersion);
+        if (key !== preMigKey && !storage.getItem(preMigKey)) {
+          try {
+            storage.setItem(preMigKey, raw);
+          } catch (backupErr) {
+            const msg = `Pre-migration backup warning: ${backupErr?.message || backupErr}`;
+            lastSaveError = msg;
+            console.warn(msg);
+          }
+        }
+
+        // Persist migrated save; if quota is exceeded, trim auditLogs & retry, and ALWAYS return `state`!
+        let serialized = serializeState(state);
+        try {
+          JSON.parse(serialized);
+          storage.setItem(saveKey, serialized);
+          lastSaveError = null;
+        } catch (writeErr) {
+          try {
+            const compact = { ...state, auditLogs: Array.isArray(state.auditLogs) ? state.auditLogs.slice(-20) : [] };
+            serialized = serializeState(compact);
+            JSON.parse(serialized);
+            storage.setItem(saveKey, serialized);
+            state.auditLogs = compact.auditLogs;
+            lastSaveError = null;
+          } catch (retryErr) {
+            // Still return the valid migrated in-memory state instead of wiping to Level 1!
+            lastSaveError = `Migration save warning: ${retryErr?.message || writeErr?.message || retryErr}`;
+            console.warn(lastSaveError);
+          }
+        }
+        return state;
       }
     }
 
@@ -213,15 +234,28 @@ export function saveState(state, developmentMode) {
     const previousPrimary = storage.getItem(saveKey);
     const previousValid = Boolean(previousPrimary && tryParseJson(previousPrimary)?.saveVersion === SAVE_VERSION);
 
-    // Write new primary first so the existing backup stays untouched if quota fails
+    // Write new primary first so the existing backup stays untouched if quota fails.
+    // On QuotaExceededError, compact auditLogs (never game progress) and retry once.
     try {
       storage.setItem(saveKey, serialized);
     } catch (writeError) {
-      state.lastSavedAt = prevSavedAt;
-      const errMsg = writeError?.message || String(writeError);
-      lastSaveError = errMsg;
-      console.error("Save write failed (backup preserved):", writeError);
-      return { ok: false, error: errMsg, bytes: serialized.length };
+      try {
+        const compactState = {
+          ...state,
+          auditLogs: Array.isArray(state.auditLogs) ? state.auditLogs.slice(-20) : [],
+        };
+        const compactSerialized = serializeState(compactState);
+        storage.setItem(saveKey, compactSerialized);
+        state.auditLogs = compactState.auditLogs;
+        lastSaveError = null;
+        return { ok: true, bytes: compactSerialized.length, compacted: true };
+      } catch (retryError) {
+        state.lastSavedAt = prevSavedAt;
+        const errMsg = retryError?.message || writeError?.message || String(writeError);
+        lastSaveError = errMsg;
+        console.error("Save write failed (backup preserved):", retryError);
+        return { ok: false, error: errMsg, bytes: serialized.length };
+      }
     }
 
     // Only rotate the previous valid primary into backup AFTER new primary write succeeded
@@ -320,4 +354,29 @@ export function loadQuicksaveState(config) {
 export function hasQuicksaveState() {
   const storage = getStorage();
   return Boolean(storage.getItem(QUICKSAVE_KEY));
+}
+
+export function importSaveJson(rawJson, config, developmentMode = false) {
+  try {
+    if (!rawJson || typeof rawJson !== "string") {
+      return { ok: false, error: "Empty save file." };
+    }
+    const parsed = JSON.parse(rawJson);
+    if (!parsed || typeof parsed !== "object") {
+      return { ok: false, error: "Invalid save JSON object." };
+    }
+    const isLegacy = Number(parsed.saveVersion ?? 0) < SAVE_VERSION;
+    const state = normalizeState(parsed, config, { isLegacyMigration: isLegacy });
+    // Trim oversized auditLogs so imported legacy backups always fit comfortably
+    if (Array.isArray(state.auditLogs) && state.auditLogs.length > 50) {
+      state.auditLogs = state.auditLogs.slice(-50);
+    }
+    const saveRes = saveState(state, developmentMode);
+    if (!saveRes.ok) {
+      return { ok: false, error: saveRes.error || "Could not persist imported save." };
+    }
+    return { ok: true, state, bytes: saveRes.bytes };
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) };
+  }
 }

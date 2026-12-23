@@ -10639,7 +10639,7 @@ function recordPurchaseAudit(state, config, {
   if (!state.auditLogs) state.auditLogs = [];
   state.auditLogs.push(entry);
 
-  const maxLogs = 1000;
+  const maxLogs = 50;
   if (state.auditLogs.length > maxLogs) {
     state.auditLogs.splice(0, state.auditLogs.length - maxLogs);
   }
@@ -14421,7 +14421,7 @@ function normalizeState(raw = {}, config = {}, { isLegacyMigration = false } = {
 
     devMode: raw.devMode !== undefined ? Boolean(raw.devMode) : false,
     gameSpeed: Number(raw.gameSpeed ?? 1.0),
-    auditLogs: Array.isArray(raw.auditLogs) ? raw.auditLogs : [],
+    auditLogs: Array.isArray(raw.auditLogs) ? raw.auditLogs.slice(-50) : [],
     quicksaveSnapshot: cleanSnapshot,
     lastSavedAt: Number.isFinite(Number(raw.lastSavedAt)) ? Number(raw.lastSavedAt) : Date.now(),
     log: Array.isArray(raw.log) ? raw.log : [],
@@ -14600,39 +14600,60 @@ function loadState(config, developmentMode) {
       }
     }
 
-    // Check for previous save versions and migrate once with pre-migration backup
+    // Check for previous save versions (including pre-migration backups) and migrate once safely.
+    // NEVER discard a successfully migrated state just because storage.setItem hits QuotaExceededError!
     for (let v = SAVE_VERSION - 1; v >= 1; v -= 1) {
       const legacyKey = `${getSavePrefix(developmentMode)}.v${v}`;
       const legacyBackupKey = `${legacyKey}.backup`;
-      for (const key of [legacyKey, legacyBackupKey]) {
+      const preMigFallbackKey = getPreMigrationBackupKey(developmentMode, v);
+      for (const key of [legacyKey, legacyBackupKey, preMigFallbackKey]) {
         const raw = storage.getItem(key);
         if (!raw) continue;
+        let candidate;
+        let state;
         try {
-          const candidate = JSON.parse(raw);
-          if (candidate?.saveVersion && candidate.saveVersion < SAVE_VERSION) {
-            // Preserve original save verbatim BEFORE migration (never overwrite existing pre-migration copy)
-            const preMigKey = getPreMigrationBackupKey(developmentMode, candidate.saveVersion);
-            if (!storage.getItem(preMigKey)) {
-              try {
-                storage.setItem(preMigKey, raw);
-              } catch (backupErr) {
-                const msg = `Pre-migration backup failed: ${backupErr?.message || backupErr}`;
-                lastSaveError = msg;
-                console.error(msg);
-              }
-            }
-
-            const state = normalizeState(candidate, config, { isLegacyMigration: true, legacyKey });
-            const serialized = serializeState(state);
-            // Verify round-trip parses before committing migrated primary
-            JSON.parse(serialized);
-            storage.setItem(saveKey, serialized);
-            return state;
-          }
+          candidate = JSON.parse(raw);
+          if (!candidate?.saveVersion || candidate.saveVersion >= SAVE_VERSION) continue;
+          state = normalizeState(candidate, config, { isLegacyMigration: true, legacyKey });
         } catch (error) {
           lastSaveError = error?.message || String(error);
           console.warn(`Legacy save ${key} could not be parsed.`, error);
+          continue;
         }
+
+        // Best-effort pre-migration backup (compact if full)
+        const preMigKey = getPreMigrationBackupKey(developmentMode, candidate.saveVersion);
+        if (key !== preMigKey && !storage.getItem(preMigKey)) {
+          try {
+            storage.setItem(preMigKey, raw);
+          } catch (backupErr) {
+            const msg = `Pre-migration backup warning: ${backupErr?.message || backupErr}`;
+            lastSaveError = msg;
+            console.warn(msg);
+          }
+        }
+
+        // Persist migrated save; if quota is exceeded, trim auditLogs & retry, and ALWAYS return `state`!
+        let serialized = serializeState(state);
+        try {
+          JSON.parse(serialized);
+          storage.setItem(saveKey, serialized);
+          lastSaveError = null;
+        } catch (writeErr) {
+          try {
+            const compact = { ...state, auditLogs: Array.isArray(state.auditLogs) ? state.auditLogs.slice(-20) : [] };
+            serialized = serializeState(compact);
+            JSON.parse(serialized);
+            storage.setItem(saveKey, serialized);
+            state.auditLogs = compact.auditLogs;
+            lastSaveError = null;
+          } catch (retryErr) {
+            // Still return the valid migrated in-memory state instead of wiping to Level 1!
+            lastSaveError = `Migration save warning: ${retryErr?.message || writeErr?.message || retryErr}`;
+            console.warn(lastSaveError);
+          }
+        }
+        return state;
       }
     }
 
@@ -14670,15 +14691,28 @@ function saveState(state, developmentMode) {
     const previousPrimary = storage.getItem(saveKey);
     const previousValid = Boolean(previousPrimary && tryParseJson(previousPrimary)?.saveVersion === SAVE_VERSION);
 
-    // Write new primary first so the existing backup stays untouched if quota fails
+    // Write new primary first so the existing backup stays untouched if quota fails.
+    // On QuotaExceededError, compact auditLogs (never game progress) and retry once.
     try {
       storage.setItem(saveKey, serialized);
     } catch (writeError) {
-      state.lastSavedAt = prevSavedAt;
-      const errMsg = writeError?.message || String(writeError);
-      lastSaveError = errMsg;
-      console.error("Save write failed (backup preserved):", writeError);
-      return { ok: false, error: errMsg, bytes: serialized.length };
+      try {
+        const compactState = {
+          ...state,
+          auditLogs: Array.isArray(state.auditLogs) ? state.auditLogs.slice(-20) : [],
+        };
+        const compactSerialized = serializeState(compactState);
+        storage.setItem(saveKey, compactSerialized);
+        state.auditLogs = compactState.auditLogs;
+        lastSaveError = null;
+        return { ok: true, bytes: compactSerialized.length, compacted: true };
+      } catch (retryError) {
+        state.lastSavedAt = prevSavedAt;
+        const errMsg = retryError?.message || writeError?.message || String(writeError);
+        lastSaveError = errMsg;
+        console.error("Save write failed (backup preserved):", retryError);
+        return { ok: false, error: errMsg, bytes: serialized.length };
+      }
     }
 
     // Only rotate the previous valid primary into backup AFTER new primary write succeeded
@@ -14777,6 +14811,31 @@ function loadQuicksaveState(config) {
 function hasQuicksaveState() {
   const storage = getStorage();
   return Boolean(storage.getItem(QUICKSAVE_KEY));
+}
+
+function importSaveJson(rawJson, config, developmentMode = false) {
+  try {
+    if (!rawJson || typeof rawJson !== "string") {
+      return { ok: false, error: "Empty save file." };
+    }
+    const parsed = JSON.parse(rawJson);
+    if (!parsed || typeof parsed !== "object") {
+      return { ok: false, error: "Invalid save JSON object." };
+    }
+    const isLegacy = Number(parsed.saveVersion ?? 0) < SAVE_VERSION;
+    const state = normalizeState(parsed, config, { isLegacyMigration: isLegacy });
+    // Trim oversized auditLogs so imported legacy backups always fit comfortably
+    if (Array.isArray(state.auditLogs) && state.auditLogs.length > 50) {
+      state.auditLogs = state.auditLogs.slice(-50);
+    }
+    const saveRes = saveState(state, developmentMode);
+    if (!saveRes.ok) {
+      return { ok: false, error: saveRes.error || "Could not persist imported save." };
+    }
+    return { ok: true, state, bytes: saveRes.bytes };
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) };
+  }
 }
 
 
@@ -24542,6 +24601,18 @@ function createRenderer(container, engine) {
 
                 <div class="tes-rail-divider"></div>
 
+                <div style="display: flex; flex-direction: column; gap: 8px;">
+                  <span style="font-size: 13px; font-weight: 600; color: var(--tes-text); text-transform: uppercase; letter-spacing: 0.5px;">Save Management</span>
+                  <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <button class="btn-secondary" data-action="export-current-save" style="font-size: 12px; padding: 6px 12px;">Export Save (.json)</button>
+                    <button class="btn-primary" data-action="trigger-import-save" style="font-size: 12px; padding: 6px 12px;">Import Save (.json)</button>
+                    <input type="file" id="tes-import-save-input" accept=".json,application/json" style="display: none;" />
+                  </div>
+                  <div id="tes-import-save-status" style="display: none; font-size: 12px;"></div>
+                </div>
+
+                <div class="tes-rail-divider"></div>
+
                 <div style="display: flex; justify-content: space-between; align-items: center;">
                   <button class="btn-danger" data-action="reset-all" style="font-size: 12px; padding: 6px 12px;">Wipe Simulation Progress</button>
                   <button class="btn-primary" data-action="close-drawer">Done</button>
@@ -25500,6 +25571,61 @@ function bindActions(app, engine, saveActions, config, renderer) {
           a.download = "tes-pre-migration-backup.json";
           a.click();
           URL.revokeObjectURL(url);
+        }
+        break;
+      }
+      case "export-current-save": {
+        const raw = serializeState(engine.state);
+        if (raw && typeof Blob !== "undefined" && typeof URL !== "undefined") {
+          const blob = new Blob([raw], { type: "application/json" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `tes-save-v${engine.state.saveVersion}.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+        }
+        break;
+      }
+      case "trigger-import-save": {
+        const inp = document.getElementById("tes-import-save-input");
+        if (inp) {
+          inp.value = "";
+          inp.onchange = async () => {
+            const file = inp.files?.[0];
+            const statusEl = document.getElementById("tes-import-save-status");
+            if (!file) return;
+            try {
+              const text = await file.text();
+              const res = importSaveJson(text, engine.config, engine.developmentMode);
+              if (!res.ok) {
+                if (statusEl) {
+                  statusEl.textContent = `Import failed: ${res.error}`;
+                  statusEl.style.color = "var(--tes-danger)";
+                  statusEl.style.display = "block";
+                }
+                return;
+              }
+              engine.state = res.state;
+              engine.chipTimers = {
+                AImp: Number(res.state.devices?.chips?.timers?.AImp ?? 0),
+                AUpg: Number(res.state.devices?.chips?.timers?.AUpg ?? 0),
+                ARec: Number(res.state.devices?.chips?.timers?.ARec ?? 0),
+                ARed: Number(res.state.devices?.chips?.timers?.ARed ?? 0),
+              };
+              engine.statResolver.invalidateCache();
+              engine.notify();
+              if (renderer?.closeDrawer) renderer.closeDrawer();
+              if (renderer?.render) renderer.render();
+            } catch (err) {
+              if (statusEl) {
+                statusEl.textContent = `Import error: ${err?.message || err}`;
+                statusEl.style.color = "var(--tes-danger)";
+                statusEl.style.display = "block";
+              }
+            }
+          };
+          inp.click();
         }
         break;
       }
