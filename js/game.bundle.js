@@ -13942,6 +13942,7 @@ function createInitialState(config = {}) {
     // User & Simulation Settings
     settings: {
       notation: "engineering_num", // 'engineering' | 'engineering_num' | 'alpha'
+      autosaveIntervalSeconds: 5, // 0 = Off, else seconds (5..120)
     },
 
     // Developer Sandbox
@@ -14477,6 +14478,12 @@ function normalizeState(raw = {}, config = {}, { isLegacyMigration = false } = {
         : ["engineering", "engineering_num", "alpha"].includes(raw.ui?.notation)
           ? raw.ui.notation
           : "engineering_num",
+      autosaveIntervalSeconds: (() => {
+        const v = Number(raw.settings?.autosaveIntervalSeconds);
+        if (!Number.isFinite(v)) return 5;
+        if (v <= 0) return 0;
+        return Math.min(300, Math.max(1, Math.floor(v)));
+      })(),
     },
 
     devMode: raw.devMode !== undefined ? Boolean(raw.devMode) : false,
@@ -15075,6 +15082,74 @@ function importSaveJson(rawJson, config, developmentMode = false) {
   }
 }
 
+function fnv1aHex(str) {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < str.length; i += 1) {
+    hash ^= str.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, "0");
+}
+
+function utf8ToBase64(text) {
+  if (typeof Buffer !== "undefined") {
+    return Buffer.from(text, "utf8").toString("base64");
+  }
+  const bytes = new TextEncoder().encode(text);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
+function base64ToUtf8(b64) {
+  if (typeof Buffer !== "undefined") {
+    return Buffer.from(b64, "base64").toString("utf8");
+  }
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+function exportSaveCode(state) {
+  const flatJson = serializeState({
+    ...state,
+    quicksaveSnapshot: null,
+    auditLogs: Array.isArray(state?.auditLogs) ? state.auditLogs.slice(-50) : [],
+  });
+  const encoded = utf8ToBase64(flatJson);
+  const checksum = fnv1aHex(encoded);
+  return `TES1:${checksum}:${encoded}`;
+}
+
+function importSaveCode(rawCode, config, developmentMode = false) {
+  try {
+    if (!rawCode || typeof rawCode !== "string") {
+      return { ok: false, error: "Empty save code." };
+    }
+    const cleaned = rawCode.trim().replace(/\s+/g, "");
+    if (!cleaned.startsWith("TES1:")) {
+      return { ok: false, error: "Invalid save code format (expected TES1:...)." };
+    }
+    const parts = cleaned.split(":");
+    if (parts.length !== 3) {
+      return { ok: false, error: "Malformed save code structure." };
+    }
+    const [, expectedHash, encoded] = parts;
+    if (!encoded || expectedHash !== fnv1aHex(encoded)) {
+      return { ok: false, error: "Save code checksum mismatch (code may be incomplete or altered)." };
+    }
+    const jsonStr = base64ToUtf8(encoded);
+    return importSaveJson(jsonStr, config, developmentMode);
+  } catch (err) {
+    return { ok: false, error: `Could not decode save code: ${err?.message || err}` };
+  }
+}
+
 
 // ---- js/engine.js ----
 /**
@@ -15344,12 +15419,15 @@ class GameEngine {
       }
     }
 
-    // 7. Auto-save every 5 seconds (when autosave is enabled)
+    // 7. Configurable Auto-save (0 = Off)
     if (this.enableAutosave) {
-      this.autoSaveTimer += rawDelta;
-      if (this.autoSaveTimer >= 5.0) {
-        this.autoSaveTimer = 0;
-        this.save();
+      const intervalSec = Number(this.state.settings?.autosaveIntervalSeconds ?? 5);
+      if (intervalSec > 0) {
+        this.autoSaveTimer += rawDelta;
+        if (this.autoSaveTimer >= intervalSec) {
+          this.autoSaveTimer = 0;
+          this.save();
+        }
       }
     }
   }
@@ -17531,6 +17609,24 @@ class GameEngine {
     return this.state.settings?.notation ?? "engineering_num";
   }
 
+  setAutosaveInterval(seconds) {
+    const raw = Number(seconds);
+    if (!Number.isFinite(raw)) return false;
+    const clamped = raw <= 0 ? 0 : Math.min(300, Math.max(1, Math.floor(raw)));
+    if (!this.state.settings) this.state.settings = {};
+    this.state.settings.autosaveIntervalSeconds = clamped;
+    this.autoSaveTimer = 0;
+    this.save();
+    this.notify();
+    return true;
+  }
+
+  getAutosaveInterval() {
+    const v = Number(this.state.settings?.autosaveIntervalSeconds);
+    if (!Number.isFinite(v)) return 5;
+    return v <= 0 ? 0 : Math.min(300, Math.max(1, Math.floor(v)));
+  }
+
   quicksave() {
     return quicksaveState(this.state);
   }
@@ -17598,6 +17694,7 @@ class GameEngine {
       this.state.devices.chips.timers.ARec = this.chipTimers.ARec;
       this.state.devices.chips.timers.ARed = this.chipTimers.ARed;
     }
+    this.state.lastSavedAt = Date.now();
     return saveState(this.state, this.developmentMode);
   }
 
@@ -21497,6 +21594,150 @@ function createTelemetryClient(engine, config = {}, options = {}) {
 const TES_ICON_ROOT = "icons/";
 const tesIconPath = (name) => `${TES_ICON_ROOT}${name}.png`;
 
+function buildMeasureBodyHtml(state, config, engine) {
+  const resolver = engine?.statResolver || null;
+  const perks = config.science?.perks ?? {};
+  const compLevel = state.computerLevel ?? 1;
+  const so = Math.max(0, Math.floor(state.facilityOptimizations ?? 0));
+  const caps = Math.max(0, Math.floor(state.devices?.capacitors ?? 0));
+  const procs = Math.max(0, Math.floor(state.devices?.processors ?? 0));
+  const deviceMult = resolver
+    ? resolver.resolve("devices.globalMultiplier", { state, config })
+    : calculateTotalDeviceMultiplier(state, config);
+  const studySpeedDeviceMult = resolver
+    ? resolver.resolve("devices.studySpeedMultiplier", { state, config })
+    : calculateStudySpeedDeviceMultiplier(state, config);
+  const capMult = resolver
+    ? resolver.resolve("algorithms.AImp.capacitorMultiplier", { state, config })
+    : calculateCapacitorMultiplier(caps, config, deviceMult, state);
+  const crcMult = resolver
+    ? resolver.resolve("devices.crc.multiplier", { state, config })
+    : calculateCrcMultiplier(state, config, deviceMult);
+  const bp = calculateBackpropagatorDetails(state, config, resolver);
+  const ap = calculateAlgorithmPerformance(state, config, resolver);
+  const grossProd = calculateEnergyProduction(state, config, resolver);
+  const decayActive = Boolean(state.science?.decayActive);
+  const cellCap = calculatePowerCellCapacity(state.science?.powerCells ?? 0, config);
+  const decayRate = decayActive ? calculateOverflowDecayRate(state.energy, cellCap, config) : big(0);
+  const netProd = grossProd.sub(decayRate);
+  const qBonuses = calculateQuantumBonuses(state.science?.quarks ?? 0, state, config);
+
+  const hasE1 = hasSciencePerk(state, "e1");
+  const hasE2 = hasSciencePerk(state, "e2");
+  const hasE5 = hasSciencePerk(state, "e5");
+  const hasE6 = hasSciencePerk(state, "e6");
+  const hasE8 = hasSciencePerk(state, "e8");
+  const hasE10 = hasSciencePerk(state, "e10");
+  const hasE11 = hasSciencePerk(state, "e11");
+  const hasE12 = hasSciencePerk(state, "e12");
+  const hasQ1 = hasSciencePerk(state, "q1");
+  const hasQ2 = hasSciencePerk(state, "q2");
+  const hasQ4 = hasSciencePerk(state, "q4");
+  const hasS1 = hasSciencePerk(state, "s1");
+  const hasS2 = hasSciencePerk(state, "s2");
+  const hasS4 = hasSciencePerk(state, "s4");
+  const hasS11 = hasSciencePerk(state, "s11");
+  const hasS12 = hasSciencePerk(state, "s12");
+  const totalSp = Math.max(0, Math.floor(state.science?.totalSp ?? 0));
+  const procMult = calculateProcessorDeviceMultiplier(procs, config);
+  const e10Mult = hasE10 && totalSp > 0 ? big(perks.e10EnergyRecursionBase ?? 1.12).pow(totalSp) : big(1);
+  const e11Mult = hasE11 && so > 0 ? big(perks.e11VacuumEnergyBase ?? 10).pow(so) : big(1);
+
+  const energyRows = [
+    ["Algorithm Performance (AP)", `${formatEnergy(ap)}/s`, `AImp: ${formatInteger(state.algorithms?.AImp?.owned ?? 0)} · AUpg: ${formatInteger(state.algorithms?.AUpg?.owned ?? 0)} · ARec: ${formatInteger(state.algorithms?.ARec?.owned ?? 0)} · ARed: ${formatInteger(state.algorithms?.ARed?.owned ?? 0)}`],
+    [`Capacitor Cascade${hasE2 ? " (Flyback)" : ""}`, `${formatNumber(capMult, 2)}x`, `${formatInteger(caps)} owned · SO/Dev mult ${deviceMult.toFixed(2)}x${hasE2 ? (hasE8 ? " · Supercaps (e8)" : " · Flyback (e2)") : ""}${hasE6 ? " · Induction (e6)" : ""}`],
+    ["CRC Gadget", `${crcMult.toFixed(2)}x`, (state.devices?.crcGadget?.owned ?? 0) > 0 ? `${hasSciencePerk(state, "e3") ? "CRC Resonance (e3) · " : ""}SO/Dev mult ${deviceMult.toFixed(2)}x` : "Not owned"],
+    ["Backpropagation", `${formatNumber(bp.activeMult, 2)}x`, bp.level > 0 ? `Lv. ${bp.level} · R_eff ${bp.effectiveR.toFixed(1)} · Cap ${formatNumber(bp.capMult, 0)}x` : "Not built (Lv. 0)"],
+  ];
+  if (hasE1) energyRows.push(["Energy Conservation (e1)", `${(perks.e1GrossProductionMult ?? 2).toFixed(2)}x`, "Flat gross multiplier"]);
+  if (hasE5) energyRows.push(["Amplification (e5)", `${procMult.toFixed(2)}x`, `Processor mult (${formatInteger(procs)} owned)`]);
+  if (hasE10) energyRows.push(["Energy Recursion (e10)", `${formatNumber(e10Mult, 2)}x`, `1.12^${totalSp} total SP`]);
+  if (hasE11) energyRows.push(["Vacuum Energy (e11)", `${formatNumber(e11Mult, 2)}x`, `10^${so} SO in run`]);
+  if (hasQ2) energyRows.push(["Quantum Superposition (q2)", `${qBonuses.q2ProdMult.toFixed(2)}x`, `log10(Q) = ${qBonuses.logQ.toFixed(2)}`]);
+  if (hasE12) energyRows.push(["Zero Point Energy (e12)", `^${(perks.e12ZeroPointExponent ?? 1.15).toFixed(2)}`, grossProd.gt(1) ? "Applied above 1 J/s" : "Inactive (<= 1 J/s)"]);
+
+  const baseStudyDur = hasS1
+    ? (perks.s1EfficientStudyBaseDuration ?? 0.4)
+    : (config.studies?.baseDurationSeconds ?? 0.5);
+  const s11Mult = hasS11 ? Math.pow(perks.s11RecursiveAiBase ?? 1.15, Math.max(0, compLevel - 1)) : 1;
+  const q4Mult = hasQ4 ? Math.pow(Math.max(1, Number(bp.activeMult ?? 1)), perks.q4BackpropagatorExponent ?? 0.15) : 1;
+  const microOwned = (state.devices?.microprocessor?.owned ?? 0) > 0;
+  const microPri = state.devices?.microprocessor?.target ?? "AImp";
+  const microSec = hasS12 && state.devices?.microprocessor?.secondaryTarget ? state.devices.microprocessor.secondaryTarget : null;
+  const oc = state.devices?.overclocker;
+
+  const studyTargets = ["AImp", "AUpg", "ARec", "ARed"].filter((t) => t === "AImp" || t === "AUpg" || state.unlocks?.[t]);
+  const studyRowsHtml = studyTargets.map((t) => {
+    const tAlloc = Math.max(0, Math.floor(state.devices?.transistorAllocations?.[t] ?? 0));
+    const tMult = calculateTransistorStudySpeedMultiplier(tAlloc, config, studySpeedDeviceMult, state);
+    const impClaimed = state.studyImproves?.[t]?.claimed ?? 0;
+    const impMult = calculateStudyImproveMultiplier(impClaimed, config);
+    const effSpeed = calculateEffectiveStudySpeed(t, state, config, resolver);
+    const effDur = calculateEffectiveStudyDuration(t, state, config, resolver);
+    const tags = [];
+    if (microOwned && (t === microPri || t === microSec)) tags.push(t === microSec ? "Micro 2nd" : "Micro");
+    else if (hasS4 && microOwned) tags.push("s4 check");
+    if (oc?.active && oc.target === t) tags.push("OC Active");
+    return `
+      <tr>
+        <td style="font-weight: 600;">${t}${tags.length ? ` <span style="font-size:10px; color:var(--tes-cyan);">(${tags.join(", ")})</span>` : ""}</td>
+        <td class="tabular">${formatInteger(tAlloc)} T (${formatNumber(tMult, 2)}x)</td>
+        <td class="tabular">Lv.${impClaimed} (${formatNumber(impMult, 2)}x)</td>
+        <td class="tabular" style="color:var(--tes-teal); font-weight:600;">${formatNumber(effSpeed, 2)}x</td>
+        <td class="tabular">${formatStudyDuration(effDur)}</td>
+      </tr>
+    `;
+  }).join("");
+
+  return `
+    <div>
+      <div class="tes-section-header">
+        <span class="tes-section-title">1. ENERGY PRODUCTION COMPOSITION</span>
+        <div class="tes-section-line"></div>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px;">
+        ${energyRows.map(([label, val, note]) => `
+          <div class="tes-stat-box" style="flex-direction: column; align-items: flex-start; gap: 2px;">
+            <div style="display: flex; width: 100%; justify-content: space-between; align-items: baseline; gap: 8px;">
+              <span class="muted" style="font-size: 11.5px;">${label}</span>
+              <strong class="tabular" style="color: var(--tes-cyan);">${val}</strong>
+            </div>
+            <span style="font-size: 10.5px; color: var(--tes-text-dim);">${note}</span>
+          </div>
+        `).join("")}
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; margin-top: 10px;">
+        <div class="tes-stat-box"><span class="muted">Gross Rate:</span><strong class="tabular" style="color: var(--tes-cyan);">${formatRate(grossProd)}</strong></div>
+        ${decayActive ? `<div class="tes-stat-box"><span class="muted">Overflow Decay:</span><strong class="tabular" style="color: var(--tes-danger);">${decayRate.gt(0) ? formatRate(decayRate.neg()) : "0 J/s"}</strong></div>` : ""}
+        <div class="tes-stat-box"><span class="muted">Net Rate:</span><strong class="tabular" style="color: ${netProd.lt(0) ? "var(--tes-danger)" : "var(--tes-teal)"};">${formatRate(netProd)}</strong></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="tes-section-header">
+        <span class="tes-section-title">2. STUDY SPEED BONUSES</span>
+        <div class="tes-section-line"></div>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 8px; margin-bottom: 10px;">
+        <div class="tes-stat-box"><span class="muted">Base Duration:</span><strong class="tabular">${baseStudyDur.toFixed(2)} s${hasS1 ? " (s1)" : ""}</strong></div>
+        <div class="tes-stat-box"><span class="muted">Device Speed Mult:</span><strong class="tabular">${studySpeedDeviceMult.toFixed(2)}x</strong></div>
+        ${hasS2 ? `<div class="tes-stat-box"><span class="muted">Microarch. (s2):</span><strong class="tabular">+20% / T</strong></div>` : ""}
+        ${hasS11 ? `<div class="tes-stat-box"><span class="muted">Recursive AI (s11):</span><strong class="tabular">${formatNumber(s11Mult, 2)}x</strong></div>` : ""}
+        ${hasQ1 ? `<div class="tes-stat-box"><span class="muted">Quantum Calc (q1):</span><strong class="tabular">${qBonuses.q1StudyMult.toFixed(2)}x</strong></div>` : ""}
+        ${hasQ4 ? `<div class="tes-stat-box"><span class="muted">Entanglement (q4):</span><strong class="tabular">${formatNumber(q4Mult, 2)}x</strong></div>` : ""}
+      </div>
+      <div style="overflow-x: auto; border: 1px solid var(--tes-border); border-radius: 8px;">
+        <table class="tes-table" style="font-size: 12px; width: 100%;">
+          <thead>
+            <tr><th>Study</th><th>Transistors</th><th>Study Improve</th><th>Total Speed</th><th>Duration</th></tr>
+          </thead>
+          <tbody>${studyRowsHtml}</tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
 class CrcGrowthTracker {
   constructor() {
     this.history = [];
@@ -25153,36 +25394,25 @@ function createRenderer(container, engine) {
         break;
       }
 
-      case "measure": {
-        const compLevel = state.computerLevel ?? 1;
-        const ap = calculateAlgorithmPerformance(
-          state,
-          config,
-          engine.statResolver,
-        );
-        const hasGadget = (state.devices?.crcGadget?.owned ?? 0) > 0;
-        const totalProd = calculateEnergyProduction(
-          state,
-          config,
-          engine.statResolver,
-        );
+      case "settings": {
+        const lastSavedEl = containerEl.querySelector('[data-field="settings-last-saved"]');
+        if (lastSavedEl) {
+          const ts = Number(state.lastSavedAt ?? 0);
+          const txt = ts > 0 ? `Last saved at: ${new Date(ts).toLocaleTimeString()}` : "Last saved at: Never";
+          if (lastSavedEl.textContent !== txt) lastSavedEl.textContent = txt;
+        }
+        break;
+      }
 
-        setElText(
-          containerEl.querySelector('[data-field="measure-ap"]'),
-          `${formatEnergy(ap)}/s`,
-        );
-        setElText(
-          containerEl.querySelector('[data-field="measure-level-mult"]'),
-          `Level ${compLevel}`,
-        );
-        setElText(
-          containerEl.querySelector('[data-field="measure-gadget-mult"]'),
-          hasGadget ? "2.00x" : "1.00x",
-        );
-        setElText(
-          containerEl.querySelector('[data-field="measure-total-prod"]'),
-          formatRate(totalProd),
-        );
+      case "measure": {
+        const bodyEl = containerEl.querySelector('[data-field="measure-dynamic-body"]');
+        if (bodyEl) {
+          const nextHtml = buildMeasureBodyHtml(state, config, engine);
+          if (bodyEl._lastMeasureHtml !== nextHtml) {
+            bodyEl._lastMeasureHtml = nextHtml;
+            bodyEl.innerHTML = nextHtml;
+          }
+        }
         break;
       }
     }
@@ -25861,9 +26091,21 @@ function createRenderer(container, engine) {
 
                 <div class="tes-rail-divider"></div>
 
-                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 13px;">
-                  <span class="muted">Autosave Frequency:</span>
-                  <span style="font-weight: 600; color: var(--tes-cyan);">5.0 seconds</span>
+                <div style="display: flex; flex-direction: column; gap: 6px;">
+                  <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px;">
+                    <span class="muted">Autosave Rate:</span>
+                    <div style="display: flex; gap: 4px; flex-wrap: wrap;">
+                      ${[0, 5, 10, 30, 60, 120].map((sec) => {
+                        const curAuto = Number(state.settings?.autosaveIntervalSeconds ?? 5);
+                        const active = curAuto === sec;
+                        const label = sec === 0 ? "Off" : `${sec}s`;
+                        return `<button type="button" class="${active ? "btn-primary" : "btn-secondary"} sci-btn-xs" data-action="set-autosave-interval" data-seconds="${sec}">${label}</button>`;
+                      }).join("")}
+                    </div>
+                  </div>
+                  <div class="muted tabular" data-field="settings-last-saved" style="font-size: 11px; text-align: right; opacity: 0.78;">
+                    ${Number(state.lastSavedAt ?? 0) > 0 ? `Last saved at: ${new Date(Number(state.lastSavedAt)).toLocaleTimeString()}` : "Last saved at: Never"}
+                  </div>
                 </div>
                 <div style="display: flex; justify-content: space-between; align-items: center; font-size: 13px;">
                   <span class="muted">Theme:</span>
@@ -25895,7 +26137,12 @@ function createRenderer(container, engine) {
                   <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                     <button class="btn-secondary" data-action="export-current-save" style="font-size: 12px; padding: 6px 12px;">Export Save (.json)</button>
                     <button class="btn-primary" data-action="trigger-import-save" style="font-size: 12px; padding: 6px 12px;">Import Save (.json)</button>
+                    <button class="btn-secondary" data-action="copy-save-code" style="font-size: 12px; padding: 6px 12px;">Copy Save Code</button>
                     <input type="file" id="tes-import-save-input" accept=".json,application/json" style="display: none;" />
+                  </div>
+                  <div style="display: flex; gap: 6px; align-items: stretch;">
+                    <textarea id="tes-save-code-input" rows="2" placeholder="Paste TES1:... save code here to transfer across devices" style="flex: 1; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--tes-border); background: rgba(7, 13, 24, 0.8); color: var(--tes-text);"></textarea>
+                    <button class="btn-primary" data-action="import-save-code" style="font-size: 12px; padding: 6px 12px; white-space: nowrap;">Import Code</button>
                   </div>
                   <div id="tes-import-save-status" style="display: none; font-size: 12px;"></div>
                 </div>
@@ -25918,7 +26165,7 @@ function createRenderer(container, engine) {
         const totalEnergyProducedEra = state.stats?.totalEnergyProducedEra ?? state.stats?.totalEnergyProduced ?? 0;
         containerEl.innerHTML = `
           <div class="tes-modal-overlay" data-action="close-drawer">
-            <div class="tes-modal" style="width: min(640px, 95vw); max-height: 85vh; overflow-y: auto;">
+            <div class="tes-modal" style="width: min(1040px, 96vw); max-height: 90vh; overflow-y: auto; padding: 22px 26px;">
               <div class="tes-modal-header">
                 <div style="display: flex; align-items: center; gap: 8px;">
                   <img src="${tesIconPath("icon-statistics")}" alt="" style="width: 22px; height: 22px;" />
@@ -26164,47 +26411,20 @@ function createRenderer(container, engine) {
 
       // 8. Measurement / Telemetry Modal
       case "measure": {
-        const compLevel = state.computerLevel ?? 1;
-        const ap = calculateAlgorithmPerformance(
-          state,
-          config,
-          engine.statResolver,
-        );
-        const hasGadget = (state.devices?.crcGadget?.owned ?? 0) > 0;
-        const totalProd = calculateEnergyProduction(
-          state,
-          config,
-          engine.statResolver,
-        );
-
+        const initialBody = buildMeasureBodyHtml(state, config, engine);
         containerEl.innerHTML = `
           <div class="tes-modal-overlay" data-action="close-drawer">
-            <div class="tes-modal">
+            <div class="tes-modal" style="width: min(820px, 96vw); max-height: 88vh; overflow-y: auto; padding: 20px 24px;">
               <div class="tes-modal-header">
-                <h3 class="tes-modal-title">Energy Telemetry & Metrics</h3>
+                <h3 class="tes-modal-title">Energy Telemetry &amp; Study Speed Breakdown</h3>
                 <button class="btn-icon-only" data-action="close-drawer" aria-label="Close modal">&times;</button>
               </div>
-              <div style="display: flex; flex-direction: column; gap: 12px; font-size: 13px;">
-                <div style="display: flex; justify-content: space-between;">
-                  <span class="muted">Algorithm Performance (AP):</span>
-                  <strong data-field="measure-ap">${formatEnergy(ap)}/s</strong>
-                </div>
-                <div style="display: flex; justify-content: space-between;">
-                  <span class="muted">Computer Level:</span>
-                  <strong data-field="measure-level-mult" style="color: var(--tes-cyan);">Level ${compLevel}</strong>
-                </div>
-                <div style="display: flex; justify-content: space-between;">
-                  <span class="muted">CRC Gadget Multiplier:</span>
-                  <strong data-field="measure-gadget-mult" style="color: var(--tes-teal);">${hasGadget ? "2.00x" : "1.00x"}</strong>
-                </div>
-                <div style="display: flex; justify-content: space-between;">
-                  <span class="muted">Gross Production Rate:</span>
-                  <strong data-field="measure-total-prod" style="color: var(--tes-cyan); font-size: 15px;">${formatRate(totalProd)}</strong>
-                </div>
-                <div class="tes-rail-divider"></div>
-                <div style="display: flex; justify-content: flex-end;">
-                  <button class="btn-primary" data-action="close-drawer">Close</button>
-                </div>
+              <div data-field="measure-dynamic-body" style="display: flex; flex-direction: column; gap: 16px; font-size: 13px;">
+                ${initialBody}
+              </div>
+              <div class="tes-rail-divider" style="margin-top: 14px;"></div>
+              <div style="display: flex; justify-content: flex-end; margin-top: 10px;">
+                <button class="btn-primary" data-action="close-drawer">Close</button>
               </div>
             </div>
           </div>
@@ -27055,6 +27275,77 @@ function bindActions(app, engine, saveActions, config, renderer) {
         engine.restoreQuicksave();
         break;
       }
+      case "set-autosave-interval": {
+        const sec = parseInt(target.value ?? target.dataset.seconds ?? "5", 10);
+        if (engine.setAutosaveInterval && engine.setAutosaveInterval(sec)) {
+          if (renderer?.refreshDrawer) renderer.refreshDrawer();
+        }
+        break;
+      }
+      case "copy-save-code": {
+        const statusEl = document.getElementById("tes-import-save-status");
+        const codeInput = document.getElementById("tes-save-code-input");
+        try {
+          const code = exportSaveCode(engine.state);
+          if (codeInput) codeInput.value = code;
+          if (navigator.clipboard?.writeText) {
+            navigator.clipboard.writeText(code).then(() => {
+              if (statusEl) {
+                statusEl.textContent = `Save code copied (${(code.length / 1024).toFixed(1)} KB).`;
+                statusEl.style.color = "var(--tes-teal)";
+                statusEl.style.display = "block";
+              }
+            }).catch(() => {
+              if (codeInput) { codeInput.focus(); codeInput.select(); }
+              if (statusEl) {
+                statusEl.textContent = "Save code generated in the box below — press Ctrl+C to copy.";
+                statusEl.style.color = "var(--tes-cyan)";
+                statusEl.style.display = "block";
+              }
+            });
+          } else {
+            if (codeInput) { codeInput.focus(); codeInput.select(); }
+            if (statusEl) {
+              statusEl.textContent = "Save code generated in the box below — press Ctrl+C to copy.";
+              statusEl.style.color = "var(--tes-cyan)";
+              statusEl.style.display = "block";
+            }
+          }
+        } catch (err) {
+          if (statusEl) {
+            statusEl.textContent = `Save code export failed: ${err?.message || err}`;
+            statusEl.style.color = "var(--tes-danger)";
+            statusEl.style.display = "block";
+          }
+        }
+        break;
+      }
+      case "import-save-code": {
+        const statusEl = document.getElementById("tes-import-save-status");
+        const codeInput = document.getElementById("tes-save-code-input");
+        const rawCode = codeInput?.value ?? "";
+        const res = importSaveCode(rawCode, config, engine.developmentMode);
+        if (!res.ok) {
+          if (statusEl) {
+            statusEl.textContent = `Import failed: ${res.error}`;
+            statusEl.style.color = "var(--tes-danger)";
+            statusEl.style.display = "block";
+          }
+          break;
+        }
+        engine.state = res.state;
+        engine.chipTimers = {
+          AImp: Number(res.state.devices?.chips?.timers?.AImp ?? 0),
+          AUpg: Number(res.state.devices?.chips?.timers?.AUpg ?? 0),
+          ARec: Number(res.state.devices?.chips?.timers?.ARec ?? 0),
+          ARed: Number(res.state.devices?.chips?.timers?.ARed ?? 0),
+        };
+        engine.statResolver.invalidateCache();
+        engine.notify();
+        if (renderer?.closeDrawer) renderer.closeDrawer();
+        if (renderer?.render) renderer.render();
+        break;
+      }
       case "set-notation": {
         const notation = target.dataset.notation || target.value;
         if (notation) {
@@ -27402,8 +27693,12 @@ async function start() {
         previousRender = now;
       }
 
-      if (now - previousSave >= (config.timing?.autosaveIntervalMs ?? 5000)) {
-        if (!saveSuppressed) saveState(engine.state, developmentMode);
+      const autosaveSec = engine.getAutosaveInterval ? engine.getAutosaveInterval() : (engine.state.settings?.autosaveIntervalSeconds ?? 5);
+      if (autosaveSec > 0 && now - previousSave >= autosaveSec * 1000) {
+        if (!saveSuppressed) {
+          engine.state.lastSavedAt = Date.now();
+          saveState(engine.state, developmentMode);
+        }
         previousSave = now;
       }
 

@@ -557,3 +557,71 @@ export function importSaveJson(rawJson, config, developmentMode = false) {
     return { ok: false, error: err?.message || String(err) };
   }
 }
+
+function fnv1aHex(str) {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < str.length; i += 1) {
+    hash ^= str.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, "0");
+}
+
+function utf8ToBase64(text) {
+  if (typeof Buffer !== "undefined") {
+    return Buffer.from(text, "utf8").toString("base64");
+  }
+  const bytes = new TextEncoder().encode(text);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
+function base64ToUtf8(b64) {
+  if (typeof Buffer !== "undefined") {
+    return Buffer.from(b64, "base64").toString("utf8");
+  }
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+export function exportSaveCode(state) {
+  const flatJson = serializeState({
+    ...state,
+    quicksaveSnapshot: null,
+    auditLogs: Array.isArray(state?.auditLogs) ? state.auditLogs.slice(-50) : [],
+  });
+  const encoded = utf8ToBase64(flatJson);
+  const checksum = fnv1aHex(encoded);
+  return `TES1:${checksum}:${encoded}`;
+}
+
+export function importSaveCode(rawCode, config, developmentMode = false) {
+  try {
+    if (!rawCode || typeof rawCode !== "string") {
+      return { ok: false, error: "Empty save code." };
+    }
+    const cleaned = rawCode.trim().replace(/\s+/g, "");
+    if (!cleaned.startsWith("TES1:")) {
+      return { ok: false, error: "Invalid save code format (expected TES1:...)." };
+    }
+    const parts = cleaned.split(":");
+    if (parts.length !== 3) {
+      return { ok: false, error: "Malformed save code structure." };
+    }
+    const [, expectedHash, encoded] = parts;
+    if (!encoded || expectedHash !== fnv1aHex(encoded)) {
+      return { ok: false, error: "Save code checksum mismatch (code may be incomplete or altered)." };
+    }
+    const jsonStr = base64ToUtf8(encoded);
+    return importSaveJson(jsonStr, config, developmentMode);
+  } catch (err) {
+    return { ok: false, error: `Could not decode save code: ${err?.message || err}` };
+  }
+}
