@@ -2519,6 +2519,35 @@ export class GameEngine {
     return this.state.settings?.notation ?? "engineering_num";
   }
 
+  setTheme(theme) {
+    if (!["default", "obsidian", "matrix"].includes(theme)) return false;
+    if (!this.state.settings) this.state.settings = {};
+    if (this.state.settings.theme === theme) return false;
+    this.state.settings.theme = theme;
+    this.save();
+    this.notify();
+    return true;
+  }
+
+  getTheme() {
+    const t = this.state.settings?.theme;
+    return ["default", "obsidian", "matrix"].includes(t) ? t : "default";
+  }
+
+  setShowMobileHotkeys(show) {
+    if (!this.state.settings) this.state.settings = {};
+    const next = Boolean(show);
+    if (this.state.settings.showMobileHotkeys === next) return false;
+    this.state.settings.showMobileHotkeys = next;
+    this.save();
+    this.notify();
+    return true;
+  }
+
+  getShowMobileHotkeys() {
+    return this.state.settings?.showMobileHotkeys !== false;
+  }
+
   setAutosaveInterval(seconds) {
     const raw = Number(seconds);
     if (!Number.isFinite(raw)) return false;
