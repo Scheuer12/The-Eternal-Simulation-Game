@@ -905,7 +905,7 @@ export function createRenderer(container, engine) {
                             <span class="improve-milestone-hint tabular" data-field="aupg-improve-milestone">0/33</span>
                           </button>
                         </div>
-                        <span class="tes-study-desc" style="font-size: 11px; color: var(--tes-text-secondary);">Converts lower-order algorithms into more efficient computations.</span>
+                        <span class="tes-study-desc" data-field="aupg-desc" style="font-size: 11px; color: var(--tes-text-secondary);">Accelerate energy production: convert 12 Algorithm Improvements into a more powerful version!</span>
                         <span class="tes-study-cost-hint" data-field="aupg-cost-hint">Req 12 A.Imp</span>
                       </div>
                     </div>
@@ -956,7 +956,7 @@ export function createRenderer(container, engine) {
                             <span class="improve-milestone-hint tabular" data-field="arec-improve-milestone">0/33</span>
                           </button>
                         </div>
-                        <span class="tes-study-desc" style="font-size: 11px; color: var(--tes-text-secondary);">Converts upgrades into higher-order computational structures.</span>
+                        <span class="tes-study-desc" data-field="arec-desc" style="font-size: 11px; color: var(--tes-text-secondary);">Accelerate energy production: convert 12 Algorithm Upgrades into a more powerful version!</span>
                         <span class="tes-study-cost-hint" data-field="arec-cost-hint">Req 12 A.Upg</span>
                       </div>
                     </div>
@@ -1007,7 +1007,7 @@ export function createRenderer(container, engine) {
                             <span class="improve-milestone-hint tabular" data-field="ared-improve-milestone">0/33</span>
                           </button>
                         </div>
-                        <span class="tes-study-desc" style="font-size: 11px; color: var(--tes-text-secondary);">Synthesizes recalculations into architectural redesigns.</span>
+                        <span class="tes-study-desc" data-field="ared-desc" style="font-size: 11px; color: var(--tes-text-secondary);">Accelerate energy production: convert 12 Algorithm Recalculations into a more powerful version!</span>
                         <span class="tes-study-cost-hint" data-field="ared-cost-hint">Req 12 A.Rec</span>
                       </div>
                     </div>
@@ -1692,6 +1692,7 @@ export function createRenderer(container, engine) {
 
       aupgTitle: container.querySelector('[data-field="aupg-title"]'),
       aupgDur: container.querySelector('[data-field="aupg-dur"]'),
+      aupgDesc: container.querySelector('[data-field="aupg-desc"]'),
       aupgCostHint: container.querySelector('[data-field="aupg-cost-hint"]'),
       aupgRing: container.querySelector('[data-field="aupg-progress-ring"]'),
       aupgAutoBadge: container.querySelector('[data-field="aupg-auto-badge"]'),
@@ -1706,6 +1707,7 @@ export function createRenderer(container, engine) {
       arecRow: container.querySelector("#study-row-arec"),
       arecTitle: container.querySelector('[data-field="arec-title"]'),
       arecDur: container.querySelector('[data-field="arec-dur"]'),
+      arecDesc: container.querySelector('[data-field="arec-desc"]'),
       arecCostHint: container.querySelector('[data-field="arec-cost-hint"]'),
       arecRing: container.querySelector('[data-field="arec-progress-ring"]'),
       arecAutoBadge: container.querySelector('[data-field="arec-auto-badge"]'),
@@ -1720,6 +1722,7 @@ export function createRenderer(container, engine) {
       aredRow: container.querySelector("#study-row-ared"),
       aredTitle: container.querySelector('[data-field="ared-title"]'),
       aredDur: container.querySelector('[data-field="ared-dur"]'),
+      aredDesc: container.querySelector('[data-field="ared-desc"]'),
       aredCostHint: container.querySelector('[data-field="ared-cost-hint"]'),
       aredRing: container.querySelector('[data-field="ared-progress-ring"]'),
       aredAutoBadge: container.querySelector('[data-field="ared-auto-badge"]'),
@@ -2417,6 +2420,7 @@ export function createRenderer(container, engine) {
       engine.statResolver,
     );
     const convCost = calculateEffectiveConversionFactor(state, config);
+    setElText(dom.aupgDesc, `Accelerate energy production: convert ${formatInteger(convCost)} Algorithm Improvements into a more powerful version!`);
     setElText(dom.aupgCostHint, `Req ${formatInteger(convCost)} A.Imp`);
     setElText(dom.aupgDur, formatStudyDuration(aUpgDur));
     const aUpgCanAfford = (state.algorithms?.AImp?.owned ?? 0) >= convCost;
@@ -2480,6 +2484,7 @@ export function createRenderer(container, engine) {
           config,
           engine.statResolver,
         );
+        setElText(dom.arecDesc, `Accelerate energy production: convert ${formatInteger(convCost)} Algorithm Upgrades into a more powerful version!`);
         setElText(dom.arecCostHint, `Req ${formatInteger(convCost)} A.Upg`);
         setElText(dom.arecDur, formatStudyDuration(aRecDur));
         const aRecCanAfford = (state.algorithms?.AUpg?.owned ?? 0) >= convCost;
@@ -2555,6 +2560,7 @@ export function createRenderer(container, engine) {
           config,
           engine.statResolver,
         );
+        setElText(dom.aredDesc, `Accelerate energy production: convert ${formatInteger(convCost)} Algorithm Recalculations into a more powerful version!`);
         setElText(dom.aredCostHint, `Req ${formatInteger(convCost)} A.Rec`);
         setElText(dom.aredDur, formatStudyDuration(aRedDur));
         const aRedCanAfford = (state.algorithms?.ARec?.owned ?? 0) >= convCost;
