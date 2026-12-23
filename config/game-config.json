@@ -255,7 +255,7 @@
     "consentVersion": 1,
     "gameVersion": "beta-v0",
     "heartbeatSeconds": 60,
-    "flushIntervalSeconds": 30,
+    "flushIntervalSeconds": 10,
     "maxBatchSize": 25,
     "maxQueueSize": 100
   }

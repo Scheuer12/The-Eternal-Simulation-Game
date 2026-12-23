@@ -1559,6 +1559,23 @@ button:disabled {
   overflow-y: auto;
 }
 
+.tes-modal--wide {
+  width: min(1040px, 96vw);
+  max-width: min(1040px, 96vw);
+}
+
+.tes-modal--measure {
+  width: min(920px, 96vw);
+  max-width: min(920px, 96vw);
+}
+
+.tes-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 10px;
+  font-size: 13px;
+}
+
 .tes-drawer {
   position: fixed;
   top: 0;
@@ -1841,10 +1858,17 @@ button:disabled {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
+  min-width: 0;
   background: rgba(11, 21, 35, 0.45);
   padding: 8px 12px;
   border-radius: 6px;
   border: 1px solid var(--tes-border);
+}
+
+.tes-stat-box > strong {
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 
 /* ==========================================================================
