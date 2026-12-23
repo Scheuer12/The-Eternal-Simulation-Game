@@ -137,3 +137,56 @@ test("§TEL.5: trackStateChanges emits ML, SO, Synthesis, Perk, and Challenge tr
   assert.ok(types.has("perk_allocated"));
   assert.ok(types.has("challenge_event"));
 });
+
+test("§TEL.6: Security hardening — allowlist, prototype pollution, PII scrub, poison queue, fetch privacy flags", async () => {
+  const storage = createMemoryStorage();
+  // Seed corrupted/poisoned localStorage queue BEFORE creating client
+  storage.setItem(
+    "tes.telemetry.consent",
+    JSON.stringify({ version: 1, status: "accepted", decidedAt: new Date().toISOString() }),
+  );
+  storage.setItem("tes.telemetry.playerId", "11111111-1111-4111-8111-111111111111");
+  storage.setItem(
+    "tes.telemetry.queue",
+    JSON.stringify([
+      { session_id: "bad", player_id: "bad", event_type: "tab_switch", payload: {} },
+      { session_id: "22222222-2222-4222-8222-222222222222", player_id: "11111111-1111-4111-8111-111111111111", event_type: "evil_event", payload: {} },
+    ]),
+  );
+
+  const reqs = [];
+  const fetchImpl = async (url, opts) => {
+    reqs.push({ url, opts, body: JSON.parse(opts.body) });
+    return { ok: true, status: 201 };
+  };
+  const engine = new GameEngine({ config, state: createInitialState(config), enableAutosave: false });
+  const tel = createTelemetryClient(engine, config, { storage, fetchImpl });
+
+  // Poisoned entries stripped on load
+  assert.equal(tel.getQueueLength(), 0);
+  // Disallowed event types rejected
+  assert.equal(tel.track("arbitrary_event", { x: 1 }), false);
+  // Prototype pollution keys stripped & oversized strings truncated
+  const evil = JSON.parse('{"__proto__":{"polluted":true},"ok":"' + "a".repeat(500) + '"}');
+  assert.equal(tel.track("tab_switch", evil), true);
+  await tel.flush();
+
+  const evReq = reqs.find((r) => r.url.endsWith("/rest/v1/tes_events"));
+  assert.ok(evReq, "Events request should be sent");
+  assert.equal(evReq.opts.credentials, "omit");
+  assert.equal(evReq.opts.referrerPolicy, "no-referrer");
+  assert.equal(Object.prototype.hasOwnProperty.call(evReq.body[0].payload, "__proto__"), false);
+  assert.equal(evReq.body[0].payload.ok.length, 120);
+  assert.equal(({}).polluted, undefined);
+
+  // Poison 400 batch dropped instead of infinite retry loop
+  const badTelStorage = createMemoryStorage();
+  const badFetch = async (url) => {
+    if (url.endsWith("/rest/v1/tes_sessions")) return { ok: true, status: 201 };
+    return { ok: false, status: 400 };
+  };
+  const badTel = createTelemetryClient(engine, config, { storage: badTelStorage, fetchImpl: badFetch });
+  badTel.accept();
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(badTel.getQueueLength(), 0, "400 poison batch must be dropped instead of looping forever");
+});

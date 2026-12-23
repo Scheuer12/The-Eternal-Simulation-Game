@@ -20729,6 +20729,82 @@ const TELEMETRY_CONSENT_KEY = "tes.telemetry.consent";
 const TELEMETRY_PLAYER_ID_KEY = "tes.telemetry.playerId";
 const TELEMETRY_QUEUE_KEY = "tes.telemetry.queue";
 const TELEMETRY_MAX_QUEUE_BYTES = 32768;
+const TELEMETRY_MAX_EVENT_BYTES = 1536;
+const TELEMETRY_MAX_STRING_LEN = 120;
+const TELEMETRY_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const ALLOWED_EVENT_TYPES = new Set([
+  "session_start",
+  "session_end",
+  "tab_switch",
+  "drawer_open",
+  "ml_reached",
+  "so_reached",
+  "synthesis_completed",
+  "perk_allocated",
+  "power_cell_buy",
+  "challenge_event",
+  "js_error",
+]);
+
+function isSafeKey(key) {
+  return key !== "__proto__" && key !== "constructor" && key !== "prototype";
+}
+
+function sanitizeErrorMessage(raw) {
+  let msg = String(raw || "Script error");
+  // Strip emails, URLs (incl. query tokens), local user paths, and UUIDs before leaving device
+  msg = msg.replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, "[email]");
+  msg = msg.replace(/https?:\/\/[^\s"'<>]+/gi, "[url]");
+  msg = msg.replace(/file:\/\/[^\s"'<>]+/gi, "[file]");
+  msg = msg.replace(/[A-Za-z]:\\Users\\[^\\\s"'<>]+/gi, "[user-path]");
+  msg = msg.replace(/\/(Users|home)\/[^/\s"'<>]+/gi, "[user-path]");
+  msg = msg.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "[id]");
+  return msg.slice(0, TELEMETRY_MAX_STRING_LEN);
+}
+
+function sanitizeValue(value, depth = 0) {
+  if (depth > 2) return null;
+  if (value === null || value === undefined) return null;
+  if (typeof value === "boolean") return value;
+  if (typeof value === "number") return Number.isFinite(value) ? value : 0;
+  if (typeof value === "string") return value.slice(0, TELEMETRY_MAX_STRING_LEN);
+  if (Array.isArray(value)) {
+    return value.slice(0, 64).map((v) => sanitizeValue(v, depth + 1));
+  }
+  if (typeof value === "object") {
+    const out = {};
+    let count = 0;
+    for (const key of Object.keys(value)) {
+      if (!isSafeKey(key) || count >= 24) continue;
+      out[key.slice(0, 40)] = sanitizeValue(value[key], depth + 1);
+      count += 1;
+    }
+    return out;
+  }
+  return null;
+}
+
+function sanitizePayload(payload) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return {};
+  const clean = sanitizeValue(payload, 0);
+  if (!clean || typeof clean !== "object") return {};
+  try {
+    if (JSON.stringify(clean).length <= TELEMETRY_MAX_EVENT_BYTES) return clean;
+  } catch {
+    return {};
+  }
+  return { truncated: true };
+}
+
+function isValidQueuedEvent(ev) {
+  if (!ev || typeof ev !== "object") return false;
+  if (!TELEMETRY_UUID_RE.test(String(ev.session_id || ""))) return false;
+  if (!TELEMETRY_UUID_RE.test(String(ev.player_id || ""))) return false;
+  if (!ALLOWED_EVENT_TYPES.has(ev.event_type)) return false;
+  if (!ev.payload || typeof ev.payload !== "object" || Array.isArray(ev.payload)) return false;
+  return true;
+}
 
 function generateUuid() {
   if (typeof globalThis !== "undefined" && globalThis.crypto?.randomUUID) {
@@ -20786,6 +20862,8 @@ function createTelemetryClient(engine, config = {}, options = {}) {
   let sessionStartPromise = null;
   let queue = consent?.status === "accepted" ? loadQueue() : [];
   let flushing = false;
+  let backoffMs = 0;
+  let nextAllowedFlushAt = 0;
   let heartbeatTimer = null;
   let flushTimer = null;
   let errorListenersBound = false;
@@ -20849,9 +20927,19 @@ function createTelemetryClient(engine, config = {}, options = {}) {
     if (!storage) return [];
     try {
       const raw = storage.getItem(TELEMETRY_QUEUE_KEY);
-      if (!raw) return [];
+      if (!raw || raw.length > TELEMETRY_MAX_QUEUE_BYTES * 2) return [];
       const arr = JSON.parse(raw);
-      return Array.isArray(arr) ? arr.slice(-maxQueueSize) : [];
+      if (!Array.isArray(arr)) return [];
+      return arr
+        .filter(isValidQueuedEvent)
+        .map((ev) => ({
+          session_id: String(ev.session_id),
+          player_id: String(ev.player_id),
+          ts: typeof ev.ts === "string" ? ev.ts.slice(0, 40) : new Date().toISOString(),
+          event_type: ev.event_type,
+          payload: sanitizePayload(ev.payload),
+        }))
+        .slice(-maxQueueSize);
     } catch {
       return [];
     }
@@ -20934,10 +21022,14 @@ function createTelemetryClient(engine, config = {}, options = {}) {
       method: "POST",
       headers: getHeaders({ Prefer: "return=minimal" }),
       body: JSON.stringify(body),
+      credentials: "omit",
+      mode: "cors",
+      referrerPolicy: "no-referrer",
       keepalive,
     })
       .then((res) => {
-        if (res && res.ok) {
+        if (res && (res.ok || res.status === 409)) {
+          // 409 = duplicate session_id already created
           sessionStarted = true;
           return true;
         }
@@ -20953,20 +21045,22 @@ function createTelemetryClient(engine, config = {}, options = {}) {
 
   function track(eventType, payload = {}) {
     if (!isEnabled()) return false;
+    const type = String(eventType || "");
+    if (!ALLOWED_EVENT_TYPES.has(type)) return false;
     if (!sessionId) sessionId = generateUuid();
     const ev = {
       session_id: sessionId,
       player_id: playerId,
       ts: new Date().toISOString(),
-      event_type: String(eventType || "unknown").slice(0, 64),
-      payload: payload && typeof payload === "object" ? payload : {},
+      event_type: type,
+      payload: sanitizePayload(payload),
     };
     queue.push(ev);
     if (queue.length > maxQueueSize) {
       queue = queue.slice(-maxQueueSize);
     }
     persistQueue();
-    if (queue.length >= maxBatchSize) {
+    if (queue.length >= maxBatchSize && Date.now() >= nextAllowedFlushAt) {
       flush();
     }
     return true;
@@ -20975,27 +21069,50 @@ function createTelemetryClient(engine, config = {}, options = {}) {
   async function flush({ keepalive = false } = {}) {
     if (!isEnabled() || !fetchImpl || flushing) return { ok: false, sent: 0 };
     if (queue.length === 0) return { ok: true, sent: 0 };
+    if (!keepalive && Date.now() < nextAllowedFlushAt) {
+      return { ok: false, sent: 0, deferred: true };
+    }
 
     flushing = true;
     try {
       const okSession = await startSession({ keepalive });
-      if (!okSession) return { ok: false, sent: 0 };
+      if (!okSession) {
+        backoffMs = backoffMs > 0 ? Math.min(300000, backoffMs * 2) : 15000;
+        nextAllowedFlushAt = Date.now() + backoffMs;
+        return { ok: false, sent: 0 };
+      }
 
       const batch = queue.slice(0, maxBatchSize);
       const res = await fetchImpl(`${supabaseUrl}/rest/v1/tes_events`, {
         method: "POST",
         headers: getHeaders({ Prefer: "return=minimal" }),
         body: JSON.stringify(batch),
+        credentials: "omit",
+        mode: "cors",
+        referrerPolicy: "no-referrer",
         keepalive,
       });
       if (res && res.ok) {
         // Delete ONLY confirmed sent items so browser storage stays clean (save is untouched)
         queue = queue.slice(batch.length);
         persistQueue();
+        backoffMs = 0;
+        nextAllowedFlushAt = 0;
         return { ok: true, sent: batch.length };
       }
-      return { ok: false, sent: 0, status: res?.status ?? 0 };
+      const status = res?.status ?? 0;
+      if (status === 400 || status === 413 || status === 422) {
+        // Drop malformed poison batch instead of retrying forever
+        queue = queue.slice(batch.length);
+        persistQueue();
+      } else {
+        backoffMs = backoffMs > 0 ? Math.min(300000, backoffMs * 2) : 15000;
+        nextAllowedFlushAt = Date.now() + backoffMs;
+      }
+      return { ok: false, sent: 0, status };
     } catch {
+      backoffMs = backoffMs > 0 ? Math.min(300000, backoffMs * 2) : 15000;
+      nextAllowedFlushAt = Date.now() + backoffMs;
       return { ok: false, sent: 0 };
     } finally {
       flushing = false;
@@ -21016,12 +21133,15 @@ function createTelemetryClient(engine, config = {}, options = {}) {
         body: JSON.stringify({
           p_session_id: sessionId,
           p_player_id: playerId,
-          p_ml: Math.max(1, Math.floor(st?.computerLevel ?? 1)),
-          p_so: Math.max(0, Math.floor(st?.facilityOptimizations ?? 0)),
-          p_total_sp: Math.max(0, Math.floor(st?.science?.totalSp ?? 0)),
-          p_syntheses: Math.max(0, Math.floor(st?.science?.synthesisCount ?? 0)),
+          p_ml: Math.max(1, Math.min(10000, Math.floor(st?.computerLevel ?? 1))),
+          p_so: Math.max(0, Math.min(10000, Math.floor(st?.facilityOptimizations ?? 0))),
+          p_total_sp: Math.max(0, Math.min(100000, Math.floor(st?.science?.totalSp ?? 0))),
+          p_syntheses: Math.max(0, Math.min(1000000, Math.floor(st?.science?.synthesisCount ?? 0))),
           p_ended: Boolean(ended),
         }),
+        credentials: "omit",
+        mode: "cors",
+        referrerPolicy: "no-referrer",
         keepalive,
       });
       return Boolean(res && res.ok);
@@ -21060,13 +21180,11 @@ function createTelemetryClient(engine, config = {}, options = {}) {
     errorListenersBound = true;
     window.addEventListener("error", (ev) => {
       if (!isEnabled()) return;
-      const msg = String(ev?.message || "Script error").slice(0, 160);
-      track("js_error", { message: msg });
+      track("js_error", { message: sanitizeErrorMessage(ev?.message) });
     });
     window.addEventListener("unhandledrejection", (ev) => {
       if (!isEnabled()) return;
-      const msg = String(ev?.reason?.message || ev?.reason || "Unhandled rejection").slice(0, 160);
-      track("js_error", { message: msg, kind: "promise" });
+      track("js_error", { message: sanitizeErrorMessage(ev?.reason?.message || ev?.reason), kind: "promise" });
     });
   }
 
@@ -21110,6 +21228,8 @@ function createTelemetryClient(engine, config = {}, options = {}) {
     clearPlayerId();
     sessionId = null;
     sessionStarted = false;
+    backoffMs = 0;
+    nextAllowedFlushAt = 0;
     return true;
   }
 
