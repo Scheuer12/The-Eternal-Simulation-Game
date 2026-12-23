@@ -316,9 +316,8 @@ export function createChallengesController(engine, rootContainer) {
     if (!host) return;
     const state = engine.state;
     const hasEC01 = Boolean(state.challenges?.completed?.ec01);
-    const hasEC06 = Boolean(state.challenges?.completed?.ec06);
     const hasS12 = hasSciencePerk(state, "s12");
-    if (!hasEC01 && !hasEC06) {
+    if (!hasEC01) {
       if (lastPresetsSig !== "hidden") {
         host.style.display = "none";
         host.innerHTML = "";
@@ -329,7 +328,7 @@ export function createChallengesController(engine, rootContainer) {
     host.style.display = "block";
     const activeIdx = state.scienceAutomation?.activePresetIndex ?? 0;
     const presets = state.devicePresets ?? [];
-    const sig = `${hasEC01 ? 1 : 0}:${hasEC06 ? 1 : 0}:${hasS12 ? 1 : 0}:${activeIdx}:${state.challenges?.autoStudyLevelsEnabled ? 1 : 0}:${JSON.stringify(presets)}`;
+    const sig = `${hasEC01 ? 1 : 0}:${hasS12 ? 1 : 0}:${activeIdx}:${JSON.stringify(presets)}`;
 
     // Never wipe DOM (or steal focus from inputs/selects) when unchanged or while editing
     const isEditingInside = Boolean(
@@ -344,67 +343,54 @@ export function createChallengesController(engine, rootContainer) {
     }
     lastPresetsSig = sig;
 
-    const ec06Html = hasEC06
-      ? `
-        <div class="ch-reward-strip">
-          <label class="ch-toggle-row">
-            <input type="checkbox" data-ch-action="toggle-auto-study-levels" ${state.challenges?.autoStudyLevelsEnabled ? "checked" : ""} />
-            <span><strong>Automatic Study Levels</strong> <span class="muted">(EC06 Reward — instantly claims eligible Study Levels on state changes, including offline)</span></span>
-          </label>
-        </div>
-      `
-      : "";
-
-    const presetsHtml = hasEC01
-      ? `
-        <div class="ch-presets-header">
-          <h4>Device Presets <span class="muted">(EC01 Reward — 5 persistent slots)</span></h4>
-        </div>
-        <div class="ch-presets-grid">
-          ${presets.map((p, i) => {
-            const plan = computePresetAllocation(p.weights, state);
-            const previewStr = STUDY_TIE_BREAK.map((t) => `${t}: ${plan.preview[t] ?? 0}`).join(" · ");
-            return `
-              <div class="ch-preset-slot ${i === activeIdx ? "ch-preset-slot--active" : ""}" data-preset-slot="${i}">
-                <div class="ch-preset-top">
-                  <input type="text" class="ch-preset-name" data-preset-field="name" data-idx="${i}" value="${escapeChHtml(p.name)}" maxlength="32" aria-label="Preset ${i + 1} name" />
-                  <button type="button" class="btn-primary btn-sm" data-ch-action="apply-device-preset" data-idx="${i}">Apply</button>
-                </div>
-                <div class="ch-preset-weights">
-                  ${STUDY_TIE_BREAK.map((t) => `
-                    <label>
-                      <span>${t}%</span>
-                      <input type="number" min="0" max="100" step="1" data-preset-field="w-${t}" data-idx="${i}" value="${p.weights[t] ?? 0}" />
-                    </label>
-                  `).join("")}
-                </div>
-                <div class="ch-preset-targets">
+    const presetsHtml = `
+      <div class="ch-presets-header">
+        <h4>Device Presets <span class="muted">(EC01 Reward — 5 persistent slots)</span></h4>
+      </div>
+      <div class="ch-presets-grid">
+        ${presets.map((p, i) => {
+          const plan = computePresetAllocation(p.weights, state);
+          const previewStr = STUDY_TIE_BREAK.map((t) => `${t}: ${plan.preview[t] ?? 0}`).join(" · ");
+          return `
+            <div class="ch-preset-slot ${i === activeIdx ? "ch-preset-slot--active" : ""}" data-preset-slot="${i}">
+              <div class="ch-preset-top">
+                <input type="text" class="ch-preset-name" data-preset-field="name" data-idx="${i}" value="${escapeChHtml(p.name)}" maxlength="32" aria-label="Preset ${i + 1} name" />
+                <button type="button" class="btn-primary btn-sm" data-ch-action="apply-device-preset" data-idx="${i}">Apply</button>
+              </div>
+              <div class="ch-preset-weights">
+                ${STUDY_TIE_BREAK.map((t) => `
                   <label>
-                    <span>Micro:</span>
-                    <select data-preset-field="micro" data-idx="${i}">
-                      ${STUDY_TIE_BREAK.map((t) => `<option value="${t}" ${p.microTarget === t ? "selected" : ""}>${t}</option>`).join("")}
+                    <span>${t}%</span>
+                    <input type="number" min="0" max="100" step="1" data-preset-field="w-${t}" data-idx="${i}" value="${p.weights[t] ?? 0}" />
+                  </label>
+                `).join("")}
+              </div>
+              <div class="ch-preset-targets">
+                <label>
+                  <span>Micro:</span>
+                  <select data-preset-field="micro" data-idx="${i}">
+                    ${STUDY_TIE_BREAK.map((t) => `<option value="${t}" ${p.microTarget === t ? "selected" : ""}>${t}</option>`).join("")}
+                  </select>
+                </label>
+                ${hasS12 ? `
+                  <label>
+                    <span>2nd:</span>
+                    <select data-preset-field="secondary" data-idx="${i}">
+                      <option value="" ${!p.secondaryTarget ? "selected" : ""}>None</option>
+                      ${STUDY_TIE_BREAK.map((t) => `<option value="${t}" ${p.secondaryTarget === t ? "selected" : ""}>${t}</option>`).join("")}
                     </select>
                   </label>
-                  ${hasS12 ? `
-                    <label>
-                      <span>2nd:</span>
-                      <select data-preset-field="secondary" data-idx="${i}">
-                        <option value="" ${!p.secondaryTarget ? "selected" : ""}>None</option>
-                        ${STUDY_TIE_BREAK.map((t) => `<option value="${t}" ${p.secondaryTarget === t ? "selected" : ""}>${t}</option>`).join("")}
-                      </select>
-                    </label>
-                  ` : ""}
-                  <button type="button" class="btn-utility btn-sm" data-ch-action="save-device-preset" data-idx="${i}">Save</button>
-                </div>
-                <div class="ch-preset-preview tabular">${escapeChHtml(previewStr)}</div>
+                ` : ""}
+                <button type="button" class="btn-utility btn-sm" data-ch-action="save-device-preset" data-idx="${i}">Save</button>
               </div>
-            `;
-          }).join("")}
-        </div>
-      `
-      : "";
+              <div class="ch-preset-preview tabular">${escapeChHtml(previewStr)}</div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
 
-    host.innerHTML = `${ec06Html}${presetsHtml}`;
+    host.innerHTML = presetsHtml;
   }
 
   function bindEvents() {
