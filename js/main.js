@@ -9,6 +9,7 @@ import {
 } from "./save-system.js";
 import { serializeState } from "./state.js";
 import { simulateOfflineProgress } from "./offline-progress.js";
+import { createTelemetryClient } from "./telemetry.js";
 import { createRenderer } from "./ui.js";
 
 async function loadConfig() {
@@ -144,6 +145,7 @@ function bindActions(app, engine, saveActions, config, renderer) {
           }
         }
         if (renderer?.openDrawer) renderer.openDrawer(drawer);
+        if (drawer) window.__TES_TELEMETRY__?.track?.("drawer_open", { drawer });
         break;
       }
       case "close-drawer": {
@@ -176,6 +178,25 @@ function bindActions(app, engine, saveActions, config, renderer) {
         const milestone = target.dataset.milestone;
         if (milestone && renderer?.showNarrativeModal) {
           renderer.showNarrativeModal(milestone, true);
+        }
+        break;
+      }
+      case "preview-telemetry-modal": {
+        window.__TES_TELEMETRY__?.openConsentModal?.({ isPreview: true, startStep: "dev-message" });
+        break;
+      }
+      case "review-telemetry-details": {
+        window.__TES_TELEMETRY__?.openConsentModal?.({ isPreview: false, startStep: "formal-consent" });
+        break;
+      }
+      case "toggle-telemetry": {
+        const tel = window.__TES_TELEMETRY__;
+        if (!tel) break;
+        if (tel.isEnabled()) {
+          tel.revoke();
+          if (renderer?.refreshDrawer) renderer.refreshDrawer();
+        } else {
+          tel.openConsentModal({ isPreview: false, startStep: "dev-message" });
         }
         break;
       }
@@ -772,10 +793,13 @@ async function start() {
     const offlineSummary = simulateOfflineProgress(state, config, { developmentMode });
     const engine = new GameEngine({ state, config, developmentMode });
     const renderer = createRenderer(app, engine);
+    const telemetry = createTelemetryClient(engine, config);
     if (typeof window !== "undefined") {
       window.__TES_ENGINE__ = engine;
       window.__TES_RENDERER__ = renderer;
+      window.__TES_TELEMETRY__ = telemetry;
     }
+    telemetry.init();
 
     bindActions(
       app,
@@ -850,6 +874,17 @@ async function start() {
       if (now - previousRender >= (config.timing?.renderIntervalMs ?? 50)) {
         try {
           renderer.render();
+          telemetry.trackStateChanges(engine.state);
+          // Show 2-step telemetry opt-in ONCE after player finishes Intro (never during narrative modals)
+          if (
+            !saveSuppressed &&
+            engine.state.narrative?.introCompleted &&
+            !renderer.isNarrativeModalOpen?.() &&
+            !telemetry.isModalOpen() &&
+            telemetry.getConsentStatus() === "undecided"
+          ) {
+            telemetry.openConsentModal({ isPreview: false, startStep: "dev-message" });
+          }
         } catch (err) {
           console.error("[Main] Error during tick render:", err);
         }

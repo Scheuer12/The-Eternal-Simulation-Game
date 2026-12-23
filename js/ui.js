@@ -4333,6 +4333,7 @@ export function createRenderer(container, engine) {
                   <button class="btn-secondary" data-action="preview-narrative" data-milestone="energy100e9">Preview 100e9 J</button>
                   <button class="btn-secondary" data-action="preview-narrative" data-milestone="first-synthesis">Preview 1st Synth</button>
                   <button class="btn-secondary" data-action="preview-narrative" data-milestone="quantum-reveal">Preview Quantum</button>
+                  <button class="btn-secondary" data-action="preview-telemetry-modal">Preview Telemetry</button>
                 </div>
 
                 <div class="tes-section-header">
@@ -4433,6 +4434,24 @@ export function createRenderer(container, engine) {
                 <div style="display: flex; justify-content: space-between; align-items: center; font-size: 13px;">
                   <span class="muted">Theme:</span>
                   <span style="font-weight: 600; color: var(--tes-purple-light);">Dark Minimal Sci-Fi</span>
+                </div>
+
+                <div class="tes-rail-divider"></div>
+
+                <div style="display: flex; flex-direction: column; gap: 8px;">
+                  <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="font-size: 13px; font-weight: 600; color: var(--tes-text); text-transform: uppercase; letter-spacing: 0.5px;">Privacy &amp; Playtest Logs</span>
+                    <span class="badge-status ${window.__TES_TELEMETRY__?.isEnabled?.() ? "badge-status--active" : "badge-status--off"}">
+                      ${window.__TES_TELEMETRY__?.isEnabled?.() ? "ENABLED" : "DISABLED"}
+                    </span>
+                  </div>
+                  <p class="muted" style="margin: 0; font-size: 11.5px;">Optional anonymous gameplay logs (no personal data). Confirmed logs are cleared from your browser immediately after upload.</p>
+                  <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <button class="btn-secondary" data-action="review-telemetry-details" style="font-size: 12px; padding: 6px 12px;">Review Details</button>
+                    <button class="${window.__TES_TELEMETRY__?.isEnabled?.() ? "btn-secondary" : "btn-primary"}" data-action="toggle-telemetry" style="font-size: 12px; padding: 6px 12px;">
+                      ${window.__TES_TELEMETRY__?.isEnabled?.() ? "Disable &amp; Clear ID" : "Enable Anonymous Logs"}
+                    </button>
+                  </div>
                 </div>
 
                 <div class="tes-rail-divider"></div>

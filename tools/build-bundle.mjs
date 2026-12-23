@@ -25,6 +25,7 @@ const sources = [
   "js/ui-tooltip-content.js",
   "js/ui-science.js",
   "js/ui-challenges.js",
+  "js/telemetry.js",
   "js/ui.js",
   "js/main.js",
 ];
