@@ -4355,6 +4355,18 @@ export function createRenderer(container, engine) {
 
                 <div class="tes-rail-divider"></div>
 
+                <div style="display: flex; flex-direction: column; gap: 8px;">
+                  <span style="font-size: 13px; font-weight: 600; color: var(--tes-text); text-transform: uppercase; letter-spacing: 0.5px;">Save Management</span>
+                  <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <button class="btn-secondary" data-action="export-current-save" style="font-size: 12px; padding: 6px 12px;">Export Save (.json)</button>
+                    <button class="btn-primary" data-action="trigger-import-save" style="font-size: 12px; padding: 6px 12px;">Import Save (.json)</button>
+                    <input type="file" id="tes-import-save-input" accept=".json,application/json" style="display: none;" />
+                  </div>
+                  <div id="tes-import-save-status" style="display: none; font-size: 12px;"></div>
+                </div>
+
+                <div class="tes-rail-divider"></div>
+
                 <div style="display: flex; justify-content: space-between; align-items: center;">
                   <button class="btn-danger" data-action="reset-all" style="font-size: 12px; padding: 6px 12px;">Wipe Simulation Progress</button>
                   <button class="btn-primary" data-action="close-drawer">Done</button>

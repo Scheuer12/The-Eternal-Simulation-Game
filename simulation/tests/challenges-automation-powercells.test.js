@@ -318,3 +318,45 @@ test("§CHP.8: New Automation branch peak gates & challenge gates enforced + 10m
   assert.ok(offRes.simulatedSeconds >= 1.99, `Expected ~2s simulated, got ${offRes.simulatedSeconds}`);
   assert.ok(eOff.state.stats.automation.cyclesExecuted >= 195);
 });
+
+test("§CHP.9: loadState never wipes a valid legacy save on QuotaExceededError and compacts oversized auditLogs", async () => {
+  const { loadState, importSaveJson, getStorage, getSaveKey, deleteAllStates } = await import("../../js/save-system.js");
+  deleteAllStates();
+  const storage = getStorage();
+  const legacyV5 = {
+    saveVersion: 5,
+    energy: "5.614392333092423",
+    peakEnergy: "22.9147",
+    computerLevel: 11,
+    facilityOptimizations: 2,
+    devices: { hardDisks: { owned: 7, buffer: 87166 }, capacitors: 21, processors: 4 },
+    auditLogs: Array.from({ length: 400 }, (_, i) => ({ id: i, msg: "x".repeat(500) })),
+  };
+  storage.setItem("the-eternal-simulation.save.v5", JSON.stringify(legacyV5));
+
+  // Simulate full localStorage throwing QuotaExceededError on EVERY setItem call
+  const origSet = storage.setItem.bind(storage);
+  storage.setItem = () => {
+    const err = new Error("Quota exceeded");
+    err.name = "QuotaExceededError";
+    throw err;
+  };
+  try {
+    const loaded = loadState(config, false);
+    assert.equal(loaded.computerLevel, 11, "Must NEVER fall back to Level 1 on QuotaExceededError");
+    assert.equal(loaded.facilityOptimizations, 2);
+    assert.equal(loaded.devices.ram.owned, 7);
+    assert.ok(loaded.auditLogs.length <= 50, "auditLogs must be compacted");
+  } finally {
+    storage.setItem = origSet;
+  }
+
+  // importSaveJson restores & compacts cleanly when storage has room
+  const imp = importSaveJson(JSON.stringify(legacyV5), config, false);
+  assert.equal(imp.ok, true);
+  assert.equal(imp.state.computerLevel, 11);
+  assert.equal(imp.state.auditLogs.length, 50);
+  const roundTrip = JSON.parse(storage.getItem(getSaveKey(false)));
+  assert.equal(roundTrip.computerLevel, 11);
+  deleteAllStates();
+});

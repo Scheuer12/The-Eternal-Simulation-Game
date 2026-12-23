@@ -5,7 +5,9 @@ import {
   listSaveSlots,
   loadState,
   saveState,
+  importSaveJson,
 } from "./save-system.js";
+import { serializeState } from "./state.js";
 import { simulateOfflineProgress } from "./offline-progress.js";
 import { createRenderer } from "./ui.js";
 
@@ -346,6 +348,61 @@ function bindActions(app, engine, saveActions, config, renderer) {
           a.download = "tes-pre-migration-backup.json";
           a.click();
           URL.revokeObjectURL(url);
+        }
+        break;
+      }
+      case "export-current-save": {
+        const raw = serializeState(engine.state);
+        if (raw && typeof Blob !== "undefined" && typeof URL !== "undefined") {
+          const blob = new Blob([raw], { type: "application/json" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `tes-save-v${engine.state.saveVersion}.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+        }
+        break;
+      }
+      case "trigger-import-save": {
+        const inp = document.getElementById("tes-import-save-input");
+        if (inp) {
+          inp.value = "";
+          inp.onchange = async () => {
+            const file = inp.files?.[0];
+            const statusEl = document.getElementById("tes-import-save-status");
+            if (!file) return;
+            try {
+              const text = await file.text();
+              const res = importSaveJson(text, engine.config, engine.developmentMode);
+              if (!res.ok) {
+                if (statusEl) {
+                  statusEl.textContent = `Import failed: ${res.error}`;
+                  statusEl.style.color = "var(--tes-danger)";
+                  statusEl.style.display = "block";
+                }
+                return;
+              }
+              engine.state = res.state;
+              engine.chipTimers = {
+                AImp: Number(res.state.devices?.chips?.timers?.AImp ?? 0),
+                AUpg: Number(res.state.devices?.chips?.timers?.AUpg ?? 0),
+                ARec: Number(res.state.devices?.chips?.timers?.ARec ?? 0),
+                ARed: Number(res.state.devices?.chips?.timers?.ARed ?? 0),
+              };
+              engine.statResolver.invalidateCache();
+              engine.notify();
+              if (renderer?.closeDrawer) renderer.closeDrawer();
+              if (renderer?.render) renderer.render();
+            } catch (err) {
+              if (statusEl) {
+                statusEl.textContent = `Import error: ${err?.message || err}`;
+                statusEl.style.color = "var(--tes-danger)";
+                statusEl.style.display = "block";
+              }
+            }
+          };
+          inp.click();
         }
         break;
       }
