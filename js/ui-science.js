@@ -25,6 +25,8 @@ import {
   canAddNode,
   getAncestorClosure,
   getNodeMinQuarks,
+  getNodePeakEnergyReq,
+  getNodeChallengeReq,
   getNodeDisplayInfo,
 } from "./science-tree.js";
 import {
@@ -39,8 +41,11 @@ import {
 import {
   AUTOMATION_DEVICE_ORDER,
   STUDY_TIE_BREAK,
+  RULE_TRIGGER_TYPES,
+  RULE_SCOPES,
   getAutomationIntervalSources,
   computePresetAllocation,
+  evaluateBackpropagatorAutoBuy,
 } from "./automation-controller.js";
 import { getElement } from "./component-registry.js";
 
@@ -357,6 +362,8 @@ export function createScienceController(engine, rootContainer) {
       config: engine.config,
       currentQuarks: big(state.science?.quarks ?? 0),
       retainedPerks: getActivePerkSet(state),
+      peakEnergy: big(state.science?.peakEnergySinceSynthesis ?? state.peakEnergy ?? 0),
+      completedChallenges: state.challenges?.completed ?? {},
     };
   }
 
@@ -413,7 +420,10 @@ export function createScienceController(engine, rootContainer) {
     const addCheck = canAddNode(node.id, budget.activeSet, budget.total, revealCtx);
     const displayInfo = getNodeDisplayInfo(node, engine.config);
     const minQ = getNodeMinQuarks(node, engine.config);
+    const reqPeak = getNodePeakEnergyReq(node, engine.config);
+    const reqCh = getNodeChallengeReq(node);
     const curQ = big(state.science?.quarks ?? 0);
+    const peakE = big(state.science?.peakEnergySinceSynthesis ?? state.peakEnergy ?? 0);
     const singleClick = Boolean(state.science?.singleClickAllocate);
 
     const statusLabel = owned
@@ -456,6 +466,18 @@ export function createScienceController(engine, rootContainer) {
         <div class="sci-tip-block tabular">
           <div class="sci-tip-label">Quarks Held (not spent)</div>
           <div>Min: <strong>${formatNumber(minQ, 0)} Q</strong> · Current: <strong style="color:${curQ.gte(minQ) ? "var(--tes-teal)" : "var(--tes-danger)"};">${formatNumber(curQ, 2)} Q</strong></div>
+        </div>
+      ` : ""}
+      ${reqPeak > 0 ? `
+        <div class="sci-tip-block tabular">
+          <div class="sci-tip-label">Peak Energy Gate (since Synthesis)</div>
+          <div>Req: <strong>${formatEnergy(reqPeak)}</strong> · Peak: <strong style="color:${peakE.gte(reqPeak) || owned ? "var(--tes-teal)" : "var(--tes-danger)"};">${formatEnergy(peakE)}</strong></div>
+        </div>
+      ` : ""}
+      ${reqCh ? `
+        <div class="sci-tip-block">
+          <div class="sci-tip-label">Challenge Requirement</div>
+          <div>${reqCh.toUpperCase()}: <strong style="color:${state.challenges?.completed?.[reqCh] ? "var(--tes-teal)" : "var(--tes-danger)"};">${state.challenges?.completed?.[reqCh] ? "Completed ✓" : "Not completed"}</strong></div>
         </div>
       ` : ""}
       ${node.requiresMilestone === "energy1e62" ? `
@@ -562,6 +584,8 @@ export function createScienceController(engine, rootContainer) {
     const owned = budget.activeSet.has(node.id);
     const prereqsMet = areNodePrerequisitesMet(node, budget.activeSet);
     const minQ = getNodeMinQuarks(node, engine.config);
+    const reqCh = getNodeChallengeReq(node);
+    const reqPeak = getNodePeakEnergyReq(node, engine.config);
     const addCheck = canAddNode(node.id, budget.activeSet, budget.total, revealCtx);
 
     let statusKey = "locked";
@@ -572,6 +596,12 @@ export function createScienceController(engine, rootContainer) {
     } else if (addCheck.ok) {
       statusKey = "available";
       statusText = "OPEN";
+    } else if (addCheck.blockType === "challenge") {
+      statusKey = "locked";
+      statusText = reqCh ? reqCh.toUpperCase() : "CHAL";
+    } else if (addCheck.blockType === "peak_energy") {
+      statusKey = "locked";
+      statusText = "PEAK E";
     } else if (addCheck.blockType === "sp_and_quarks") {
       statusKey = "nosp";
       statusText = "SP+Q";
@@ -584,6 +614,11 @@ export function createScienceController(engine, rootContainer) {
     }
 
     const qPart = minQ > 0 ? ` · ${formatNumber(minQ, 0)}Q` : "";
+    const extraBadge = reqCh && !owned
+      ? ` · ${reqCh.toUpperCase()}`
+      : reqPeak > 0 && !owned && addCheck.blockType === "peak_energy"
+        ? ` · ${formatEnergy(reqPeak)}`
+        : "";
 
     return `
       <button
@@ -592,10 +627,10 @@ export function createScienceController(engine, rootContainer) {
         style="left:${pos.x}px; top:${pos.y}px; width:${NODE_W}px; height:${NODE_H}px;"
         data-sci-action="node-click"
         data-node-id="${node.id}"
-        aria-label="${escapeHtml(`${node.name} (${node.cost} SP${qPart}) — ${statusText}`)}"
+        aria-label="${escapeHtml(`${node.name} (${node.cost} SP${qPart}${extraBadge}) — ${statusText}`)}"
       >
         <div class="sci-node-top">
-          <span class="sci-node-cost tabular">${node.cost} SP${qPart}</span>
+          <span class="sci-node-cost tabular">${node.cost} SP${qPart}${extraBadge}</span>
           <span class="sci-node-badge">${statusText}</span>
         </div>
         <div class="sci-node-name">${escapeHtml(node.name)}</div>
@@ -609,13 +644,14 @@ export function createScienceController(engine, rootContainer) {
     const hasA1 = hasSciencePerk(state, "a1");
     const hasA2 = hasSciencePerk(state, "a2");
     const hasA3 = hasSciencePerk(state, "a3");
-    const hasA4 = hasSciencePerk(state, "a4");
     const hasA5 = hasSciencePerk(state, "a5");
-    const hasA6 = hasSciencePerk(state, "a6");
-    const hasA7 = hasSciencePerk(state, "a7");
-    const hasA8 = hasSciencePerk(state, "a8");
+    const hasA6 = hasSciencePerk(state, "a6") && Boolean(state.challenges?.completed?.ec01);
+    const hasA8 = hasSciencePerk(state, "a8") && Boolean(state.challenges?.completed?.ec07);
     const hasA9 = hasSciencePerk(state, "a9");
-    const hasA12 = hasSciencePerk(state, "a12");
+    const hasA11 = hasSciencePerk(state, "a11");
+    const hasA12 = hasSciencePerk(state, "a12") && Boolean(state.challenges?.completed?.ec08);
+    const hasA13 = hasSciencePerk(state, "a13") && Boolean(state.challenges?.completed?.ec09);
+    const hasEC01 = Boolean(state.challenges?.completed?.ec01);
     const hasS12 = hasSciencePerk(state, "s12");
     const intervalInfo = getAutomationIntervalSources(state, engine.config);
     const pct = intervalInfo.intervalSeconds > 0
@@ -626,7 +662,7 @@ export function createScienceController(engine, rootContainer) {
       return `
         <div class="sci-auto-empty">
           <h3>Automation Locked</h3>
-          <p>Allocate <strong>Auto Buyer (a1)</strong> in the Life Quality branch to unlock cycle-based automation and Transistor presets.</p>
+          <p>Allocate <strong>Auto Buyer (a1)</strong> in the Life Quality branch to unlock cycle-based automation.</p>
         </div>
       `;
     }
@@ -637,16 +673,24 @@ export function createScienceController(engine, rootContainer) {
         if (!el) return "";
         const checked = auto.buyEnabled[deviceId] !== false;
         const limitVal = auto.buyLimits[deviceId] ?? "";
+        const curMode = auto.buyModes?.[deviceId] ?? "unit";
         return `
           <div class="sci-auto-device-row">
             <label class="sci-auto-check">
               <input type="checkbox" data-sci-auto-device-enable="${deviceId}" ${checked ? "checked" : ""} />
               <span>${escapeHtml(el.name)}</span>
             </label>
+            ${hasA2 && !el.unique ? `
+              <select class="sci-input sci-input--sm" data-sci-auto-device-mode="${deviceId}">
+                <option value="unit" ${curMode === "unit" ? "selected" : ""}>Buy 1</option>
+                <option value="bulk10" ${curMode === "bulk10" ? "selected" : ""}>Buy 10</option>
+                <option value="max" ${curMode === "max" ? "selected" : ""}>Buy Max</option>
+              </select>
+            ` : `<span class="muted" style="font-size:0.75rem;">${el.unique ? "Unique" : "1 / cycle"}</span>`}
             <input
               type="number"
               min="0"
-              placeholder="${el.unique ? "1 (Unique)" : "No limit"}"
+              placeholder="${el.unique ? "1" : "No limit"}"
               value="${limitVal}"
               class="sci-input sci-input--sm"
               data-sci-auto-device-limit="${deviceId}"
@@ -661,50 +705,24 @@ export function createScienceController(engine, rootContainer) {
       })
       .join("");
 
-    const presetCards = auto.presets
-      .map((p, idx) => {
-        const plan = computePresetAllocation(p.weights, state);
-        const isActive = auto.activePresetIndex === idx;
-        return `
-          <div class="sci-preset-card ${isActive ? "sci-preset-card--active" : ""}">
-            <div class="sci-preset-head">
-              <input type="text" maxlength="32" value="${escapeHtml(p.name)}" class="sci-input" data-sci-preset-name="${idx}" aria-label="Preset ${idx + 1} name" />
-              <button type="button" class="btn-primary sci-btn-xs" data-sci-action="apply-preset" data-preset-idx="${idx}" ${hasA3 ? "" : "disabled"}>Apply</button>
-            </div>
-            <div class="sci-preset-weights">
-              ${STUDY_TIE_BREAK.map((t) => `
-                <label class="sci-weight-field">
-                  <span>${t}</span>
-                  <input type="number" min="0" step="1" value="${p.weights[t] ?? 0}" class="sci-input sci-input--sm" data-sci-preset-weight="${idx}:${t}" />
-                </label>
-              `).join("")}
-            </div>
-            <div class="sci-preset-preview tabular">
-              ${plan.ok
-                ? `Preview: ${STUDY_TIE_BREAK.map((t) => `${t} ${plan.allocations[t] ?? 0}`).join(" · ")} (Reserved: ${plan.reserved})`
-                : `<span class="sci-warn-text">${escapeHtml(plan.reason)}</span>`}
-            </div>
-          </div>
-        `;
-      })
-      .join("");
+    const bpPreview = hasA8 ? evaluateBackpropagatorAutoBuy(state, engine.config, auto) : null;
 
-    const routingRows = [0, 1, 2, 3]
-      .map((so) => {
-        const rule = auto.routingRules?.[String(so)] ?? { presetIndex: 0, microTarget: "AImp" };
-        return `
-          <div class="sci-routing-row">
-            <span class="tabular">SO ${so}${so === 3 ? "+" : ""}</span>
-            <select class="sci-input sci-input--sm" data-sci-routing-preset="${so}">
-              ${auto.presets.map((p, i) => `<option value="${i}" ${rule.presetIndex === i ? "selected" : ""}>${escapeHtml(p.name)}</option>`).join("")}
-            </select>
-            <select class="sci-input sci-input--sm" data-sci-routing-target="${so}">
-              ${STUDY_TIE_BREAK.map((t) => `<option value="${t}" ${rule.microTarget === t ? "selected" : ""}>${t}</option>`).join("")}
-            </select>
-          </div>
-        `;
-      })
-      .join("");
+    const rulesRows = (auto.rules ?? []).map((r, idx) => {
+      const waitMsg = auto.ruleWaitReasons?.[r.id] || "Pending next cycle";
+      return `
+        <div class="sci-routing-row" style="grid-template-columns: auto 1fr auto auto auto auto;">
+          <input type="checkbox" data-sci-rule-toggle="${r.id}" ${r.enabled ? "checked" : ""} aria-label="Enable rule ${idx + 1}" />
+          <span class="tabular" style="font-size:0.78rem;">
+            <strong>${idx + 1}.</strong> If <em>${escapeHtml(r.trigger)}</em> ${escapeHtml(r.op)} ${r.value} →
+            <strong>${r.action === "switchPreset" ? `Preset ${Number(r.targetValue) + 1}` : `${r.action === "switchSecondaryTarget" ? "2nd Target" : "Target"} ${escapeHtml(r.targetValue)}`}</strong>
+            <span class="muted">(${escapeHtml(r.scope)} · ${escapeHtml(waitMsg)})</span>
+          </span>
+          <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="move-rule" data-rule-id="${r.id}" data-dir="-1" ${idx === 0 ? "disabled" : ""}>↑</button>
+          <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="move-rule" data-rule-id="${r.id}" data-dir="1" ${idx === auto.rules.length - 1 ? "disabled" : ""}>↓</button>
+          <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="delete-rule" data-rule-id="${r.id}">✕</button>
+        </div>
+      `;
+    }).join("");
 
     return `
       <div class="sci-auto-grid">
@@ -718,16 +736,39 @@ export function createScienceController(engine, rootContainer) {
           </div>
           <div class="sci-auto-status-row tabular">
             <span>Cycle: <strong>${intervalInfo.intervalMs} ms</strong> (${escapeHtml(intervalInfo.source)})</span>
-            <span>Orders/cycle: <strong>${hasA12 ? 4 : 1}</strong></span>
+            <span>Global: <strong>${intervalInfo.globalIntervalMs} ms</strong></span>
+          </div>
+          <div class="sci-btn-row" style="margin-top:6px; gap:8px; align-items:center;">
+            <span class="muted" style="font-size:0.75rem;">Slow override (ms):</span>
+            <input type="number" min="${intervalInfo.globalIntervalMs}" step="100" placeholder="Global (${intervalInfo.globalIntervalMs})" value="${auto.cycleOverrideMs ?? ""}" class="sci-input sci-input--sm" data-sci-auto-override />
           </div>
           <div class="sci-cycle-bar"><div class="sci-cycle-bar-fill" style="width:${pct.toFixed(1)}%"></div></div>
           <div class="sci-last-results">
             <div>Buyer: <strong>${escapeHtml(auto.lastResults.buyer)}</strong></div>
             <div>Allocation: <strong>${escapeHtml(auto.lastResults.allocation)}</strong></div>
-            <div>Routing: <strong>${escapeHtml(auto.lastResults.routing)}</strong></div>
+            <div>Rules: <strong>${escapeHtml(auto.lastResults.rules ?? "Idle")}</strong></div>
+            <div>BP: <strong>${escapeHtml(auto.lastResults.backprop ?? "Idle")}</strong></div>
             <div>ML: <strong>${escapeHtml(auto.lastResults.ml)}</strong> · SO: <strong>${escapeHtml(auto.lastResults.so)}</strong></div>
           </div>
         </section>
+
+        ${hasA11 ? `
+          <section class="sci-auto-card">
+            <h3>Automation Presets (a11)</h3>
+            <p class="muted">Save or load 5 complete automation profiles.</p>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              ${(auto.profiles ?? []).map((p, i) => `
+                <div class="sci-btn-row" style="justify-content:space-between; align-items:center;">
+                  <span>${i === auto.activeProfileIndex ? "● " : ""}${escapeHtml(p.name)}</span>
+                  <div class="sci-btn-row">
+                    <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="save-profile" data-idx="${i}">Save</button>
+                    <button type="button" class="btn-primary sci-btn-xs" data-sci-action="load-profile" data-idx="${i}">Load</button>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          </section>
+        ` : ""}
 
         ${hasS12 ? `
           <section class="sci-auto-card">
@@ -745,27 +786,24 @@ export function createScienceController(engine, rootContainer) {
         ${hasA1 ? `
           <section class="sci-auto-card sci-auto-card--wide">
             <div class="sci-auto-card-head">
-              <h3>Auto Buyer (a1)</h3>
+              <h3>Auto Buyer (a1${hasA2 ? ", a2" : ""}${hasA5 ? ", a5" : ""})</h3>
               <label class="sci-toggle">
                 <input type="checkbox" data-sci-auto-toggle="autoBuyerEnabled" ${auto.autoBuyerEnabled ? "checked" : ""} />
                 <span>${auto.autoBuyerEnabled ? "ON" : "OFF"}</span>
               </label>
             </div>
-            <div class="sci-btn-row" style="margin-bottom:10px; flex-wrap:wrap;">
-              <button type="button" class="btn-secondary sci-btn-xs ${auto.buyMode === "unit" ? "sci-chip-active" : ""}" data-sci-action="set-buy-mode" data-mode="unit">Unit (1)</button>
-              <button type="button" class="btn-secondary sci-btn-xs ${auto.buyMode === "bulk10" ? "sci-chip-active" : ""}" data-sci-action="set-buy-mode" data-mode="bulk10" ${hasA2 ? "" : "disabled"}>Bulk 10 ${hasA2 ? "" : "(a2)"}</button>
-              <button type="button" class="btn-secondary sci-btn-xs ${auto.buyMode === "max" ? "sci-chip-active" : ""}" data-sci-action="set-buy-mode" data-mode="max" ${hasA4 ? "" : "disabled"}>Buy Max ${hasA4 ? "" : "(a4)"}</button>
-              ${hasA6 ? `
-                <label class="sci-toggle" style="margin-left:auto;">
+            ${hasA5 ? `
+              <div class="sci-btn-row" style="margin-bottom:10px; flex-wrap:wrap; align-items:center;">
+                <label class="sci-toggle">
                   <input type="checkbox" data-sci-auto-toggle="energyReserveEnabled" ${auto.energyReserveEnabled ? "checked" : ""} />
-                  <span>Reserve (a6):</span>
+                  <span>Priority Reserve (a5):</span>
                 </label>
                 <select class="sci-input sci-input--sm" data-sci-reserve-device>
                   <option value="">None</option>
                   ${AUTOMATION_DEVICE_ORDER.map((id) => `<option value="${id}" ${auto.energyReserveDeviceId === id ? "selected" : ""}>${escapeHtml(getElement(id)?.name ?? id)}</option>`).join("")}
                 </select>
-              ` : ""}
-            </div>
+              </div>
+            ` : ""}
             <div class="sci-auto-device-list">${deviceRows}</div>
           </section>
         ` : ""}
@@ -773,56 +811,148 @@ export function createScienceController(engine, rootContainer) {
         ${hasA3 ? `
           <section class="sci-auto-card sci-auto-card--wide">
             <div class="sci-auto-card-head">
-              <h3>Transistor Presets (a3)</h3>
-              ${hasA5 ? `
+              <h3>Auto-Allocation &amp; Transistors (a3)</h3>
+              <div class="sci-btn-row" style="gap:12px;">
                 <label class="sci-toggle">
-                  <input type="checkbox" data-sci-auto-toggle="autoAllocationEnabled" ${auto.autoAllocationEnabled ? "checked" : ""} />
-                  <span>Auto Allocate (a5)</span>
+                  <input type="checkbox" data-sci-auto-toggle="transistorBuyEnabled" ${auto.transistorBuyEnabled ? "checked" : ""} />
+                  <span>Buy Transistors</span>
+                </label>
+                <label class="sci-toggle">
+                  <input type="checkbox" data-sci-auto-toggle="transistorAllocEnabled" ${auto.transistorAllocEnabled ? "checked" : ""} />
+                  <span>Allocate Preset</span>
+                </label>
+              </div>
+            </div>
+            <div class="sci-btn-row" style="flex-wrap:wrap; gap:10px; align-items:center;">
+              ${hasA2 ? `
+                <label class="sci-weight-field"><span>Buy Mode</span>
+                  <select class="sci-input sci-input--sm" data-sci-auto-select="transistorBuyMode">
+                    <option value="unit" ${auto.transistorBuyMode === "unit" ? "selected" : ""}>Buy 1</option>
+                    <option value="bulk10" ${auto.transistorBuyMode === "bulk10" ? "selected" : ""}>Buy 10</option>
+                    <option value="max" ${auto.transistorBuyMode === "max" ? "selected" : ""}>Buy Max</option>
+                  </select>
                 </label>
               ` : ""}
+              <label class="sci-weight-field"><span>Cap</span>
+                <input type="number" min="0" placeholder="No cap" value="${auto.transistorCap ?? ""}" class="sci-input sci-input--sm" data-sci-auto-optnum="transistorCap" />
+              </label>
+              ${!hasEC01 ? `
+                <label class="sci-weight-field"><span>Target Study</span>
+                  <select class="sci-input sci-input--sm" data-sci-auto-select="transistorSingleTarget">
+                    ${STUDY_TIE_BREAK.map((t) => `<option value="${t}" ${auto.transistorSingleTarget === t ? "selected" : ""}>${t}</option>`).join("")}
+                  </select>
+                </label>
+              ` : `<span class="muted" style="font-size:0.78rem;">Using Device Preset <strong>${escapeHtml(state.devicePresets?.[auto.activePresetIndex]?.name ?? `Preset ${auto.activePresetIndex + 1}`)}</strong> (manage in Devices tab).</span>`}
             </div>
-            <div class="sci-presets-grid">${presetCards}</div>
           </section>
         ` : ""}
 
-        ${hasA7 || hasA8 || hasA9 ? `
+        ${hasA8 && bpPreview ? `
           <section class="sci-auto-card sci-auto-card--wide">
-            <h3>Reset & Routing Controllers</h3>
+            <div class="sci-auto-card-head">
+              <h3>Auto Backpropagation (a8)</h3>
+              <label class="sci-toggle">
+                <input type="checkbox" data-sci-auto-toggle="backpropEnabled" ${auto.backpropEnabled ? "checked" : ""} />
+                <span>${auto.backpropEnabled ? "ON" : "OFF"}</span>
+              </label>
+            </div>
+            <div class="sci-btn-row" style="flex-wrap:wrap; gap:10px; align-items:center;">
+              <label class="sci-weight-field"><span>Mode</span>
+                <select class="sci-input sci-input--sm" data-sci-auto-select="backpropMode">
+                  <option value="safe" ${auto.backpropMode === "safe" ? "selected" : ""}>Safe (default)</option>
+                  <option value="immediate" ${auto.backpropMode === "immediate" ? "selected" : ""}>Immediate</option>
+                  <option value="reserved" ${auto.backpropMode === "reserved" ? "selected" : ""}>Reserved</option>
+                </select>
+              </label>
+              <label class="sci-weight-field"><span>Max Level</span>
+                <input type="number" min="0" max="12" value="${auto.backpropCap ?? 12}" class="sci-input sci-input--sm" data-sci-auto-num="backpropCap" />
+              </label>
+              ${auto.backpropMode === "reserved" ? `
+                <label class="sci-weight-field"><span>Reserve ARed</span>
+                  <input type="number" min="0" value="${auto.backpropReserveARed ?? 1500}" class="sci-input sci-input--sm" data-sci-auto-num="backpropReserveARed" />
+                </label>
+              ` : ""}
+            </div>
+            <div class="tabular muted" style="margin-top:8px; font-size:0.8rem;">
+              Preview Lv. ${bpPreview.level} → ${bpPreview.nextLevel}: ARed ${bpPreview.curARed} → ${bpPreview.afterARed} · Mult ${bpPreview.beforeMult.toNumber().toFixed(2)}× → ${bpPreview.afterMult.toNumber().toFixed(2)}× — <strong>${escapeHtml(bpPreview.reason)}</strong>
+            </div>
+          </section>
+        ` : ""}
+
+        ${hasA6 || hasA9 ? `
+          <section class="sci-auto-card sci-auto-card--wide">
+            <div class="sci-auto-card-head">
+              <h3>Rules Editor (${hasA6 ? "a6 Presets" : ""}${hasA6 && hasA9 ? " · " : ""}${hasA9 ? "a9 Targets" : ""})</h3>
+              <label class="sci-toggle">
+                <input type="checkbox" data-sci-auto-toggle="rulesEnabled" ${auto.rulesEnabled ? "checked" : ""} />
+                <span>${auto.rulesEnabled ? "ON" : "OFF"}</span>
+              </label>
+            </div>
+            <div class="sci-routing-list">${rulesRows || `<div class="muted" style="font-size:0.8rem;">No rules configured yet.</div>`}</div>
+            <div class="sci-btn-row" style="margin-top:10px; flex-wrap:wrap; gap:6px; align-items:center;" id="sci-rule-builder">
+              <select class="sci-input sci-input--sm" data-rule-new="trigger">
+                ${RULE_TRIGGER_TYPES.map((t) => `<option value="${t.id}">${escapeHtml(t.label)}</option>`).join("")}
+              </select>
+              <select class="sci-input sci-input--sm" data-rule-new="op">
+                <option value=">=">&gt;=</option><option value="<=">&lt;=</option><option value=">">&gt;</option><option value="<">&lt;</option><option value="==">==</option>
+              </select>
+              <input type="number" value="1" class="sci-input sci-input--sm" style="width:90px;" data-rule-new="value" placeholder="Value" />
+              <select class="sci-input sci-input--sm" data-rule-new="action">
+                ${hasA6 ? `<option value="switchPreset">Switch Preset</option>` : ""}
+                ${hasA9 ? `<option value="switchMicroTarget">Switch Micro Target</option>` : ""}
+                ${hasA9 && hasS12 ? `<option value="switchSecondaryTarget">Switch 2nd Target</option>` : ""}
+              </select>
+              <input type="text" value="0" class="sci-input sci-input--sm" style="width:80px;" data-rule-new="targetValue" placeholder="0-4 or AImp" />
+              <select class="sci-input sci-input--sm" data-rule-new="scope">
+                ${RULE_SCOPES.map((s) => `<option value="${s.id}">${escapeHtml(s.label)}</option>`).join("")}
+              </select>
+              <button type="button" class="btn-primary sci-btn-xs" data-sci-action="add-rule">Add Rule</button>
+            </div>
+          </section>
+        ` : ""}
+
+        ${hasA12 || hasA13 ? `
+          <section class="sci-auto-card sci-auto-card--wide">
+            <h3>Reset Autobuyers</h3>
             <div class="sci-reset-auto-grid">
-              ${hasA8 ? `
+              ${hasA12 ? `
                 <div class="sci-mini-ctrl">
                   <label class="sci-toggle">
                     <input type="checkbox" data-sci-auto-toggle="autoMlEnabled" ${auto.autoMlEnabled ? "checked" : ""} />
-                    <span>Auto ML (a8)</span>
+                    <span>Auto ML (a12)</span>
                   </label>
-                  <label class="sci-weight-field">
-                    <span>Max Level</span>
-                    <input type="number" min="1" value="${auto.targetMlLevel}" class="sci-input sci-input--sm" data-sci-auto-num="targetMlLevel" />
+                  <label class="sci-weight-field"><span>Min Interval (s)</span>
+                    <input type="number" min="0" step="1" value="${auto.autoMlMinInterval ?? 0}" class="sci-input sci-input--sm" data-sci-auto-num="autoMlMinInterval" />
                   </label>
+                  <div class="sci-btn-row" style="flex-wrap:wrap; gap:6px;">
+                    ${["0", "1", "2", "3"].map((so) => `
+                      <label class="sci-weight-field"><span>SO${so}${so === "3" ? "+" : ""} Max</span>
+                        <input type="number" min="1" value="${auto.autoMlMaxBySo?.[so] ?? 6}" class="sci-input sci-input--sm" style="width:58px;" data-sci-ml-by-so="${so}" />
+                      </label>
+                    `).join("")}
+                  </div>
                 </div>
               ` : ""}
-              ${hasA9 ? `
+              ${hasA13 ? `
                 <div class="sci-mini-ctrl">
                   <label class="sci-toggle">
                     <input type="checkbox" data-sci-auto-toggle="autoSoEnabled" ${auto.autoSoEnabled ? "checked" : ""} />
-                    <span>Auto SO (a9)</span>
+                    <span>Auto SO (a13)</span>
                   </label>
-                  <label class="sci-weight-field">
-                    <span>Max SO</span>
-                    <input type="number" min="0" value="${auto.targetSoLevel}" class="sci-input sci-input--sm" data-sci-auto-num="targetSoLevel" />
-                  </label>
+                  <div class="sci-btn-row" style="flex-wrap:wrap; gap:6px;">
+                    <label class="sci-weight-field"><span>Max SO</span>
+                      <input type="number" min="0" value="${auto.autoSoMax ?? 3}" class="sci-input sci-input--sm" style="width:58px;" data-sci-auto-num="autoSoMax" />
+                    </label>
+                    <label class="sci-weight-field"><span>Min ML</span>
+                      <input type="number" min="1" value="${auto.autoSoMinMl ?? 6}" class="sci-input sci-input--sm" style="width:58px;" data-sci-auto-num="autoSoMinMl" />
+                    </label>
+                    <label class="sci-weight-field"><span>Min Int (s)</span>
+                      <input type="number" min="0" value="${auto.autoSoMinInterval ?? 0}" class="sci-input sci-input--sm" style="width:64px;" data-sci-auto-num="autoSoMinInterval" />
+                    </label>
+                  </div>
                 </div>
               ` : ""}
             </div>
-            ${hasA7 ? `
-              <div style="margin-top:12px;">
-                <label class="sci-toggle" style="margin-bottom:8px;">
-                  <input type="checkbox" data-sci-auto-toggle="autoRoutingEnabled" ${auto.autoRoutingEnabled ? "checked" : ""} />
-                  <span>Auto Routing by SO Stage (a7)</span>
-                </label>
-                <div class="sci-routing-list">${routingRows}</div>
-              </div>
-            ` : ""}
           </section>
         ` : ""}
       </div>
@@ -1205,10 +1335,42 @@ export function createScienceController(engine, rootContainer) {
           break;
         case "apply-preset": {
           const idx = Number(btn.dataset.presetIdx);
-          engine.applyTransistorPreset(idx);
+          engine.applyDevicePreset(idx);
           render(true);
           break;
         }
+        case "save-profile": {
+          engine.saveAutomationProfile(Number(btn.dataset.idx));
+          render(true);
+          break;
+        }
+        case "load-profile": {
+          engine.loadAutomationProfile(Number(btn.dataset.idx));
+          render(true);
+          break;
+        }
+        case "add-rule": {
+          const box = hostEl?.querySelector("#sci-rule-builder");
+          if (!box) break;
+          engine.upsertAutomationRule({
+            trigger: box.querySelector('[data-rule-new="trigger"]')?.value || "soStage",
+            op: box.querySelector('[data-rule-new="op"]')?.value || ">=",
+            value: Number(box.querySelector('[data-rule-new="value"]')?.value ?? 1),
+            action: box.querySelector('[data-rule-new="action"]')?.value || "switchPreset",
+            targetValue: box.querySelector('[data-rule-new="targetValue"]')?.value ?? "0",
+            scope: box.querySelector('[data-rule-new="scope"]')?.value || "so",
+          });
+          render(true);
+          break;
+        }
+        case "delete-rule":
+          engine.deleteAutomationRule(btn.dataset.ruleId);
+          render(true);
+          break;
+        case "move-rule":
+          engine.moveAutomationRule(btn.dataset.ruleId, Number(btn.dataset.dir));
+          render(true);
+          break;
       }
     });
 
@@ -1274,6 +1436,34 @@ export function createScienceController(engine, rootContainer) {
         const val = el.value.trim();
         auto.buyLimits[el.dataset.sciAutoDeviceLimit] = val === "" ? null : Math.max(0, Math.floor(Number(val) || 0));
         engine.save();
+      } else if (el.dataset.sciAutoDeviceMode !== undefined) {
+        if (!auto.buyModes) auto.buyModes = {};
+        auto.buyModes[el.dataset.sciAutoDeviceMode] = el.value;
+        engine.save();
+      } else if (el.dataset.sciAutoOverride !== undefined) {
+        const val = el.value.trim();
+        auto.cycleOverrideMs = val === "" ? null : Math.max(0, Math.floor(Number(val) || 0));
+        engine.save();
+        render(true);
+      } else if (el.dataset.sciAutoSelect) {
+        auto[el.dataset.sciAutoSelect] = el.value;
+        engine.save();
+        render(true);
+      } else if (el.dataset.sciAutoOptnum) {
+        const val = el.value.trim();
+        auto[el.dataset.sciAutoOptnum] = val === "" ? null : Math.max(0, Math.floor(Number(val) || 0));
+        engine.save();
+      } else if (el.dataset.sciMlBySo !== undefined) {
+        if (!auto.autoMlMaxBySo) auto.autoMlMaxBySo = {};
+        auto.autoMlMaxBySo[el.dataset.sciMlBySo] = Math.max(1, Math.floor(Number(el.value) || 1));
+        engine.save();
+      } else if (el.dataset.sciRuleToggle) {
+        const r = (auto.rules ?? []).find((x) => x.id === el.dataset.sciRuleToggle);
+        if (r) {
+          r.enabled = el.checked;
+          engine.save();
+          render(true);
+        }
       } else if (el.dataset.sciReserveDevice !== undefined) {
         auto.energyReserveDeviceId = el.value || null;
         engine.save();

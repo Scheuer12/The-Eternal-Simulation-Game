@@ -95,17 +95,17 @@ test("§SCI.1: Canonical 45-node Science Tree has unique IDs, exact branch count
 });
 
 test("§SCI.2: AND/OR cascade removal keeps nodes with an alternate valid OR parent", () => {
-  // a8 has requires: [a4, a6] OR. Removing a4 should KEEP a8 if a6 is present!
-  const withBoth = new Set(["root", "a1", "a2", "a4", "a6", "a8"]);
-  const remA4 = computeCascadeRemoval("a4", withBoth);
-  assert.deepEqual(remA4.removed, ["a4"]);
-  assert.equal(remA4.nextSet.has("a8"), true);
+  // a12 has requires: [a5, a11] OR (+ challenge ec08). Removing a5 should KEEP a12 if a11 is present!
+  const withBoth = new Set(["root", "a1", "a2", "a3", "a5", "a6", "a9", "a11", "a12"]);
+  const remA5 = computeCascadeRemoval("a5", withBoth);
+  assert.deepEqual(remA5.removed, ["a5"]);
+  assert.equal(remA5.nextSet.has("a12"), true);
 
-  // Removing a6 now cascades into a8
-  const remA6 = computeCascadeRemoval("a6", remA4.nextSet);
-  assert.equal(remA6.removed.includes("a6"), true);
-  assert.equal(remA6.removed.includes("a8"), true);
-  assert.equal(remA6.refund, 1 + 2);
+  // Removing a11 now cascades into a12
+  const remA11 = computeCascadeRemoval("a11", remA5.nextSet);
+  assert.equal(remA11.removed.includes("a11"), true);
+  assert.equal(remA11.removed.includes("a12"), true);
+  assert.equal(remA11.refund, 2 + 2);
 
   // gen does NOT require q5
   const genValid = validateScienceBuild(["root", "q1", "q2", "gen"], 12, { milestone1e62: true, config });
@@ -428,14 +428,14 @@ test("§SCI.11: Transistor presets use largest-remainder with tie-break and resp
 
 test("§SCI.12: Singularity (a14) runs 5 chronological cycles inside a 50 ms tick & cycle interval ladder", () => {
   const engine = new GameEngine({ config, developmentMode: false });
+  assert.equal(getAutomationIntervalSeconds(engine.state, config), 5.0);
+  engine.state.science.activePerks = ["root", "a1", "a4"];
   assert.equal(getAutomationIntervalSeconds(engine.state, config), 2.0);
-  engine.state.science.activePerks = ["root", "a1", "a10"];
-  assert.equal(getAutomationIntervalSeconds(engine.state, config), 1.0);
-  engine.state.science.activePerks.push("a11");
+  engine.state.science.activePerks.push("a7");
   assert.equal(getAutomationIntervalSeconds(engine.state, config), 0.5);
-  engine.state.science.activePerks.push("a13");
+  engine.state.science.activePerks.push("a10");
   assert.equal(getAutomationIntervalSeconds(engine.state, config), 0.1);
-  engine.state.science.activePerks.push("a12", "a14");
+  engine.state.science.activePerks.push("a14");
   assert.equal(getAutomationIntervalSeconds(engine.state, config), 0.01);
 
   engine.state.scienceAutomation.masterEnabled = true;

@@ -287,6 +287,15 @@ registerElement({
   },
 });
 
+function hasAnyAutoCalculator(state) {
+  const chips = state?.devices?.chips;
+  if (!chips) return false;
+  if ((chips.owned ?? 0) >= 1) return true;
+  const a = chips.allocations;
+  if (!a) return false;
+  return (a.AImp ?? 0) > 0 || (a.AUpg ?? 0) > 0 || (a.ARec ?? 0) > 0 || (a.ARed ?? 0) > 0;
+}
+
 // ----------------------------------------------------------------------------
 // 2. Transistor Board
 // ----------------------------------------------------------------------------
@@ -300,13 +309,13 @@ registerElement({
   unique: true,
   getCost: (state, config) => calculateDeviceCost("transistorBoard", 0, config, state),
   getOwned: (state) => (state.devices?.transistorBoard?.owned ? 1 : 0),
-  isRevealed: (state) => Boolean(state.unlocks?.transistorBoard) || (state.devices?.chips?.owned ?? 0) >= 1,
-  isUnlocked: (state, config) => {
+  isRevealed: (state) => Boolean(state.unlocks?.transistorBoard) || hasAnyAutoCalculator(state),
+  isUnlocked: (state) => {
     if (state.unlocks?.transistorBoard) return true;
-    return (state.devices?.chips?.owned ?? 0) >= 1;
+    return hasAnyAutoCalculator(state);
   },
   isEligible: (state, config) => {
-    const strictUnlocked = (state.unlocks?.transistorBoard) || (state.devices?.chips?.owned ?? 0) >= 1;
+    const strictUnlocked = (state.unlocks?.transistorBoard) || hasAnyAutoCalculator(state);
     const unlocked = strictUnlocked || Boolean(state.devMode);
     const cost = calculateDeviceCost("transistorBoard", 0, config, state);
     const canAfford = big(state.energy).gte(cost);
@@ -1048,6 +1057,7 @@ registerElement({
     // 5. Remove conventional purchased hardware
     state.devices.chips.owned = 0;
     state.devices.chips.allocations = { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 };
+    state.devices.chips.freePersistent = { AImp: false, AUpg: false, ARec: false, ARed: false };
     state.devices.transistorBoard.owned = false;
     state.devices.transistorsPurchased = 0;
     state.devices.transistorAllocations = { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 };

@@ -15,6 +15,7 @@ const sources = [
   "js/stat-resolver.js",
   "js/audit-logger.js",
   "js/component-registry.js",
+  "js/challenges.js",
   "js/automation-controller.js",
   "js/state.js",
   "js/save-system.js",
@@ -23,6 +24,7 @@ const sources = [
   "js/news.js",
   "js/ui-tooltip-content.js",
   "js/ui-science.js",
+  "js/ui-challenges.js",
   "js/ui.js",
   "js/main.js",
 ];

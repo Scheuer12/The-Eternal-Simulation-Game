@@ -211,9 +211,45 @@ export function calculateFlybackCapacitorNthCost(n = 1, config = {}, costMultipl
  * Power Cells & Energy Overflow Decay (active only after first confirmed Particle Synthesis).
  *  - Free base protected capacity: 1e14 J (0 paid Cells)
  *  - n paid Cells protect C(n) = 10^(14 + n) J
- *  - Cost of next Cell when n owned: 100 * 9^n current Quarks (no energy discounts)
+ *  - Variable-ratio precomputed BigNum table (48 cells):
+ *      P(0) = 10000
+ *      P(1) = 1500000
+ *      P(n+1) = ceil(P(n) * (7.5 + 0.105 * n) * 20^(0.18^n))  for n = 1..maxCells-2
  *  - Max purchasable Cells cap: config.science.powerCells.maxCells (default 48 => 1e62 J)
  */
+const _powerCellTableCache = new Map();
+
+function getPowerCellParams(config = {}) {
+  const pc = config.science?.powerCells ?? {};
+  const maxCells = Math.max(2, Math.floor(Number(pc.maxCells ?? 48) || 48));
+  const p0 = Number(pc.initialQuarkCost ?? 10000);
+  const p1 = Number(pc.secondQuarkCost ?? 1500000);
+  const linearBase = Number(pc.ratioLinearBase ?? 7.5);
+  const linearSlope = Number(pc.ratioLinearSlope ?? 0.105);
+  const decayAmp = Number(pc.ratioDecayAmp ?? 20);
+  const decayExpBase = Number(pc.ratioDecayExpBase ?? 0.18);
+  return { maxCells, p0, p1, linearBase, linearSlope, decayAmp, decayExpBase };
+}
+
+export function buildPowerCellPriceTable(config = {}) {
+  const params = getPowerCellParams(config);
+  const key = `${params.maxCells}|${params.p0}|${params.p1}|${params.linearBase}|${params.linearSlope}|${params.decayAmp}|${params.decayExpBase}`;
+  if (_powerCellTableCache.has(key)) {
+    return _powerCellTableCache.get(key);
+  }
+  const table = new Array(params.maxCells);
+  table[0] = big(params.p0).ceil();
+  if (params.maxCells > 1) {
+    table[1] = big(params.p1).ceil();
+  }
+  for (let n = 1; n <= params.maxCells - 2; n += 1) {
+    const ratio = (params.linearBase + params.linearSlope * n) * Math.pow(params.decayAmp, Math.pow(params.decayExpBase, n));
+    table[n + 1] = table[n].mul(big(ratio)).ceil();
+  }
+  _powerCellTableCache.set(key, table);
+  return table;
+}
+
 export function calculatePowerCellCapacity(cellsOwned = 0, config = {}) {
   const pc = config.science?.powerCells ?? {};
   const baseCap = big(pc.baseCapacity ?? 1e14);
@@ -224,48 +260,44 @@ export function calculatePowerCellCapacity(cellsOwned = 0, config = {}) {
 }
 
 export function calculatePowerCellCost(cellsOwned = 0, config = {}) {
-  const pc = config.science?.powerCells ?? {};
-  const initCost = big(pc.initialQuarkCost ?? 100);
-  const ratio = big(pc.costMultiplier ?? 9);
+  const table = buildPowerCellPriceTable(config);
   const n = Math.max(0, Math.floor(Number(cellsOwned) || 0));
-  return initCost.mul(ratio.pow(n));
+  if (n >= table.length) return table[table.length - 1];
+  return table[n];
 }
 
 export function calculateBulkPowerCellCost(cellsOwned = 0, count = 1, config = {}) {
   const k = Math.max(0, Math.floor(Number(count) || 0));
   if (k <= 0) return big(0);
-  const pc = config.science?.powerCells ?? {};
-  const initCost = big(pc.initialQuarkCost ?? 100);
-  const ratio = big(pc.costMultiplier ?? 9);
+  const table = buildPowerCellPriceTable(config);
   const n = Math.max(0, Math.floor(Number(cellsOwned) || 0));
-  if (k === 1) return initCost.mul(ratio.pow(n));
-  if (ratio.eq(1)) return initCost.mul(k);
-  return initCost.mul(ratio.pow(n)).mul(ratio.pow(k).sub(1)).div(ratio.sub(1));
+  const end = Math.min(table.length, n + k);
+  let total = big(0);
+  for (let i = n; i < end; i += 1) {
+    total = total.add(table[i]);
+  }
+  return total;
 }
 
 export function calculateMaxAffordablePowerCells(cellsOwned = 0, availableQuarks = 0, config = {}) {
-  const pc = config.science?.powerCells ?? {};
-  const maxCells = Math.max(0, Math.floor(Number(pc.maxCells ?? 48) || 48));
+  const table = buildPowerCellPriceTable(config);
   const n = Math.max(0, Math.floor(Number(cellsOwned) || 0));
-  const remaining = Math.max(0, maxCells - n);
+  const remaining = Math.max(0, table.length - n);
   if (remaining <= 0) return 0;
 
   const Q = big(availableQuarks ?? 0);
-  const firstCost = calculatePowerCellCost(n, config);
-  if (Q.lt(firstCost)) return 0;
-
-  // Binary search in [1, remaining] using exact BigNum bulk cost
-  let low = 1;
-  let high = remaining;
-  while (low < high) {
-    const mid = Math.floor((low + high + 1) / 2);
-    if (Q.gte(calculateBulkPowerCellCost(n, mid, config))) {
-      low = mid;
+  let spent = big(0);
+  let bought = 0;
+  for (let i = n; i < table.length; i += 1) {
+    const nextTotal = spent.add(table[i]);
+    if (Q.gte(nextTotal)) {
+      spent = nextTotal;
+      bought += 1;
     } else {
-      high = mid - 1;
+      break;
     }
   }
-  return low;
+  return bought;
 }
 
 export function calculateOverflowDecayRate(energy = 0, capacity = 1e14, config = {}) {

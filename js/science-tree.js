@@ -44,187 +44,209 @@ export const SCIENCE_NODES = Object.freeze([
     revealCondition: "Reach 100e60 J (1e62 J) Stored Energy",
   },
 
-  // Automation (14 nodes, 25 SP)
+  // Automation (14 nodes, 25 SP) — 3 tracks: Buying, Allocation, Clock
   {
     id: "a1",
     name: "Auto Buyer",
     branch: "automation",
+    track: "buying",
     cost: 1,
     requires: ["root"],
     requiresMode: "AND",
     row: 1,
-    col: 1,
-    effectSummary: "Buys 1 unit of the first eligible Device in priority order each cycle (2 s base).",
-    formulaText: "1 eligible device purchase / 2 s cycle",
+    col: 0.55,
+    effectSummary: "Buys 1 unit per enabled Device type each cycle in priority order (includes RAM up to useful cap). Excludes Transistors, Backpropagator, Power Cells, and resets.",
+    formulaText: "1 unit/enabled type per 5 s base cycle",
     target: "Automation Controller",
   },
   {
     id: "a2",
     name: "Bulk Orders",
     branch: "automation",
+    track: "buying",
     cost: 1,
     requires: ["a1"],
     requiresMode: "AND",
     row: 2,
-    col: 0.5,
-    effectSummary: "Buys up to 10 units of the selected Device per cycle, respecting limits.",
-    formulaText: "Bulk mode: up to 10 units / cycle",
+    col: -1.0,
+    effectSummary: "Unlocks Buy 1, Buy 10, and Buy Max modes per Device, respecting balance, reserves, limits, and Challenge rules.",
+    formulaText: "Per-device mode: 1 | 10 | Max",
     target: "Auto Buyer",
   },
   {
     id: "a3",
-    name: "Transistor Presets",
+    name: "Auto-Allocation",
     branch: "automation",
+    track: "allocation",
     cost: 1,
     requires: ["a1"],
     requiresMode: "AND",
     row: 2,
-    col: 2,
-    effectSummary: "Saves 3 weighted Transistor presets for AImp, AUpg, ARec, and ARed (1-click apply).",
-    formulaText: "3 configurable weight presets",
+    col: 0.55,
+    effectSummary: "Buys and allocates Transistors using the active preset (or a single Study before EC01). Separate buy/alloc toggles, cap, and bulk mode.",
+    formulaText: "Separate Transistor buy & allocate per cycle",
     target: "Transistor Board",
   },
   {
     id: "a4",
-    name: "Buy Max",
+    name: "Clock Divider",
     branch: "automation",
+    track: "clock",
+    cost: 1,
+    requires: ["a1"],
+    requiresMode: "AND",
+    requiresPeakEnergy: 1e14,
+    row: 2,
+    col: 2.1,
+    effectSummary: "Reduces the shared automation cycle interval from 5 s to 2 s.",
+    formulaText: "Cycle interval: 5 s -> 2 s (peak 1e14 J)",
+    target: "Automation Clock",
+  },
+  {
+    id: "a5",
+    name: "Smart Procurement",
+    branch: "automation",
+    track: "buying",
     cost: 2,
     requires: ["a2"],
     requiresMode: "AND",
     row: 3,
-    col: 0,
-    effectSummary: "Buys the maximum affordable units of the chosen Device per cycle, up to its limit.",
-    formulaText: "Max affordable units / cycle (capped by limit)",
+    col: -1.0,
+    effectSummary: "Adds start/stop conditions per Device and Energy Reserve protection for your priority purchase.",
+    formulaText: "Per-device rules & priority reserve",
     target: "Auto Buyer",
   },
   {
-    id: "a5",
-    name: "Auto Allocation",
+    id: "a6",
+    name: "Auto-Relocation",
     branch: "automation",
+    track: "allocation",
+    cost: 2,
+    requires: ["a3"],
+    requiresMode: "AND",
+    requiresChallenge: "ec01",
+    row: 3,
+    col: 0.05,
+    effectSummary: "Automatically switches between your 5 Device Presets using trigger rules (fires once per selected scope).",
+    formulaText: "Trigger -> Device Preset swap (requires EC01)",
+    target: "Device Presets",
+  },
+  {
+    id: "a7",
+    name: "Servo Motors",
+    branch: "automation",
+    track: "clock",
+    cost: 2,
+    requires: ["a4"],
+    requiresMode: "AND",
+    requiresPeakEnergy: 1e23,
+    row: 3,
+    col: 2.1,
+    effectSummary: "Reduces the shared automation cycle interval from 2 s to 500 ms.",
+    formulaText: "Cycle interval: 2 s -> 500 ms (peak 1e23 J)",
+    target: "Automation Clock",
+  },
+  {
+    id: "a8",
+    name: "Auto Backpropagation",
+    branch: "automation",
+    track: "buying",
+    cost: 2,
+    requires: ["a5"],
+    requiresMode: "AND",
+    requiresChallenge: "ec07",
+    row: 4,
+    col: -1.0,
+    effectSummary: "Buys up to 1 Backpropagator level per cycle in ARed with cap and Immediate, Safe (default), or Reserved mode.",
+    formulaText: "Safe simulates post-buy mult >= current (requires EC07)",
+    target: "Backpropagator",
+  },
+  {
+    id: "a9",
+    name: "Auto-Targeting",
+    branch: "automation",
+    track: "allocation",
     cost: 1,
     requires: ["a3"],
     requiresMode: "AND",
     row: 3,
-    col: 2,
-    effectSummary: "Distributes free Transistors and reallocates non-reserved ones by active preset each cycle.",
-    formulaText: "Apply active preset each cycle (respects Overclock lock)",
-    target: "Transistor Board",
-  },
-  {
-    id: "a6",
-    name: "Energy Reserve",
-    branch: "automation",
-    cost: 1,
-    requires: ["a2"],
-    requiresMode: "AND",
-    row: 3,
-    col: 1,
-    effectSummary: "Reserves Stored Energy for the priority Device; other auto-buys cannot spend it.",
-    formulaText: "Protected balance = cost(priorityDevice)",
-    target: "Auto Buyer",
-  },
-  {
-    id: "a7",
-    name: "Auto Routing",
-    branch: "automation",
-    cost: 2,
-    requires: ["a5"],
-    requiresMode: "AND",
-    row: 4,
-    col: 2,
-    effectSummary: "Automatically switches preset and Microprocessor target when SO stage changes.",
-    formulaText: "SO stage -> (Preset, Microprocessor target)",
-    target: "Automation Controller",
-  },
-  {
-    id: "a8",
-    name: "Auto ML",
-    branch: "automation",
-    cost: 2,
-    requires: ["a4", "a6"],
-    requiresMode: "OR",
-    row: 5,
-    col: 0.5,
-    effectSummary: "Runs Machine Learning when eligible, up to the configured Computer Level (max 1/cycle).",
-    formulaText: "Auto ML while ComputerLevel < targetML",
-    target: "Machine Learning",
-  },
-  {
-    id: "a9",
-    name: "Auto SO",
-    branch: "automation",
-    cost: 2,
-    requires: ["a7"],
-    requiresMode: "AND",
-    row: 5,
-    col: 2,
-    effectSummary: "Runs Setup Optimization when eligible, up to the configured SO stage (max 1/cycle).",
-    formulaText: "Auto SO while SO < targetSO",
-    target: "Setup Optimization",
+    col: 1.08,
+    effectSummary: "Switches Microprocessor target (and s12 secondary target) by trigger rules independently of Transistor allocation.",
+    formulaText: "Explicit target overrides preset target",
+    target: "Microprocessor",
   },
   {
     id: "a10",
-    name: "Clock Divider",
+    name: "Photonics",
     branch: "automation",
-    cost: 1,
-    requires: ["a8", "a9"],
-    requiresMode: "OR",
-    row: 6,
-    col: 1.25,
-    effectSummary: "Reduces the shared automation cycle interval from 2 s to 1 s.",
-    formulaText: "Cycle interval: 2000 ms -> 1000 ms",
+    track: "clock",
+    cost: 2,
+    requires: ["a7"],
+    requiresMode: "AND",
+    requiresPeakEnergy: 1e38,
+    row: 4,
+    col: 2.1,
+    effectSummary: "Reduces the shared automation cycle interval from 500 ms to 100 ms.",
+    formulaText: "Cycle interval: 500 ms -> 100 ms (peak 1e38 J)",
     target: "Automation Clock",
   },
   {
     id: "a11",
-    name: "Servo Motors",
+    name: "Automation Presets",
     branch: "automation",
+    track: "allocation",
     cost: 2,
-    requires: ["a10"],
+    requires: ["a6", "a9"],
     requiresMode: "AND",
-    row: 7,
-    col: 0.5,
-    effectSummary: "Reduces the shared automation cycle interval from 1 s to 500 ms.",
-    formulaText: "Cycle interval: 1000 ms -> 500 ms",
-    target: "Automation Clock",
+    row: 4,
+    col: 0.55,
+    effectSummary: "Saves 5 complete Automation Profiles (rules, buy order, limits, reserves, active preset, targets, toggles, BP, ML, SO).",
+    formulaText: "5 switchable full automation profiles",
+    target: "Automation Controller",
   },
   {
     id: "a12",
-    name: "Parallel Orders",
+    name: "Machine Learning Autobuyer",
     branch: "automation",
+    track: "buying",
     cost: 2,
-    requires: ["a10"],
-    requiresMode: "AND",
-    row: 7,
-    col: 2,
-    effectSummary: "Processes up to 4 distinct Device types per cycle in priority order.",
-    formulaText: "Up to 4 distinct device orders / cycle",
-    target: "Auto Buyer",
+    requires: ["a5", "a11"],
+    requiresMode: "OR",
+    requiresChallenge: "ec08",
+    row: 5,
+    col: -0.25,
+    effectSummary: "Runs Machine Learning automatically with max ML per SO stage and minimum interval between resets.",
+    formulaText: "Auto ML (requires (a5 OR a11) AND EC08)",
+    target: "Machine Learning",
   },
   {
     id: "a13",
-    name: "Photonics",
+    name: "Setup Optimization Autobuyer",
     branch: "automation",
+    track: "buying",
     cost: 3,
-    requires: ["a11"],
+    requires: ["a12"],
     requiresMode: "AND",
-    row: 8,
-    col: 0.5,
-    effectSummary: "Reduces the shared automation cycle interval from 500 ms to 100 ms.",
-    formulaText: "Cycle interval: 500 ms -> 100 ms",
-    target: "Automation Clock",
+    requiresChallenge: "ec09",
+    row: 6,
+    col: -0.25,
+    effectSummary: "Runs Setup Optimization automatically with max SO, min ML, minimum interval, and energy stop threshold.",
+    formulaText: "Auto SO (requires a12 AND EC09)",
+    target: "Setup Optimization",
   },
   {
     id: "a14",
     name: "Singularity",
     branch: "automation",
-    cost: 4,
-    requires: ["a13", "a12"],
+    track: "clock",
+    cost: 3,
+    requires: ["a10", "a13"],
     requiresMode: "AND",
-    row: 9,
-    col: 1.25,
-    effectSummary: "Reduces automation cycle interval to 10 ms (up to 100 cycles/s).",
-    formulaText: "Cycle interval: 100 ms -> 10 ms (sub-tick chronologic execution)",
+    requiresPeakEnergy: 1e53,
+    row: 7,
+    col: 0.9,
+    effectSummary: "Reduces the shared automation cycle interval from 100 ms to 10 ms (up to 100 cycles/s).",
+    formulaText: "Cycle interval: 100 ms -> 10 ms (peak 1e53 J)",
     target: "Automation Clock",
   },
 
@@ -712,6 +734,50 @@ export function getNodeMinQuarks(nodeOrId, config = {}) {
   return Math.max(0, Number(node.minQuarks ?? 0));
 }
 
+export function getNodePeakEnergyReq(nodeOrId, config = {}) {
+  const node = typeof nodeOrId === "string" ? SCIENCE_NODE_MAP.get(nodeOrId) : nodeOrId;
+  if (!node) return 0;
+  const cfgGate = config.science?.automation?.peakEnergyGates?.[node.id];
+  if (cfgGate !== undefined && Number.isFinite(Number(cfgGate))) {
+    return Math.max(0, Number(cfgGate));
+  }
+  return Math.max(0, Number(node.requiresPeakEnergy ?? 0));
+}
+
+export function getNodeChallengeReq(nodeOrId) {
+  const node = typeof nodeOrId === "string" ? SCIENCE_NODE_MAP.get(nodeOrId) : nodeOrId;
+  if (!node) return null;
+  return node.requiresChallenge || null;
+}
+
+function isPeakEnergyMet(peakEnergy, reqEnergy) {
+  if (!reqEnergy || reqEnergy <= 0) return true;
+  if (peakEnergy === null || peakEnergy === undefined) return false;
+  if (typeof peakEnergy === "object" && typeof peakEnergy.gte === "function") {
+    return peakEnergy.gte(reqEnergy);
+  }
+  const n = Number(peakEnergy);
+  if (Number.isFinite(n)) return n >= reqEnergy;
+  const parsed = Number(String(peakEnergy));
+  return Number.isFinite(parsed) ? parsed >= reqEnergy : false;
+}
+
+function isChallengeReqMet(completedChallenges, reqChallenge) {
+  if (!reqChallenge) return true;
+  if (!completedChallenges) return false;
+  if (completedChallenges instanceof Set) return completedChallenges.has(reqChallenge);
+  if (Array.isArray(completedChallenges)) return completedChallenges.includes(reqChallenge);
+  if (typeof completedChallenges === "object") return Boolean(completedChallenges[reqChallenge]);
+  return false;
+}
+
+function formatCompactSci(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return String(val);
+  if (n >= 1e6) return n.toExponential(0).replace("+", "");
+  return String(n);
+}
+
 export function getNodeDisplayInfo(nodeOrId, config = {}) {
   const node = typeof nodeOrId === "string" ? SCIENCE_NODE_MAP.get(nodeOrId) : nodeOrId;
   if (!node) return { effectSummary: "", formulaText: "" };
@@ -750,7 +816,14 @@ export function canAddNode(
   nodeId,
   draftSet,
   totalBudgetSp,
-  { milestone1e62 = false, config = {}, currentQuarks = null, retainedPerks = null } = {},
+  {
+    milestone1e62 = false,
+    config = {},
+    currentQuarks = null,
+    retainedPerks = null,
+    peakEnergy = null,
+    completedChallenges = null,
+  } = {},
 ) {
   const node = SCIENCE_NODE_MAP.get(nodeId);
   if (!node) return { ok: false, reason: "Unknown technology", blockType: "unknown" };
@@ -768,10 +841,31 @@ export function canAddNode(
     return { ok: false, reason: `Requires ${reqNames.join(sep)}`, blockType: "prereq" };
   }
 
-  const minQ = getNodeMinQuarks(node, config);
   const isRetained = retainedPerks
     ? (retainedPerks instanceof Set ? retainedPerks.has(nodeId) : Boolean(retainedPerks.includes?.(nodeId)))
     : false;
+
+  const reqChallenge = getNodeChallengeReq(node);
+  if (reqChallenge && completedChallenges !== null && !isChallengeReqMet(completedChallenges, reqChallenge)) {
+    return {
+      ok: false,
+      reason: `Requires completing ${reqChallenge.toUpperCase()}`,
+      blockType: "challenge",
+      requiredChallenge: reqChallenge,
+    };
+  }
+
+  const reqPeak = getNodePeakEnergyReq(node, config);
+  if (reqPeak > 0 && peakEnergy !== null && !isRetained && !isPeakEnergyMet(peakEnergy, reqPeak)) {
+    return {
+      ok: false,
+      reason: `Requires ${formatCompactSci(reqPeak)} J peak Energy since Synthesis`,
+      blockType: "peak_energy",
+      requiredPeakEnergy: reqPeak,
+    };
+  }
+
+  const minQ = getNodeMinQuarks(node, config);
   const quarksMet = isRetained || isQuarksRequirementMet(currentQuarks, minQ);
 
   const used = computeBuildCost(draftSet);
@@ -781,7 +875,7 @@ export function canAddNode(
   if (!quarksMet && !spMet) {
     return {
       ok: false,
-      reason: `Needs ${node.cost} SP (${free} free) & ${minQ.toExponential(0)} Q held`,
+      reason: `Needs ${node.cost} SP (${free} free) & ${formatCompactSci(minQ)} Q held`,
       blockType: "sp_and_quarks",
       missingSp: true,
       missingQuarks: true,
@@ -791,7 +885,7 @@ export function canAddNode(
   if (!quarksMet) {
     return {
       ok: false,
-      reason: `Requires ${minQ >= 1e6 ? minQ.toExponential(0).replace("+", "") : minQ} Q held (not spent)`,
+      reason: `Requires ${formatCompactSci(minQ)} Q held (not spent)`,
       blockType: "quarks",
       missingSp: false,
       missingQuarks: true,
@@ -844,7 +938,15 @@ export function computeCascadeRemoval(nodeId, draftSet) {
 export function validateScienceBuild(
   perkIds,
   totalBudgetSp,
-  { milestone1e62 = false, requireRoot = true, config = {}, currentQuarks = null, retainedPerks = null } = {},
+  {
+    milestone1e62 = false,
+    requireRoot = true,
+    config = {},
+    currentQuarks = null,
+    retainedPerks = null,
+    peakEnergy = null,
+    completedChallenges = null,
+  } = {},
 ) {
   const errors = [];
   const rawList = Array.isArray(perkIds) ? perkIds : Array.from(perkIds || []);
@@ -873,10 +975,18 @@ export function validateScienceBuild(
     if (!areNodePrerequisitesMet(node, set)) {
       errors.push(`Missing prerequisites for ${node.name}.`);
     }
+    const reqChallenge = getNodeChallengeReq(node);
+    if (reqChallenge && completedChallenges !== null && !isChallengeReqMet(completedChallenges, reqChallenge)) {
+      errors.push(`${node.name} requires completing ${reqChallenge.toUpperCase()}.`);
+    }
+    const reqPeak = getNodePeakEnergyReq(node, config);
+    if (reqPeak > 0 && peakEnergy !== null && !retainedSet.has(id) && !isPeakEnergyMet(peakEnergy, reqPeak)) {
+      errors.push(`${node.name} requires reaching ${formatCompactSci(reqPeak)} J peak Energy since Synthesis.`);
+    }
     const minQ = getNodeMinQuarks(node, config);
     if (minQ > 0 && currentQuarks !== null && currentQuarks !== undefined && !retainedSet.has(id)) {
       if (!isQuarksRequirementMet(currentQuarks, minQ)) {
-        errors.push(`${node.name} requires holding at least ${minQ >= 1e6 ? minQ.toExponential(0).replace("+", "") : minQ} Quarks (not spent).`);
+        errors.push(`${node.name} requires holding at least ${formatCompactSci(minQ)} Quarks (not spent).`);
       }
     }
   }

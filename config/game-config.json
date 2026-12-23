@@ -151,7 +151,11 @@
       "baseCapacity": 1e14,
       "capacityMultiplier": 10,
       "initialQuarkCost": 10000,
-      "costMultiplier": 9,
+      "secondQuarkCost": 1500000,
+      "ratioLinearBase": 7.5,
+      "ratioLinearSlope": 0.105,
+      "ratioDecayAmp": 20,
+      "ratioDecayExpBase": 0.18,
       "maxCells": 48,
       "decayRate": 0.01
     },
@@ -201,18 +205,41 @@
       "minConversionFactor": 8
     },
     "automation": {
-      "defaultIntervalMs": 2000,
-      "a10IntervalMs": 1000,
-      "a11IntervalMs": 500,
-      "a13IntervalMs": 100,
+      "defaultIntervalMs": 5000,
+      "a4IntervalMs": 2000,
+      "a7IntervalMs": 500,
+      "a10IntervalMs": 100,
       "a14IntervalMs": 10,
       "bulkOrderLimit": 10,
-      "parallelOrderLimit": 4,
+      "devicePresetSlots": 5,
+      "automationProfileSlots": 5,
+      "peakEnergyGates": {
+        "a4": 1e14,
+        "a7": 1e23,
+        "a10": 1e38,
+        "a14": 1e53
+      },
       "defaultPresets": [
         { "name": "Push Energy", "weights": { "AImp": 70, "AUpg": 20, "ARec": 8, "ARed": 2 } },
         { "name": "Balanced", "weights": { "AImp": 40, "AUpg": 30, "ARec": 20, "ARed": 10 } },
         { "name": "Equal Split", "weights": { "AImp": 25, "AUpg": 25, "ARec": 25, "ARed": 25 } }
       ]
+    },
+    "challenges": {
+      "tierUnlockSp": {
+        "1": 1,
+        "2": 4,
+        "3": 8
+      },
+      "ec01AllowShortRoute": true,
+      "ec04MaxTransistors": 15,
+      "ec05MaxARecProduced": 200,
+      "ec06MaxStudyLevelPurchases": 5,
+      "ec07TargetBackpropLevel": 3,
+      "ec07FailComputerLevel": 12,
+      "ec08TargetComputerLevel": 6,
+      "ec09TargetSo": 3,
+      "ec09LimitSeconds": 3600
     }
   }
 }
