@@ -100,8 +100,54 @@ function bindHotkeys(engine, renderer) {
 
   window.addEventListener("blur", () => {
     engine.clearAllHotkeys();
+    document.querySelectorAll(".tes-mobile-hotkey-btn--held").forEach((b) => {
+      b.classList.remove("tes-mobile-hotkey-btn--held");
+    });
     if (renderer?.render) renderer.render();
   });
+
+  // Mobile floating bottom hotkey bar (hold-to-repeat via pointer events)
+  const appRoot = document.querySelector("#app");
+  if (appRoot) {
+    const releaseHotkeyBtn = (btn) => {
+      if (!btn) return;
+      const key = (btn.dataset.hotkey || "").toUpperCase();
+      if (!key) return;
+      if (btn.classList.contains("tes-mobile-hotkey-btn--held")) {
+        btn.classList.remove("tes-mobile-hotkey-btn--held");
+        engine.setHotkeyState(key, false);
+        if (renderer?.render) renderer.render();
+      }
+    };
+
+    appRoot.addEventListener("pointerdown", (event) => {
+      const btn = event.target.closest?.(".tes-mobile-hotkey-btn");
+      if (!btn || btn.disabled) return;
+      const key = (btn.dataset.hotkey || "").toUpperCase();
+      if (!["A", "U", "R", "G", "T", "M"].includes(key)) return;
+      if (typeof btn.setPointerCapture === "function") {
+        try { btn.setPointerCapture(event.pointerId); } catch {}
+      }
+      btn.classList.add("tes-mobile-hotkey-btn--held");
+      engine.setHotkeyState(key, true);
+      if (renderer?.render) renderer.render();
+    });
+
+    appRoot.addEventListener("pointerup", (event) => {
+      releaseHotkeyBtn(event.target.closest?.(".tes-mobile-hotkey-btn"));
+    });
+    appRoot.addEventListener("pointercancel", (event) => {
+      releaseHotkeyBtn(event.target.closest?.(".tes-mobile-hotkey-btn"));
+    });
+    appRoot.addEventListener("lostpointercapture", (event) => {
+      releaseHotkeyBtn(event.target.closest?.(".tes-mobile-hotkey-btn"));
+    });
+    appRoot.addEventListener("contextmenu", (event) => {
+      if (event.target.closest?.(".tes-mobile-hotkey-btn")) {
+        event.preventDefault();
+      }
+    });
+  }
 }
 
 function bindActions(app, engine, saveActions, config, renderer) {
@@ -547,7 +593,8 @@ function bindActions(app, engine, saveActions, config, renderer) {
         break;
       }
       case "set-autosave-interval": {
-        const sec = parseInt(target.value ?? target.dataset.seconds ?? "5", 10);
+        const rawVal = target.value !== "" && target.value != null ? target.value : target.dataset.seconds;
+        const sec = parseInt(rawVal ?? "5", 10);
         if (engine.setAutosaveInterval && engine.setAutosaveInterval(sec)) {
           if (renderer?.refreshDrawer) renderer.refreshDrawer();
         }
@@ -619,10 +666,18 @@ function bindActions(app, engine, saveActions, config, renderer) {
       }
       case "set-notation": {
         const notation = target.dataset.notation || target.value;
-        if (notation) {
+        if (notation && engine.getNotation?.() !== notation) {
           engine.setNotation(notation);
           if (renderer?.refreshDrawer) renderer.refreshDrawer();
           renderer.render();
+        }
+        break;
+      }
+      case "set-theme": {
+        const theme = target.dataset.theme || target.value;
+        if (theme && engine.setTheme && engine.setTheme(theme)) {
+          applyDocumentTheme(theme);
+          if (renderer?.refreshDrawer) renderer.refreshDrawer();
         }
         break;
       }
@@ -671,13 +726,35 @@ function bindActions(app, engine, saveActions, config, renderer) {
       engine.notify();
     } else if (action === "set-notation") {
       const notation = target.value;
-      if (notation) {
+      if (notation && engine.getNotation?.() !== notation) {
         engine.setNotation(notation);
         if (renderer?.refreshDrawer) renderer.refreshDrawer();
         renderer.render();
       }
+    } else if (action === "set-theme") {
+      const theme = target.value;
+      if (theme && engine.setTheme && engine.setTheme(theme)) {
+        applyDocumentTheme(theme);
+        if (renderer?.refreshDrawer) renderer.refreshDrawer();
+      }
+    } else if (action === "toggle-mobile-hotkeys") {
+      if (engine.setShowMobileHotkeys) {
+        engine.setShowMobileHotkeys(Boolean(target.checked));
+        if (renderer?.refreshDrawer) renderer.refreshDrawer();
+        if (renderer?.render) renderer.render();
+      }
     }
   });
+}
+
+function applyDocumentTheme(theme) {
+  if (typeof document === "undefined" || !document.documentElement) return;
+  const safe = ["default", "obsidian", "matrix"].includes(theme) ? theme : "default";
+  if (safe === "default") {
+    document.documentElement.removeAttribute("data-theme");
+  } else {
+    document.documentElement.setAttribute("data-theme", safe);
+  }
 }
 
 async function start() {
@@ -889,12 +966,14 @@ async function start() {
 
     engine.subscribe(() => {
       try {
+        applyDocumentTheme(engine.getTheme?.() ?? "default");
         renderer.render();
       } catch (err) {
         console.error("[Main] Error in engine subscription render:", err);
       }
     });
     try {
+      applyDocumentTheme(engine.getTheme?.() ?? "default");
       renderer.render();
     } catch (err) {
       console.error("[Main] Error during initial render:", err);

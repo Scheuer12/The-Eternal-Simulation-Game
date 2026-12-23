@@ -13942,7 +13942,9 @@ function createInitialState(config = {}) {
     // User & Simulation Settings
     settings: {
       notation: "engineering_num", // 'engineering' | 'engineering_num' | 'alpha'
+      theme: "default", // 'default' | 'obsidian' | 'matrix'
       autosaveIntervalSeconds: 5, // 0 = Off, else seconds (5..120)
+      showMobileHotkeys: true,
     },
 
     // Developer Sandbox
@@ -14478,12 +14480,18 @@ function normalizeState(raw = {}, config = {}, { isLegacyMigration = false } = {
         : ["engineering", "engineering_num", "alpha"].includes(raw.ui?.notation)
           ? raw.ui.notation
           : "engineering_num",
+      theme: ["default", "obsidian", "matrix"].includes(raw.settings?.theme)
+        ? raw.settings.theme
+        : "default",
       autosaveIntervalSeconds: (() => {
         const v = Number(raw.settings?.autosaveIntervalSeconds);
         if (!Number.isFinite(v)) return 5;
         if (v <= 0) return 0;
         return Math.min(300, Math.max(1, Math.floor(v)));
       })(),
+      showMobileHotkeys: raw.settings?.showMobileHotkeys !== undefined
+        ? Boolean(raw.settings.showMobileHotkeys)
+        : true,
     },
 
     devMode: raw.devMode !== undefined ? Boolean(raw.devMode) : false,
@@ -17607,6 +17615,35 @@ class GameEngine {
 
   getNotation() {
     return this.state.settings?.notation ?? "engineering_num";
+  }
+
+  setTheme(theme) {
+    if (!["default", "obsidian", "matrix"].includes(theme)) return false;
+    if (!this.state.settings) this.state.settings = {};
+    if (this.state.settings.theme === theme) return false;
+    this.state.settings.theme = theme;
+    this.save();
+    this.notify();
+    return true;
+  }
+
+  getTheme() {
+    const t = this.state.settings?.theme;
+    return ["default", "obsidian", "matrix"].includes(t) ? t : "default";
+  }
+
+  setShowMobileHotkeys(show) {
+    if (!this.state.settings) this.state.settings = {};
+    const next = Boolean(show);
+    if (this.state.settings.showMobileHotkeys === next) return false;
+    this.state.settings.showMobileHotkeys = next;
+    this.save();
+    this.notify();
+    return true;
+  }
+
+  getShowMobileHotkeys() {
+    return this.state.settings?.showMobileHotkeys !== false;
   }
 
   setAutosaveInterval(seconds) {
@@ -23046,6 +23083,37 @@ function createRenderer(container, engine) {
           </div>
         </main>
 
+        <!-- MOBILE HOTKEYS BAR (anchored bottom, horizontally scrollable) -->
+        <div class="tes-mobile-hotkeys-bar" id="mobile-hotkeys-bar" role="region" aria-label="Mobile Hotkeys">
+          <span class="tes-mobile-hotkeys-title">Hotkeys</span>
+          <div class="tes-mobile-hotkeys-row" role="group" aria-label="Quick hotkey controls">
+            <button type="button" class="tes-mobile-hotkey-btn" data-hotkey="A" aria-label="Hold A to study Algorithm Improvement" title="Study A.Imp (A)">
+              <span class="tes-mobile-hotkey-key">A</span>
+              <span class="tes-mobile-hotkey-sub">Imp</span>
+            </button>
+            <button type="button" class="tes-mobile-hotkey-btn" data-hotkey="U" aria-label="Hold U to study Algorithm Upgrade" title="Study A.Upg (U)">
+              <span class="tes-mobile-hotkey-key">U</span>
+              <span class="tes-mobile-hotkey-sub">Upg</span>
+            </button>
+            <button type="button" class="tes-mobile-hotkey-btn" data-hotkey="R" aria-label="Hold R to study Algorithm Recalculation" title="Study A.Rec (R)">
+              <span class="tes-mobile-hotkey-key">R</span>
+              <span class="tes-mobile-hotkey-sub">Rec</span>
+            </button>
+            <button type="button" class="tes-mobile-hotkey-btn" data-hotkey="G" aria-label="Hold G to study Algorithm Redesign" title="Study A.Red (G)">
+              <span class="tes-mobile-hotkey-key">G</span>
+              <span class="tes-mobile-hotkey-sub">Red</span>
+            </button>
+            <button type="button" class="tes-mobile-hotkey-btn" data-hotkey="T" aria-label="Press T to install Transistor into A.Imp" title="Install Transistor (T)">
+              <span class="tes-mobile-hotkey-key">T</span>
+              <span class="tes-mobile-hotkey-sub">Trs</span>
+            </button>
+            <button type="button" class="tes-mobile-hotkey-btn" data-hotkey="M" aria-label="Press M to run Machine Learning" title="Machine Learning (M)">
+              <span class="tes-mobile-hotkey-key">M</span>
+              <span class="tes-mobile-hotkey-sub">ML</span>
+            </button>
+          </div>
+        </div>
+
         <!-- CHALLENGES MODALS HOST -->
         <div id="ch-modals-host"></div>
 
@@ -23280,6 +23348,9 @@ function createRenderer(container, engine) {
 
       drawersContainer: container.querySelector("#tes-drawers-container"),
       popoverContainer: container.querySelector("#tes-popover-container"),
+      mobileHotkeysBar: container.querySelector("#mobile-hotkeys-bar"),
+      shellEl: container.querySelector(".tes-shell"),
+      mobileHotkeyBtns: Array.from(container.querySelectorAll(".tes-mobile-hotkey-btn")),
     };
 
     const deviceIds = [
@@ -23462,6 +23533,33 @@ function createRenderer(container, engine) {
 
     // Narrative Milestone Triggers Check (Part 2)
     checkNarrativeTriggers(state);
+
+    // Update Mobile Hotkeys bar visibility & live unlocked states (no DOM rebuild)
+    if (dom.mobileHotkeysBar) {
+      const showHotkeys = state.settings?.showMobileHotkeys !== false;
+      dom.mobileHotkeysBar.classList.toggle("tes-mobile-hotkeys-bar--enabled", showHotkeys);
+      if (dom.shellEl) dom.shellEl.classList.toggle("tes-shell--has-hotkeys", showHotkeys);
+      if (showHotkeys && dom.mobileHotkeyBtns?.length) {
+        const mlReady = big(currentData ?? 0).gte(reqData);
+        const boardOk = Boolean(state.devices?.transistorBoard?.owned);
+        const unlockMap = {
+          A: true,
+          U: Boolean(state.unlocks?.AUpg),
+          R: Boolean(state.unlocks?.ARec),
+          G: Boolean(state.unlocks?.ARed),
+          T: boardOk,
+          M: mlReady,
+        };
+        dom.mobileHotkeyBtns.forEach((btn) => {
+          const hk = (btn.dataset.hotkey || "").toUpperCase();
+          const available = Boolean(unlockMap[hk]);
+          btn.disabled = !available;
+          btn.classList.toggle("tes-mobile-hotkey-btn--locked", !available);
+          btn.classList.toggle("tes-mobile-hotkey-btn--ready", hk === "M" && mlReady);
+          btn.classList.toggle("tes-mobile-hotkey-btn--held", Boolean(engine.heldHotkeys?.has?.(hk)));
+        });
+      }
+    }
 
     // Tab Switching Display
     const activeTab = state.ui?.activeTab || "energy";
@@ -26057,12 +26155,41 @@ function createRenderer(container, engine) {
               <div style="display: flex; flex-direction: column; gap: 16px;">
                 <p class="muted" style="margin: 0; font-size: 13px;">Configure simulation visual formatting, notation, and data storage.</p>
 
+                <!-- Visual Theme Setting -->
+                <div style="display: flex; flex-direction: column; gap: 8px;">
+                  <span style="font-size: 13px; font-weight: 600; color: var(--tes-text); text-transform: uppercase; letter-spacing: 0.5px;">Theme</span>
+                  <div class="tes-theme-grid" role="radiogroup" aria-label="Visual Theme">
+                    ${[
+                      { id: "default", name: "Cosmic Blue", desc: "Default deep space palette", swatches: ["#050b15", "#8764ff", "#36d5fa"] },
+                      { id: "obsidian", name: "Obsidian Purple", desc: "Pure black & violet glow", swatches: ["#050308", "#9333ea", "#e879f9"] },
+                      { id: "matrix", name: "Matrix", desc: "Phosphor green terminal", swatches: ["#020502", "#00c853", "#00ff41"] },
+                    ].map((t) => {
+                      const curTheme = state.settings?.theme || "default";
+                      const active = curTheme === t.id;
+                      return `
+                        <label class="tes-theme-option${active ? " tes-theme-option--active" : ""}">
+                          <input type="radio" name="tes-theme" value="${t.id}" data-action="set-theme" data-theme="${t.id}" ${active ? "checked" : ""} />
+                          <div class="tes-theme-option-body">
+                            <div class="tes-theme-option-top">
+                              <span class="tes-theme-name">${t.name}</span>
+                              <span class="tes-theme-swatches" aria-hidden="true">${t.swatches.map((c) => `<span class="tes-theme-swatch" style="background:${c};"></span>`).join("")}</span>
+                            </div>
+                            <span class="tes-theme-desc">${t.desc}</span>
+                          </div>
+                        </label>
+                      `;
+                    }).join("")}
+                  </div>
+                </div>
+
+                <div class="tes-rail-divider"></div>
+
                 <!-- Number Notation Setting -->
                 <div style="display: flex; flex-direction: column; gap: 8px;">
                   <span style="font-size: 13px; font-weight: 600; color: var(--tes-text); text-transform: uppercase; letter-spacing: 0.5px;">Engineering Notation</span>
                   <div style="display: flex; flex-direction: column; gap: 8px;" role="radiogroup" aria-label="Engineering Notation">
                     
-                    <label class="tes-setting-option" style="display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 6px; cursor: pointer; transition: all 0.15s ease; background: ${curNotation === 'engineering' ? 'rgba(0, 229, 255, 0.08)' : 'rgba(255, 255, 255, 0.02)'}; border: 1px solid ${curNotation === 'engineering' ? 'var(--tes-cyan)' : 'var(--tes-border)'};">
+                    <label class="tes-setting-option${curNotation === 'engineering' ? ' tes-setting-option--active' : ''}" style="display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 6px; cursor: pointer; transition: all 0.15s ease;">
                       <div style="display: flex; align-items: center; gap: 10px;">
                         <input type="radio" name="tes-notation" value="engineering" data-action="set-notation" ${curNotation === 'engineering' ? 'checked' : ''} style="cursor: pointer; accent-color: var(--tes-cyan);" />
                         <span style="font-size: 14px; font-weight: 600; color: ${curNotation === 'engineering' ? 'var(--tes-cyan)' : 'var(--tes-text)'};">Engineering (m, u, n, p, K, M, G, T)</span>
@@ -26070,7 +26197,7 @@ function createRenderer(container, engine) {
                       <div style="font-size: 11px; color: var(--tes-text-dim); padding-left: 24px;">Example: 30.00 pJ · 4.00 nJ · 1.50 J · 2.50 KJ · 10.00 MJ</div>
                     </label>
 
-                    <label class="tes-setting-option" style="display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 6px; cursor: pointer; transition: all 0.15s ease; background: ${curNotation === 'engineering_num' ? 'rgba(0, 229, 255, 0.08)' : 'rgba(255, 255, 255, 0.02)'}; border: 1px solid ${curNotation === 'engineering_num' ? 'var(--tes-cyan)' : 'var(--tes-border)'};">
+                    <label class="tes-setting-option${curNotation === 'engineering_num' ? ' tes-setting-option--active' : ''}" style="display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 6px; cursor: pointer; transition: all 0.15s ease;">
                       <div style="display: flex; align-items: center; gap: 10px;">
                         <input type="radio" name="tes-notation" value="engineering_num" data-action="set-notation" ${curNotation === 'engineering_num' ? 'checked' : ''} style="cursor: pointer; accent-color: var(--tes-cyan);" />
                         <span style="font-size: 14px; font-weight: 600; color: ${curNotation === 'engineering_num' ? 'var(--tes-cyan)' : 'var(--tes-text)'};">Engineering Numeric (-3, -6, -9, ...)</span>
@@ -26078,7 +26205,7 @@ function createRenderer(container, engine) {
                       <div style="font-size: 11px; color: var(--tes-text-dim); padding-left: 24px;">Example: 30.00e-12 J · 4.00e-9 J · 1.50 J · 2.50e3 J · 10.00e6 J</div>
                     </label>
 
-                    <label class="tes-setting-option" style="display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 6px; cursor: pointer; transition: all 0.15s ease; background: ${curNotation === 'alpha' ? 'rgba(0, 229, 255, 0.08)' : 'rgba(255, 255, 255, 0.02)'}; border: 1px solid ${curNotation === 'alpha' ? 'var(--tes-cyan)' : 'var(--tes-border)'};">
+                    <label class="tes-setting-option${curNotation === 'alpha' ? ' tes-setting-option--active' : ''}" style="display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 6px; cursor: pointer; transition: all 0.15s ease;">
                       <div style="display: flex; align-items: center; gap: 10px;">
                         <input type="radio" name="tes-notation" value="alpha" data-action="set-notation" ${curNotation === 'alpha' ? 'checked' : ''} style="cursor: pointer; accent-color: var(--tes-cyan);" />
                         <span style="font-size: 14px; font-weight: 600; color: ${curNotation === 'alpha' ? 'var(--tes-cyan)' : 'var(--tes-text)'};">Alpha (c, b, a, A, B, C)</span>
@@ -26109,7 +26236,19 @@ function createRenderer(container, engine) {
                 </div>
                 <div style="display: flex; justify-content: space-between; align-items: center; font-size: 13px;">
                   <span class="muted">Theme:</span>
-                  <span style="font-weight: 600; color: var(--tes-purple-light);">Dark Minimal Sci-Fi</span>
+                  <span style="font-weight: 600; color: var(--tes-purple-light);">${state.settings?.theme === "matrix" ? "Matrix" : state.settings?.theme === "obsidian" ? "Obsidian Purple" : "Cosmic Blue"}</span>
+                </div>
+
+                <!-- Mobile-only Hotkeys Bar Toggle -->
+                <div class="tes-mobile-only-setting">
+                  <div class="tes-rail-divider" style="margin-bottom: 12px;"></div>
+                  <label class="tes-setting-option" style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 6px; cursor: pointer;">
+                    <div style="display: flex; flex-direction: column; gap: 2px;">
+                      <span style="font-size: 13.5px; font-weight: 600; color: var(--tes-text);">Show Hotkeys Bar (Mobile)</span>
+                      <span style="font-size: 11px; color: var(--tes-text-tertiary);">Keep circular touch hotkey buttons anchored at the bottom.</span>
+                    </div>
+                    <input type="checkbox" data-action="toggle-mobile-hotkeys" ${state.settings?.showMobileHotkeys !== false ? "checked" : ""} style="width: 18px; height: 18px; cursor: pointer; accent-color: var(--tes-cyan); flex-shrink: 0;" />
+                  </label>
                 </div>
 
                 <div class="tes-rail-divider"></div>
@@ -26181,7 +26320,7 @@ function createRenderer(container, engine) {
                   <div class="tes-section-line"></div>
                 </div>
 
-                <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 8px; padding: 14px; margin-bottom: 12px;">
+                <div class="tes-stat-hero">
                   <span class="eyebrow" style="color: var(--tes-cyan);">TOTAL ENERGY PRODUCED — CURRENT ENERGY ERA</span>
                   <div style="font-size: 20px; font-weight: 700; color: #fff; margin: 4px 0 8px 0;" data-field="stat-era-energy">
                     ${formatEnergy(totalEnergyProducedEra)}
@@ -26225,7 +26364,7 @@ function createRenderer(container, engine) {
                   </div>
                   <div class="tes-stat-box">
                     <span class="muted">Highest Stored Energy:</span>
-                    <strong data-field="stat-energy" style="color: #60a5fa;">${formatEnergy(state.stats?.highestStoredEnergy ?? state.energy ?? 0)}</strong>
+                    <strong data-field="stat-energy" style="color: var(--tes-blue);">${formatEnergy(state.stats?.highestStoredEnergy ?? state.energy ?? 0)}</strong>
                   </div>
                   <div class="tes-stat-box">
                     <span class="muted">Peak Gross Production Rate:</span>
@@ -26829,8 +26968,54 @@ function bindHotkeys(engine, renderer) {
 
   window.addEventListener("blur", () => {
     engine.clearAllHotkeys();
+    document.querySelectorAll(".tes-mobile-hotkey-btn--held").forEach((b) => {
+      b.classList.remove("tes-mobile-hotkey-btn--held");
+    });
     if (renderer?.render) renderer.render();
   });
+
+  // Mobile floating bottom hotkey bar (hold-to-repeat via pointer events)
+  const appRoot = document.querySelector("#app");
+  if (appRoot) {
+    const releaseHotkeyBtn = (btn) => {
+      if (!btn) return;
+      const key = (btn.dataset.hotkey || "").toUpperCase();
+      if (!key) return;
+      if (btn.classList.contains("tes-mobile-hotkey-btn--held")) {
+        btn.classList.remove("tes-mobile-hotkey-btn--held");
+        engine.setHotkeyState(key, false);
+        if (renderer?.render) renderer.render();
+      }
+    };
+
+    appRoot.addEventListener("pointerdown", (event) => {
+      const btn = event.target.closest?.(".tes-mobile-hotkey-btn");
+      if (!btn || btn.disabled) return;
+      const key = (btn.dataset.hotkey || "").toUpperCase();
+      if (!["A", "U", "R", "G", "T", "M"].includes(key)) return;
+      if (typeof btn.setPointerCapture === "function") {
+        try { btn.setPointerCapture(event.pointerId); } catch {}
+      }
+      btn.classList.add("tes-mobile-hotkey-btn--held");
+      engine.setHotkeyState(key, true);
+      if (renderer?.render) renderer.render();
+    });
+
+    appRoot.addEventListener("pointerup", (event) => {
+      releaseHotkeyBtn(event.target.closest?.(".tes-mobile-hotkey-btn"));
+    });
+    appRoot.addEventListener("pointercancel", (event) => {
+      releaseHotkeyBtn(event.target.closest?.(".tes-mobile-hotkey-btn"));
+    });
+    appRoot.addEventListener("lostpointercapture", (event) => {
+      releaseHotkeyBtn(event.target.closest?.(".tes-mobile-hotkey-btn"));
+    });
+    appRoot.addEventListener("contextmenu", (event) => {
+      if (event.target.closest?.(".tes-mobile-hotkey-btn")) {
+        event.preventDefault();
+      }
+    });
+  }
 }
 
 function bindActions(app, engine, saveActions, config, renderer) {
@@ -27276,7 +27461,8 @@ function bindActions(app, engine, saveActions, config, renderer) {
         break;
       }
       case "set-autosave-interval": {
-        const sec = parseInt(target.value ?? target.dataset.seconds ?? "5", 10);
+        const rawVal = target.value !== "" && target.value != null ? target.value : target.dataset.seconds;
+        const sec = parseInt(rawVal ?? "5", 10);
         if (engine.setAutosaveInterval && engine.setAutosaveInterval(sec)) {
           if (renderer?.refreshDrawer) renderer.refreshDrawer();
         }
@@ -27348,10 +27534,18 @@ function bindActions(app, engine, saveActions, config, renderer) {
       }
       case "set-notation": {
         const notation = target.dataset.notation || target.value;
-        if (notation) {
+        if (notation && engine.getNotation?.() !== notation) {
           engine.setNotation(notation);
           if (renderer?.refreshDrawer) renderer.refreshDrawer();
           renderer.render();
+        }
+        break;
+      }
+      case "set-theme": {
+        const theme = target.dataset.theme || target.value;
+        if (theme && engine.setTheme && engine.setTheme(theme)) {
+          applyDocumentTheme(theme);
+          if (renderer?.refreshDrawer) renderer.refreshDrawer();
         }
         break;
       }
@@ -27400,13 +27594,35 @@ function bindActions(app, engine, saveActions, config, renderer) {
       engine.notify();
     } else if (action === "set-notation") {
       const notation = target.value;
-      if (notation) {
+      if (notation && engine.getNotation?.() !== notation) {
         engine.setNotation(notation);
         if (renderer?.refreshDrawer) renderer.refreshDrawer();
         renderer.render();
       }
+    } else if (action === "set-theme") {
+      const theme = target.value;
+      if (theme && engine.setTheme && engine.setTheme(theme)) {
+        applyDocumentTheme(theme);
+        if (renderer?.refreshDrawer) renderer.refreshDrawer();
+      }
+    } else if (action === "toggle-mobile-hotkeys") {
+      if (engine.setShowMobileHotkeys) {
+        engine.setShowMobileHotkeys(Boolean(target.checked));
+        if (renderer?.refreshDrawer) renderer.refreshDrawer();
+        if (renderer?.render) renderer.render();
+      }
     }
   });
+}
+
+function applyDocumentTheme(theme) {
+  if (typeof document === "undefined" || !document.documentElement) return;
+  const safe = ["default", "obsidian", "matrix"].includes(theme) ? theme : "default";
+  if (safe === "default") {
+    document.documentElement.removeAttribute("data-theme");
+  } else {
+    document.documentElement.setAttribute("data-theme", safe);
+  }
 }
 
 async function start() {
@@ -27618,12 +27834,14 @@ async function start() {
 
     engine.subscribe(() => {
       try {
+        applyDocumentTheme(engine.getTheme?.() ?? "default");
         renderer.render();
       } catch (err) {
         console.error("[Main] Error in engine subscription render:", err);
       }
     });
     try {
+      applyDocumentTheme(engine.getTheme?.() ?? "default");
       renderer.render();
     } catch (err) {
       console.error("[Main] Error during initial render:", err);
