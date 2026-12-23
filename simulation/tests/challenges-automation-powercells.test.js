@@ -187,15 +187,24 @@ test("§CHP.4: EC01 short route vs pure ML4 route & blocks reassignment", () => 
 });
 
 test("§CHP.5: EC02-EC05 restrictions, persistent AutoCalculators, EC04 15 cap, EC05 199/200 crossing", () => {
-  // EC02 blocks Capacitors
+  // EC02 blocks Capacitors (both purchase AND UI evaluation)
   const e2 = makeScienceEngine(1);
   e2.startChallenge("ec02");
   e2.state.computerLevel = 2;
   e2.state.energy = big("1e10");
+  const capEvalBlocked = e2.evaluateElement("capacitor", 1);
+  assert.equal(capEvalBlocked.canClick, false);
+  assert.equal(capEvalBlocked.challengeBlocked, true);
+  assert.equal(capEvalBlocked.challengeReason, "Disabled by Static Electricity");
   assert.equal(e2.purchaseElement("capacitor", 1), false);
   e2.state.computerLevel = 9;
   assert.equal(e2.performFacilityOptimization(), true);
   assert.equal(Boolean(e2.state.challenges.completed.ec02), true);
+  e2.state.computerLevel = 2;
+  e2.state.energy = big("1e10");
+  const capEvalAfter = e2.evaluateElement("capacitor", 1);
+  assert.equal(capEvalAfter.challengeBlocked, false);
+  assert.equal(capEvalAfter.canClick, true);
   assert.equal(e2.state.devices.chips.allocations.AImp, 1, "Free persistent AImp chip granted");
   assert.equal(e2.state.devices.chips.owned, 0, "Paid chip counter NOT inflated");
 

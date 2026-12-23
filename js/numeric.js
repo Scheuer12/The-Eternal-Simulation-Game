@@ -109,7 +109,7 @@ export const NOTATION_MODES = {
   ALPHA: "alpha",
 };
 
-let currentNotation = "engineering";
+let currentNotation = "engineering_num";
 
 export function setGlobalNotation(notation) {
   if (["engineering", "engineering_num", "alpha"].includes(notation)) {

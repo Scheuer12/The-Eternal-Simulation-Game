@@ -465,8 +465,8 @@ test("§27.8: Audit Logger records purchases with nominal cost, rule status, and
   assert.equal(entry.itemName, "Transistor Board");
   assert.equal(entry.purchasedQuantity, 1);
   assert.equal(entry.ruleStatus, "RULE_ELIGIBLE");
-  assert.ok(entry.nominalCostFormatted.includes("pJ"));
-  assert.ok(entry.energyAfterFormatted.includes("nJ") || entry.energyAfterFormatted.includes("pJ") || entry.energyAfterFormatted.includes("µJ"));
+  assert.ok(entry.nominalCostFormatted.includes("e-12 J"));
+  assert.ok(entry.energyAfterFormatted.includes("e-6 J") || entry.energyAfterFormatted.includes("e-9 J") || entry.energyAfterFormatted.includes("e-12 J"));
 });
 
 test("§27.9: Quicksave and Restore Quicksave", () => {
@@ -638,14 +638,14 @@ test("§29.1: Number formatting complies with the three notation options", () =>
 
 test("§29.2: GameEngine setNotation persists setting in state and updates global notation", () => {
   const engine = new GameEngine({ config });
-  assert.equal(engine.getNotation(), "engineering");
-  assert.equal(formatEnergy("3e-11"), "30.00 pJ");
-
-  const ok1 = engine.setNotation("engineering_num");
-  assert.equal(ok1, true);
   assert.equal(engine.getNotation(), "engineering_num");
-  assert.equal(engine.state.settings.notation, "engineering_num");
   assert.equal(formatEnergy("3e-11"), "30.00e-12 J");
+
+  const ok1 = engine.setNotation("engineering");
+  assert.equal(ok1, true);
+  assert.equal(engine.getNotation(), "engineering");
+  assert.equal(engine.state.settings.notation, "engineering");
+  assert.equal(formatEnergy("3e-11"), "30.00 pJ");
 
   const ok2 = engine.setNotation("alpha");
   assert.equal(ok2, true);
@@ -657,9 +657,9 @@ test("§29.2: GameEngine setNotation persists setting in state and updates globa
   assert.equal(engine.setNotation("invalid_mode"), false);
   assert.equal(engine.getNotation(), "alpha");
 
-  // Reset to engineering
-  engine.setNotation("engineering");
-  assert.equal(engine.getNotation(), "engineering");
+  // Reset to default (engineering_num)
+  engine.setNotation("engineering_num");
+  assert.equal(engine.getNotation(), "engineering_num");
 });
 
 test("§29.3: Numbers > 99999 strictly transition to configured notation, while <= 99999 preserve standard representation", () => {
@@ -748,12 +748,12 @@ test("§30.1: Device purchase strictly blocked when player has insufficient ener
   assert.equal(engine.state.devices.chips.allocations.AUpg, 0);
   assertBigEqual(engine.state.energy, big("1e-11"));
 
-  // Once energy >= cost (e.g. 50 pJ), purchase succeeds and deducts 30 pJ
-  engine.state.energy = big("5e-11");
+  // Once energy >= fixed cost (120 pJ = 1.2e-10 J), purchase succeeds and deducts 120 pJ
+  engine.state.energy = big("1.5e-10");
   const successResult = engine.purchaseElement("autoCalculator_AUpg", 1);
   assert.equal(successResult, true);
   assert.equal(engine.state.devices.chips.allocations.AUpg, 1);
-  assertBigClose(engine.state.energy, big("2e-11"), 1e-13);
+  assertBigClose(engine.state.energy, big("3e-11"), 1e-13);
 });
 
 // -------------------------------------------------------------

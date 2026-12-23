@@ -13,6 +13,7 @@
  */
 
 import { formatEnergy, formatNumber, big } from "./numeric.js";
+import { calculateEnergyEraProgress } from "./formulas.js";
 import {
   SCIENCE_BRANCHES,
   SCIENCE_NODES,
@@ -464,7 +465,7 @@ export function createScienceController(engine, rootContainer) {
       </div>
       ${minQ > 0 ? `
         <div class="sci-tip-block tabular">
-          <div class="sci-tip-label">Quarks Held (not spent)</div>
+          <div class="sci-tip-label">Required Quarks</div>
           <div>Min: <strong>${formatNumber(minQ, 0)} Q</strong> · Current: <strong style="color:${curQ.gte(minQ) ? "var(--tes-teal)" : "var(--tes-danger)"};">${formatNumber(curQ, 2)} Q</strong></div>
         </div>
       ` : ""}
@@ -633,7 +634,10 @@ export function createScienceController(engine, rootContainer) {
           <span class="sci-node-cost tabular">${node.cost} SP${qPart}${extraBadge}</span>
           <span class="sci-node-badge">${statusText}</span>
         </div>
-        <div class="sci-node-name">${escapeHtml(node.name)}</div>
+        <div class="sci-node-bottom">
+          <div class="sci-node-name">${escapeHtml(node.name)}</div>
+          <span class="sci-node-id" aria-hidden="true">${escapeHtml(node.id)}</span>
+        </div>
       </button>
     `;
   }
@@ -739,8 +743,8 @@ export function createScienceController(engine, rootContainer) {
             <span>Global: <strong>${intervalInfo.globalIntervalMs} ms</strong></span>
           </div>
           <div class="sci-btn-row" style="margin-top:6px; gap:8px; align-items:center;">
-            <span class="muted" style="font-size:0.75rem;">Slow override (ms):</span>
-            <input type="number" min="${intervalInfo.globalIntervalMs}" step="100" placeholder="Global (${intervalInfo.globalIntervalMs})" value="${auto.cycleOverrideMs ?? ""}" class="sci-input sci-input--sm" data-sci-auto-override />
+            <span class="muted" style="font-size:0.75rem;">Slow override (ms, min ${intervalInfo.globalIntervalMs}):</span>
+            <input type="number" min="${intervalInfo.globalIntervalMs}" step="100" placeholder="Global (${intervalInfo.globalIntervalMs})" value="${auto.cycleOverrideMs != null && auto.cycleOverrideMs > intervalInfo.globalIntervalMs ? auto.cycleOverrideMs : ""}" title="Minimum ${intervalInfo.globalIntervalMs} ms. Unlock Clock Divider (a4), Servo Motors (a7), Photonics (a10), or Singularity (a14) to run faster." class="sci-input sci-input--sm" data-sci-auto-override />
           </div>
           <div class="sci-cycle-bar"><div class="sci-cycle-bar-fill" style="width:${pct.toFixed(1)}%"></div></div>
           <div class="sci-last-results">
@@ -1076,6 +1080,16 @@ export function createScienceController(engine, rootContainer) {
     const singleClick = Boolean(sc?.singleClickAllocate);
     const resetNext = Boolean(sc?.resetSpOnNextSynthesis);
 
+    const bindingTarget = big(engine.config.science?.generatorEnergyThreshold ?? 1e62);
+    const bindingEnergy = sc?.milestone1e62Reached ? bindingTarget : big(state.energy ?? 0);
+    const bindingRatio = calculateEnergyEraProgress(bindingEnergy, {
+      energyEraProgress: {
+        targetStoredEnergy: bindingTarget,
+        logScale: engine.config.energyEraProgress?.logScale ?? 1e-12,
+      },
+    });
+    const bindingPct = bindingRatio >= 1.0 ? 100.0 : Math.floor(bindingRatio * 1000) / 10;
+
     hostEl.innerHTML = `
       <div class="sci-shell">
         <header class="sci-header">
@@ -1093,6 +1107,16 @@ export function createScienceController(engine, rootContainer) {
             <span>Quarks: <strong data-sci-field="quarks">${formatNumber(sc?.quarks ?? 0, 2)}</strong></span>
           </div>
         </header>
+
+        <div class="sci-binding-card">
+          <div class="tes-energy-era-header">
+            <span class="tes-energy-era-label">Required Energy for Particles Binding</span>
+            <span class="tes-energy-era-percent tabular" data-sci-field="binding-pct">${bindingPct.toFixed(1)}%</span>
+          </div>
+          <div class="tes-energy-era-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${bindingPct.toFixed(1)}" aria-label="Required Energy for Particles Binding" data-sci-field="binding-track">
+            <div class="tes-energy-era-fill" data-sci-field="binding-fill" style="width: ${bindingPct.toFixed(1)}%;"></div>
+          </div>
+        </div>
 
         <div class="sci-status-bar tabular">
           <div class="sci-next-sp" data-sci-field="next-sp-text">
@@ -1192,6 +1216,26 @@ export function createScienceController(engine, rootContainer) {
     setTxt('[data-sci-field="invested-sp"]', String(budget.invested));
     setTxt('[data-sci-field="total-sp"]', String(budget.total));
     setTxt('[data-sci-field="quarks"]', formatNumber(sc?.quarks ?? 0, 2));
+
+    const bindingTarget = big(engine.config.science?.generatorEnergyThreshold ?? 1e62);
+    const bindingEnergy = sc?.milestone1e62Reached ? bindingTarget : big(state.energy ?? 0);
+    const bindingRatio = calculateEnergyEraProgress(bindingEnergy, {
+      energyEraProgress: {
+        targetStoredEnergy: bindingTarget,
+        logScale: engine.config.energyEraProgress?.logScale ?? 1e-12,
+      },
+    });
+    const bindingPct = bindingRatio >= 1.0 ? 100.0 : Math.floor(bindingRatio * 1000) / 10;
+    const bindingPctText = `${bindingPct.toFixed(1)}%`;
+    setTxt('[data-sci-field="binding-pct"]', bindingPctText);
+    const bindingFill = hostEl.querySelector('[data-sci-field="binding-fill"]');
+    if (bindingFill && bindingFill.style.width !== bindingPctText) {
+      bindingFill.style.width = bindingPctText;
+    }
+    const bindingTrack = hostEl.querySelector('[data-sci-field="binding-track"]');
+    if (bindingTrack) {
+      bindingTrack.setAttribute("aria-valuenow", bindingPct.toFixed(1));
+    }
 
     const nextEl = hostEl.querySelector('[data-sci-field="next-sp-text"]');
     if (nextEl) {
@@ -1299,6 +1343,8 @@ export function createScienceController(engine, rootContainer) {
             hideTooltip();
             if (result.unlockedGeneratorNow) {
               window.__TES_RENDERER__?.showNarrativeModal?.("particle-generator", false);
+            } else if ((engine.state.science?.synthesisCount ?? 0) === 1 && !engine.state.narrative?.firstSynthesisCompleted) {
+              window.__TES_RENDERER__?.showNarrativeModal?.("first-synthesis", false);
             }
             window.__TES_RENDERER__?.render?.();
             render(true);
@@ -1442,7 +1488,24 @@ export function createScienceController(engine, rootContainer) {
         engine.save();
       } else if (el.dataset.sciAutoOverride !== undefined) {
         const val = el.value.trim();
-        auto.cycleOverrideMs = val === "" ? null : Math.max(0, Math.floor(Number(val) || 0));
+        const minMs = getAutomationIntervalSources(engine.state, engine.config).globalIntervalMs;
+        if (val === "") {
+          auto.cycleOverrideMs = null;
+        } else {
+          const parsed = Math.floor(Number(val));
+          if (!Number.isFinite(parsed) || parsed <= minMs) {
+            auto.cycleOverrideMs = null;
+            el.value = "";
+            if (Number.isFinite(parsed) && parsed < minMs) {
+              lastFeedback = `Minimum cycle interval is ${minMs} ms until a faster clock perk is unlocked.`;
+              lastFeedbackTone = "err";
+            }
+          } else {
+            auto.cycleOverrideMs = parsed;
+            lastFeedback = "";
+            lastFeedbackTone = "";
+          }
+        }
         engine.save();
         render(true);
       } else if (el.dataset.sciAutoSelect) {

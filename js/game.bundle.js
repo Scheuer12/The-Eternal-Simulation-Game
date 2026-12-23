@@ -5737,7 +5737,13 @@
     "chip": {
       "initialCost": 3e-11,
       "costMultiplier": 4,
-      "defaultTarget": "AImp"
+      "defaultTarget": "AImp",
+      "autoCalculatorPrices": {
+        "AImp": 3e-11,
+        "AUpg": 1.2e-10,
+        "ARec": 4.8e-10,
+        "ARed": 1.92e-9
+      }
     },
     "transistorBoard": {
       "initialCost": 5e-10,
@@ -5817,11 +5823,11 @@
     "generatorEnergyThreshold": 1e+62,
     "quantumRevealSp": 5,
     "quantumMinQuarks": {
-      "q1": 100,
-      "q2": 100,
-      "q3": 100000000,
-      "q4": 1000000,
-      "q5": 1000000000000000000
+      "q1": 100000,
+      "q2": 100000,
+      "q3": 100000000000000,
+      "q4": 100000000000,
+      "q5": 1e+23
     },
     "powerCells": {
       "baseCapacity": 100000000000000,
@@ -5877,7 +5883,7 @@
       "q3LogQStep": 8,
       "q3MaxDiscount": 2,
       "q4BackpropagatorExponent": 0.15,
-      "q5DeviceCostFactorPerLogQ": 0.98,
+      "q5DeviceCostFactorPerLogQ": 0.995,
       "minConversionFactor": 8
     },
     "automation": {
@@ -7107,7 +7113,7 @@ const NOTATION_MODES = {
   ALPHA: "alpha",
 };
 
-let currentNotation = "engineering";
+let currentNotation = "engineering_num";
 
 function setGlobalNotation(notation) {
   if (["engineering", "engineering_num", "alpha"].includes(notation)) {
@@ -8098,13 +8104,13 @@ const SCIENCE_NODES = Object.freeze([
     name: "Quantum Calculation",
     branch: "quantum",
     cost: 1,
-    minQuarks: 100,
+    minQuarks: 1e5,
     requires: ["root"],
     requiresMode: "AND",
     revealSp: 5,
     row: 1,
     col: 12.5,
-    effectSummary: "+3% Study speed per order of magnitude of current Quarks (continuous). Requires 100 Q held (not spent).",
+    effectSummary: "+3% Study speed per order of magnitude of current Quarks (continuous). Requires 100e3 Q.",
     formulaText: "Speed × (1 + 0.03 × log10(max(1, Q)))",
     target: "All Studies",
     revealCondition: "Reach 5 historical Science Points",
@@ -8114,13 +8120,13 @@ const SCIENCE_NODES = Object.freeze([
     name: "Quantum Superposition",
     branch: "quantum",
     cost: 1,
-    minQuarks: 100,
+    minQuarks: 1e5,
     requires: ["root"],
     requiresMode: "AND",
     revealSp: 5,
     row: 1,
     col: 13.5,
-    effectSummary: "+5% Energy production per order of magnitude of current Quarks (continuous). Requires 100 Q held (not spent).",
+    effectSummary: "+5% Energy production per order of magnitude of current Quarks (continuous). Requires 100e3 Q.",
     formulaText: "Prod × (1 + 0.05 × log10(max(1, Q)))",
     target: "CRC Production",
     revealCondition: "Reach 5 historical Science Points",
@@ -8130,13 +8136,13 @@ const SCIENCE_NODES = Object.freeze([
     name: "Quantum Annealing",
     branch: "quantum",
     cost: 2,
-    minQuarks: 1e8,
+    minQuarks: 1e14,
     requires: ["q1"],
     requiresMode: "AND",
     revealSp: 5,
     row: 2,
     col: 12.5,
-    effectSummary: "Every 8 orders of magnitude of current Quarks reduces conversion cost by 1 (max 2, floor 8). Requires 1e8 Q held (not spent).",
+    effectSummary: "Every 8 orders of magnitude of current Quarks reduces conversion cost by 1 (max 2, floor 8). Requires 100e12 Q.",
     formulaText: "Discount = min(2, floor(log10(max(1, Q)) / 8))",
     target: "Study Conversions",
     revealCondition: "Reach 5 historical Science Points",
@@ -8146,13 +8152,13 @@ const SCIENCE_NODES = Object.freeze([
     name: "Entanglement",
     branch: "quantum",
     cost: 3,
-    minQuarks: 1e6,
+    minQuarks: 1e11,
     requires: ["q2"],
     requiresMode: "AND",
     revealSp: 5,
     row: 2,
     col: 13.5,
-    effectSummary: "Multiplies Study speed by Backpropagator multiplier raised to 0.15. Requires 1e6 Q held (not spent).",
+    effectSummary: "Multiplies Study speed by Backpropagator multiplier raised to 0.15. Requires 100e9 Q.",
     formulaText: "Speed × BackpropagatorMult^0.15",
     target: "All Studies",
     revealCondition: "Reach 5 historical Science Points",
@@ -8162,14 +8168,14 @@ const SCIENCE_NODES = Object.freeze([
     name: "Quantum Tunneling",
     branch: "quantum",
     cost: 4,
-    minQuarks: 1e18,
+    minQuarks: 1e23,
     requires: ["q3", "q4"],
     requiresMode: "AND",
     revealSp: 5,
     row: 3,
     col: 13,
-    effectSummary: "Reduces Device prices by 2% compounded per order of magnitude of current Quarks. Requires 1e18 Q held (not spent).",
-    formulaText: "DeviceCost × 0.98^log10(max(1, Q))",
+    effectSummary: "Reduces Device prices by 0.5% compounded per order of magnitude of current Quarks. Requires 100e21 Q.",
+    formulaText: "DeviceCost × 0.995^log10(max(1, Q))",
     target: "All Device Prices",
     revealCondition: "Reach 5 historical Science Points",
   },
@@ -8300,7 +8306,12 @@ function isChallengeReqMet(completedChallenges, reqChallenge) {
 function formatCompactSci(val) {
   const n = Number(val);
   if (!Number.isFinite(n)) return String(val);
-  if (n >= 1e6) return n.toExponential(0).replace("+", "");
+  if (n >= 1e3) {
+    const exp = Math.floor(Math.log10(n) / 3) * 3;
+    const mant = n / Math.pow(10, exp);
+    const mantStr = Number.isInteger(mant) ? String(mant) : mant.toFixed(2).replace(/\.?0+$/, "");
+    return `${mantStr}e${exp}`;
+  }
   return String(n);
 }
 
@@ -8401,7 +8412,7 @@ function canAddNode(
   if (!quarksMet && !spMet) {
     return {
       ok: false,
-      reason: `Needs ${node.cost} SP (${free} free) & ${formatCompactSci(minQ)} Q held`,
+      reason: `Needs ${node.cost} SP (${free} free) & ${formatCompactSci(minQ)} Q`,
       blockType: "sp_and_quarks",
       missingSp: true,
       missingQuarks: true,
@@ -8411,7 +8422,7 @@ function canAddNode(
   if (!quarksMet) {
     return {
       ok: false,
-      reason: `Requires ${formatCompactSci(minQ)} Q held (not spent)`,
+      reason: `Requires ${formatCompactSci(minQ)} Q`,
       blockType: "quarks",
       missingSp: false,
       missingQuarks: true,
@@ -8512,7 +8523,7 @@ function validateScienceBuild(
     const minQ = getNodeMinQuarks(node, config);
     if (minQ > 0 && currentQuarks !== null && currentQuarks !== undefined && !retainedSet.has(id)) {
       if (!isQuarksRequirementMet(currentQuarks, minQ)) {
-        errors.push(`${node.name} requires holding at least ${formatCompactSci(minQ)} Quarks (not spent).`);
+        errors.push(`${node.name} requires ${formatCompactSci(minQ)} Quarks.`);
       }
     }
   }
@@ -8712,7 +8723,7 @@ function calculateQuantumBonuses(currentQuarks, perksOrState, config = {}) {
     }
   }
 
-  const q5Factor = p.q5DeviceCostFactorPerLogQ ?? 0.98;
+  const q5Factor = p.q5DeviceCostFactorPerLogQ ?? 0.995;
   const q5CostMult = q5Active ? Math.pow(q5Factor, L) : 1;
 
   return {
@@ -9853,6 +9864,18 @@ function getDeviceDiscountMultiplier(type, state = null, config = {}) {
   return mult;
 }
 
+function calculateAutoCalculatorFixedCost(target = "AImp", config = {}, state = null) {
+  const discount = getDeviceDiscountMultiplier("chip", state, config);
+  const priceMap = config.devices?.chip?.autoCalculatorPrices;
+  if (priceMap && priceMap[target] !== undefined) {
+    return big(priceMap[target]).mul(discount);
+  }
+  const tierIdx = { AImp: 0, AUpg: 1, ARec: 2, ARed: 3 }[target] ?? 0;
+  const init = config.devices?.chip?.initialCost ?? 3e-11;
+  const mult = config.devices?.chip?.costMultiplier ?? 4.0;
+  return calculateGeometricCost(init, mult, tierIdx).mul(discount);
+}
+
 function calculateDeviceCost(type, owned = 0, config = {}, state = null) {
   const discount = getDeviceDiscountMultiplier(type, state, config);
   switch (type) {
@@ -10806,14 +10829,14 @@ registerElement({
   icon: "auto-calculator-imp",
   description: "Automates Algorithm Improvement studies continuously.",
   unique: true,
-  getCost: (state, config) => calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state),
+  getCost: (state, config) => calculateAutoCalculatorFixedCost("AImp", config, state),
   getOwned: (state) => (state.devices?.chips?.allocations?.AImp > 0 ? 1 : 0),
   isRevealed: (state) => Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0,
   isUnlocked: (state) => Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0,
   isEligible: (state, config) => {
     const strictUnlocked = Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0;
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state);
+    const cost = calculateAutoCalculatorFixedCost("AImp", config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = (state.devices?.chips?.allocations?.AImp ?? 0) === 0;
     const reasons = [];
@@ -10830,7 +10853,7 @@ registerElement({
     };
   },
   applyPurchase: (state, config, { isForced = false } = {}) => {
-    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state);
+    const cost = calculateAutoCalculatorFixedCost("AImp", config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: (state.devices?.chips?.allocations?.AImp ?? 0), cost: big(0), count: 0 };
     }
@@ -10856,14 +10879,14 @@ registerElement({
   icon: "auto-calculator-upg",
   description: "Automates Algorithm Upgrade studies continuously.",
   unique: true,
-  getCost: (state, config) => calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state),
+  getCost: (state, config) => calculateAutoCalculatorFixedCost("AUpg", config, state),
   getOwned: (state) => (state.devices?.chips?.allocations?.AUpg > 0 ? 1 : 0),
   isRevealed: (state) => Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0,
   isUnlocked: (state) => Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0,
   isEligible: (state, config) => {
     const strictUnlocked = Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0;
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state);
+    const cost = calculateAutoCalculatorFixedCost("AUpg", config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = (state.devices?.chips?.allocations?.AUpg ?? 0) === 0;
     const reasons = [];
@@ -10880,7 +10903,7 @@ registerElement({
     };
   },
   applyPurchase: (state, config, { isForced = false } = {}) => {
-    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state);
+    const cost = calculateAutoCalculatorFixedCost("AUpg", config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: (state.devices?.chips?.allocations?.AUpg ?? 0), cost: big(0), count: 0 };
     }
@@ -10906,14 +10929,14 @@ registerElement({
   icon: "auto-calculator-rec",
   description: "Automates Algorithm Recalculation studies continuously.",
   unique: true,
-  getCost: (state, config) => calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state),
+  getCost: (state, config) => calculateAutoCalculatorFixedCost("ARec", config, state),
   getOwned: (state) => (state.devices?.chips?.allocations?.ARec > 0 ? 1 : 0),
   isRevealed: (state) => Boolean(state.unlocks?.ARec),
   isUnlocked: (state) => Boolean(state.unlocks?.ARec),
   isEligible: (state, config) => {
     const strictUnlocked = Boolean(state.unlocks?.ARec);
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state);
+    const cost = calculateAutoCalculatorFixedCost("ARec", config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = (state.devices?.chips?.allocations?.ARec ?? 0) === 0;
     const reasons = [];
@@ -10930,7 +10953,7 @@ registerElement({
     };
   },
   applyPurchase: (state, config, { isForced = false } = {}) => {
-    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state);
+    const cost = calculateAutoCalculatorFixedCost("ARec", config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: (state.devices?.chips?.allocations?.ARec ?? 0), cost: big(0), count: 0 };
     }
@@ -10955,14 +10978,14 @@ registerElement({
   icon: "auto-calculator-red",
   description: "Automates Algorithm Redesign studies continuously.",
   unique: true,
-  getCost: (state, config) => calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state),
+  getCost: (state, config) => calculateAutoCalculatorFixedCost("ARed", config, state),
   getOwned: (state) => (state.devices?.chips?.allocations?.ARed > 0 ? 1 : 0),
   isRevealed: (state) => Boolean(state.unlocks?.ARed && (state.facilityOptimizations ?? 0) >= 2),
   isUnlocked: (state) => Boolean(state.unlocks?.ARed && (state.facilityOptimizations ?? 0) >= 2),
   isEligible: (state, config) => {
     const strictUnlocked = Boolean(state.unlocks?.ARed && (state.facilityOptimizations ?? 0) >= 2);
     const unlocked = strictUnlocked || Boolean(state.devMode);
-    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state);
+    const cost = calculateAutoCalculatorFixedCost("ARed", config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = (state.devices?.chips?.allocations?.ARed ?? 0) === 0;
     const reasons = [];
@@ -10979,7 +11002,7 @@ registerElement({
     };
   },
   applyPurchase: (state, config, { isForced = false } = {}) => {
-    const cost = calculateDeviceCost("chip", state.devices?.chips?.owned ?? 0, config, state);
+    const cost = calculateAutoCalculatorFixedCost("ARed", config, state);
     if (!big(state.energy).gte(cost) && !isForced) {
       return { success: false, newCount: (state.devices?.chips?.allocations?.ARed ?? 0), cost: big(0), count: 0 };
     }
@@ -11845,7 +11868,19 @@ function evaluateElement(element, state, config, count = 1) {
   let visualStatus = "locked";
   let canClick = false;
 
-  if (naturallyEligible) {
+  const chCheck = checkChallengeActionAllowed(
+    state,
+    "buyDevice",
+    { elementId: element.id },
+    config,
+  );
+  const challengeBlocked = !chCheck.allowed;
+  const challengeReason = challengeBlocked ? (chCheck.reason || "Disabled by challenge") : "";
+
+  if (challengeBlocked) {
+    visualStatus = "locked";
+    canClick = false;
+  } else if (naturallyEligible) {
     visualStatus = "eligible";
     canClick = true;
   } else if (devBypassUnlocked) {
@@ -11858,6 +11893,10 @@ function evaluateElement(element, state, config, count = 1) {
     visualStatus = "locked";
     canClick = false;
   }
+
+  const reasons = challengeBlocked
+    ? [challengeReason, ...(check.reasons ?? [])]
+    : (check.reasons ?? []);
 
   return {
     element,
@@ -11875,10 +11914,12 @@ function evaluateElement(element, state, config, count = 1) {
     isUnlocked: check.isUnlocked,
     strictUnlocked: check.strictUnlocked,
     canAfford: check.canAfford,
-    naturallyEligible,
+    naturallyEligible: naturallyEligible && !challengeBlocked,
+    challengeBlocked,
+    challengeReason,
     visualStatus,
     canClick,
-    reasons: check.reasons ?? [],
+    reasons,
     meta: check.meta ?? {},
   };
 }
@@ -13824,6 +13865,8 @@ function createInitialState(config = {}) {
       so2Completed: false,
       energy100e9Completed: false,
       synthTeaserUnlocked: false,
+      firstSynthesisCompleted: false,
+      quantumRevealCompleted: false,
       particleGeneratorCompleted: false,
       iAmSpeedNotified: false,
     },
@@ -13887,7 +13930,7 @@ function createInitialState(config = {}) {
 
     // User & Simulation Settings
     settings: {
-      notation: "engineering", // 'engineering' | 'engineering_num' | 'alpha'
+      notation: "engineering_num", // 'engineering' | 'engineering_num' | 'alpha'
     },
 
     // Developer Sandbox
@@ -14357,6 +14400,12 @@ function normalizeState(raw = {}, config = {}, { isLegacyMigration = false } = {
       synthTeaserUnlocked: raw.narrative?.synthTeaserUnlocked !== undefined
         ? Boolean(raw.narrative.synthTeaserUnlocked)
         : (energyBig.gte(100e9) || highestStoredBig.gte(100e9)),
+      firstSynthesisCompleted: raw.narrative?.firstSynthesisCompleted !== undefined
+        ? Boolean(raw.narrative.firstSynthesisCompleted)
+        : Boolean(science.synthesisCount > 0),
+      quantumRevealCompleted: raw.narrative?.quantumRevealCompleted !== undefined
+        ? Boolean(raw.narrative.quantumRevealCompleted)
+        : Boolean((science.totalSp ?? 0) >= (config.science?.quantumRevealSp ?? 5)),
       particleGeneratorCompleted: Boolean(raw.narrative?.particleGeneratorCompleted || science.particlesUnlocked),
       iAmSpeedNotified: Boolean(raw.narrative?.iAmSpeedNotified || science.records?.iAmSpeedUnlocked),
     },
@@ -14416,7 +14465,7 @@ function normalizeState(raw = {}, config = {}, { isLegacyMigration = false } = {
         ? raw.settings.notation
         : ["engineering", "engineering_num", "alpha"].includes(raw.ui?.notation)
           ? raw.ui.notation
-          : "engineering",
+          : "engineering_num",
     },
 
     devMode: raw.devMode !== undefined ? Boolean(raw.devMode) : false,
@@ -15181,7 +15230,7 @@ class GameEngine {
     } else if (developmentMode !== undefined && state === null) {
       this.state.devMode = Boolean(developmentMode);
     }
-    setGlobalNotation(this.state.settings?.notation ?? "engineering");
+    setGlobalNotation(this.state.settings?.notation ?? "engineering_num");
     this.statResolver.invalidateCache();
     this.listeners = new Set();
     this.autoSaveTimer = 0;
@@ -17372,6 +17421,90 @@ class GameEngine {
     return true;
   }
 
+  /**
+   * Dev Mode helper: moves ONLY Energy Era state close to the Synthesis threshold (100e9 J)
+   * without touching Science Points, Quarks, active perks, Power Cells, Challenges, presets,
+   * automation, history, or narrative flags. Safe to use at any point in progression.
+   */
+  moveToNearSynthesis() {
+    if (!this.devUnlocked) return false;
+    const s = this.state;
+    const thresh = big(this.config.science?.synthesisEnergyThreshold ?? 1e11);
+    const targetEnergy = thresh.mul(0.995); // 99.5e9 J (crosses 100e9 J within seconds)
+
+    if (big(s.energy ?? 0).lt(targetEnergy)) {
+      s.energy = targetEnergy;
+    }
+    if (big(s.peakEnergy ?? 0).lt(targetEnergy)) {
+      s.peakEnergy = targetEnergy;
+    }
+
+    s.computerLevel = Math.max(s.computerLevel ?? 1, 11);
+    s.facilityOptimizations = Math.max(s.facilityOptimizations ?? 0, 2);
+
+    // Ensure Energy Era unlocks are open without altering Statistics Display or Science
+    s.unlocks.AUpg = true;
+    s.unlocks.ARec = true;
+    s.unlocks.ARed = true;
+    s.unlocks.chips = true;
+    s.unlocks.transistorBoard = true;
+    s.unlocks.microprocessor = true;
+    s.unlocks.overclocker = true;
+    s.unlocks.capacitor = true;
+    s.unlocks.processor = true;
+    s.unlocks.ram = true;
+    s.unlocks.crcGadget = true;
+    s.unlocks.backpropagator = true;
+
+    // Seed Energy Era algorithms & devices (monotonic: never reduces player's current run)
+    const ensureAlgo = (key, minOwned) => {
+      if (!s.algorithms[key]) s.algorithms[key] = { owned: 0, produced: 0 };
+      if ((s.algorithms[key].owned ?? 0) < minOwned) {
+        const diff = minOwned - (s.algorithms[key].owned ?? 0);
+        s.algorithms[key].owned = minOwned;
+        s.algorithms[key].produced = (s.algorithms[key].produced ?? 0) + diff;
+      }
+    };
+    ensureAlgo("AImp", 250000);
+    ensureAlgo("AUpg", 25000);
+    ensureAlgo("ARec", 4000);
+    ensureAlgo("ARed", 4000);
+
+    s.devices.capacitors = Math.max(s.devices.capacitors ?? 0, 32);
+    s.devices.processors = Math.max(s.devices.processors ?? 0, 4);
+    s.devices.ram = Math.max(s.devices.ram ?? 0, 7);
+    s.devices.crcGadget.owned = Math.max(s.devices.crcGadget.owned ?? 0, 1);
+    s.devices.transistorBoard.owned = true;
+    const minT = 30;
+    if ((s.devices.transistorsPurchased ?? 0) < minT) {
+      const addT = minT - (s.devices.transistorsPurchased ?? 0);
+      s.devices.transistorsPurchased = minT;
+      if (!s.devices.transistorAllocations) {
+        s.devices.transistorAllocations = { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 };
+      }
+      s.devices.transistorAllocations.AImp = (s.devices.transistorAllocations.AImp ?? 0) + addT;
+    }
+    s.devices.microprocessor.owned = Math.max(s.devices.microprocessor.owned ?? 0, 1);
+    s.devices.overclocker.owned = Math.max(s.devices.overclocker.owned ?? 0, 1);
+    if (!s.devices.backpropagator || typeof s.devices.backpropagator !== "object") {
+      s.devices.backpropagator = { owned: Math.max(Number(s.devices.backpropagator) || 0, 3) };
+    } else {
+      s.devices.backpropagator.owned = Math.max(s.devices.backpropagator.owned ?? 0, 3);
+    }
+
+    if (s.stats) {
+      s.stats.highestComputerLevel = Math.max(s.stats.highestComputerLevel ?? 1, s.computerLevel);
+    }
+    if (s.science?.records) {
+      s.science.records.devTaintedRun = true;
+    }
+
+    this.statResolver.invalidateCache();
+    this.save();
+    this.notify();
+    return true;
+  }
+
   setNotation(notation) {
     if (!["engineering", "engineering_num", "alpha"].includes(notation)) return false;
     if (!this.state.settings) this.state.settings = {};
@@ -17384,7 +17517,7 @@ class GameEngine {
   }
 
   getNotation() {
-    return this.state.settings?.notation ?? "engineering";
+    return this.state.settings?.notation ?? "engineering_num";
   }
 
   quicksave() {
@@ -18896,7 +19029,7 @@ function createScienceController(engine, rootContainer) {
       </div>
       ${minQ > 0 ? `
         <div class="sci-tip-block tabular">
-          <div class="sci-tip-label">Quarks Held (not spent)</div>
+          <div class="sci-tip-label">Required Quarks</div>
           <div>Min: <strong>${formatNumber(minQ, 0)} Q</strong> · Current: <strong style="color:${curQ.gte(minQ) ? "var(--tes-teal)" : "var(--tes-danger)"};">${formatNumber(curQ, 2)} Q</strong></div>
         </div>
       ` : ""}
@@ -19065,7 +19198,10 @@ function createScienceController(engine, rootContainer) {
           <span class="sci-node-cost tabular">${node.cost} SP${qPart}${extraBadge}</span>
           <span class="sci-node-badge">${statusText}</span>
         </div>
-        <div class="sci-node-name">${escapeHtml(node.name)}</div>
+        <div class="sci-node-bottom">
+          <div class="sci-node-name">${escapeHtml(node.name)}</div>
+          <span class="sci-node-id" aria-hidden="true">${escapeHtml(node.id)}</span>
+        </div>
       </button>
     `;
   }
@@ -19171,8 +19307,8 @@ function createScienceController(engine, rootContainer) {
             <span>Global: <strong>${intervalInfo.globalIntervalMs} ms</strong></span>
           </div>
           <div class="sci-btn-row" style="margin-top:6px; gap:8px; align-items:center;">
-            <span class="muted" style="font-size:0.75rem;">Slow override (ms):</span>
-            <input type="number" min="${intervalInfo.globalIntervalMs}" step="100" placeholder="Global (${intervalInfo.globalIntervalMs})" value="${auto.cycleOverrideMs ?? ""}" class="sci-input sci-input--sm" data-sci-auto-override />
+            <span class="muted" style="font-size:0.75rem;">Slow override (ms, min ${intervalInfo.globalIntervalMs}):</span>
+            <input type="number" min="${intervalInfo.globalIntervalMs}" step="100" placeholder="Global (${intervalInfo.globalIntervalMs})" value="${auto.cycleOverrideMs != null && auto.cycleOverrideMs > intervalInfo.globalIntervalMs ? auto.cycleOverrideMs : ""}" title="Minimum ${intervalInfo.globalIntervalMs} ms. Unlock Clock Divider (a4), Servo Motors (a7), Photonics (a10), or Singularity (a14) to run faster." class="sci-input sci-input--sm" data-sci-auto-override />
           </div>
           <div class="sci-cycle-bar"><div class="sci-cycle-bar-fill" style="width:${pct.toFixed(1)}%"></div></div>
           <div class="sci-last-results">
@@ -19508,6 +19644,16 @@ function createScienceController(engine, rootContainer) {
     const singleClick = Boolean(sc?.singleClickAllocate);
     const resetNext = Boolean(sc?.resetSpOnNextSynthesis);
 
+    const bindingTarget = big(engine.config.science?.generatorEnergyThreshold ?? 1e62);
+    const bindingEnergy = sc?.milestone1e62Reached ? bindingTarget : big(state.energy ?? 0);
+    const bindingRatio = calculateEnergyEraProgress(bindingEnergy, {
+      energyEraProgress: {
+        targetStoredEnergy: bindingTarget,
+        logScale: engine.config.energyEraProgress?.logScale ?? 1e-12,
+      },
+    });
+    const bindingPct = bindingRatio >= 1.0 ? 100.0 : Math.floor(bindingRatio * 1000) / 10;
+
     hostEl.innerHTML = `
       <div class="sci-shell">
         <header class="sci-header">
@@ -19525,6 +19671,16 @@ function createScienceController(engine, rootContainer) {
             <span>Quarks: <strong data-sci-field="quarks">${formatNumber(sc?.quarks ?? 0, 2)}</strong></span>
           </div>
         </header>
+
+        <div class="sci-binding-card">
+          <div class="tes-energy-era-header">
+            <span class="tes-energy-era-label">Required Energy for Particles Binding</span>
+            <span class="tes-energy-era-percent tabular" data-sci-field="binding-pct">${bindingPct.toFixed(1)}%</span>
+          </div>
+          <div class="tes-energy-era-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${bindingPct.toFixed(1)}" aria-label="Required Energy for Particles Binding" data-sci-field="binding-track">
+            <div class="tes-energy-era-fill" data-sci-field="binding-fill" style="width: ${bindingPct.toFixed(1)}%;"></div>
+          </div>
+        </div>
 
         <div class="sci-status-bar tabular">
           <div class="sci-next-sp" data-sci-field="next-sp-text">
@@ -19624,6 +19780,26 @@ function createScienceController(engine, rootContainer) {
     setTxt('[data-sci-field="invested-sp"]', String(budget.invested));
     setTxt('[data-sci-field="total-sp"]', String(budget.total));
     setTxt('[data-sci-field="quarks"]', formatNumber(sc?.quarks ?? 0, 2));
+
+    const bindingTarget = big(engine.config.science?.generatorEnergyThreshold ?? 1e62);
+    const bindingEnergy = sc?.milestone1e62Reached ? bindingTarget : big(state.energy ?? 0);
+    const bindingRatio = calculateEnergyEraProgress(bindingEnergy, {
+      energyEraProgress: {
+        targetStoredEnergy: bindingTarget,
+        logScale: engine.config.energyEraProgress?.logScale ?? 1e-12,
+      },
+    });
+    const bindingPct = bindingRatio >= 1.0 ? 100.0 : Math.floor(bindingRatio * 1000) / 10;
+    const bindingPctText = `${bindingPct.toFixed(1)}%`;
+    setTxt('[data-sci-field="binding-pct"]', bindingPctText);
+    const bindingFill = hostEl.querySelector('[data-sci-field="binding-fill"]');
+    if (bindingFill && bindingFill.style.width !== bindingPctText) {
+      bindingFill.style.width = bindingPctText;
+    }
+    const bindingTrack = hostEl.querySelector('[data-sci-field="binding-track"]');
+    if (bindingTrack) {
+      bindingTrack.setAttribute("aria-valuenow", bindingPct.toFixed(1));
+    }
 
     const nextEl = hostEl.querySelector('[data-sci-field="next-sp-text"]');
     if (nextEl) {
@@ -19731,6 +19907,8 @@ function createScienceController(engine, rootContainer) {
             hideTooltip();
             if (result.unlockedGeneratorNow) {
               window.__TES_RENDERER__?.showNarrativeModal?.("particle-generator", false);
+            } else if ((engine.state.science?.synthesisCount ?? 0) === 1 && !engine.state.narrative?.firstSynthesisCompleted) {
+              window.__TES_RENDERER__?.showNarrativeModal?.("first-synthesis", false);
             }
             window.__TES_RENDERER__?.render?.();
             render(true);
@@ -19874,7 +20052,24 @@ function createScienceController(engine, rootContainer) {
         engine.save();
       } else if (el.dataset.sciAutoOverride !== undefined) {
         const val = el.value.trim();
-        auto.cycleOverrideMs = val === "" ? null : Math.max(0, Math.floor(Number(val) || 0));
+        const minMs = getAutomationIntervalSources(engine.state, engine.config).globalIntervalMs;
+        if (val === "") {
+          auto.cycleOverrideMs = null;
+        } else {
+          const parsed = Math.floor(Number(val));
+          if (!Number.isFinite(parsed) || parsed <= minMs) {
+            auto.cycleOverrideMs = null;
+            el.value = "";
+            if (Number.isFinite(parsed) && parsed < minMs) {
+              lastFeedback = `Minimum cycle interval is ${minMs} ms until a faster clock perk is unlocked.`;
+              lastFeedbackTone = "err";
+            }
+          } else {
+            auto.cycleOverrideMs = parsed;
+            lastFeedback = "";
+            lastFeedbackTone = "";
+          }
+        }
         engine.save();
         render(true);
       } else if (el.dataset.sciAutoSelect) {
@@ -20287,7 +20482,24 @@ function createChallengesController(engine, rootContainer) {
     host.innerHTML = "";
   }
 
-  function renderDevicePresetsSection() {
+  let lastPresetsSig = "";
+
+  function updateDevicePresetPreviewsOnly(host, state) {
+    const presets = state.devicePresets ?? [];
+    for (let i = 0; i < presets.length; i += 1) {
+      const slot = host.querySelector(`[data-preset-slot="${i}"]`);
+      if (!slot) continue;
+      const previewEl = slot.querySelector(".ch-preset-preview");
+      if (!previewEl) continue;
+      const plan = computePresetAllocation(presets[i].weights, state);
+      const previewStr = STUDY_TIE_BREAK.map((t) => `${t}: ${plan.preview[t] ?? 0}`).join(" · ");
+      if (previewEl.textContent !== previewStr) {
+        previewEl.textContent = previewStr;
+      }
+    }
+  }
+
+  function renderDevicePresetsSection(force = false) {
     const host = rootContainer.querySelector("#device-presets-panel");
     if (!host) return;
     const state = engine.state;
@@ -20295,13 +20507,30 @@ function createChallengesController(engine, rootContainer) {
     const hasEC06 = Boolean(state.challenges?.completed?.ec06);
     const hasS12 = hasSciencePerk(state, "s12");
     if (!hasEC01 && !hasEC06) {
-      host.style.display = "none";
-      host.innerHTML = "";
+      if (lastPresetsSig !== "hidden") {
+        host.style.display = "none";
+        host.innerHTML = "";
+        lastPresetsSig = "hidden";
+      }
       return;
     }
     host.style.display = "block";
     const activeIdx = state.scienceAutomation?.activePresetIndex ?? 0;
     const presets = state.devicePresets ?? [];
+    const sig = `${hasEC01 ? 1 : 0}:${hasEC06 ? 1 : 0}:${hasS12 ? 1 : 0}:${activeIdx}:${state.challenges?.autoStudyLevelsEnabled ? 1 : 0}:${JSON.stringify(presets)}`;
+
+    // Never wipe DOM (or steal focus from inputs/selects) when unchanged or while editing
+    const isEditingInside = Boolean(
+      typeof document !== "undefined" &&
+      document.activeElement &&
+      host.contains(document.activeElement) &&
+      ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName),
+    );
+    if (!force && (sig === lastPresetsSig || (isEditingInside && lastPresetsSig !== "" && lastPresetsSig !== "hidden"))) {
+      updateDevicePresetPreviewsOnly(host, state);
+      return;
+    }
+    lastPresetsSig = sig;
 
     const ec06Html = hasEC06
       ? `
@@ -20433,11 +20662,11 @@ function createChallengesController(engine, rootContainer) {
           microTarget,
           secondaryTarget: secVal || null,
         });
-        renderDevicePresetsSection();
+        renderDevicePresetsSection(true);
       } else if (action === "apply-device-preset") {
         const idx = Number(btn.dataset.idx);
         engine.applyDevicePreset(idx);
-        renderDevicePresetsSection();
+        renderDevicePresetsSection(true);
       }
     });
 
@@ -20445,7 +20674,7 @@ function createChallengesController(engine, rootContainer) {
       const target = e.target;
       if (target?.dataset?.chAction === "toggle-auto-study-levels") {
         engine.setAutoStudyLevels(target.checked);
-        renderDevicePresetsSection();
+        renderDevicePresetsSection(true);
       }
     });
 
@@ -20763,6 +20992,32 @@ function createRenderer(container, engine) {
         `;
         break;
       }
+      case "first-synthesis": {
+        titleEl.textContent = "SCIENCE TREE UNLOCKED";
+        bodyEl.innerHTML = `
+          <p>A soft female voice fills the air.</p>
+          <p style="font-style: italic; color: var(--tes-purple-light);">"You're making progress, aren't you?<br />Even crafted your own fundamental particle: a Quark. What are you going to do when you have enough of them?<br />But even on energy terms you're still crawling.</p>
+          <p style="font-style: italic; color: var(--tes-purple-light);">Come, I will leave you a hand. Welcome to the Science Tree. I hope you will learn more on every new try until you're ready for what comes next."</p>
+          <p>A huge screen lights up and reveals technology and knowledge to be obtained.</p>
+          <p style="border-left: 2px solid var(--tes-cyan); padding-left: 10px; color: var(--tes-text);">This is the Science Tree. Every time you finish a run, you will be granted Science Points (SP) and Quarks (Q) according to your progress. Quarks are granted for each 100e9 J you produce, as SP costs scale for each SP you get. Spend them on the Science tab for boosts for your next push.</p>
+        `;
+        actionsEl.innerHTML = `
+          <button class="btn-primary tes-pulse-btn" data-action="close-narrative" data-milestone="first-synthesis">Continue</button>
+        `;
+        break;
+      }
+      case "quantum-reveal": {
+        titleEl.textContent = "A NEW BRANCH REVEALS ITSELF";
+        bodyEl.innerHTML = `
+          <p>The soft voice echoes again.</p>
+          <p style="font-style: italic; color: var(--tes-purple-light);">"Keep going, Sample #0333.<br />Here. Let's give your quarks some use until you reach their real purpose."</p>
+          <p>On the Science Tree, a new branch reveals itself.</p>
+        `;
+        actionsEl.innerHTML = `
+          <button class="btn-primary tes-pulse-btn" data-action="close-narrative" data-milestone="quantum-reveal">Continue</button>
+        `;
+        break;
+      }
       case "particle-generator": {
         titleEl.textContent = "PARTICLE GENERATOR ONLINE";
         bodyEl.innerHTML = `
@@ -20843,6 +21098,8 @@ function createRenderer(container, engine) {
       if (targetMilestone === "intro") engine.state.narrative.introCompleted = true;
       else if (targetMilestone === "so1") engine.state.narrative.so1Completed = true;
       else if (targetMilestone === "so2") engine.state.narrative.so2Completed = true;
+      else if (targetMilestone === "first-synthesis") engine.state.narrative.firstSynthesisCompleted = true;
+      else if (targetMilestone === "quantum-reveal") engine.state.narrative.quantumRevealCompleted = true;
       else if (targetMilestone === "particle-generator") engine.state.narrative.particleGeneratorCompleted = true;
       else if (targetMilestone === "i-am-speed") engine.state.narrative.iAmSpeedNotified = true;
       else if (targetMilestone === "energy100e9" || targetMilestone === "coming-soon") {
@@ -20873,6 +21130,14 @@ function createRenderer(container, engine) {
     }
     if (state.science?.records?.iAmSpeedUnlocked && !state.narrative.iAmSpeedNotified) {
       showNarrativeModal("i-am-speed");
+      return;
+    }
+    if ((state.science?.synthesisCount ?? 0) >= 1 && !state.narrative.firstSynthesisCompleted) {
+      showNarrativeModal("first-synthesis");
+      return;
+    }
+    if ((state.science?.totalSp ?? 0) >= (engine.config.science?.quantumRevealSp ?? 5) && !state.narrative.quantumRevealCompleted) {
+      showNarrativeModal("quantum-reveal");
       return;
     }
     if (big(state.energy ?? 0).gte(100e9) && !state.narrative.energy100e9Completed) {
@@ -23324,6 +23589,11 @@ function createRenderer(container, engine) {
             if (btn.textContent !== txt) btn.textContent = txt;
             if (btn.disabled !== true) btn.disabled = true;
             btn.removeAttribute("title");
+          } else if (evalResult.challengeBlocked) {
+            const txt = "Disabled";
+            if (btn.textContent !== txt) btn.textContent = txt;
+            if (btn.disabled !== true) btn.disabled = true;
+            btn.title = evalResult.challengeReason || "Disabled by active challenge";
           } else if (!strictUnlocked) {
             const txt = "Locked";
             if (btn.textContent !== txt) btn.textContent = txt;
@@ -23360,10 +23630,18 @@ function createRenderer(container, engine) {
           if (pill.textContent !== txt) pill.textContent = txt;
         }
         if (btn) {
-          const txt = cost ? `Add (${formatEnergy(cost)})` : "Add";
-          if (btn.textContent !== txt) btn.textContent = txt;
-          const disabled = !canClick;
-          if (btn.disabled !== disabled) btn.disabled = disabled;
+          if (evalResult.challengeBlocked) {
+            const txt = "Disabled";
+            if (btn.textContent !== txt) btn.textContent = txt;
+            if (btn.disabled !== true) btn.disabled = true;
+            btn.title = evalResult.challengeReason || "Disabled by active challenge";
+          } else {
+            const txt = cost ? `Add (${formatEnergy(cost)})` : "Add";
+            if (btn.textContent !== txt) btn.textContent = txt;
+            const disabled = !canClick;
+            if (btn.disabled !== disabled) btn.disabled = disabled;
+            if (btn.hasAttribute("title")) btn.removeAttribute("title");
+          }
         }
         break;
       }
@@ -23525,10 +23803,18 @@ function createRenderer(container, engine) {
           if (pill.textContent !== txt) pill.textContent = txt;
         }
         if (btn) {
-          const txt = cost ? `Add (${formatEnergy(cost)})` : "Add";
-          if (btn.textContent !== txt) btn.textContent = txt;
-          const disabled = !canClick;
-          if (btn.disabled !== disabled) btn.disabled = disabled;
+          if (evalResult.challengeBlocked) {
+            const txt = "Disabled";
+            if (btn.textContent !== txt) btn.textContent = txt;
+            if (btn.disabled !== true) btn.disabled = true;
+            btn.title = evalResult.challengeReason || "Disabled by active challenge";
+          } else {
+            const txt = cost ? `Add (${formatEnergy(cost)})` : "Add";
+            if (btn.textContent !== txt) btn.textContent = txt;
+            const disabled = !canClick;
+            if (btn.disabled !== disabled) btn.disabled = disabled;
+            if (btn.hasAttribute("title")) btn.removeAttribute("title");
+          }
         }
         break;
       }
@@ -24677,7 +24963,8 @@ function createRenderer(container, engine) {
                   <span class="tes-section-title">STATE MILESTONES</span>
                   <div class="tes-section-line"></div>
                 </div>
-                <div style="display: flex; gap: 8px; margin-bottom: 18px;">
+                <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px;">
+                  <button class="btn-primary" data-action="move-to-synthesis">Move to Synthesis</button>
                   <button class="btn-primary" data-action="quicksave">Quicksave</button>
                   <button class="btn-secondary" data-action="restore-quicksave" ${engine.hasQuicksave && !engine.hasQuicksave() ? "disabled" : ""}>Restore Quicksave</button>
                   <button class="btn-danger" data-action="reset-all">Reset All</button>
@@ -24692,6 +24979,8 @@ function createRenderer(container, engine) {
                   <button class="btn-secondary" data-action="preview-narrative" data-milestone="so1">Preview SO1</button>
                   <button class="btn-secondary" data-action="preview-narrative" data-milestone="so2">Preview SO2</button>
                   <button class="btn-secondary" data-action="preview-narrative" data-milestone="energy100e9">Preview 100e9 J</button>
+                  <button class="btn-secondary" data-action="preview-narrative" data-milestone="first-synthesis">Preview 1st Synth</button>
+                  <button class="btn-secondary" data-action="preview-narrative" data-milestone="quantum-reveal">Preview Quantum</button>
                 </div>
 
                 <div class="tes-section-header">
@@ -24740,7 +25029,7 @@ function createRenderer(container, engine) {
 
       // 6. Settings Modal
       case "settings": {
-        const curNotation = state.settings?.notation || "engineering";
+        const curNotation = state.settings?.notation || "engineering_num";
         containerEl.innerHTML = `
           <div class="tes-modal-overlay" data-action="close-drawer">
             <div class="tes-modal" style="max-width: 520px; width: 100%;">
@@ -25925,6 +26214,12 @@ function bindActions(app, engine, saveActions, config, renderer) {
       case "set-speed": {
         const speed = parseFloat(target.dataset.speed || "1");
         engine.setGameSpeed(speed);
+        break;
+      }
+      case "move-to-synthesis": {
+        if (engine.moveToNearSynthesis && engine.moveToNearSynthesis()) {
+          if (renderer?.render) renderer.render();
+        }
         break;
       }
       case "quicksave": {

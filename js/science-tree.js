@@ -572,13 +572,13 @@ export const SCIENCE_NODES = Object.freeze([
     name: "Quantum Calculation",
     branch: "quantum",
     cost: 1,
-    minQuarks: 100,
+    minQuarks: 1e5,
     requires: ["root"],
     requiresMode: "AND",
     revealSp: 5,
     row: 1,
     col: 12.5,
-    effectSummary: "+3% Study speed per order of magnitude of current Quarks (continuous). Requires 100 Q held (not spent).",
+    effectSummary: "+3% Study speed per order of magnitude of current Quarks (continuous). Requires 100e3 Q.",
     formulaText: "Speed × (1 + 0.03 × log10(max(1, Q)))",
     target: "All Studies",
     revealCondition: "Reach 5 historical Science Points",
@@ -588,13 +588,13 @@ export const SCIENCE_NODES = Object.freeze([
     name: "Quantum Superposition",
     branch: "quantum",
     cost: 1,
-    minQuarks: 100,
+    minQuarks: 1e5,
     requires: ["root"],
     requiresMode: "AND",
     revealSp: 5,
     row: 1,
     col: 13.5,
-    effectSummary: "+5% Energy production per order of magnitude of current Quarks (continuous). Requires 100 Q held (not spent).",
+    effectSummary: "+5% Energy production per order of magnitude of current Quarks (continuous). Requires 100e3 Q.",
     formulaText: "Prod × (1 + 0.05 × log10(max(1, Q)))",
     target: "CRC Production",
     revealCondition: "Reach 5 historical Science Points",
@@ -604,13 +604,13 @@ export const SCIENCE_NODES = Object.freeze([
     name: "Quantum Annealing",
     branch: "quantum",
     cost: 2,
-    minQuarks: 1e8,
+    minQuarks: 1e14,
     requires: ["q1"],
     requiresMode: "AND",
     revealSp: 5,
     row: 2,
     col: 12.5,
-    effectSummary: "Every 8 orders of magnitude of current Quarks reduces conversion cost by 1 (max 2, floor 8). Requires 1e8 Q held (not spent).",
+    effectSummary: "Every 8 orders of magnitude of current Quarks reduces conversion cost by 1 (max 2, floor 8). Requires 100e12 Q.",
     formulaText: "Discount = min(2, floor(log10(max(1, Q)) / 8))",
     target: "Study Conversions",
     revealCondition: "Reach 5 historical Science Points",
@@ -620,13 +620,13 @@ export const SCIENCE_NODES = Object.freeze([
     name: "Entanglement",
     branch: "quantum",
     cost: 3,
-    minQuarks: 1e6,
+    minQuarks: 1e11,
     requires: ["q2"],
     requiresMode: "AND",
     revealSp: 5,
     row: 2,
     col: 13.5,
-    effectSummary: "Multiplies Study speed by Backpropagator multiplier raised to 0.15. Requires 1e6 Q held (not spent).",
+    effectSummary: "Multiplies Study speed by Backpropagator multiplier raised to 0.15. Requires 100e9 Q.",
     formulaText: "Speed × BackpropagatorMult^0.15",
     target: "All Studies",
     revealCondition: "Reach 5 historical Science Points",
@@ -636,14 +636,14 @@ export const SCIENCE_NODES = Object.freeze([
     name: "Quantum Tunneling",
     branch: "quantum",
     cost: 4,
-    minQuarks: 1e18,
+    minQuarks: 1e23,
     requires: ["q3", "q4"],
     requiresMode: "AND",
     revealSp: 5,
     row: 3,
     col: 13,
-    effectSummary: "Reduces Device prices by 2% compounded per order of magnitude of current Quarks. Requires 1e18 Q held (not spent).",
-    formulaText: "DeviceCost × 0.98^log10(max(1, Q))",
+    effectSummary: "Reduces Device prices by 0.5% compounded per order of magnitude of current Quarks. Requires 100e21 Q.",
+    formulaText: "DeviceCost × 0.995^log10(max(1, Q))",
     target: "All Device Prices",
     revealCondition: "Reach 5 historical Science Points",
   },
@@ -774,7 +774,12 @@ function isChallengeReqMet(completedChallenges, reqChallenge) {
 function formatCompactSci(val) {
   const n = Number(val);
   if (!Number.isFinite(n)) return String(val);
-  if (n >= 1e6) return n.toExponential(0).replace("+", "");
+  if (n >= 1e3) {
+    const exp = Math.floor(Math.log10(n) / 3) * 3;
+    const mant = n / Math.pow(10, exp);
+    const mantStr = Number.isInteger(mant) ? String(mant) : mant.toFixed(2).replace(/\.?0+$/, "");
+    return `${mantStr}e${exp}`;
+  }
   return String(n);
 }
 
@@ -875,7 +880,7 @@ export function canAddNode(
   if (!quarksMet && !spMet) {
     return {
       ok: false,
-      reason: `Needs ${node.cost} SP (${free} free) & ${formatCompactSci(minQ)} Q held`,
+      reason: `Needs ${node.cost} SP (${free} free) & ${formatCompactSci(minQ)} Q`,
       blockType: "sp_and_quarks",
       missingSp: true,
       missingQuarks: true,
@@ -885,7 +890,7 @@ export function canAddNode(
   if (!quarksMet) {
     return {
       ok: false,
-      reason: `Requires ${formatCompactSci(minQ)} Q held (not spent)`,
+      reason: `Requires ${formatCompactSci(minQ)} Q`,
       blockType: "quarks",
       missingSp: false,
       missingQuarks: true,
@@ -986,7 +991,7 @@ export function validateScienceBuild(
     const minQ = getNodeMinQuarks(node, config);
     if (minQ > 0 && currentQuarks !== null && currentQuarks !== undefined && !retainedSet.has(id)) {
       if (!isQuarksRequirementMet(currentQuarks, minQ)) {
-        errors.push(`${node.name} requires holding at least ${formatCompactSci(minQ)} Quarks (not spent).`);
+        errors.push(`${node.name} requires ${formatCompactSci(minQ)} Quarks.`);
       }
     }
   }
