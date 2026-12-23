@@ -5955,7 +5955,7 @@
     "consentVersion": 1,
     "gameVersion": "beta-v0",
     "heartbeatSeconds": 60,
-    "flushIntervalSeconds": 30,
+    "flushIntervalSeconds": 10,
     "maxBatchSize": 25,
     "maxQueueSize": 100
   }
@@ -24156,8 +24156,8 @@ function createRenderer(container, engine) {
       const curBonus = calculateFacilityDeviceMultiplier(foCount, config);
       const nextBonus = calculateFacilityDeviceMultiplier(foCount + 1, config);
 
-      // Trigger condition: show when at or above required level, or 1 level prior, or already completed, or devMode
-      const isFoVisible = curLevel >= reqFoLevel - 1 || foCount > 0 || Boolean(state.devMode);
+      // Reveal card starting at ML3 (no requirement or progression change)
+      const isFoVisible = curLevel >= 3 || curLevel >= reqFoLevel - 1 || foCount > 0 || Boolean(state.devMode);
       const foDisplay = isFoVisible ? "flex" : "none";
       if (dom.foCard && dom.foCard.style.display !== foDisplay) {
         dom.foCard.style.display = foDisplay;
@@ -26165,7 +26165,7 @@ function createRenderer(container, engine) {
         const totalEnergyProducedEra = state.stats?.totalEnergyProducedEra ?? state.stats?.totalEnergyProduced ?? 0;
         containerEl.innerHTML = `
           <div class="tes-modal-overlay" data-action="close-drawer">
-            <div class="tes-modal" style="width: min(1040px, 96vw); max-height: 90vh; overflow-y: auto; padding: 22px 26px;">
+            <div class="tes-modal tes-modal--wide" style="max-height: 90vh; overflow-y: auto; padding: 22px 26px;">
               <div class="tes-modal-header">
                 <div style="display: flex; align-items: center; gap: 8px;">
                   <img src="${tesIconPath("icon-statistics")}" alt="" style="width: 22px; height: 22px;" />
@@ -26192,7 +26192,7 @@ function createRenderer(container, engine) {
                   </div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px;">
+                <div class="tes-stats-grid">
                   <div class="tes-stat-box">
                     <span class="muted">Total Playtime:</span>
                     <strong data-field="stat-total-playtime">${formatDuration(state.stats?.gameTime ?? 0)}</strong>
@@ -26218,7 +26218,7 @@ function createRenderer(container, engine) {
                   <span class="tes-section-title">PROGRESSION RECORDS</span>
                   <div class="tes-section-line"></div>
                 </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px;">
+                <div class="tes-stats-grid">
                   <div class="tes-stat-box">
                     <span class="muted">Highest Computer Level:</span>
                     <strong data-field="stat-comp-level" style="color: var(--tes-cyan);">${state.stats?.highestComputerLevel ?? state.computerLevel ?? 1}</strong>
@@ -26252,7 +26252,7 @@ function createRenderer(container, engine) {
                   <span class="tes-section-title">DATA, RAM &amp; ENERGY STABILITY</span>
                   <div class="tes-section-line"></div>
                 </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px;">
+                <div class="tes-stats-grid">
                   <div class="tes-stat-box"><span class="muted">Base Data (no RAM):</span><strong class="tabular">${formatNumber(calculateDataFromAlgorithms(state, config, { includeRam: false }), 1)}</strong></div>
                   <div class="tes-stat-box"><span class="muted">RAM Extra Data:</span><strong class="tabular" style="color: var(--tes-teal);">+${formatNumber(calculateRamExtraData(state, config), 1)}</strong></div>
                   <div class="tes-stat-box"><span class="muted">RAM Units (Bonus):</span><strong class="tabular">${state.devices?.ram?.owned ?? 0} / ${calculateRamMaxUsefulUnits(state, config)} (+${(calculateRamAImpBonus(state, config) * 100).toFixed(1)}%)</strong></div>
@@ -26270,7 +26270,7 @@ function createRenderer(container, engine) {
                   <span class="tes-section-title">COMPLETED ALGORITHM STUDIES</span>
                   <div class="tes-section-line"></div>
                 </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px;">
+                <div class="tes-stats-grid">
                   <div class="tes-stat-box">
                     <span class="muted">Improvements (AImp):</span>
                     <strong data-field="stat-studies-aimp">${formatInteger(state.stats?.studiesCompleted?.AImp ?? state.algorithms?.AImp?.produced ?? 0)}</strong>
@@ -26295,7 +26295,7 @@ function createRenderer(container, engine) {
                   <span class="tes-section-title">OVERCLOCKER</span>
                   <div class="tes-section-line"></div>
                 </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px;">
+                <div class="tes-stats-grid">
                   <div class="tes-stat-box"><span class="muted">Activations:</span><strong class="tabular">${formatInteger(state.stats?.overclocker?.totalActivations ?? 0)}</strong></div>
                   <div class="tes-stat-box"><span class="muted">Active Time:</span><strong class="tabular">${formatDuration(state.stats?.overclocker?.totalActiveSeconds ?? 0)}</strong></div>
                   <div class="tes-stat-box"><span class="muted">Transistors Burned:</span><strong class="tabular">${formatInteger(state.stats?.overclocker?.totalTransistorsConsumed ?? 0)}</strong></div>
@@ -26309,7 +26309,7 @@ function createRenderer(container, engine) {
                   <span class="tes-section-title">SCIENCE & QUARKS</span>
                   <div class="tes-section-line"></div>
                 </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px;">
+                <div class="tes-stats-grid">
                   <div class="tes-stat-box"><span class="muted">Syntheses:</span><strong class="tabular">${formatInteger(state.science.synthesisCount ?? 0)}</strong></div>
                   <div class="tes-stat-box"><span class="muted">SP (Free / Total):</span><strong class="tabular">${Math.max(0, (state.science.totalSp ?? 0) - computeBuildCost(state.science.activePerks ?? []))} / ${state.science.totalSp ?? 0}</strong></div>
                   <div class="tes-stat-box"><span class="muted">Next SP Req:</span><strong class="tabular">${formatEnergy(calculateNextSpRequirement(state.science.totalSp ?? 0, config))}</strong></div>
@@ -26326,7 +26326,7 @@ function createRenderer(container, engine) {
                   <span class="tes-section-title">RECORDS & ACHIEVEMENTS</span>
                   <div class="tes-section-line"></div>
                 </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px;">
+                <div class="tes-stats-grid">
                   <div class="tes-stat-box"><span class="muted">100e60 J Reached:</span><strong>${state.science.milestone1e62Reached ? formatDuration(state.science.milestone1e62Time ?? 0) : "—"}</strong></div>
                   <div class="tes-stat-box"><span class="muted">Particle Generator:</span><strong>${state.science.particlesUnlocked ? "Unlocked ✓" : "—"}</strong></div>
                   <div class="tes-stat-box" style="grid-column: 1 / -1;">
@@ -26343,7 +26343,7 @@ function createRenderer(container, engine) {
                   <span class="tes-section-title">AUTOMATION</span>
                   <div class="tes-section-line"></div>
                 </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px;">
+                <div class="tes-stats-grid">
                   <div class="tes-stat-box"><span class="muted">Interval:</span><strong class="tabular">${getAutomationIntervalSources(state, config).intervalMs} ms</strong></div>
                   <div class="tes-stat-box"><span class="muted">Cycles Executed:</span><strong class="tabular">${formatInteger(state.stats?.automation?.cyclesExecuted ?? 0)}</strong></div>
                   <div class="tes-stat-box"><span class="muted">Auto-Buy Actions / Units:</span><strong class="tabular">${formatInteger(state.stats?.automation?.autoBuyActions ?? 0)} / ${formatInteger(state.stats?.automation?.autoBuyUnits ?? 0)}</strong></div>
@@ -26414,7 +26414,7 @@ function createRenderer(container, engine) {
         const initialBody = buildMeasureBodyHtml(state, config, engine);
         containerEl.innerHTML = `
           <div class="tes-modal-overlay" data-action="close-drawer">
-            <div class="tes-modal" style="width: min(820px, 96vw); max-height: 88vh; overflow-y: auto; padding: 20px 24px;">
+            <div class="tes-modal tes-modal--measure" style="max-height: 88vh; overflow-y: auto; padding: 20px 24px;">
               <div class="tes-modal-header">
                 <h3 class="tes-modal-title">Energy Telemetry &amp; Study Speed Breakdown</h3>
                 <button class="btn-icon-only" data-action="close-drawer" aria-label="Close modal">&times;</button>
