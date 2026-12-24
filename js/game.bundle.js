@@ -7781,6 +7781,9 @@ const PT_BR = Object.freeze({
   "tip.energy.p1": "Energia é a primeira camada de The Eternal Simulation.",
   "tip.energy.p2": "Estudos geram Energia. Dispositivos automatizam tarefas e melhoram a eficiência.",
   "tip.energy.p3": "Gaste Energia para desenvolver sua instalação e aumentar a produção. Seu objetivo final nesta era é preencher a barra de Energia Necessária e desbloquear a próxima camada da simulação.",
+  "tip.energy.net": "A produção líquida é a produção bruta menos a energia perdida por decaimento do excedente.",
+  "tip.energy.capacityActive": "A capacidade estável é a quantidade de Energia armazenada que suas Células de Energia protegem do decaimento.",
+  "tip.energy.capacityInactive": "A capacidade estável é ilimitada enquanto o decaimento por excedente estiver inativo.",
   "tip.energy.decay": "Decaimento por Excedente ativo:",
   "tip.energy.decayDesc": "A Energia excedente acima da capacidade protegida das Células de Energia decai a {rate}%/s.",
 
@@ -20477,6 +20480,10 @@ function getTooltipContent(topic, context = {}) {
             <div>${t("tip.energy.p1", null, "Energy is the first layer of The Eternal Simulation.")}</div>
             <div>${t("tip.energy.p2", null, "Studies generate Energy. Devices automate tasks and improve efficiency.")}</div>
             <div>${t("tip.energy.p3", null, "Spend Energy to develop your facility and increase production. Your ultimate goal in this era is to fill the Required Energy bar and unlock the next layer of the simulation.")}</div>
+            <div>${t("tip.energy.net", null, "Net Production is gross production minus energy lost to Overflow Decay.")}</div>
+            <div>${decayActive
+              ? t("tip.energy.capacityActive", null, "Stable Capacity is the amount of stored Energy your Power Cells protect from decay.")
+              : t("tip.energy.capacityInactive", null, "Stable Capacity is unlimited while Overflow Decay is inactive.")}</div>
             ${decayActive ? `
               <div style="margin-top: 2px; padding: 5px 8px; border-radius: 5px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); font-size: 11.5px;">
                 <strong style="color: var(--tes-danger);">${t("tip.energy.decay", null, "Overflow Decay active:")}</strong> ${t("tip.energy.decayDesc", { rate: ((config.science?.powerCells?.decayRate ?? 0.01) * 100).toFixed(0) }, `Excess Energy above your protected Power Cell capacity decays at ${((config.science?.powerCells?.decayRate ?? 0.01) * 100).toFixed(0)}%/s.`)}

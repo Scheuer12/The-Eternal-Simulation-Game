@@ -544,7 +544,7 @@
           if (window.__TES_ENGINE__) {
             window.__TES_ENGINE__.state.algorithms.AImp.owned = 10000;
             window.__TES_ENGINE__.tick(0.01);
-            await wait(60);
+            window.__TES_RENDERER__.render();
           }
           const mlCard = document.querySelector(".tes-ml-card");
           const mlBar = mlCard?.querySelector('[data-field="ml-progress-bar"]');
@@ -582,6 +582,16 @@
 
           // QA-29: Keyboard Hotkey Execution (A, T, M)
           if (window.__TES_ENGINE__) {
+            // Narrative transmissions intentionally capture keyboard input until dismissed.
+            for (let step = 0; step < 10 && window.__TES_RENDERER__.isNarrativeModalOpen(); step++) {
+              const action = document.querySelector("#narrative-actions button");
+              if (!action) throw new Error("Open transmission has no primary action");
+              action.click();
+              await wait(60);
+            }
+            if (window.__TES_RENDERER__.isNarrativeModalOpen()) {
+              throw new Error("Transmission still open before keyboard QA");
+            }
             const startAImpOwned = window.__TES_ENGINE__.state.algorithms.AImp.owned;
             // Dispatch 'A' keydown
             window.dispatchEvent(new KeyboardEvent("keydown", { key: "a", code: "KeyA", bubbles: true }));

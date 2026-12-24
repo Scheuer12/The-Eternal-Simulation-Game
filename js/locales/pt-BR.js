@@ -237,6 +237,9 @@ export const PT_BR = Object.freeze({
   "tip.energy.p1": "Energia é a primeira camada de The Eternal Simulation.",
   "tip.energy.p2": "Estudos geram Energia. Dispositivos automatizam tarefas e melhoram a eficiência.",
   "tip.energy.p3": "Gaste Energia para desenvolver sua instalação e aumentar a produção. Seu objetivo final nesta era é preencher a barra de Energia Necessária e desbloquear a próxima camada da simulação.",
+  "tip.energy.net": "A produção líquida é a produção bruta menos a energia perdida por decaimento do excedente.",
+  "tip.energy.capacityActive": "A capacidade estável é a quantidade de Energia armazenada que suas Células de Energia protegem do decaimento.",
+  "tip.energy.capacityInactive": "A capacidade estável é ilimitada enquanto o decaimento por excedente estiver inativo.",
   "tip.energy.decay": "Decaimento por Excedente ativo:",
   "tip.energy.decayDesc": "A Energia excedente acima da capacidade protegida das Células de Energia decai a {rate}%/s.",
 
