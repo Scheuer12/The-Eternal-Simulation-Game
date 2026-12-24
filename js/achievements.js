@@ -24,3 +24,9 @@ export function evaluateAchievements(state, now = Date.now()) {
   }
   return unlocked;
 }
+
+export function collectStartupAchievementNotifications(previouslyUnlocked, achievements, notifications) {
+  const offlineUnlocks = Object.keys(achievements ?? {})
+    .filter((id) => !previouslyUnlocked.has(id));
+  return Array.from(new Set([...offlineUnlocks, ...notifications]));
+}
