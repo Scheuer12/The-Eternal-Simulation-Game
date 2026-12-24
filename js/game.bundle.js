@@ -15068,7 +15068,7 @@ function normalizeState(raw = {}, config = {}, { isLegacyMigration = false } = {
         return {
           AUpg: Boolean(rawMap.AUpg),
           ARec: Boolean(rawMap.ARec),
-          ARed: Boolean(rawMap.ARed),
+          ARed: Boolean(rawMap.ARed || (raw.algorithms?.ARed?.owned ?? 0) > 0 || (raw.algorithms?.ARed?.produced ?? 0) > 0),
         };
       }
       return {
@@ -15820,14 +15820,23 @@ function saveState(state, developmentMode) {
 function deleteState(developmentMode) {
   const storage = getStorage();
   try {
-    for (const key of getSaveKeysForMode(developmentMode)) {
+    const prefix = `${getSavePrefix(developmentMode)}.pre-migration.`;
+    const keys = getSaveKeysForMode(developmentMode);
+    for (let index = 0; index < storage.length; index += 1) {
+      const key = storage.key(index);
+      if (key?.startsWith(prefix)) keys.push(key);
+    }
+    for (const key of keys) {
       storage.removeItem(key);
     }
     storage.removeItem(getSaveBackupKey(developmentMode));
+    storage.removeItem(QUICKSAVE_KEY);
     markExplicitReset(developmentMode);
+    return { ok: true };
   } catch (error) {
     lastSaveError = error?.message || String(error);
     console.warn("The save could not be deleted.", error);
+    return { ok: false, error: lastSaveError };
   }
 }
 
@@ -16667,6 +16676,7 @@ class GameEngine {
           const maxAffordable = Math.min(desiredUnits, Math.floor(availableInput / factor));
 
           if (maxAffordable > 0) {
+            if (this.state.studyAffordedThisSo) this.state.studyAffordedThisSo[target] = true;
             this.state.algorithms[inputKey].owned -= maxAffordable * factor;
             this.state.algorithms[target].owned += maxAffordable;
             this.state.algorithms[target].produced += maxAffordable;
@@ -16710,6 +16720,7 @@ class GameEngine {
     if (!inputKey) return false;
 
     if ((this.state.algorithms[inputKey]?.owned ?? 0) >= factor) {
+      if (this.state.studyAffordedThisSo) this.state.studyAffordedThisSo[target] = true;
       this.state.algorithms[inputKey].owned -= factor;
       this.state.algorithms[target].owned += 1;
       this.state.algorithms[target].produced += 1;
@@ -18739,9 +18750,10 @@ class GameEngine {
   resetAllProgress() {
     const prevLang = this.state?.settings?.language;
     const prevAutoTut = this.state?.settings?.autoOpenTutorials;
-    const achievements = { ...this.state.achievements };
+    const deletion = deleteState(this.developmentMode);
+    if (!deletion.ok) return deletion;
     this.state = createInitialState(this.config);
-    this.state.achievements = achievements;
+    this.achievementNotifications = [];
     if (prevLang && ["en", "pt-BR"].includes(prevLang)) {
       this.state.settings.language = prevLang;
     }
@@ -18752,9 +18764,9 @@ class GameEngine {
     this.continuousStudyTargets.clear();
     this.heldHotkeys.clear();
     this._synthesisSnapshot = null;
-    markExplicitReset(this.developmentMode);
-    this.save();
+    const result = this.save();
     this.notify();
+    return result;
   }
 
   dismissMigrationNotice() {
@@ -27788,7 +27800,7 @@ function createRenderer(container, engine) {
         setElHtml(dom.aredDesc, aredHtml);
         setElText(dom.aredDur, formatStudyDuration(aRedDur));
         const aRedCanAfford = (state.algorithms?.ARec?.owned ?? 0) >= convCost;
-        if (aRedCanAfford && !state.studyAffordedThisSo.ARed) {
+        if ((aRedCanAfford || aRedOwned > 0 || (state.algorithms?.ARed?.produced ?? 0) > 0) && !state.studyAffordedThisSo.ARed) {
           state.studyAffordedThisSo.ARed = true;
         }
         dom.aredRow.classList.toggle("tes-study-row--unreached", !state.studyAffordedThisSo.ARed && !state.devMode);
@@ -31547,8 +31559,10 @@ function bindActions(app, engine, saveActions, config, renderer) {
           "Delete all simulation progress? This cannot be undone."
         );
         if (confirmed) {
-          engine.resetAllProgress();
-          if (renderer?.closeDrawer) renderer.closeDrawer();
+          const result = engine.resetAllProgress();
+          if (!result?.ok) {
+            window.alert(`Could not wipe progress: ${result?.error || "storage error"}`);
+          } else if (renderer?.closeDrawer) renderer.closeDrawer();
         }
         break;
       }

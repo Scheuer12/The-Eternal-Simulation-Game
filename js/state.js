@@ -910,7 +910,7 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
         return {
           AUpg: Boolean(rawMap.AUpg),
           ARec: Boolean(rawMap.ARec),
-          ARed: Boolean(rawMap.ARed),
+          ARed: Boolean(rawMap.ARed || (raw.algorithms?.ARed?.owned ?? 0) > 0 || (raw.algorithms?.ARed?.produced ?? 0) > 0),
         };
       }
       return {
