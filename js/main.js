@@ -770,8 +770,10 @@ function bindActions(app, engine, saveActions, config, renderer) {
           "Delete all simulation progress? This cannot be undone."
         );
         if (confirmed) {
-          engine.resetAllProgress();
-          if (renderer?.closeDrawer) renderer.closeDrawer();
+          const result = engine.resetAllProgress();
+          if (!result?.ok) {
+            window.alert(`Could not wipe progress: ${result?.error || "storage error"}`);
+          } else if (renderer?.closeDrawer) renderer.closeDrawer();
         }
         break;
       }

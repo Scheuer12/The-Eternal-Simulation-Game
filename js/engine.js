@@ -18,7 +18,7 @@ import { defaultStatResolver } from "./stat-resolver.js";
 import { defaultEffectRegistry } from "./effect-registry.js";
 import { registerStandardEffects } from "./effect-system.js";
 import { recordPurchaseAudit, exportAuditLogsAsJSON, exportAuditLogsAsCSV } from "./audit-logger.js";
-import { quicksaveState, loadQuicksaveState, hasQuicksaveState, saveState, getPreMigrationSaveRaw, markExplicitReset } from "./save-system.js";
+import { quicksaveState, loadQuicksaveState, hasQuicksaveState, saveState, getPreMigrationSaveRaw, deleteState } from "./save-system.js";
 import {
   calculateEnergyProduction,
   calculateEffectiveStudyDuration,
@@ -655,6 +655,7 @@ export class GameEngine {
           const maxAffordable = Math.min(desiredUnits, Math.floor(availableInput / factor));
 
           if (maxAffordable > 0) {
+            if (this.state.studyAffordedThisSo) this.state.studyAffordedThisSo[target] = true;
             this.state.algorithms[inputKey].owned -= maxAffordable * factor;
             this.state.algorithms[target].owned += maxAffordable;
             this.state.algorithms[target].produced += maxAffordable;
@@ -698,6 +699,7 @@ export class GameEngine {
     if (!inputKey) return false;
 
     if ((this.state.algorithms[inputKey]?.owned ?? 0) >= factor) {
+      if (this.state.studyAffordedThisSo) this.state.studyAffordedThisSo[target] = true;
       this.state.algorithms[inputKey].owned -= factor;
       this.state.algorithms[target].owned += 1;
       this.state.algorithms[target].produced += 1;
@@ -2727,9 +2729,10 @@ export class GameEngine {
   resetAllProgress() {
     const prevLang = this.state?.settings?.language;
     const prevAutoTut = this.state?.settings?.autoOpenTutorials;
-    const achievements = { ...this.state.achievements };
+    const deletion = deleteState(this.developmentMode);
+    if (!deletion.ok) return deletion;
     this.state = createInitialState(this.config);
-    this.state.achievements = achievements;
+    this.achievementNotifications = [];
     if (prevLang && ["en", "pt-BR"].includes(prevLang)) {
       this.state.settings.language = prevLang;
     }
@@ -2740,9 +2743,9 @@ export class GameEngine {
     this.continuousStudyTargets.clear();
     this.heldHotkeys.clear();
     this._synthesisSnapshot = null;
-    markExplicitReset(this.developmentMode);
-    this.save();
+    const result = this.save();
     this.notify();
+    return result;
   }
 
   dismissMigrationNotice() {

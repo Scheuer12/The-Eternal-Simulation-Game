@@ -25,7 +25,7 @@ test("achievement registry, migration and serialization preserve unlocks and tim
   engine.resetCurrentRun();
   assert.deepEqual(engine.state.achievements, state.achievements);
   engine.resetAllProgress();
-  assert.deepEqual(engine.state.achievements, state.achievements);
+  assert.deepEqual(engine.state.achievements, {});
 });
 
 test("returning players receive retroactive notifications once after offline simulation", () => {
