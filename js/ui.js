@@ -5642,6 +5642,7 @@ export function createRenderer(container, engine) {
                       { id: "default", name: "Cosmic Blue", desc: "Default deep space palette", swatches: ["#050b15", "#8764ff", "#36d5fa"] },
                       { id: "obsidian", name: "Obsidian Purple", desc: "Pure black & violet glow", swatches: ["#050308", "#9333ea", "#e879f9"] },
                       { id: "matrix", name: "Matrix", desc: "Phosphor green terminal", swatches: ["#020502", "#00c853", "#00ff41"] },
+                      { id: "lillia", name: "Lillia's Request", desc: "Cozy chocolate and golden cream", swatches: ["#28150e", "#f8e3b8", "#cf9638"] },
                     ].map((t) => {
                       const curTheme = state.settings?.theme || "default";
                       const active = curTheme === t.id;

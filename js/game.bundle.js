@@ -15389,7 +15389,7 @@ function normalizeState(raw = {}, config = {}, { isLegacyMigration = false } = {
         : ["engineering", "engineering_num", "alpha"].includes(raw.ui?.notation)
           ? raw.ui.notation
           : "engineering_num",
-      theme: ["default", "obsidian", "matrix"].includes(raw.settings?.theme)
+      theme: ["default", "obsidian", "matrix", "lillia"].includes(raw.settings?.theme)
         ? raw.settings.theme
         : "default",
       autosaveIntervalSeconds: (() => {
@@ -18647,7 +18647,7 @@ class GameEngine {
   }
 
   setTheme(theme) {
-    if (!["default", "obsidian", "matrix"].includes(theme)) return false;
+    if (!["default", "obsidian", "matrix", "lillia"].includes(theme)) return false;
     if (!this.state.settings) this.state.settings = {};
     if (this.state.settings.theme === theme) return false;
     this.state.settings.theme = theme;
@@ -18658,7 +18658,7 @@ class GameEngine {
 
   getTheme() {
     const t = this.state.settings?.theme;
-    return ["default", "obsidian", "matrix"].includes(t) ? t : "default";
+    return ["default", "obsidian", "matrix", "lillia"].includes(t) ? t : "default";
   }
 
   setShowMobileHotkeys(show) {
@@ -29909,6 +29909,7 @@ function createRenderer(container, engine) {
                       { id: "default", name: "Cosmic Blue", desc: "Default deep space palette", swatches: ["#050b15", "#8764ff", "#36d5fa"] },
                       { id: "obsidian", name: "Obsidian Purple", desc: "Pure black & violet glow", swatches: ["#050308", "#9333ea", "#e879f9"] },
                       { id: "matrix", name: "Matrix", desc: "Phosphor green terminal", swatches: ["#020502", "#00c853", "#00ff41"] },
+                      { id: "lillia", name: "Lillia's Request", desc: "Cozy chocolate and golden cream", swatches: ["#28150e", "#f8e3b8", "#cf9638"] },
                     ].map((t) => {
                       const curTheme = state.settings?.theme || "default";
                       const active = curTheme === t.id;
@@ -31648,7 +31649,7 @@ function bindActions(app, engine, saveActions, config, renderer) {
 
 function applyDocumentTheme(theme) {
   if (typeof document === "undefined" || !document.documentElement) return;
-  const safe = ["default", "obsidian", "matrix"].includes(theme) ? theme : "default";
+  const safe = ["default", "obsidian", "matrix", "lillia"].includes(theme) ? theme : "default";
   if (safe === "default") {
     document.documentElement.removeAttribute("data-theme");
   } else {
