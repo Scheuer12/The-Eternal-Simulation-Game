@@ -7568,6 +7568,12 @@ function evaluateAchievements(state, now = Date.now()) {
   return unlocked;
 }
 
+function collectStartupAchievementNotifications(previouslyUnlocked, achievements, notifications) {
+  const offlineUnlocks = Object.keys(achievements ?? {})
+    .filter((id) => !previouslyUnlocked.has(id));
+  return Array.from(new Set([...offlineUnlocks, ...notifications]));
+}
+
 
 // ---- js/locales/pt-BR.js ----
 /**
@@ -31819,8 +31825,12 @@ async function start() {
 
     window.clearTimeout(window.__TES_BOOT_TIMEOUT__);
 
+    const previouslyUnlockedAchievements = new Set(Object.keys(state.achievements ?? {}));
     const offlineSummary = simulateOfflineProgress(state, config, { developmentMode });
     const engine = new GameEngine({ state, config, developmentMode });
+    engine.achievementNotifications = collectStartupAchievementNotifications(
+      previouslyUnlockedAchievements, engine.state.achievements, engine.achievementNotifications,
+    );
     const renderer = createRenderer(app, engine);
     const telemetry = createTelemetryClient(engine, config);
     if (typeof window !== "undefined") {

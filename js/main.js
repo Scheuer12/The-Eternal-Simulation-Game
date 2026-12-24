@@ -12,7 +12,7 @@ import {
 import { serializeState, isDevicesUnlocked } from "./state.js";
 import { simulateOfflineProgress } from "./offline-progress.js";
 import { createTelemetryClient } from "./telemetry.js";
-import { evaluateAchievements } from "./achievements.js";
+import { collectStartupAchievementNotifications, evaluateAchievements } from "./achievements.js";
 import { createRenderer } from "./ui.js";
 
 async function loadConfig() {
@@ -1048,8 +1048,12 @@ async function start() {
 
     window.clearTimeout(window.__TES_BOOT_TIMEOUT__);
 
+    const previouslyUnlockedAchievements = new Set(Object.keys(state.achievements ?? {}));
     const offlineSummary = simulateOfflineProgress(state, config, { developmentMode });
     const engine = new GameEngine({ state, config, developmentMode });
+    engine.achievementNotifications = collectStartupAchievementNotifications(
+      previouslyUnlockedAchievements, engine.state.achievements, engine.achievementNotifications,
+    );
     const renderer = createRenderer(app, engine);
     const telemetry = createTelemetryClient(engine, config);
     if (typeof window !== "undefined") {
