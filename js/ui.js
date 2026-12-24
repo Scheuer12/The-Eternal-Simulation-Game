@@ -10,7 +10,18 @@
  */
 
 import { formatEnergy, formatRate, formatInteger, formatNumber, formatDuration, formatStudyDuration, getEnergyEquivalenceText, big } from "./numeric.js";
+import { t, getLanguage, setLanguage, SUPPORTED_LANGUAGES, applyI18nAttributes, isPtBr } from "./i18n.js";
 import { selectNextNews } from "./news.js";
+import { isDevicesUnlocked, isEnergyObjectiveRevealed, createInitialDiscoveryState } from "./state.js";
+import {
+  MECHANICS_CATEGORIES,
+  getMechanicsCategoryLabel,
+  getMechanicsArticleTitle,
+  getDiscoveredMechanicsArticles,
+  renderMechanicsArticleHtml,
+  syncDiscoveredMechanics,
+  mapTooltipTopicToArticleId,
+} from "./mechanics-info.js";
 import { getTooltipContent } from "./ui-tooltip-content.js";
 import { createScienceController } from "./ui-science.js";
 import { createChallengesController } from "./ui-challenges.js";
@@ -305,6 +316,226 @@ export function createRenderer(container, engine) {
   const crcGrowthTracker = new CrcGrowthTracker();
   let activeNarrativeMilestone = null;
   let isNarrativePreview = false;
+  let narrativeOpenedAt = 0;
+  let hotkeyHintTimer = null;
+  let mechanicsArticleId = "energy";
+  let mechanicsSearchQuery = "";
+  let mechanicsSidebarOpenMobile = false;
+  const activeHighlightTimers = new Map();
+  const studyImprovePulsedKeys = new Set();
+  const studyImprovePulseTimers = new Map();
+  let lastEnergyBarRevealed = null;
+  let lastMlEligibleLevel = null;
+  const mlEligibilityPulsedLevels = new Set();
+  let mlPulseTimer = null;
+  let isMlOffscreenListenerBound = false;
+  let mlOffscreenRafPending = false;
+
+  const STUDY_HINT_META = {
+    AImp: { key: "A", plural: "Algorithm Improvements" },
+    AUpg: { key: "U", plural: "Algorithm Upgrades" },
+    ARec: { key: "R", plural: "Algorithm Recalculations" },
+    ARed: { key: "G", plural: "Algorithm Redesigns" },
+  };
+
+  function dismissHotkeyHint() {
+    if (hotkeyHintTimer) {
+      clearTimeout(hotkeyHintTimer);
+      hotkeyHintTimer = null;
+    }
+    const hintEl = container.querySelector("#tes-hotkey-hint");
+    if (hintEl) {
+      hintEl.classList.remove("tes-hotkey-hint-toast--visible");
+      hintEl.style.display = "none";
+
+    }
+  }
+
+  function showHotkeyHint(target = "AImp") {
+    const meta = STUDY_HINT_META[target] || STUDY_HINT_META.AImp;
+    const hintEl = container.querySelector("#tes-hotkey-hint");
+    if (!hintEl) return;
+    const isMobile = (typeof window !== "undefined" && (window.innerWidth || 1280) <= 860);
+    const plural = t(`hint.plural.${target}`, null, meta.plural);
+    const msg = isMobile
+      ? t("hint.mobile", { key: meta.key, plural }, `Hint: Press and hold ${meta.key} on the bottom bar to continuously study ${meta.plural}.`)
+      : t("hint.desktop", { key: meta.key, plural }, `Hint: Hold ${meta.key} to continuously study ${meta.plural}.`);
+    const msgEl = hintEl.querySelector('[data-field="hotkey-hint-text"]');
+    if (msgEl) msgEl.textContent = msg;
+
+    hintEl.style.display = "flex";
+    hintEl.classList.add("tes-hotkey-hint-toast--visible");
+    hintEl.classList.toggle("tes-hotkey-hint-toast--mobile-top", isMobile);
+    hintEl.classList.toggle("tes-hotkey-hint-toast--anchored", !isMobile);
+
+    // Clear previous positioning before measuring
+    hintEl.style.top = "";
+    hintEl.style.left = "";
+    hintEl.style.right = "";
+    hintEl.style.bottom = "";
+
+    if (!isMobile && typeof window !== "undefined") {
+      const slug = String(target || "AImp").toLowerCase();
+      const anchorEl =
+        container.querySelector(`[data-field="${slug}-study-btn"]`) ||
+        container.querySelector(`#study-row-${slug}`);
+      if (anchorEl && typeof anchorEl.getBoundingClientRect === "function") {
+        const rect = anchorEl.getBoundingClientRect();
+        const hintRect = hintEl.getBoundingClientRect();
+        const hintW = hintRect.width || 320;
+        const hintH = hintRect.height || 44;
+        const margin = 10;
+        let top = rect.top - hintH - 10;
+        if (top < margin) {
+          top = Math.min(window.innerHeight - hintH - margin, rect.bottom + 10);
+        }
+        const left = Math.max(margin, Math.min(window.innerWidth - hintW - margin, rect.right - hintW));
+        hintEl.style.top = `${Math.round(top)}px`;
+        hintEl.style.left = `${Math.round(left)}px`;
+        hintEl.style.right = "auto";
+        hintEl.style.bottom = "auto";
+      }
+    }
+
+    if (hotkeyHintTimer) clearTimeout(hotkeyHintTimer);
+    hotkeyHintTimer = setTimeout(() => {
+      dismissHotkeyHint();
+    }, 6000);
+    engine._emitMilestone?.("hotkey_hint_shown", { target, key: meta.key, device: isMobile ? "mobile" : "desktop" });
+  }
+
+  function recordManualStudyClick(target = "AImp") {
+    const st = engine.state;
+    if (!st) return;
+    if (!st.discovery) st.discovery = createInitialDiscoveryState();
+    const d = st.discovery;
+    if (d.hotkeyHintShown || d.holdToStudyUsed) return;
+    d.manualStudyClicks = (d.manualStudyClicks ?? 0) + 1;
+    if (d.manualStudyClicks >= 5) {
+      d.hotkeyHintShown = true;
+      showHotkeyHint(target);
+      engine.save?.();
+
+    }
+  }
+
+  function triggerDiscoveryHighlight(el, badgeText = "NEW") {
+    if (!el || !el.classList) return;
+    const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    const prev = activeHighlightTimers.get(el);
+    if (prev) clearTimeout(prev);
+    el.classList.remove("tes-discovery-highlight", "tes-discovery-highlight--reduced");
+    if (!reduced && el.offsetWidth !== undefined) void el.offsetWidth;
+    el.classList.add(reduced ? "tes-discovery-highlight--reduced" : "tes-discovery-highlight");
+
+    let badge = null;
+    if (badgeText && typeof document !== "undefined") {
+      const existing = el.querySelector?.(":scope > .tes-discovery-badge");
+      if (existing) existing.remove();
+      badge = document.createElement("span");
+      badge.className = "tes-discovery-badge";
+      badge.textContent = badgeText;
+      el.appendChild(badge);
+    }
+
+    const timer = setTimeout(() => {
+      el.classList.remove("tes-discovery-highlight", "tes-discovery-highlight--reduced");
+      if (badge && badge.parentNode === el) badge.remove();
+      activeHighlightTimers.delete(el);
+    }, 2600);
+    activeHighlightTimers.set(el, timer);
+  }
+
+  function isMlCardInViewport() {
+    if (!dom?.mlCard || typeof window === "undefined") return false;
+    const rect = dom.mlCard.getBoundingClientRect?.();
+    if (!rect || (rect.width === 0 && rect.height === 0)) return false;
+    const vh = window.innerHeight || 768;
+    return rect.top < vh - 40 && rect.bottom > 40;
+  }
+
+  function updateMlOffscreenIndicators(state) {
+    if (!dom || !state) return;
+    const config = engine.config;
+    const compLevel = state.computerLevel ?? 1;
+    const currentData = calculateEffectiveAvailableData(state, config);
+    const reqData = calculateRequiredDataForNextComputerLevel(compLevel, config, state);
+    const canML = currentData >= reqData;
+    const activeTab = state.ui?.activeTab || "energy";
+    const hideForModal = Boolean(activeNarrativeMilestone || isPendingFirstMlNarrative(state));
+    const showOffscreen = canML && !hideForModal && (activeTab !== "energy" || !isMlCardInViewport());
+    const wantDesk = showOffscreen ? "inline-flex" : "none";
+    const wantMob = showOffscreen ? "inline-flex" : "none";
+    if (dom.railMlReadyBtn && dom.railMlReadyBtn.style.display !== wantDesk) {
+      dom.railMlReadyBtn.style.display = wantDesk;
+    }
+    if (dom.mobileMlReadyToast && dom.mobileMlReadyToast.style.display !== wantMob) {
+      dom.mobileMlReadyToast.style.display = wantMob;
+    }
+  }
+
+  function ensureMlOffscreenListeners() {
+    if (isMlOffscreenListenerBound || typeof window === "undefined") return;
+    isMlOffscreenListenerBound = true;
+    const scheduleCheck = () => {
+      if (mlOffscreenRafPending) return;
+      mlOffscreenRafPending = true;
+      window.requestAnimationFrame(() => {
+        mlOffscreenRafPending = false;
+        updateMlOffscreenIndicators(engine.state);
+      });
+    };
+    window.addEventListener("scroll", scheduleCheck, { passive: true });
+    window.addEventListener("resize", scheduleCheck, { passive: true });
+  }
+
+  function isPendingFirstMlNarrative(state) {
+    return Boolean(
+      state?.narrative &&
+      !state.narrative.firstMlCompleted &&
+      (state.computerLevel ?? 1) >= 2 &&
+      (state.stats?.totalMachineLearnings ?? 0) >= 1
+    );
+  }
+
+  function checkDiscoveryHighlights(state, config) {
+    if (!state) return;
+    // Wait until narrative modal (especially first-ML SYSTEM UPDATE) is dismissed so highlights are actually seen
+    if (activeNarrativeMilestone || isPendingFirstMlNarrative(state)) return;
+    if (!state.discovery) state.discovery = createInitialDiscoveryState();
+    const d = state.discovery;
+    const convCost = calculateEffectiveConversionFactor(state, config);
+    const aImpOwned = state.algorithms?.AImp?.owned ?? 0;
+    const aUpgOwned = state.algorithms?.AUpg?.owned ?? 0;
+    const aRecOwned = state.algorithms?.ARec?.owned ?? 0;
+    const compLvl = state.computerLevel ?? 1;
+    const activeTab = state.ui?.activeTab || "energy";
+    const devicesUnlocked = isDevicesUnlocked(state);
+    const aUpgUnlocked = Boolean(state.unlocks?.AUpg || compLvl >= 2 || (state.facilityOptimizations ?? 0) >= 1);
+    const aRecUnlocked = Boolean(state.unlocks?.ARec || compLvl >= 2 || (state.facilityOptimizations ?? 0) >= 1);
+    const aRedUnlocked = Boolean(state.unlocks?.ARed || (state.facilityOptimizations ?? 0) >= 2);
+    const soVisible = compLvl >= 3 || (state.facilityOptimizations ?? 0) > 0;
+    const backpropUnlocked = Boolean(state.unlocks?.backpropagator || (state.devices?.backpropagator?.owned ?? 0) > 0);
+
+    // Prevent overlapping storm of highlights by triggering at most one new highlight per frame when visible
+    let triggeredThisFrame = false;
+    const tryFire = (flagKey, condition, el, badgeText) => {
+      if (d[flagKey] || !condition) return;
+      d[flagKey] = true;
+      if (!triggeredThisFrame && el) {
+        triggerDiscoveryHighlight(el, badgeText);
+        triggeredThisFrame = true;
+      }
+    };
+
+    tryFire("aRecUnlocked", aRecUnlocked, activeTab === "energy" ? dom?.arecRow : null, "NEW");
+    tryFire("aUpgAfforded", aUpgUnlocked && aImpOwned >= convCost, activeTab === "energy" ? container.querySelector("#study-row-aupg") : null, "AVAILABLE");
+    tryFire("aRecAfforded", aRecUnlocked && aUpgOwned >= convCost, activeTab === "energy" ? dom?.arecRow : null, "AVAILABLE");
+    tryFire("soVisible", soVisible, activeTab === "energy" ? dom?.foCard : null, "NEW");
+    tryFire("aRedUnlocked", aRedUnlocked, activeTab === "energy" ? dom?.aredRow : null, "NEW");
+    tryFire("aRedAfforded", aRedUnlocked && aRecOwned >= convCost, activeTab === "energy" ? dom?.aredRow : null, "AVAILABLE");
+    tryFire("backpropUnlocked", backpropUnlocked, activeTab === "energy" ? dom?.bpStudyRow : null, "NEW");
+  }
 
   // Fallback news items if __TES_NEWS__ is missing or empty
   const defaultNews = [
@@ -361,16 +592,22 @@ export function createRenderer(container, engine) {
   }
 
   function startNewsCarousel() {
-    if (newsTimer) clearInterval(newsTimer);
+    if (newsTimer) {
+      clearInterval(newsTimer);
+      newsTimer = null;
+    }
+    const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
     if (!currentNewsItem) {
       currentNewsItem = selectNextNews(getNewsList(), null);
-      updateNewsDisplay();
     }
-    newsTimer = setInterval(() => {
-      if (!isNewsPaused) {
-        advanceWeightedNews();
-      }
-    }, 15000);
+    updateNewsDisplay();
+    if (reduced) {
+      newsTimer = setInterval(() => {
+        if (!isNewsPaused) {
+          advanceWeightedNews();
+        }
+      }, 20000);
+    }
   }
 
   const setText = (field, val) => {
@@ -380,11 +617,31 @@ export function createRenderer(container, engine) {
 
   function updateNewsDisplay() {
     const el = container.querySelector('[data-field="news-content"]');
+    const track = container.querySelector(".tes-news-track");
     if (!el) return;
     if (!currentNewsItem) {
       currentNewsItem = selectNextNews(getNewsList(), null);
     }
     el.textContent = currentNewsItem?.text ?? "";
+
+    const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    if (reduced || !track) {
+      el.classList.remove("tes-news-content--marquee");
+      el.style.removeProperty("--tes-marquee-from");
+      el.style.removeProperty("--tes-marquee-to");
+      el.style.removeProperty("animation-duration");
+      return;
+    }
+
+    // Restart marquee from right edge to completely past left edge over ~15s on any screen width
+    el.classList.remove("tes-news-content--marquee");
+    void el.offsetWidth;
+    const trackWidth = track.clientWidth || (typeof window !== "undefined" ? window.innerWidth : 1000);
+    const textWidth = el.scrollWidth || 400;
+    el.style.setProperty("--tes-marquee-from", `${trackWidth}px`);
+    el.style.setProperty("--tes-marquee-to", `${-textWidth - 24}px`);
+    el.style.animationDuration = "20s";
+    el.classList.add("tes-news-content--marquee");
   }
 
   function isNarrativeModalOpen() {
@@ -395,6 +652,11 @@ export function createRenderer(container, engine) {
     if (activeNarrativeMilestone && !isPreview) return;
     activeNarrativeMilestone = milestone;
     isNarrativePreview = isPreview;
+    narrativeOpenedAt = Date.now();
+    // Clear held hotkeys so holding A/U/R/G/T/M stops immediately and never dismisses modal
+    if (!isPreview) {
+      engine.clearAllHotkeys?.();
+    }
 
     const overlay = dom?.narrativeOverlay || container.querySelector("#narrative-overlay");
     const titleEl = dom?.narrativeTitle || container.querySelector("#narrative-title");
@@ -404,8 +666,16 @@ export function createRenderer(container, engine) {
 
     switch (milestone) {
       case "intro": {
-        titleEl.textContent = "FACILITY AWAKENING";
-        bodyEl.innerHTML = `
+        titleEl.textContent = isPtBr() ? "DESPERTAR DA INSTALAÇÃO" : "FACILITY AWAKENING";
+        bodyEl.innerHTML = isPtBr() ? `
+          <p>Você não consegue se lembrar de como chegou aqui.</p>
+          <p>Está deitado em uma cama estranha, em uma sala que não reconhece.</p>
+          <p>Do outro lado da sala, um painel azul fraco projeta a única luz, iluminando a poeira suspensa no ar.</p>
+          <p>Ao se aproximar, alguns dispositivos desconhecidos piscam com o mesmo aviso:</p>
+          <p><strong style="color: var(--tes-danger); letter-spacing: 1px;">ENERGIA BAIXA</strong></p>
+          <p>No centro da maior tela, um único botão pulsa silenciosamente.</p>
+          <p>Quase como se estivesse esperando por você.</p>
+        ` : `
           <p>You can't remember how you got here.</p>
           <p>You're lying on a strange bed, in a room you don't recognize.</p>
           <p>Across the room, a dim blue panel casts the only light, its glow catching the dust drifting through the air.</p>
@@ -415,8 +685,38 @@ export function createRenderer(container, engine) {
           <p>Almost as if it has been waiting for you.</p>
         `;
         actionsEl.innerHTML = `
-          <button class="btn-primary tes-pulse-btn" data-action="close-narrative" data-milestone="intro">Start Simulation</button>
+          <button class="btn-primary tes-pulse-btn" data-action="close-narrative" data-milestone="intro">${t("narr.intro.btn", null, "Start Simulation")}</button>
         `;
+        break;
+      }
+      case "first-ml": {
+        titleEl.textContent = t("narr.firstMl.title", null, "SYSTEM UPDATE");
+        bodyEl.innerHTML = isPtBr() ? t("narr.firstMl.body", null, "") : `
+          <p>A new progress bar appears on the screen.</p>
+          <p style="color: var(--tes-cyan); font-weight: 600;">"Total Stored Energy Required."</p>
+          <p style="font-style: italic; color: var(--tes-text-secondary);">Required for... what?</p>
+          <p>Looks like you'll have to find out.</p>
+        `;
+        actionsEl.innerHTML = `
+          <button class="btn-primary tes-pulse-btn" data-action="close-narrative" data-milestone="first-ml">${t("common.continue", null, "Continue")}</button>
+        `;
+        break;
+      }
+      case "ml2-automation": {
+        titleEl.textContent = t("narr.ml2Auto.title", null, "INCOMING TRANSMISSION");
+        bodyEl.innerHTML = isPtBr() ? t("narr.ml2Auto.body", null, "") : `
+          <p>A faint crackle interrupts the steady hum of the machinery.</p>
+          <p style="font-style: italic; color: var(--tes-cyan);">"Interesting... You're already automating things."</p>
+          <p style="font-style: italic; color: var(--tes-cyan);">"Let's see how you perform as the systems become more complex."</p>
+          <p style="font-style: italic; color: var(--tes-cyan);">"There's still quite a bit of machinery in this facility you haven't discovered yet."</p>
+          <p>The transmission abruptly ends.</p>
+        `;
+        actionsEl.innerHTML = `
+          <button class="btn-primary" data-action="close-narrative" data-milestone="ml2-automation">${t("common.continue", null, "Continue")}</button>
+        `;
+        if (!isPreview) {
+          engine._emitMilestone?.("ml2_narrative_shown", { level: engine.state?.computerLevel ?? 2 });
+        }
         break;
       }
       case "so1": {
@@ -574,6 +874,8 @@ export function createRenderer(container, engine) {
 
     if (!isNarrativePreview && engine.state.narrative) {
       if (targetMilestone === "intro") engine.state.narrative.introCompleted = true;
+      else if (targetMilestone === "first-ml") engine.state.narrative.firstMlCompleted = true;
+      else if (targetMilestone === "ml2-automation") engine.state.narrative.ml2AutomationCompleted = true;
       else if (targetMilestone === "so1") engine.state.narrative.so1Completed = true;
       else if (targetMilestone === "so2") engine.state.narrative.so2Completed = true;
       else if (targetMilestone === "first-synthesis") engine.state.narrative.firstSynthesisCompleted = true;
@@ -598,6 +900,21 @@ export function createRenderer(container, engine) {
       showNarrativeModal("intro");
       return;
     }
+    if (isPendingFirstMlNarrative(state) && isEnergyObjectiveRevealed(state)) {
+      showNarrativeModal("first-ml");
+      return;
+    }
+    if (
+      !state.narrative.ml2AutomationCompleted &&
+      (state.devices?.chips?.allocations?.ARec ?? 0) >= 1 &&
+      !state.devices?.chips?.freePersistent?.ARec &&
+      (state.facilityOptimizations ?? 0) === 0 &&
+      !state.science?.unlocked &&
+      (state.science?.synthesisCount ?? 0) === 0
+    ) {
+      showNarrativeModal("ml2-automation");
+      return;
+    }
     if ((state.facilityOptimizations ?? 0) === 1 && !state.narrative.so1Completed) {
       showNarrativeModal("so1");
       return;
@@ -620,6 +937,77 @@ export function createRenderer(container, engine) {
     }
     if (big(state.energy ?? 0).gte(100e9) && !state.narrative.energy100e9Completed) {
       showNarrativeModal("energy100e9");
+      return;
+    }
+  }
+
+  function ensureTutorialMaps(state) {
+    if (!state.discovery) state.discovery = createInitialDiscoveryState();
+    if (!state.discovery.tutorialsUnlocked) {
+      state.discovery.tutorialsUnlocked = { gettingStarted: false, energyOrData: false, infrastructure: false };
+    }
+    if (!state.discovery.tutorialsViewed) {
+      state.discovery.tutorialsViewed = { gettingStarted: false, energyOrData: false, infrastructure: false };
+    }
+    if (!state.discovery.tutorialsAutoOpened) {
+      state.discovery.tutorialsAutoOpened = { gettingStarted: false, energyOrData: false, infrastructure: false };
+    }
+    return state.discovery;
+  }
+
+  function checkTutorialTriggers(state) {
+    if (!state || !state.narrative) return;
+    // Never overlap active or pending narrative modals
+    if (activeNarrativeMilestone || isPendingFirstMlNarrative(state)) return;
+    const disc = ensureTutorialMaps(state);
+    const autoEnabled = state.settings?.autoOpenTutorials !== false;
+
+    const maybeOpen = (tutKey, articleId, condition) => {
+      if (!condition) return false;
+      let changed = false;
+      if (!disc.tutorialsUnlocked[tutKey]) {
+        disc.tutorialsUnlocked[tutKey] = true;
+        changed = true;
+        syncDiscoveredMechanics(state, engine.config);
+      }
+      if (!disc.tutorialsAutoOpened[tutKey] && autoEnabled && !activeDrawer) {
+        disc.tutorialsAutoOpened[tutKey] = true;
+        disc.tutorialsViewed[tutKey] = true;
+        mechanicsArticleId = articleId;
+        mechanicsSidebarOpenMobile = false;
+        activeDrawer = "mechanics";
+        lastActiveDrawer = null;
+        disc.mechanicsVisited = true;
+        engine.save?.();
+        return true;
+      }
+      if (changed) {
+        engine.save?.();
+      }
+      return false;
+    };
+
+    // Tutorial 1 — Getting Started: after dismissing initial Facility Awakening narrative
+    if (maybeOpen("gettingStarted", "tutorial-getting-started", Boolean(state.narrative.introCompleted))) {
+      return;
+    }
+    // Tutorial 2 — Energy or Data?: after first successful ML and its narrative modal is dismissed
+    if (maybeOpen(
+      "energyOrData",
+      "tutorial-energy-or-data",
+      Boolean(
+        state.narrative.firstMlCompleted &&
+        ((state.computerLevel ?? 1) >= 2 || (state.stats?.highestComputerLevel ?? 1) >= 2 || (state.stats?.totalMachineLearnings ?? 0) >= 1)
+      ),
+    )) {
+      return;
+    }
+    // Tutorial 3 — Building Your Infrastructure: upon opening Devices tab for the first time
+    if (maybeOpen(
+      "infrastructure",
+      "tutorial-infrastructure",
+      Boolean(state.ui?.activeTab === "devices" || state.discovery?.devicesVisited),
+    )) {
       return;
     }
   }
@@ -654,26 +1042,32 @@ export function createRenderer(container, engine) {
               </button>
               <button class="btn-utility" data-action="open-drawer" data-drawer="measure" title="Telemetry & Measurement">
                 <img src="${tesIconPath("icon-measure")}" alt="" class="btn-utility-icon" aria-hidden="true" />
-                <span>Measure</span>
+                <span data-i18n="nav.measure">Measure</span>
               </button>
               <button class="btn-utility" id="btn-stats" data-action="open-drawer" data-drawer="stats" title="Simulation Statistics">
                 <img src="${tesIconPath("icon-statistics")}" alt="" class="btn-utility-icon" aria-hidden="true" />
-                <span>Stats</span>
+                <span data-i18n="nav.stats">Stats</span>
+              </button>
+              <button class="btn-utility" id="btn-mechanics-info" data-action="open-mechanics" title="Mechanics Guide">
+                <img src="${tesIconPath("icon-info")}" alt="" class="btn-utility-icon" aria-hidden="true" />
+                <span data-i18n="nav.mechanicsGuide">Mechanics Guide</span>
               </button>
               <button class="btn-utility" data-action="open-drawer" data-drawer="settings" title="System Settings">
                 <img src="${tesIconPath("icon-power")}" alt="" class="btn-utility-icon" aria-hidden="true" />
-                <span>Config</span>
+                <span data-i18n="nav.settings">Config</span>
               </button>
             </div>
           </div>
 
           <!-- News Sub-Bar (Part 1.1) -->
           <div class="tes-news-bar" id="news-bar">
-            <div class="tes-news-ticker" id="news-ticker" title="Galactic Newsfeed">
+            <div class="tes-news-ticker" id="news-ticker" title="Galactic Newsfeed (hover to pause)">
               <img src="${tesIconPath("news")}" alt="" class="tes-news-icon" aria-hidden="true" onerror="this.style.display='none'" />
-              <span class="tes-news-content" data-field="news-content">
-                The universe keeps expanding, and somehow apartments on big cities keeps getting smaller...
-              </span>
+              <div class="tes-news-track">
+                <span class="tes-news-content" data-field="news-content">
+                  The universe keeps expanding, and somehow apartments on big cities keeps getting smaller...
+                </span>
+              </div>
             </div>
           </div>
 
@@ -681,11 +1075,12 @@ export function createRenderer(container, engine) {
           <nav class="tes-nav-bar" aria-label="Layer Navigation">
             <button class="tes-nav-tab tes-nav-tab--active" data-action="set-tab" data-tab="energy">
               <img src="${tesIconPath("nav-energy")}" alt="" class="tes-nav-icon" aria-hidden="true" />
-              <span>Energy</span>
+              <span data-i18n="nav.energy">Energy</span>
             </button>
-            <button class="tes-nav-tab" data-action="set-tab" data-tab="devices">
+            <button class="tes-nav-tab tes-nav-tab--devices" id="nav-tab-devices" data-action="set-tab" data-tab="devices">
               <img src="${tesIconPath("nav-devices")}" alt="" class="tes-nav-icon" aria-hidden="true" />
-              <span>Devices</span>
+              <span data-i18n="nav.devices">Devices</span>
+              <span class="tes-nav-indicator" data-field="devices-nav-indicator" style="display: none;" aria-hidden="true"></span>
             </button>
             <button class="tes-nav-tab tes-nav-tab--disabled" id="nav-tab-science" data-action="set-tab" data-tab="science" disabled aria-label="Unknown locked system" title="Unlock via Particle Synthesis">
               <img src="${tesIconPath("nav-science")}" alt="" class="tes-nav-icon" aria-hidden="true" />
@@ -701,7 +1096,7 @@ export function createRenderer(container, engine) {
             </button>
             <button class="tes-nav-tab" id="nav-btn-settings" data-action="open-drawer" data-drawer="settings" aria-label="Settings" title="Settings">
               <img src="${tesIconPath("icon-settings")}" alt="" class="tes-nav-icon" aria-hidden="true" />
-              <span>Settings</span>
+              <span data-i18n="nav.settings">Settings</span>
             </button>
           </nav>
           <div class="ch-active-banner" id="ch-active-banner" style="display: none;" role="region" aria-label="Active Challenge"></div>
@@ -715,21 +1110,25 @@ export function createRenderer(container, engine) {
             <div class="tes-rail-header">
               <img src="${tesIconPath("facility-level")}" alt="" class="tes-rail-level-icon" aria-hidden="true" />
               <div>
-                <span class="eyebrow">FACILITY LEVEL</span>
+                <span class="eyebrow" data-i18n="rail.facilityLevel">FACILITY LEVEL</span>
                 <div class="tes-rail-level-title" data-field="rail-facility-level">Level 1</div>
               </div>
             </div>
 
             <!-- Machine Learning Progress -->
-            <div class="tes-rail-progress-section">
+            <div class="tes-rail-progress-section" style="cursor: pointer;" data-action="show-info" data-topic="data-xp" title="Click for Data (XP) details">
               <div class="tes-rail-progress-label">
-                <span>Data (XP)</span>
-                <span data-field="rail-data-fraction">0 / 693</span>
+                <span data-i18n="rail.dataXp">Data (XP)</span>
+                <span data-field="rail-data-fraction">0 / 100</span>
               </div>
               <div class="tes-rail-progress-bar">
                 <div class="tes-rail-progress-fill" data-field="rail-data-bar" style="width: 0%;"></div>
               </div>
             </div>
+            <button type="button" class="tes-rail-ml-ready-btn" id="rail-ml-ready-btn" data-action="scroll-to-ml" style="display: none;">
+              <span class="tes-ml-ready-dot" aria-hidden="true"></span>
+              <span data-i18n="rail.mlAvailable">Machine Learning available</span>
+            </button>
 
             <div class="tes-rail-divider"></div>
 
@@ -738,7 +1137,7 @@ export function createRenderer(container, engine) {
               <div class="tes-rail-currency-item">
                 <img src="${tesIconPath("resource-energy")}" alt="" class="tes-rail-currency-icon" aria-hidden="true" />
                 <div class="tes-rail-currency-details">
-                  <span class="tes-rail-currency-label">Stored Energy</span>
+                  <span class="tes-rail-currency-label" data-i18n="rail.storedEnergy">Stored Energy</span>
                   <span class="tes-rail-currency-val" data-field="rail-energy">0.00 pJ</span>
                 </div>
               </div>
@@ -764,72 +1163,75 @@ export function createRenderer(container, engine) {
           <div class="tes-tab-viewport">
             <!-- TAB 1: ENERGY (Section 6) -->
             <section class="tes-energy-tab" id="tab-energy">
-              <!-- A. Stored Energy Central Card (Section 6.1) -->
-              <article class="tes-stored-energy-card">
-                <div class="tes-card-top-row">
-                  <div class="tes-card-category-label">
-                    <img src="${tesIconPath("stored-energy")}" alt="" class="tes-card-icon-mini" aria-hidden="true" />
-                    <span>Stored Energy</span>
+              <!-- First Row: Stored Energy (Left) + Cosmic Radiation Condenser (Right) -->
+              <div class="tes-energy-header-row">
+                <!-- A. Stored Energy Card (Accumulated resource + progressive Era bar) -->
+                <article class="tes-stored-energy-card">
+                  <div class="tes-card-top-row">
+                    <div class="tes-card-category-label">
+                      <img src="${tesIconPath("stored-energy")}" alt="" class="tes-card-icon-mini" aria-hidden="true" />
+                      <span data-i18n="energy.storedTitle">Stored Energy</span>
+                    </div>
+                    <button class="btn-icon-only" data-action="show-info" data-topic="energy-summary" aria-label="Energy Telemetry details" title="Energy Dynamics: Learn about Gross Production, Active Drain, and Net Production">
+                      <img src="${tesIconPath("icon-info")}" alt="" />
+                    </button>
                   </div>
-                  <button class="btn-icon-only" data-action="show-info" data-topic="energy-summary" aria-label="Energy Telemetry details" title="Energy Dynamics: Learn about Gross Production, Active Drain, and Net Production">
-                    <img src="${tesIconPath("icon-info")}" alt="" />
-                  </button>
-                </div>
 
-                <div class="tes-big-energy-val tabular" data-field="stored-energy-main">0.00 pJ</div>
+                  <div class="tes-big-energy-val tabular" data-field="stored-energy-main">0.00 pJ</div>
 
-                <!-- Telemetry Row: Net, Capacity, Overflow Decay -->
-                <div class="tes-energy-telemetry-row" style="flex-wrap: wrap; gap: 8px 14px;">
-                  <div class="telemetry-item" id="energy-net-item" data-action="show-info" data-topic="energy-summary" style="cursor: pointer;" title="Net Production = Gross Production − Overflow Decay. Click for details.">
-                    <span class="telemetry-label">Net:</span>
-                    <span class="telemetry-val--net tabular" data-field="energy-net">+0.00 pJ/s</span>
+                  <!-- Energy Era Progression Bar (Progressive disclosure: hidden until first ML) -->
+                  <div class="tes-energy-era-section tes-energy-era-section--hidden">
+                    <div class="tes-energy-era-header">
+                      <span class="tes-energy-era-label" data-i18n="energy.requiredLabel">Total Stored Energy Required</span>
+                      <span class="tes-energy-era-percent tabular" data-field="energy-era-percent">0.0%</span>
+                    </div>
+                    <div class="tes-energy-era-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Total Stored Energy Required">
+                      <div class="tes-energy-era-fill" data-field="energy-era-fill" style="width: 0%;"></div>
+                    </div>
+                    <div class="tes-synth-energy-cta" id="energy-synth-cta" style="display: none; margin-top: 6px; justify-content: space-between; align-items: center; gap: 8px;">
+                      <span class="tabular" data-field="energy-synth-preview" style="font-size: 12px; color: var(--tes-purple-light);">Ready for synthesis</span>
+                      <button type="button" class="btn-primary tes-pulse-btn sci-btn-xs" data-action="activate-synth-teaser">Synthesize</button>
+                    </div>
                   </div>
-                  <div class="telemetry-item" id="energy-decay-item" data-action="set-tab" data-tab="science" style="display: none; cursor: pointer;" title="Overflow Decay is active after your first Particle Synthesis. Click to manage Power Cells in Science.">
-                    <span class="telemetry-label">Cap:</span>
-                    <span class="tabular" data-field="energy-cap">100.00 TJ</span>
-                    <span class="telemetry-label" style="margin-left: 8px;">Decay:</span>
-                    <span class="tabular" data-field="energy-decay" style="color: var(--tes-danger);">−0 J/s</span>
-                  </div>
-                </div>
+                </article>
 
-                <!-- Energy Era Progression Bar (Section 5) -->
-                <div class="tes-energy-era-section">
-                  <div class="tes-energy-era-header">
-                    <span class="tes-energy-era-label">Total Stored Energy Required</span>
-                    <span class="tes-energy-era-percent tabular" data-field="energy-era-percent">0.0%</span>
+                <!-- B. Cosmic Radiation Condenser (CRC) Card (Production & Decay telemetry) -->
+                <article class="tes-crc-row">
+                  <div class="tes-crc-top-row">
+                    <div class="tes-crc-left">
+                      <img src="${tesIconPath("crc")}" alt="" class="tes-crc-icon" aria-hidden="true" />
+                      <div class="tes-crc-meta">
+                        <div class="tes-crc-title-line">
+                          <h3 class="tes-crc-title">Cosmic Radiation Condenser</h3>
+                          <span class="badge-status badge-status--active" data-field="crc-level-mult">Level 1</span>
+                        </div>
+                        <span class="tes-crc-desc" data-i18n="energy.crcDesc">Converts algorithmic performance into Energy.</span>
+                      </div>
+                    </div>
+                    <button class="btn-icon-only" data-action="show-info" data-topic="crc" aria-label="CRC Breakdown details">
+                      <img src="${tesIconPath("icon-info")}" alt="" />
+                    </button>
                   </div>
-                  <div class="tes-energy-era-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Total Stored Energy Required">
-                    <div class="tes-energy-era-fill" data-field="energy-era-fill" style="width: 0%;"></div>
-                  </div>
-                  <div class="tes-synth-energy-cta" id="energy-synth-cta" style="display: none; margin-top: 8px; justify-content: space-between; align-items: center; gap: 8px;">
-                    <span class="tabular" data-field="energy-synth-preview" style="font-size: 12px; color: var(--tes-purple-light);">Ready for synthesis</span>
-                    <button type="button" class="btn-primary tes-pulse-btn sci-btn-xs" data-action="activate-synth-teaser">Synthesize</button>
-                  </div>
-                </div>
-              </article>
 
-              <!-- B. Cosmic Radiation Condenser (CRC) Row (Section 6.2) -->
-              <article class="tes-crc-row">
-                <div class="tes-crc-left">
-                  <img src="${tesIconPath("crc")}" alt="" class="tes-crc-icon" aria-hidden="true" />
-                  <div class="tes-crc-meta">
-                    <span class="eyebrow">ACTIVE DEVICE</span>
-                    <h3 class="tes-crc-title">Cosmic Radiation Condenser</h3>
-                    <span class="tes-crc-desc" style="font-size: 11px; color: var(--tes-text-secondary);">Converts algorithmic performance into Energy.</span>
+                  <div class="tes-crc-rates-block">
+                    <div class="tes-crc-rate-line" id="crc-gross-line">
+                      <span class="telemetry-label" data-field="crc-gross-label" style="display: none;">Gross:</span>
+                      <div class="tes-crc-production tabular" data-field="crc-rate">+0.00 pJ/s</div>
+                      <span class="tes-crc-growth tabular" data-field="crc-growth" title="Measures the percentage change in gross Energy production per second.">(+0.00%/sec)</span>
+                    </div>
+                    <div class="tes-crc-rate-line" id="energy-net-item" data-action="show-info" data-topic="energy-summary" style="display: none; cursor: pointer;" title="Net Production = Gross Production − Overflow Decay. Click for details.">
+                      <span class="telemetry-label">Net:</span>
+                      <span class="telemetry-val--net tabular" data-field="energy-net">+0.00 pJ/s</span>
+                    </div>
+                    <div class="telemetry-item tes-crc-decay-line" id="energy-decay-item" data-action="set-tab" data-tab="science" style="display: none; cursor: pointer;" title="Overflow Decay is active after your first Particle Synthesis. Click to manage Power Cells in Science.">
+                      <span class="telemetry-label">Cap:</span>
+                      <span class="tabular" data-field="energy-cap">100.00 TJ</span>
+                      <span class="telemetry-label" style="margin-left: 8px;">Decay:</span>
+                      <span class="tabular" data-field="energy-decay" style="color: var(--tes-danger);">−0 J/s</span>
+                    </div>
                   </div>
-                </div>
-
-                <div class="tes-crc-right">
-                  <div class="tes-crc-rate-container" style="display: flex; align-items: baseline; gap: 8px;">
-                    <div class="tes-crc-production" data-field="crc-rate">+0.00 pJ/s</div>
-                    <span class="tes-crc-growth" data-field="crc-growth" title="Measures the percentage change in gross Energy production per second.">(+0.00%/sec)</span>
-                  </div>
-                  <span class="badge-status badge-status--active" data-field="crc-level-mult">Level 1</span>
-                  <button class="btn-icon-only" data-action="show-info" data-topic="crc" aria-label="CRC Breakdown details">
-                    <img src="${tesIconPath("icon-info")}" alt="" />
-                  </button>
-                </div>
-              </article>
+                </article>
+              </div>
 
               <!-- C. Algorithm Features Compact Stack (Section 6.3) -->
               <div class="tes-studies-stack">
@@ -845,20 +1247,19 @@ export function createRenderer(container, engine) {
                     <div class="tes-study-left">
                       <img src="${tesIconPath("algorithm-improvement")}" alt="" class="tes-study-icon" aria-hidden="true" />
                       <div class="tes-study-info">
-                        <span class="eyebrow">BASE STUDY</span>
                         <div class="tes-study-title-line">
                           <div class="tes-study-name" data-field="aimp-title">Algorithm Improvement (0)</div>
-                          <button class="btn-study-improve btn-study-improve--disabled" data-action="claim-study-improve" data-target="AImp" data-field="aimp-improve-btn" aria-disabled="true" aria-label="Improve Algorithm Improvement study speed" title="Study Improve: Accelerate study speed">
-                            <span class="improve-arrow">▲</span>
-                            <span class="improve-level-badge" data-field="aimp-improve-badge" style="display: none;">0</span>
-                            <span class="improve-milestone-hint tabular" data-field="aimp-improve-milestone">0/33</span>
-                          </button>
                         </div>
-                        <span class="tes-study-desc" style="font-size: 11px; color: var(--tes-text-secondary);">Generates Energy through computational improvements.</span>
+                        <span class="tes-study-desc" data-i18n="study.aimp.desc">Generates Energy through computational improvements.</span>
                       </div>
                     </div>
 
                     <div class="tes-study-center">
+                      <button class="btn-study-improve btn-study-improve--disabled" data-action="claim-study-improve" data-target="AImp" data-field="aimp-improve-btn" aria-disabled="true" aria-label="Improve Algorithm Improvement study speed" title="Study Improve: Accelerate study speed">
+                        <span class="improve-arrow">▲</span>
+                        <span class="improve-level-badge" data-field="aimp-improve-badge" style="display: none;">0</span>
+                        <span class="improve-milestone-hint tabular" data-field="aimp-improve-milestone">0/21</span>
+                      </button>
                       <span class="tes-study-duration" data-field="aimp-dur">0.50s</span>
                       <div class="tes-progress-circle-wrap" title="Study Progress">
                         <svg class="tes-progress-svg" width="22" height="22" viewBox="0 0 24 24">
@@ -890,27 +1291,25 @@ export function createRenderer(container, engine) {
                   </button>
                 </div>
 
-                <!-- 2. Algorithm Upgrade (AUpg) -->
+                <!-- 2. Algorithm Upgrade (AUpg) - Visible from start, locked until ML2 -->
                 <div class="tes-study-unit" id="study-unit-aupg">
-                  <article class="tes-study-row" id="study-row-aupg">
+                  <article class="tes-study-row tes-study-row--locked" id="study-row-aupg">
                     <div class="tes-study-left">
                       <img src="${tesIconPath("algorithm-upgrade")}" alt="" class="tes-study-icon" aria-hidden="true" />
                       <div class="tes-study-info">
-                        <span class="eyebrow">UPGRADE STUDY</span>
                         <div class="tes-study-title-line">
-                          <div class="tes-study-name" data-field="aupg-title">Algorithm Upgrade (0)</div>
-                          <button class="btn-study-improve btn-study-improve--disabled" data-action="claim-study-improve" data-target="AUpg" data-field="aupg-improve-btn" aria-disabled="true" aria-label="Improve Algorithm Upgrade study speed" title="Study Improve: Accelerate study speed">
-                            <span class="improve-arrow">▲</span>
-                            <span class="improve-level-badge" data-field="aupg-improve-badge" style="display: none;">0</span>
-                            <span class="improve-milestone-hint tabular" data-field="aupg-improve-milestone">0/33</span>
-                          </button>
+                          <div class="tes-study-name" data-field="aupg-title">Algorithm Upgrade</div>
                         </div>
-                        <span class="tes-study-desc" data-field="aupg-desc" style="font-size: 11px; color: var(--tes-text-secondary);">Accelerate energy production: convert 12 Algorithm Improvements into a more powerful version!</span>
-                        <span class="tes-study-cost-hint" data-field="aupg-cost-hint">Req 12 A.Imp</span>
+                        <span class="tes-study-desc" data-field="aupg-desc">Accelerate energy production: convert <strong class="tes-conv-num">12</strong> Algorithm Improvements into a more powerful version!</span>
                       </div>
                     </div>
 
                     <div class="tes-study-center">
+                      <button class="btn-study-improve btn-study-improve--disabled" data-action="claim-study-improve" data-target="AUpg" data-field="aupg-improve-btn" aria-disabled="true" aria-label="Improve Algorithm Upgrade study speed" title="Study Improve: Accelerate study speed">
+                        <span class="improve-arrow">▲</span>
+                        <span class="improve-level-badge" data-field="aupg-improve-badge" style="display: none;">0</span>
+                        <span class="improve-milestone-hint tabular" data-field="aupg-improve-milestone">0/21</span>
+                      </button>
                       <span class="tes-study-duration" data-field="aupg-dur">0.50s</span>
                       <div class="tes-progress-circle-wrap" title="Study Progress">
                         <svg class="tes-progress-svg" width="22" height="22" viewBox="0 0 24 24">
@@ -922,10 +1321,11 @@ export function createRenderer(container, engine) {
                     </div>
 
                     <div class="tes-study-right">
-                      <button class="btn-primary" data-action="study-feature" data-target="AUpg" data-count="1" data-field="aupg-study-btn" title="Study Algorithm Upgrade (Hotkey: U)">
+                      <span class="tes-study-locked-slot" data-field="aupg-locked-hint">Requires Machine Learning</span>
+                      <button class="btn-primary" data-action="study-feature" data-target="AUpg" data-count="1" data-field="aupg-study-btn" style="display: none;" title="Study Algorithm Upgrade (Hotkey: U)">
                         Study <kbd class="tes-hotkey-hint">U</kbd>
                       </button>
-                      <div class="badge-auto" data-action="toggle-auto-study" data-target="AUpg" data-field="aupg-auto-badge">
+                      <div class="badge-auto" data-action="toggle-auto-study" data-target="AUpg" data-field="aupg-auto-badge" style="display: none;">
                         Auto: Locked
                       </div>
                       <button class="btn-icon-only" data-action="show-info" data-topic="aupg" aria-label="A.Upg info">
@@ -941,27 +1341,25 @@ export function createRenderer(container, engine) {
                   </button>
                 </div>
 
-                <!-- 3. Algorithm Recalculation (ARec) - Revealed only if unlocks.ARec -->
-                <div class="tes-study-unit" id="study-unit-arec" style="display: none;">
-                  <article class="tes-study-row" id="study-row-arec">
+                <!-- 3. Algorithm Recalculation (ARec) - Visible from start, locked until ML2 -->
+                <div class="tes-study-unit" id="study-unit-arec">
+                  <article class="tes-study-row tes-study-row--locked" id="study-row-arec">
                     <div class="tes-study-left">
                       <img src="${tesIconPath("algorithm-recalculation")}" alt="" class="tes-study-icon" aria-hidden="true" />
                       <div class="tes-study-info">
-                        <span class="eyebrow">RECALCULATION STUDY</span>
                         <div class="tes-study-title-line">
                           <div class="tes-study-name" data-field="arec-title">Algorithm Recalculation (0)</div>
-                          <button class="btn-study-improve btn-study-improve--disabled" data-action="claim-study-improve" data-target="ARec" data-field="arec-improve-btn" aria-disabled="true" aria-label="Improve Algorithm Recalculation study speed" title="Study Improve: Accelerate study speed">
-                            <span class="improve-arrow">▲</span>
-                            <span class="improve-level-badge" data-field="arec-improve-badge" style="display: none;">0</span>
-                            <span class="improve-milestone-hint tabular" data-field="arec-improve-milestone">0/33</span>
-                          </button>
                         </div>
-                        <span class="tes-study-desc" data-field="arec-desc" style="font-size: 11px; color: var(--tes-text-secondary);">Accelerate energy production: convert 12 Algorithm Upgrades into a more powerful version!</span>
-                        <span class="tes-study-cost-hint" data-field="arec-cost-hint">Req 12 A.Upg</span>
+                        <span class="tes-study-desc" data-field="arec-desc">Accelerate energy production: convert <strong class="tes-conv-num">12</strong> Algorithm Upgrades into a more powerful version!</span>
                       </div>
                     </div>
 
                     <div class="tes-study-center">
+                      <button class="btn-study-improve btn-study-improve--disabled" data-action="claim-study-improve" data-target="ARec" data-field="arec-improve-btn" aria-disabled="true" aria-label="Improve Algorithm Recalculation study speed" title="Study Improve: Accelerate study speed">
+                        <span class="improve-arrow">▲</span>
+                        <span class="improve-level-badge" data-field="arec-improve-badge" style="display: none;">0</span>
+                        <span class="improve-milestone-hint tabular" data-field="arec-improve-milestone">0/21</span>
+                      </button>
                       <span class="tes-study-duration" data-field="arec-dur">0.50s</span>
                       <div class="tes-progress-circle-wrap" title="Study Progress">
                         <svg class="tes-progress-svg" width="22" height="22" viewBox="0 0 24 24">
@@ -973,10 +1371,11 @@ export function createRenderer(container, engine) {
                     </div>
 
                     <div class="tes-study-right">
-                      <button class="btn-primary" data-action="study-feature" data-target="ARec" data-count="1" data-field="arec-study-btn" title="Study Algorithm Recalculation (Hotkey: R)">
+                      <span class="tes-study-locked-slot" data-field="arec-locked-hint">Requires Machine Learning</span>
+                      <button class="btn-primary" data-action="study-feature" data-target="ARec" data-count="1" data-field="arec-study-btn" style="display: none;" title="Study Algorithm Recalculation (Hotkey: R)">
                         Study <kbd class="tes-hotkey-hint">R</kbd>
                       </button>
-                      <div class="badge-auto" data-action="toggle-auto-study" data-target="ARec" data-field="arec-auto-badge">
+                      <div class="badge-auto" data-action="toggle-auto-study" data-target="ARec" data-field="arec-auto-badge" style="display: none;">
                         Auto: Locked
                       </div>
                       <button class="btn-icon-only" data-action="show-info" data-topic="arec" aria-label="A.Rec info">
@@ -998,21 +1397,19 @@ export function createRenderer(container, engine) {
                     <div class="tes-study-left">
                       <img src="${tesIconPath("algorithm-redesign")}" alt="" class="tes-study-icon" aria-hidden="true" />
                       <div class="tes-study-info">
-                        <span class="eyebrow">REDESIGN STUDY</span>
                         <div class="tes-study-title-line">
                           <div class="tes-study-name" data-field="ared-title">Algorithm Redesign (0)</div>
-                          <button class="btn-study-improve btn-study-improve--disabled" data-action="claim-study-improve" data-target="ARed" data-field="ared-improve-btn" aria-disabled="true" aria-label="Improve Algorithm Redesign study speed" title="Study Improve: Accelerate study speed">
-                            <span class="improve-arrow">▲</span>
-                            <span class="improve-level-badge" data-field="ared-improve-badge" style="display: none;">0</span>
-                            <span class="improve-milestone-hint tabular" data-field="ared-improve-milestone">0/33</span>
-                          </button>
                         </div>
-                        <span class="tes-study-desc" data-field="ared-desc" style="font-size: 11px; color: var(--tes-text-secondary);">Accelerate energy production: convert 12 Algorithm Recalculations into a more powerful version!</span>
-                        <span class="tes-study-cost-hint" data-field="ared-cost-hint">Req 12 A.Rec</span>
+                        <span class="tes-study-desc" data-field="ared-desc">Accelerate energy production: convert <strong class="tes-conv-num">12</strong> Algorithm Recalculations into a more powerful version!</span>
                       </div>
                     </div>
 
                     <div class="tes-study-center">
+                      <button class="btn-study-improve btn-study-improve--disabled" data-action="claim-study-improve" data-target="ARed" data-field="ared-improve-btn" aria-disabled="true" aria-label="Improve Algorithm Redesign study speed" title="Study Improve: Accelerate study speed">
+                        <span class="improve-arrow">▲</span>
+                        <span class="improve-level-badge" data-field="ared-improve-badge" style="display: none;">0</span>
+                        <span class="improve-milestone-hint tabular" data-field="ared-improve-milestone">0/21</span>
+                      </button>
                       <span class="tes-study-duration" data-field="ared-dur">0.50s</span>
                       <div class="tes-progress-circle-wrap" title="Study Progress">
                         <svg class="tes-progress-svg" width="22" height="22" viewBox="0 0 24 24">
@@ -1073,13 +1470,13 @@ export function createRenderer(container, engine) {
               <!-- Prestige Actions Row (Side-by-Side: Machine Learning & Setup Optimization) -->
               <div class="tes-prestige-row">
                 <!-- D. Machine Learning (Computer Learning) Card (Section 6.4) -->
-                <article class="tes-ml-card">
+                <article class="tes-ml-card" id="ml-card">
                   <div class="tes-ml-header">
                     <div class="tes-ml-title-group">
                       <img src="${tesIconPath("run-machine-learning")}" alt="" class="tes-ml-icon" aria-hidden="true" />
                       <div>
-                        <span class="eyebrow">COMPUTER LEARNING</span>
-                        <h4 class="tes-ml-title">Machine Learning (Soft Reset)</h4>
+                        <span class="eyebrow" data-i18n="ml.eyebrow">COMPUTER LEARNING</span>
+                        <h4 class="tes-ml-title" data-i18n="ml.title">Machine Learning (Soft Reset)</h4>
                       </div>
                     </div>
                     <button class="btn-icon-only" data-action="show-info" data-topic="ml" aria-label="Machine Learning info">
@@ -1087,18 +1484,20 @@ export function createRenderer(container, engine) {
                     </button>
                   </div>
 
+                  <p class="tes-ml-desc" data-i18n="ml.desc">Resets studies for making them stronger.</p>
+
                   <div class="tes-rail-progress-section">
-                    <div class="tes-rail-progress-label">
-                      <span>Available Data (XP)</span>
-                      <span data-field="ml-progress-text">0 / 693 Data</span>
+                    <div class="tes-rail-progress-label tes-ml-progress-label">
+                      <span data-i18n="ml.availableData">Available Data (XP)</span>
+                      <span class="tes-ml-data-text tabular" data-field="ml-progress-text"><span class="tes-ml-data-cur" data-field="ml-data-current">0</span> / <span data-field="ml-data-req">100</span> Data</span>
                     </div>
                     <div class="tes-rail-progress-bar">
                       <div class="tes-rail-progress-fill" data-field="ml-progress-bar" style="width: 0%;"></div>
                     </div>
                   </div>
 
-                  <button class="btn-primary" data-action="run-machine-learning" data-field="ml-action-btn" title="Run Machine Learning (Hotkey: M)">
-                    Run Machine Learning (Adv to Level 2) <kbd class="tes-hotkey-hint">M</kbd>
+                  <button class="btn-primary tes-ml-action-btn" data-action="run-machine-learning" data-field="ml-action-btn" title="Run Machine Learning (Hotkey: M)">
+                    Need 100 Data <kbd class="tes-hotkey-hint">M</kbd>
                   </button>
                 </article>
 
@@ -1240,14 +1639,14 @@ export function createRenderer(container, engine) {
                       </div>
                     </article>
 
-                    <!-- AutoCalculator ARec (Revealed only if unlocks.ARec) -->
+                    <!-- AutoCalculator ARec (Unlocked at ML2) -->
                     <article class="tes-device-row" data-device-id="autoCalculator_ARec" id="device-row-chip-arec" style="display: none;">
                       <div class="tes-device-row-left">
                         <img src="${tesIconPath("auto-calculator-rec")}" alt="" class="tes-device-icon" aria-hidden="true" />
                         <div class="tes-device-main-info">
                           <div class="tes-device-title-line">
                             <span class="tes-device-name">AutoCalculator — Recalculations</span>
-                            <span class="badge-status badge-status--off" data-field="chip-arec-badge">480.00 pJ</span>
+                            <span class="badge-status badge-status--off" data-field="chip-arec-badge">${formatEnergy(1.92e-9)}</span>
                           </div>
                           <span class="tes-device-desc">Automatically performs studies of its assigned type.</span>
                         </div>
@@ -1517,6 +1916,11 @@ export function createRenderer(container, engine) {
         </main>
 
         <!-- MOBILE HOTKEYS BAR (anchored bottom, horizontally scrollable) -->
+        <!-- Mobile contextual ML availability indicator (shown only when ML is ready & card is offscreen) -->
+        <button type="button" class="tes-mobile-ml-ready" id="mobile-ml-ready-toast" data-action="scroll-to-ml" style="display: none;">
+          <span class="tes-ml-ready-dot" aria-hidden="true"></span>
+          <span>Machine Learning available</span>
+        </button>
         <div class="tes-mobile-hotkeys-bar" id="mobile-hotkeys-bar" role="region" aria-label="Mobile Hotkeys">
           <span class="tes-mobile-hotkeys-title">Hotkeys</span>
           <div class="tes-mobile-hotkeys-row" role="group" aria-label="Quick hotkey controls">
@@ -1547,6 +1951,12 @@ export function createRenderer(container, engine) {
           </div>
         </div>
 
+        <!-- CONTEXTUAL HOTKEY HINT (non-blocking, auto-dismiss) -->
+        <div class="tes-hotkey-hint-toast" id="tes-hotkey-hint" role="status" aria-live="polite" style="display: none;">
+          <span class="tes-hotkey-hint-toast-text" data-field="hotkey-hint-text"></span>
+          <button type="button" class="tes-hotkey-hint-toast-close" data-action="dismiss-hotkey-hint" aria-label="Dismiss hint">&times;</button>
+        </div>
+
         <!-- CHALLENGES MODALS HOST -->
         <div id="ch-modals-host"></div>
 
@@ -1565,20 +1975,22 @@ export function createRenderer(container, engine) {
       </div>
     `;
 
-    // Bind local listeners for News hover pause
+    // Bind local listeners for News hover pause & continuous marquee chaining
     const newsBox = container.querySelector("#news-ticker");
+    const newsContentEl = container.querySelector('[data-field="news-content"]');
     if (newsBox) {
-      newsBox.addEventListener("mouseenter", () => {
-        isNewsPaused = true;
-      });
-      newsBox.addEventListener("mouseleave", () => {
-        isNewsPaused = false;
-      });
-      newsBox.addEventListener("focusin", () => {
-        isNewsPaused = true;
-      });
-      newsBox.addEventListener("focusout", () => {
-        isNewsPaused = false;
+      const setPaused = (paused) => {
+        isNewsPaused = paused;
+        newsBox.classList.toggle("tes-news-ticker--paused", paused);
+      };
+      newsBox.addEventListener("mouseenter", () => setPaused(true));
+      newsBox.addEventListener("mouseleave", () => setPaused(false));
+      newsBox.addEventListener("focusin", () => setPaused(true));
+      newsBox.addEventListener("focusout", () => setPaused(false));
+    }
+    if (newsContentEl) {
+      newsContentEl.addEventListener("animationend", () => {
+        advanceWeightedNews();
       });
     }
 
@@ -1610,16 +2022,49 @@ export function createRenderer(container, engine) {
     }
 
     cacheDomElements();
+    setLanguage(engine.state?.settings?.language || getLanguage());
+    applyI18nAttributes(container);
     isMounted = true;
   }
 
   let dom = null;
   let lastActiveDrawer = null;
+  const lastWrittenText = new WeakMap();
+  const lastWrittenHtml = new WeakMap();
+  const lastWrittenTitle = new WeakMap();
 
+  function clearDomWriteCaches() {
+    domCacheEpoch += 1;
+  }
+
+  let domCacheEpoch = 0;
   function setElText(el, val) {
-    if (el && el.textContent !== String(val)) {
-      el.textContent = String(val);
+    if (!el) return;
+    const str = String(val);
+    const prev = lastWrittenText.get(el);
+    if (prev && prev.epoch === domCacheEpoch && prev.val === str) return;
+    el.textContent = str;
+    lastWrittenText.set(el, { epoch: domCacheEpoch, val: str });
+  }
+
+  function setElHtml(el, html) {
+    if (!el) return;
+    const str = String(html);
+    const prev = lastWrittenHtml.get(el);
+    if (prev && prev.epoch === domCacheEpoch && prev.val === str) return;
+    el.innerHTML = str;
+    lastWrittenHtml.set(el, { epoch: domCacheEpoch, val: str });
+  }
+
+  function setElTitle(el, title) {
+    if (!el) return;
+    const str = String(title ?? "");
+    const prev = lastWrittenTitle.get(el);
+    if (prev && prev.epoch === domCacheEpoch && prev.val === str) return;
+    if (el.getAttribute?.("title") !== str) {
+      el.title = str;
     }
+    lastWrittenTitle.set(el, { epoch: domCacheEpoch, val: str });
   }
 
   function cacheDomElements() {
@@ -1631,6 +2076,8 @@ export function createRenderer(container, engine) {
       tabParticles: container.querySelector("#tab-particles"),
       tabChallenges: container.querySelector("#tab-challenges"),
       navTabScience: container.querySelector("#nav-tab-science"),
+      navTabDevices: container.querySelector("#nav-tab-devices"),
+      devicesNavIndicator: container.querySelector('[data-field="devices-nav-indicator"]'),
       navScienceLabel: container.querySelector('[data-field="nav-science-label"]'),
       navTabParticles: container.querySelector("#nav-tab-particles"),
       navParticlesLabel: container.querySelector('[data-field="nav-particles-label"]'),
@@ -1666,6 +2113,7 @@ export function createRenderer(container, engine) {
       ),
       energyNetItem: container.querySelector("#energy-net-item"),
       energyNet: container.querySelector('[data-field="energy-net"]'),
+      crcGrossLabel: container.querySelector('[data-field="crc-gross-label"]'),
       crcRate: container.querySelector('[data-field="crc-rate"]'),
       crcGrowth: container.querySelector('[data-field="crc-growth"]'),
       crcLevelMult: container.querySelector('[data-field="crc-level-mult"]'),
@@ -1676,6 +2124,7 @@ export function createRenderer(container, engine) {
       narrativeBody: container.querySelector("#narrative-body"),
       narrativeActions: container.querySelector("#narrative-actions"),
 
+      energyEraSection: container.querySelector('.tes-energy-era-section'),
       energyEraPercent: container.querySelector('[data-field="energy-era-percent"]'),
       energyEraFill: container.querySelector('[data-field="energy-era-fill"]'),
       energyEraTrack: container.querySelector('.tes-energy-era-track'),
@@ -1690,10 +2139,11 @@ export function createRenderer(container, engine) {
       aimpInstallTransistor: container.querySelector('[data-field="aimp-install-transistor"]'),
       aimpTransistorCost: container.querySelector('[data-field="aimp-transistor-cost"]'),
 
+      aupgRow: container.querySelector("#study-row-aupg"),
       aupgTitle: container.querySelector('[data-field="aupg-title"]'),
       aupgDur: container.querySelector('[data-field="aupg-dur"]'),
       aupgDesc: container.querySelector('[data-field="aupg-desc"]'),
-      aupgCostHint: container.querySelector('[data-field="aupg-cost-hint"]'),
+      aupgLockedHint: container.querySelector('[data-field="aupg-locked-hint"]'),
       aupgRing: container.querySelector('[data-field="aupg-progress-ring"]'),
       aupgAutoBadge: container.querySelector('[data-field="aupg-auto-badge"]'),
       aupgBtn: container.querySelector('[data-field="aupg-study-btn"]'),
@@ -1708,7 +2158,7 @@ export function createRenderer(container, engine) {
       arecTitle: container.querySelector('[data-field="arec-title"]'),
       arecDur: container.querySelector('[data-field="arec-dur"]'),
       arecDesc: container.querySelector('[data-field="arec-desc"]'),
-      arecCostHint: container.querySelector('[data-field="arec-cost-hint"]'),
+      arecLockedHint: container.querySelector('[data-field="arec-locked-hint"]'),
       arecRing: container.querySelector('[data-field="arec-progress-ring"]'),
       arecAutoBadge: container.querySelector('[data-field="arec-auto-badge"]'),
       arecBtn: container.querySelector('[data-field="arec-study-btn"]'),
@@ -1723,7 +2173,6 @@ export function createRenderer(container, engine) {
       aredTitle: container.querySelector('[data-field="ared-title"]'),
       aredDur: container.querySelector('[data-field="ared-dur"]'),
       aredDesc: container.querySelector('[data-field="ared-desc"]'),
-      aredCostHint: container.querySelector('[data-field="ared-cost-hint"]'),
       aredRing: container.querySelector('[data-field="ared-progress-ring"]'),
       aredAutoBadge: container.querySelector('[data-field="ared-auto-badge"]'),
       aredBtn: container.querySelector('[data-field="ared-study-btn"]'),
@@ -1740,9 +2189,12 @@ export function createRenderer(container, engine) {
       bpStudyCostHint: container.querySelector('[data-field="bp-study-cost-hint"]'),
       bpStudyBtn: container.querySelector('[data-field="bp-study-btn"]'),
 
+      mlCard: container.querySelector(".tes-ml-card"),
       mlProgressText: container.querySelector(
         '[data-field="ml-progress-text"]',
       ),
+      mlDataCurrent: container.querySelector('[data-field="ml-data-current"]'),
+      mlDataReq: container.querySelector('[data-field="ml-data-req"]'),
       mlProgressBar: container.querySelector('[data-field="ml-progress-bar"]'),
       mlBtn: container.querySelector('[data-field="ml-action-btn"]'),
 
@@ -1785,6 +2237,8 @@ export function createRenderer(container, engine) {
       drawersContainer: container.querySelector("#tes-drawers-container"),
       popoverContainer: container.querySelector("#tes-popover-container"),
       mobileHotkeysBar: container.querySelector("#mobile-hotkeys-bar"),
+      railMlReadyBtn: container.querySelector("#rail-ml-ready-btn"),
+      mobileMlReadyToast: container.querySelector("#mobile-ml-ready-toast"),
       shellEl: container.querySelector(".tes-shell"),
       mobileHotkeyBtns: Array.from(container.querySelectorAll(".tes-mobile-hotkey-btn")),
     };
@@ -1912,7 +2366,7 @@ export function createRenderer(container, engine) {
 
     // 1. Facility Rail Values (Always visible on all screens)
     const compLevel = state.computerLevel ?? 1;
-    setElText(dom.railFacilityLevel, `Level ${compLevel}`);
+    setElText(dom.railFacilityLevel, t("rail.level", { level: compLevel }, `Level ${compLevel}`));
     const currentData = calculateEffectiveAvailableData(state, config);
     const reqData = calculateRequiredDataForNextComputerLevel(
       compLevel,
@@ -1929,6 +2383,8 @@ export function createRenderer(container, engine) {
       if (dom.railDataBar.style.width !== ratioStr)
         dom.railDataBar.style.width = ratioStr;
     }
+    ensureMlOffscreenListeners();
+    updateMlOffscreenIndicators(state);
     setElText(dom.railEnergy, formatEnergy(state.energy));
 
     // Science Points rail row if unlocked
@@ -1958,17 +2414,18 @@ export function createRenderer(container, engine) {
       const statsUnlocked = Boolean(isOwned || state.devMode);
       if (statsUnlocked) {
         dom.btnStats.disabled = false;
-        dom.btnStats.title = "Simulation Statistics";
+        setElTitle(dom.btnStats, "Simulation Statistics");
         dom.btnStats.classList.remove("btn-utility--disabled");
       } else {
         dom.btnStats.disabled = true;
-        dom.btnStats.title = "Requires Statistics Display";
+        setElTitle(dom.btnStats, "Requires Statistics Display");
         dom.btnStats.classList.add("btn-utility--disabled");
       }
     }
 
-    // Narrative Milestone Triggers Check (Part 2)
+    // Narrative Milestone Triggers Check (Part 2) & Progressive Tutorials
     checkNarrativeTriggers(state);
+    checkTutorialTriggers(state);
 
     // Update Mobile Hotkeys bar visibility & live unlocked states (no DOM rebuild)
     if (dom.mobileHotkeysBar) {
@@ -1997,7 +2454,101 @@ export function createRenderer(container, engine) {
       }
     }
 
-    // Tab Switching Display
+    // Keep discovery encyclopedia list synced monotonically
+    syncDiscoveredMechanics(state, config);
+
+    // Tab Switching Display (enforce Devices unlock consistently)
+    const devicesUnlocked = isDevicesUnlocked(state);
+    const canVisitDevices = devicesUnlocked || Boolean(state.devMode);
+    if (dom.navTabDevices) {
+      dom.navTabDevices.disabled = !canVisitDevices;
+      dom.navTabDevices.classList.toggle("tes-nav-tab--disabled", !canVisitDevices);
+      setElTitle(
+        dom.navTabDevices,
+        canVisitDevices
+          ? t("nav.devicesTitleUnlocked", null, "Devices & Hardware")
+          : t("nav.devicesTitleLocked", null, "Unlocks after your first Machine Learning."),
+      );
+      dom.navTabDevices.setAttribute(
+        "aria-label",
+        canVisitDevices
+          ? t("nav.devices", null, "Devices")
+          : t("nav.devicesAriaLocked", null, "Devices locked. Unlocks after your first Machine Learning."),
+      );
+      // Persistent highlight on Devices once unlocked until the player clicks it for the first time
+      // Defer while narrative modal (especially first-ML SYSTEM UPDATE) is pending/open so the player sees it
+      const deferDevicesHighlight = Boolean(activeNarrativeMilestone || isPendingFirstMlNarrative(state));
+      const needsFirstDevicesVisit = devicesUnlocked && !state.discovery?.devicesVisited && !deferDevicesHighlight;
+      dom.navTabDevices.classList.toggle("tes-nav-tab--first-unlock", needsFirstDevicesVisit);
+      let newBadge = dom.navTabDevices.querySelector(".tes-discovery-badge--devices");
+      if (needsFirstDevicesVisit) {
+        if (!newBadge && typeof document !== "undefined") {
+          newBadge = document.createElement("span");
+          newBadge.className = "tes-discovery-badge tes-discovery-badge--devices";
+          dom.navTabDevices.appendChild(newBadge);
+        }
+        if (newBadge) setElText(newBadge, t("nav.new", null, "NEW"));
+      } else if (newBadge) {
+        newBadge.remove();
+      }
+    }
+    if (dom.devicesNavIndicator) {
+      if (!devicesUnlocked) {
+        dom.devicesNavIndicator.style.display = "none";
+        dom.devicesNavIndicator.className = "tes-nav-indicator";
+      } else {
+        const indicatorIds = [
+          "autoCalculator_AImp",
+          "autoCalculator_AUpg",
+          "autoCalculator_ARec",
+          "autoCalculator_ARed",
+          "transistorBoard",
+          "transistor",
+          "microprocessor",
+          "overclocker",
+          "crcGadget",
+          "capacitor",
+          "processor",
+          "ram",
+          "statisticsDisplay",
+        ];
+        let hasUnownedAffordable = false;
+        let hasRepeatableAffordable = false;
+        for (const id of indicatorIds) {
+          const el = getElement(id);
+          if (!el) continue;
+          const ev = evaluateElement(el, state, config, 1);
+          if (!ev || !ev.isRevealed || !ev.strictUnlocked || ev.challengeBlocked || !ev.canAfford) continue;
+          if (!ev.naturallyEligible) continue;
+          if (ev.owned === 0) {
+            hasUnownedAffordable = true;
+            break;
+          }
+          if (!ev.unique) {
+            hasRepeatableAffordable = true;
+          }
+        }
+        if (hasUnownedAffordable) {
+          dom.devicesNavIndicator.style.display = "inline-block";
+          const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+          dom.devicesNavIndicator.className = reduced
+            ? "tes-nav-indicator tes-nav-indicator--static"
+            : "tes-nav-indicator tes-nav-indicator--pulse";
+          setElTitle(dom.devicesNavIndicator, "New affordable device available");
+        } else if (hasRepeatableAffordable) {
+          dom.devicesNavIndicator.style.display = "inline-block";
+          dom.devicesNavIndicator.className = "tes-nav-indicator tes-nav-indicator--static";
+          setElTitle(dom.devicesNavIndicator, "Upgrade affordable");
+        } else {
+          dom.devicesNavIndicator.style.display = "none";
+          dom.devicesNavIndicator.className = "tes-nav-indicator";
+        }
+      }
+    }
+
+    if ((state.ui?.activeTab || "energy") === "devices" && !canVisitDevices) {
+      state.ui.activeTab = "energy";
+    }
     const activeTab = state.ui?.activeTab || "energy";
     if (dom.tabEnergy) {
       const showEnergy = activeTab === "energy";
@@ -2029,14 +2580,14 @@ export function createRenderer(container, engine) {
       dom.navTabScience.disabled = !sciUnlocked;
       dom.navTabScience.classList.toggle("tes-nav-tab--disabled", !sciUnlocked);
       if (dom.navScienceLabel) setElText(dom.navScienceLabel, sciUnlocked ? "Science" : "???");
-      dom.navTabScience.title = sciUnlocked ? "Science Tree & Automation" : "Unlock via Particle Synthesis (100e9 J)";
+      setElTitle(dom.navTabScience, sciUnlocked ? "Science Tree & Automation" : "Unlock via Particle Synthesis (100e9 J)");
     }
     const partUnlocked = Boolean(state.science?.particlesUnlocked);
     if (dom.navTabParticles) {
       dom.navTabParticles.disabled = !partUnlocked;
       dom.navTabParticles.classList.toggle("tes-nav-tab--disabled", !partUnlocked);
       if (dom.navParticlesLabel) setElText(dom.navParticlesLabel, partUnlocked ? "Particles" : "???");
-      dom.navTabParticles.title = partUnlocked ? "Particles Era" : "Locked";
+      setElTitle(dom.navTabParticles, partUnlocked ? "Particles Era" : "Locked");
     }
     if (dom.railRowSp) {
       dom.railRowSp.style.display = state.science?.unlocked ? "flex" : "none";
@@ -2072,7 +2623,7 @@ export function createRenderer(container, engine) {
       dom.navTabChallenges.disabled = !chUnlocked;
       dom.navTabChallenges.classList.toggle("tes-nav-tab--disabled", !chUnlocked);
       if (dom.navChallengesLabel) setElText(dom.navChallengesLabel, chUnlocked ? "Challenges" : "???");
-      dom.navTabChallenges.title = chUnlocked ? "Energy Challenges" : "Unlock via Particle Synthesis";
+      setElTitle(dom.navTabChallenges, chUnlocked ? "Energy Challenges" : "Unlock via Particle Synthesis");
     }
     if (!challengesController) challengesController = createChallengesController(engine, container);
     challengesController.bindEvents();
@@ -2154,6 +2705,9 @@ export function createRenderer(container, engine) {
       }
     }
 
+    // First-Discovery Highlights (one at a time, persisted across saves & resets)
+    checkDiscoveryHighlights(state, config);
+
     // 3. Render Active Drawers / Modals (only if open or closed)
     renderDrawersAndModals(state, config);
   }
@@ -2176,7 +2730,7 @@ export function createRenderer(container, engine) {
 
     // Cosmic Radiation Condenser (CRC) displays GROSS Production
     setElText(dom.crcRate, formatRate(prodRate));
-    setElText(dom.crcLevelMult, `Level ${compLevel}`);
+    setElText(dom.crcLevelMult, t("rail.level", { level: compLevel }, `Level ${compLevel}`));
 
     // CRC Growth Indicator (Part 4)
     if (dom.crcGrowth) {
@@ -2196,11 +2750,21 @@ export function createRenderer(container, engine) {
       }
     }
 
-    // Stored Energy displays NET Production: Gross - Overflow Decay
+    // Consolidated CRC Production: Gross, Net (only when different from Gross), Growth %, and Decay/Cap
     const decayActive = Boolean(state.science?.decayActive);
     const cellCap = calculatePowerCellCapacity(state.science?.powerCells ?? 0, config);
     const decayRate = decayActive ? calculateOverflowDecayRate(state.energy, cellCap, config) : big(0);
     const netRate = prodRate.sub(decayRate);
+    const ratesDiffer = !netRate.eq(prodRate);
+
+    if (dom.crcGrossLabel) {
+      const wantGrossLabel = ratesDiffer ? "inline" : "none";
+      if (dom.crcGrossLabel.style.display !== wantGrossLabel) dom.crcGrossLabel.style.display = wantGrossLabel;
+    }
+    if (dom.energyNetItem) {
+      const wantNetDisp = ratesDiffer ? "flex" : "none";
+      if (dom.energyNetItem.style.display !== wantNetDisp) dom.energyNetItem.style.display = wantNetDisp;
+    }
     setElText(dom.energyNet, formatRate(netRate));
 
     const decayItem = container.querySelector("#energy-decay-item");
@@ -2235,8 +2799,26 @@ export function createRenderer(container, engine) {
       }
     }
 
-    // Energy Era Progression Bar (Section 5)
-    if (dom.energyEraPercent) {
+    // Energy Era Progression Bar (Progressive disclosure: hidden until first Machine Learning)
+    const energyBarRevealed = isEnergyObjectiveRevealed(state);
+    if (energyBarRevealed && state.discovery && !state.discovery.energyBarRevealed) {
+      state.discovery.energyBarRevealed = true;
+    }
+    if (dom.energyEraSection) {
+      const wasHidden = dom.energyEraSection.classList.contains("tes-energy-era-section--hidden");
+      dom.energyEraSection.classList.toggle("tes-energy-era-section--hidden", !energyBarRevealed);
+      if (energyBarRevealed && lastEnergyBarRevealed === false && wasHidden) {
+        const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+        if (!reduced) {
+          dom.energyEraSection.classList.remove("tes-energy-era-section--fade-in");
+          if (dom.energyEraSection.offsetWidth !== undefined) void dom.energyEraSection.offsetWidth;
+          dom.energyEraSection.classList.add("tes-energy-era-section--fade-in");
+        }
+      }
+    }
+    lastEnergyBarRevealed = energyBarRevealed;
+
+    if (dom.energyEraPercent && energyBarRevealed) {
       const preview = calculateSynthesisPreview(state, config);
       let eraProgress;
       let eraPercent;
@@ -2275,7 +2857,7 @@ export function createRenderer(container, engine) {
         } else if (state.science?.milestone1e62Reached) {
           setElText(dom.energyEraLabel, "100e60 J Milestone Reached");
         } else {
-          setElText(dom.energyEraLabel, "Total Stored Energy Required");
+          setElText(dom.energyEraLabel, t("energy.requiredLabel", null, "Total Stored Energy Required"));
         }
       }
       if (dom.energySynthCta) {
@@ -2296,13 +2878,47 @@ export function createRenderer(container, engine) {
       const currentStudies = state.algorithms?.[target]?.owned ?? 0;
       const canImprove = currentStudies >= nextMilestone;
       if (btnImprove) {
+        const wasAvailable = btnImprove.classList.contains("btn-study-improve--available");
         btnImprove.disabled = !canImprove;
         btnImprove.setAttribute("aria-disabled", String(!canImprove));
         btnImprove.classList.toggle("btn-study-improve--available", canImprove);
         btnImprove.classList.toggle("btn-study-improve--disabled", !canImprove);
-        btnImprove.title = canImprove
-          ? `Click to claim Level ${curImprove.claimed + 1} Improve (${calculateStudyImproveMultiplier(curImprove.claimed + 1, config).toFixed(3)}x study speed)`
-          : `Study Improve: ${curImprove.claimed > 0 ? `Level ${curImprove.claimed} | ` : ""}${formatInteger(currentStudies)} / ${formatInteger(nextMilestone)} current studies`;
+        const pulseKey = `${target}:${curImprove.claimed}`;
+        // Reset pulsed keys when claimed count goes back to 0 on prestige resets
+        if (curImprove.claimed === 0) {
+          for (const k of Array.from(studyImprovePulsedKeys)) {
+            if (k.startsWith(`${target}:`) && k !== pulseKey) studyImprovePulsedKeys.delete(k);
+          }
+        }
+        if (canImprove && !wasAvailable && !studyImprovePulsedKeys.has(pulseKey)) {
+          studyImprovePulsedKeys.add(pulseKey);
+          const isFirstEverStudyLevel = !state.discovery?.firstStudyLevelAvailable;
+          if (isFirstEverStudyLevel) {
+            if (!state.discovery) state.discovery = createInitialDiscoveryState();
+            state.discovery.firstStudyLevelAvailable = true;
+          }
+          const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+          if (!reduced) {
+            const prevTimer = studyImprovePulseTimers.get(btnImprove);
+            if (prevTimer) clearTimeout(prevTimer);
+            btnImprove.classList.remove("btn-study-improve--just-available", "btn-study-improve--first-discovery");
+            if (btnImprove.offsetWidth !== undefined) void btnImprove.offsetWidth;
+            btnImprove.classList.add(isFirstEverStudyLevel ? "btn-study-improve--first-discovery" : "btn-study-improve--just-available");
+            const t = setTimeout(() => {
+              btnImprove.classList.remove("btn-study-improve--just-available", "btn-study-improve--first-discovery");
+              studyImprovePulseTimers.delete(btnImprove);
+            }, isFirstEverStudyLevel ? 3200 : 2200);
+            studyImprovePulseTimers.set(btnImprove, t);
+          }
+        } else if (!canImprove && (btnImprove.classList.contains("btn-study-improve--just-available") || btnImprove.classList.contains("btn-study-improve--first-discovery"))) {
+          btnImprove.classList.remove("btn-study-improve--just-available", "btn-study-improve--first-discovery");
+        }
+        setElTitle(
+          btnImprove,
+          canImprove
+            ? `Click to claim Level ${curImprove.claimed + 1} Improve (${calculateStudyImproveMultiplier(curImprove.claimed + 1, config).toFixed(3)}x study speed)`
+            : `Study Improve: ${curImprove.claimed > 0 ? `Level ${curImprove.claimed} | ` : ""}${formatInteger(currentStudies)} / ${formatInteger(nextMilestone)} current studies`,
+        );
       }
       if (milestoneImprove) {
         setElText(milestoneImprove, `${formatInteger(currentStudies)}/${formatInteger(nextMilestone)}`);
@@ -2339,14 +2955,14 @@ export function createRenderer(container, engine) {
         cardInstall.classList.toggle("tes-install-transistor-card--available", isEligible);
         cardInstall.classList.toggle("tes-install-transistor-card--disabled", !isEligible);
         if (!boardOwned) {
-          cardInstall.title = "Requires Transistor Board";
+          setElTitle(cardInstall, "Requires Transistor Board");
         } else if (!studyUnlocked) {
-          cardInstall.title = "Study locked";
+          setElTitle(cardInstall, "Study locked");
         } else if (!canAfford) {
-          cardInstall.title = `Insufficient Energy (${formatEnergy(tCost)} required)`;
+          setElTitle(cardInstall, `Insufficient Energy (${formatEnergy(tCost)} required)`);
         } else {
           const alloc = state.devices?.transistorAllocations?.[target] ?? 0;
-          cardInstall.title = `Install 1 Transistor into ${target} (currently ${alloc} installed)`;
+          setElTitle(cardInstall, `Install 1 Transistor into ${target} (currently ${alloc} installed)`);
         }
       }
     };
@@ -2395,8 +3011,8 @@ export function createRenderer(container, engine) {
       if (!hasChip) {
         if (dom.aimpAutoBadge.className !== "badge-auto badge-auto--locked") {
           dom.aimpAutoBadge.className = "badge-auto badge-auto--locked";
-          dom.aimpAutoBadge.textContent = "Auto: Locked";
-          dom.aimpAutoBadge.title = "Requires AutoCalculator — Improvements";
+          setElText(dom.aimpAutoBadge, "Auto: Locked");
+          setElTitle(dom.aimpAutoBadge, "Requires AutoCalculator — Improvements");
         }
       } else {
         const isEnabled = state.devices?.chips?.enabled?.AImp !== false;
@@ -2404,75 +3020,173 @@ export function createRenderer(container, engine) {
         const targetText = isEnabled ? "Auto: ON" : "Auto: OFF";
         if (dom.aimpAutoBadge.className !== targetClass) {
           dom.aimpAutoBadge.className = targetClass;
-          dom.aimpAutoBadge.textContent = targetText;
-          dom.aimpAutoBadge.title = "Click to toggle automated studying";
+          setElText(dom.aimpAutoBadge, targetText);
+          setElTitle(dom.aimpAutoBadge, "Click to toggle automated studying");
         }
       }
     }
 
-    // Algorithm Upgrade
-    const aUpgOwned = state.algorithms?.AUpg?.owned ?? 0;
-    setElText(dom.aupgTitle, `Algorithm Upgrade (${formatInteger(aUpgOwned)})`);
-    const aUpgDur = calculateEffectiveStudyDuration(
-      "AUpg",
-      state,
-      config,
-      engine.statResolver,
-    );
+    // Algorithm Upgrade (always visible from start; locked until ML2, gray until first affordable this SO)
+    if (!state.studyAffordedThisSo || typeof state.studyAffordedThisSo !== "object") {
+      state.studyAffordedThisSo = { AUpg: false, ARec: false, ARed: false };
+    }
     const convCost = calculateEffectiveConversionFactor(state, config);
-    setElText(dom.aupgDesc, `Accelerate energy production: convert ${formatInteger(convCost)} Algorithm Improvements into a more powerful version!`);
-    setElText(dom.aupgCostHint, `Req ${formatInteger(convCost)} A.Imp`);
-    setElText(dom.aupgDur, formatStudyDuration(aUpgDur));
+    const isAupgUnlocked = Boolean(
+      state.unlocks?.AUpg ||
+      (state.computerLevel ?? 1) >= 2 ||
+      (state.facilityOptimizations ?? 0) >= 1
+    );
+    const showAupgStudyBtn = isAupgUnlocked || Boolean(state.devMode);
     const aUpgCanAfford = (state.algorithms?.AImp?.owned ?? 0) >= convCost;
+    if (isAupgUnlocked && aUpgCanAfford && !state.studyAffordedThisSo.AUpg) {
+      state.studyAffordedThisSo.AUpg = true;
+    }
+    if (dom.aupgRow) {
+      dom.aupgRow.classList.toggle("tes-study-row--locked", !isAupgUnlocked);
+      dom.aupgRow.classList.toggle("tes-study-row--unreached", isAupgUnlocked && !state.studyAffordedThisSo.AUpg && !state.devMode);
+    }
+    if (dom.aupgLockedHint) {
+      const wantDisp = showAupgStudyBtn ? "none" : "inline-flex";
+      if (dom.aupgLockedHint.style.display !== wantDisp) dom.aupgLockedHint.style.display = wantDisp;
+    }
     if (dom.aupgBtn) {
-      const disabled = !aUpgCanAfford && !state.devMode;
-      if (dom.aupgBtn.disabled !== disabled) dom.aupgBtn.disabled = disabled;
+      const wantBtnDisp = showAupgStudyBtn ? "" : "none";
+      if (dom.aupgBtn.style.display !== wantBtnDisp) dom.aupgBtn.style.display = wantBtnDisp;
     }
     if (dom.aupgRing) {
-      const aUpgStudy = state.manualStudies?.AUpg ?? (state.manualStudy?.target === "AUpg" ? state.manualStudy : null);
-      const isAUpgActive = Boolean(aUpgStudy?.active);
-      if (isAUpgActive && aUpgDur > 0) {
-        if (aUpgDur < 0.05) {
-          dom.aupgRing.setAttribute("stroke-dashoffset", "0");
-        } else {
-          const progress = Math.min(
-            1,
-            (aUpgStudy?.elapsed ?? 0) / aUpgDur,
-          );
-          const offset = (56.5 * (1 - progress)).toFixed(1);
-          if (dom.aupgRing.getAttribute("stroke-dashoffset") !== offset) {
-            dom.aupgRing.setAttribute("stroke-dashoffset", offset);
-          }
-        }
-      } else if (dom.aupgRing.getAttribute("stroke-dashoffset") !== "56.5") {
-        dom.aupgRing.setAttribute("stroke-dashoffset", "56.5");
+      const centerEl = dom.aupgRing.closest?.(".tes-study-center");
+      if (centerEl) {
+        const wantCenterDisp = showAupgStudyBtn ? "" : "none";
+        if (centerEl.style.display !== wantCenterDisp) centerEl.style.display = wantCenterDisp;
       }
     }
     if (dom.aupgAutoBadge) {
-      const hasChip = (state.devices?.chips?.allocations?.AUpg ?? 0) > 0;
-      if (!hasChip) {
-        if (dom.aupgAutoBadge.className !== "badge-auto badge-auto--locked") {
-          dom.aupgAutoBadge.className = "badge-auto badge-auto--locked";
-          dom.aupgAutoBadge.textContent = "Auto: Locked";
+      const wantAutoDisp = showAupgStudyBtn ? "" : "none";
+      if (dom.aupgAutoBadge.style.display !== wantAutoDisp) dom.aupgAutoBadge.style.display = wantAutoDisp;
+    }
+    if (dom.aupgImproveBtn) {
+      const wantImpDisp = isAupgUnlocked ? "" : "none";
+      if (dom.aupgImproveBtn.style.display !== wantImpDisp) dom.aupgImproveBtn.style.display = wantImpDisp;
+    }
+    if (isAupgUnlocked) {
+      const aUpgOwned = state.algorithms?.AUpg?.owned ?? 0;
+      setElText(dom.aupgTitle, `Algorithm Upgrade (${formatInteger(aUpgOwned)})`);
+      const aUpgDur = calculateEffectiveStudyDuration(
+        "AUpg",
+        state,
+        config,
+        engine.statResolver,
+      );
+      const aupgHtml = isPtBr()
+        ? t("study.aupg.desc", { cost: `<strong class="tes-conv-num">${formatInteger(convCost)}</strong>` }, "")
+        : `Accelerate energy production: convert <strong class="tes-conv-num">${formatInteger(convCost)}</strong> Algorithm Improvements into a more powerful version!`;
+      setElHtml(dom.aupgDesc, aupgHtml);
+      setElText(dom.aupgDur, formatStudyDuration(aUpgDur));
+      if (dom.aupgBtn) {
+        const disabled = !aUpgCanAfford && !state.devMode;
+        if (dom.aupgBtn.disabled !== disabled) dom.aupgBtn.disabled = disabled;
+        setElTitle(dom.aupgBtn, t("study.aupg.title", null, "Study Algorithm Upgrade (Hotkey: U)"));
+      }
+      if (dom.aupgRing) {
+        const aUpgStudy = state.manualStudies?.AUpg ?? (state.manualStudy?.target === "AUpg" ? state.manualStudy : null);
+        const isAUpgActive = Boolean(aUpgStudy?.active);
+        if (isAUpgActive && aUpgDur > 0) {
+          if (aUpgDur < 0.05) {
+            dom.aupgRing.setAttribute("stroke-dashoffset", "0");
+          } else {
+            const progress = Math.min(1, (aUpgStudy?.elapsed ?? 0) / aUpgDur);
+            const offset = (56.5 * (1 - progress)).toFixed(1);
+            if (dom.aupgRing.getAttribute("stroke-dashoffset") !== offset) {
+              dom.aupgRing.setAttribute("stroke-dashoffset", offset);
+            }
+          }
+        } else if (dom.aupgRing.getAttribute("stroke-dashoffset") !== "56.5") {
+          dom.aupgRing.setAttribute("stroke-dashoffset", "56.5");
         }
-      } else {
-        const isEnabled = state.devices?.chips?.enabled?.AUpg !== false;
-        const targetClass = `badge-auto ${isEnabled ? "badge-auto--on" : "badge-auto--off"}`;
-        const targetText = isEnabled ? "Auto: ON" : "Auto: OFF";
-        if (dom.aupgAutoBadge.className !== targetClass) {
-          dom.aupgAutoBadge.className = targetClass;
-          dom.aupgAutoBadge.textContent = targetText;
+      }
+      if (dom.aupgAutoBadge) {
+        const hasChip = (state.devices?.chips?.allocations?.AUpg ?? 0) > 0;
+        if (!hasChip) {
+          if (dom.aupgAutoBadge.className !== "badge-auto badge-auto--locked") {
+            dom.aupgAutoBadge.className = "badge-auto badge-auto--locked";
+            dom.aupgAutoBadge.textContent = "Auto: Locked";
+          }
+        } else {
+          const isEnabled = state.devices?.chips?.enabled?.AUpg !== false;
+          const targetClass = `badge-auto ${isEnabled ? "badge-auto--on" : "badge-auto--off"}`;
+          const targetText = isEnabled ? "Auto: ON" : "Auto: OFF";
+          if (dom.aupgAutoBadge.className !== targetClass) {
+            dom.aupgAutoBadge.className = targetClass;
+            dom.aupgAutoBadge.textContent = targetText;
+          }
         }
+      }
+    } else {
+      setElText(dom.aupgTitle, "Algorithm Upgrade");
+      setElText(dom.aupgDesc, t("study.aupg.lockedDesc", null, "Converts Algorithm Improvements into a more powerful algorithm."));
+      setElText(dom.aupgDur, "");
+      if (dom.aupgBtn) {
+        dom.aupgBtn.disabled = !state.devMode;
+        setElTitle(dom.aupgBtn, t("study.requiresMl", null, "Requires Machine Learning"));
+      }
+      if (dom.aupgAutoBadge) {
+        dom.aupgAutoBadge.className = "badge-auto badge-auto--locked";
+        setElText(dom.aupgAutoBadge, t("study.autoLocked", null, "Auto: Locked"));
       }
     }
 
-    // Algorithm Recalculation
+    // Algorithm Recalculation (always visible from start; locked until ML2)
     if (dom.arecRow) {
-      if (state.unlocks?.ARec) {
-        if (dom.arecUnit && dom.arecUnit.style.display !== "flex")
-          dom.arecUnit.style.display = "flex";
-        if (dom.arecRow.style.display !== "flex")
-          dom.arecRow.style.display = "flex";
+      if (dom.arecUnit && dom.arecUnit.style.display !== "flex")
+        dom.arecUnit.style.display = "flex";
+      if (dom.arecRow.style.display !== "flex")
+        dom.arecRow.style.display = "flex";
+
+      const isArecUnlocked = Boolean(
+        state.unlocks?.ARec ||
+        (state.computerLevel ?? 1) >= 2 ||
+        (state.facilityOptimizations ?? 0) >= 1
+      );
+      const showArecStudyBtn = isArecUnlocked || Boolean(state.devMode);
+      const aRecCanAffordNow = (state.algorithms?.AUpg?.owned ?? 0) >= convCost;
+      if (isArecUnlocked && aRecCanAffordNow && !state.studyAffordedThisSo.ARec) {
+        state.studyAffordedThisSo.ARec = true;
+      }
+      dom.arecRow.classList.toggle("tes-study-row--locked", !isArecUnlocked);
+      dom.arecRow.classList.toggle("tes-study-row--unreached", isArecUnlocked && !state.studyAffordedThisSo.ARec && !state.devMode);
+      if (dom.arecLockedHint) {
+        const wantDisp = showArecStudyBtn ? "none" : "inline-flex";
+        if (dom.arecLockedHint.style.display !== wantDisp) {
+          dom.arecLockedHint.style.display = wantDisp;
+        }
+      }
+      if (dom.arecBtn) {
+        const wantBtnDisp = showArecStudyBtn ? "" : "none";
+        if (dom.arecBtn.style.display !== wantBtnDisp) {
+          dom.arecBtn.style.display = wantBtnDisp;
+        }
+      }
+      if (dom.arecRing) {
+        const centerEl = dom.arecRing.closest?.(".tes-study-center");
+        if (centerEl) {
+          const wantCenterDisp = showArecStudyBtn ? "" : "none";
+          if (centerEl.style.display !== wantCenterDisp) centerEl.style.display = wantCenterDisp;
+        }
+      }
+      if (dom.arecAutoBadge) {
+        const wantAutoDisp = showArecStudyBtn ? "" : "none";
+        if (dom.arecAutoBadge.style.display !== wantAutoDisp) {
+          dom.arecAutoBadge.style.display = wantAutoDisp;
+        }
+      }
+      if (dom.arecImproveBtn) {
+        const wantImpDisp = isArecUnlocked ? "" : "none";
+        if (dom.arecImproveBtn.style.display !== wantImpDisp) {
+          dom.arecImproveBtn.style.display = wantImpDisp;
+        }
+      }
+
+      if (isArecUnlocked) {
         const aRecOwned = state.algorithms?.ARec?.owned ?? 0;
         setElText(
           dom.arecTitle,
@@ -2484,14 +3198,17 @@ export function createRenderer(container, engine) {
           config,
           engine.statResolver,
         );
-        setElText(dom.arecDesc, `Accelerate energy production: convert ${formatInteger(convCost)} Algorithm Upgrades into a more powerful version!`);
-        setElText(dom.arecCostHint, `Req ${formatInteger(convCost)} A.Upg`);
+        const arecHtml = isPtBr()
+          ? t("study.arec.desc", { cost: `<strong class="tes-conv-num">${formatInteger(convCost)}</strong>` }, "")
+          : `Accelerate energy production: convert <strong class="tes-conv-num">${formatInteger(convCost)}</strong> Algorithm Upgrades into a more powerful version!`;
+        setElHtml(dom.arecDesc, arecHtml);
         setElText(dom.arecDur, formatStudyDuration(aRecDur));
         const aRecCanAfford = (state.algorithms?.AUpg?.owned ?? 0) >= convCost;
         if (dom.arecBtn) {
           const disabled = !aRecCanAfford && !state.devMode;
           if (dom.arecBtn.disabled !== disabled)
             dom.arecBtn.disabled = disabled;
+          setElTitle(dom.arecBtn, t("study.arec.title", null, "Study Algorithm Recalculation (Hotkey: R)"));
         }
         if (dom.arecRing) {
           const aRecStudy = state.manualStudies?.ARec ?? (state.manualStudy?.target === "ARec" ? state.manualStudy : null);
@@ -2533,11 +3250,16 @@ export function createRenderer(container, engine) {
           }
         }
       } else {
-        if (dom.arecUnit && dom.arecUnit.style.display !== "none") {
-          dom.arecUnit.style.display = "none";
+        setElText(dom.arecTitle, "Algorithm Recalculation");
+        setElText(dom.arecDesc, "Converts Algorithm Upgrades into a much stronger computation tier.");
+        setElText(dom.arecDur, "");
+        if (dom.arecBtn) {
+          dom.arecBtn.disabled = !state.devMode;
+          setElTitle(dom.arecBtn, "Requires Machine Learning");
         }
-        if (dom.arecRow.style.display !== "none") {
-          dom.arecRow.style.display = "none";
+        if (dom.arecAutoBadge) {
+          dom.arecAutoBadge.className = "badge-auto badge-auto--locked";
+          setElText(dom.arecAutoBadge, "Auto: Locked");
         }
       }
     }
@@ -2560,10 +3282,16 @@ export function createRenderer(container, engine) {
           config,
           engine.statResolver,
         );
-        setElText(dom.aredDesc, `Accelerate energy production: convert ${formatInteger(convCost)} Algorithm Recalculations into a more powerful version!`);
-        setElText(dom.aredCostHint, `Req ${formatInteger(convCost)} A.Rec`);
+        const aredHtml = isPtBr()
+          ? t("study.ared.desc", { cost: `<strong class="tes-conv-num">${formatInteger(convCost)}</strong>` }, "")
+          : `Accelerate energy production: convert <strong class="tes-conv-num">${formatInteger(convCost)}</strong> Algorithm Recalculations into a more powerful version!`;
+        setElHtml(dom.aredDesc, aredHtml);
         setElText(dom.aredDur, formatStudyDuration(aRedDur));
         const aRedCanAfford = (state.algorithms?.ARec?.owned ?? 0) >= convCost;
+        if (aRedCanAfford && !state.studyAffordedThisSo.ARed) {
+          state.studyAffordedThisSo.ARed = true;
+        }
+        dom.aredRow.classList.toggle("tes-study-row--unreached", !state.studyAffordedThisSo.ARed && !state.devMode);
         if (dom.aredBtn) {
           const disabled = !aRedCanAfford && !state.devMode;
           if (dom.aredBtn.disabled !== disabled)
@@ -2656,32 +3384,62 @@ export function createRenderer(container, engine) {
     }
 
     // Machine Learning Card
-    setElText(
-      dom.mlProgressText,
-      `${formatInteger(currentData)} / ${formatInteger(reqData)} Data`,
-    );
+    if (dom.mlDataCurrent && dom.mlDataReq) {
+      setElText(dom.mlDataCurrent, formatInteger(currentData));
+      setElText(dom.mlDataReq, formatInteger(reqData));
+    } else {
+      setElText(
+        dom.mlProgressText,
+        `${formatInteger(currentData)} / ${formatInteger(reqData)} Data`,
+      );
+    }
     if (dom.mlProgressBar) {
       const ratioStr = `${dataRatio.toFixed(1)}%`;
       if (dom.mlProgressBar.style.width !== ratioStr)
         dom.mlProgressBar.style.width = ratioStr;
     }
+    const canML = currentData >= reqData;
+    // Clear pulsed levels when starting back at Level 1 (SO / Synthesis / Challenge reset)
+    if (compLevel === 1 && mlEligibilityPulsedLevels.size > 1) {
+      mlEligibilityPulsedLevels.clear();
+    }
+    if (dom.mlCard) {
+      dom.mlCard.classList.toggle("tes-ml-card--eligible", canML);
+      const justReached = canML && lastMlEligibleLevel !== compLevel && !mlEligibilityPulsedLevels.has(compLevel);
+      if (justReached) {
+        mlEligibilityPulsedLevels.add(compLevel);
+        const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+        if (!reduced) {
+          if (mlPulseTimer) clearTimeout(mlPulseTimer);
+          dom.mlCard.classList.remove("tes-ml-card--just-eligible");
+          if (dom.mlCard.offsetWidth !== undefined) void dom.mlCard.offsetWidth;
+          dom.mlCard.classList.add("tes-ml-card--just-eligible");
+          mlPulseTimer = setTimeout(() => {
+            dom.mlCard?.classList.remove("tes-ml-card--just-eligible");
+            mlPulseTimer = null;
+          }, 2200);
+        }
+      } else if (!canML) {
+        dom.mlCard.classList.remove("tes-ml-card--just-eligible");
+      }
+    }
+    lastMlEligibleLevel = canML ? compLevel : null;
     if (dom.mlBtn) {
-      const canML = currentData >= reqData;
       if (canML) {
         if (dom.mlBtn.disabled) dom.mlBtn.disabled = false;
-        if (dom.mlBtn.className !== "btn-primary")
-          dom.mlBtn.className = "btn-primary";
-        dom.mlBtn.innerHTML = `Run Machine Learning (Adv to Level ${compLevel + 1}) <kbd class="tes-hotkey-hint">M</kbd>`;
+        if (dom.mlBtn.className !== "btn-primary tes-ml-action-btn tes-ml-action-btn--eligible")
+          dom.mlBtn.className = "btn-primary tes-ml-action-btn tes-ml-action-btn--eligible";
+        setElHtml(dom.mlBtn, `${t("ml.btnRun", { level: compLevel + 1 }, `Run Machine Learning (Adv to Level ${compLevel + 1})`)} <kbd class="tes-hotkey-hint">M</kbd>`);
       } else if (state.devMode) {
         if (dom.mlBtn.disabled) dom.mlBtn.disabled = false;
-        if (dom.mlBtn.className !== "btn-primary btn-utility--active")
-          dom.mlBtn.className = "btn-primary btn-utility--active";
-        dom.mlBtn.innerHTML = `[DEV BYPASS] Advance to Level ${compLevel + 1} <kbd class="tes-hotkey-hint">M</kbd>`;
+        if (dom.mlBtn.className !== "btn-primary tes-ml-action-btn btn-utility--active")
+          dom.mlBtn.className = "btn-primary tes-ml-action-btn btn-utility--active";
+        setElHtml(dom.mlBtn, `${t("ml.btnDev", { level: compLevel + 1 }, `[DEV BYPASS] Advance to Level ${compLevel + 1}`)} <kbd class="tes-hotkey-hint">M</kbd>`);
       } else {
         if (!dom.mlBtn.disabled) dom.mlBtn.disabled = true;
-        if (dom.mlBtn.className !== "btn-primary")
-          dom.mlBtn.className = "btn-primary";
-        dom.mlBtn.innerHTML = `Need ${formatInteger(reqData)} Data <kbd class="tes-hotkey-hint">M</kbd>`;
+        if (dom.mlBtn.className !== "btn-primary tes-ml-action-btn")
+          dom.mlBtn.className = "btn-primary tes-ml-action-btn";
+        setElHtml(dom.mlBtn, `${t("ml.btnNeed", { req: formatInteger(reqData) }, `Need ${formatInteger(reqData)} Data`)} <kbd class="tes-hotkey-hint">M</kbd>`);
       }
     }
 
@@ -2705,25 +3463,26 @@ export function createRenderer(container, engine) {
         dom.foCard.classList.toggle("tes-fo-card--eligible", isEligible);
 
         const levelPct = Math.min(100, Math.max(0, (curLevel / reqFoLevel) * 100));
-        setElText(dom.foProgressText, `Level ${curLevel} / ${reqFoLevel}`);
+        setElText(dom.foProgressText, t("so.levelProgress", { cur: curLevel, req: reqFoLevel }, `Level ${curLevel} / ${reqFoLevel}`));
         if (dom.foProgressBar) {
           dom.foProgressBar.style.width = `${levelPct.toFixed(1)}%`;
         }
 
-        if (dom.foReqLevel) setElText(dom.foReqLevel, `Level ${reqFoLevel}`);
+        if (dom.foReqLevel) setElText(dom.foReqLevel, t("rail.level", { level: reqFoLevel }, `Level ${reqFoLevel}`));
         if (dom.foCurBonus) setElText(dom.foCurBonus, `${curBonus.toFixed(2)}×`);
         if (dom.foNextBonus) setElText(dom.foNextBonus, `${nextBonus.toFixed(2)}×`);
 
         if (dom.foBtn) {
           if (isEligible) {
-            dom.foBtn.disabled = false;
-            dom.foBtn.innerHTML = `Perform Setup Optimization (Lv. ${curLevel})`;
+            if (dom.foBtn.disabled) dom.foBtn.disabled = false;
+            setElText(dom.foBtn, t("so.btnRun", { level: curLevel }, `Perform Setup Optimization (Lv. ${curLevel})`));
           } else {
-            dom.foBtn.disabled = true;
-            dom.foBtn.innerHTML = `Requires Computer Level ${reqFoLevel} (Current: Lv. ${curLevel})`;
+            if (!dom.foBtn.disabled) dom.foBtn.disabled = true;
+            setElText(dom.foBtn, t("so.btnNeed", { req: reqFoLevel, cur: curLevel }, `Requires Computer Level ${reqFoLevel} (Current: Lv. ${curLevel})`));
           }
         }
       }
+
     }
   }
 
@@ -2862,6 +3621,7 @@ export function createRenderer(container, engine) {
           group.style.display = grpVal;
         }
       }
+
     }
   }
 
@@ -3458,6 +4218,7 @@ export function createRenderer(container, engine) {
         }
         break;
       }
+
     }
   }
 
@@ -3952,6 +4713,7 @@ export function createRenderer(container, engine) {
         }
         break;
       }
+
     }
   }
 
@@ -4529,6 +5291,7 @@ export function createRenderer(container, engine) {
                 </div>
                 <div class="tes-cheats-grid" style="margin-bottom: 18px;">
                   <button class="btn-secondary" data-action="preview-narrative" data-milestone="intro">Preview Intro</button>
+                  <button class="btn-secondary" data-action="preview-narrative" data-milestone="ml2-automation">Preview ML2 Trans</button>
                   <button class="btn-secondary" data-action="preview-narrative" data-milestone="so1">Preview SO1</button>
                   <button class="btn-secondary" data-action="preview-narrative" data-milestone="so2">Preview SO2</button>
                   <button class="btn-secondary" data-action="preview-narrative" data-milestone="energy100e9">Preview 100e9 J</button>
@@ -4584,19 +5347,36 @@ export function createRenderer(container, engine) {
       // 6. Settings Modal
       case "settings": {
         const curNotation = state.settings?.notation || "engineering_num";
+        const curLang = state.settings?.language || getLanguage() || "en";
+        const curAutoTut = state.settings?.autoOpenTutorials !== false;
         containerEl.innerHTML = `
           <div class="tes-modal-overlay" data-action="close-drawer">
             <div class="tes-modal" style="max-width: 520px; width: 100%;">
               <div class="tes-modal-header">
-                <h3 class="tes-modal-title">System Settings</h3>
+                <h3 class="tes-modal-title">${isPtBr() ? "Configurações do Sistema" : "System Settings"}</h3>
                 <button class="btn-icon-only" data-action="close-drawer" aria-label="Close modal">&times;</button>
               </div>
               <div style="display: flex; flex-direction: column; gap: 16px;">
-                <p class="muted" style="margin: 0; font-size: 13px;">Configure simulation visual formatting, notation, and data storage.</p>
+                <p class="muted" style="margin: 0; font-size: 13px;">${isPtBr() ? "Configure idioma, aparência, notação numérica e armazenamento de dados." : "Configure simulation language, visual formatting, notation, and data storage."}</p>
+
+                <!-- Language Setting -->
+                <div style="display: flex; flex-direction: column; gap: 6px;">
+                  <label for="setting-language" style="font-size: 13px; font-weight: 600; color: var(--tes-text); text-transform: uppercase; letter-spacing: 0.5px;">${t("settings.language", null, "Language")}</label>
+                  <select id="setting-language" data-action="set-language" class="tes-input" style="padding: 8px 10px; border-radius: 6px; border: 1px solid var(--tes-border); background: rgba(255,255,255,0.04); color: var(--tes-text); font-size: 13.5px; cursor: pointer;">
+                    ${SUPPORTED_LANGUAGES.map((l) => `<option value="${l.code}"${curLang === l.code ? " selected" : ""} style="background: #0b1220; color: #e2e8f0;">${l.label}</option>`).join("")}
+                  </select>
+                  <span style="font-size: 11.5px; color: var(--tes-text-dim);">${t("settings.languageDesc", null, "Choose your display language. Applied immediately.")}</span>
+                  <label class="tes-mech-tutorial-checkbox" style="margin-top: 4px;">
+                    <input type="checkbox" id="setting-auto-open-tutorials" data-action="toggle-auto-open-tutorials"${curAutoTut ? " checked" : ""} />
+                    <span>${t("settings.autoOpenTutorials", null, "Automatically open new tutorials")}</span>
+                  </label>
+                </div>
+
+                <div class="tes-rail-divider"></div>
 
                 <!-- Visual Theme Setting -->
                 <div style="display: flex; flex-direction: column; gap: 8px;">
-                  <span style="font-size: 13px; font-weight: 600; color: var(--tes-text); text-transform: uppercase; letter-spacing: 0.5px;">Theme</span>
+                  <span style="font-size: 13px; font-weight: 600; color: var(--tes-text); text-transform: uppercase; letter-spacing: 0.5px;">${t("settings.theme", null, "Theme")}</span>
                   <div class="tes-theme-grid" role="radiogroup" aria-label="Visual Theme">
                     ${[
                       { id: "default", name: "Cosmic Blue", desc: "Default deep space palette", swatches: ["#050b15", "#8764ff", "#36d5fa"] },
@@ -4625,7 +5405,7 @@ export function createRenderer(container, engine) {
 
                 <!-- Number Notation Setting -->
                 <div style="display: flex; flex-direction: column; gap: 8px;">
-                  <span style="font-size: 13px; font-weight: 600; color: var(--tes-text); text-transform: uppercase; letter-spacing: 0.5px;">Engineering Notation</span>
+                  <span style="font-size: 13px; font-weight: 600; color: var(--tes-text); text-transform: uppercase; letter-spacing: 0.5px;">${t("settings.notation", null, "Engineering Notation")}</span>
                   <div style="display: flex; flex-direction: column; gap: 8px;" role="radiogroup" aria-label="Engineering Notation">
                     
                     <label class="tes-setting-option${curNotation === 'engineering' ? ' tes-setting-option--active' : ''}" style="display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 6px; cursor: pointer; transition: all 0.15s ease;">
@@ -5074,7 +5854,7 @@ export function createRenderer(container, engine) {
                     <strong style="color: var(--tes-purple-light);">+${formatInteger(aUpgDiff)}</strong>
                   </div>
                   <div style="display: flex; justify-content: space-between; padding: 6px 10px; background: rgba(255, 255, 255, 0.02); border-radius: 4px; border: 1px solid var(--tes-border);">
-                    <span style="color: var(--tes-text);">Algorithm Refactorings (A.Rec):</span>
+                    <span style="color: var(--tes-text);">Algorithm Recalculations (A.Rec):</span>
                     <strong style="color: var(--tes-yellow);">+${formatInteger(aRecDiff)}</strong>
                   </div>
                 </div>
@@ -5117,10 +5897,10 @@ export function createRenderer(container, engine) {
                   isFirstTime
                     ? `
                   <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: rgba(168, 85, 247, 0.12); border: 1px solid rgba(168, 85, 247, 0.4); border-radius: 8px;">
-                    <img src="${tesIconPath("algorithm-recalculation")}" alt="" style="width: 28px; height: 28px;" />
+                    <img src="${tesIconPath("hard-disk")}" alt="" style="width: 28px; height: 28px;" />
                     <div style="font-size: 13px; line-height: 1.4;">
-                      <strong style="color: #e9d5ff; display: block; margin-bottom: 2px;">New Scientific Discovery (SO1)!</strong>
-                      <span style="color: #f3e8ff;">A new algorithm improvement tier has been discovered: <strong>Algorithm Recalculation (ARec)</strong>!</span>
+                      <strong style="color: #e9d5ff; display: block; margin-bottom: 2px;">New Infrastructure Unlocked (SO1)!</strong>
+                      <span style="color: #f3e8ff;">Unlocks <strong>RAM</strong> (passive A.Imp Data multiplier) and permanently boosts your device effectiveness multiplier!</span>
                     </div>
                   </div>
                 `
@@ -5189,6 +5969,76 @@ export function createRenderer(container, engine) {
         `;
         break;
       }
+      // 11. Mechanics Guide Encyclopedia & Tutorials Modal
+      case "mechanics": {
+        syncDiscoveredMechanics(state, config);
+        const discState = ensureTutorialMaps(state);
+        const discovered = getDiscoveredMechanicsArticles(state, config);
+        if (!discovered.some((a) => a.id === mechanicsArticleId)) {
+          mechanicsArticleId = discovered[0]?.id || "energy";
+        }
+        const activeArtObj = discovered.find((a) => a.id === mechanicsArticleId);
+        if (activeArtObj?.isTutorial && activeArtObj.tutorialKey) {
+          discState.tutorialsViewed[activeArtObj.tutorialKey] = true;
+        }
+        const q = String(mechanicsSearchQuery || "").trim().toLowerCase();
+        const filtered = q
+          ? discovered.filter((a) => {
+              const locTitle = getMechanicsArticleTitle(a).toLowerCase();
+              return a.title.toLowerCase().includes(q) || locTitle.includes(q) || (a.keywords || "").toLowerCase().includes(q);
+            })
+          : discovered;
+
+        const sidebarHtml = MECHANICS_CATEGORIES.map((cat) => {
+          const items = filtered.filter((a) => a.category === cat.id);
+          if (items.length === 0) return "";
+          return `
+            <details class="tes-mech-cat" open>
+              <summary class="tes-mech-cat-title">${getMechanicsCategoryLabel(cat)} <span class="tes-mech-cat-count">${items.length}</span></summary>
+              <div class="tes-mech-cat-items">
+                ${items.map((item) => {
+                  const isNewTut = Boolean(item.isTutorial && item.tutorialKey && !discState.tutorialsViewed[item.tutorialKey]);
+                  const titleText = getMechanicsArticleTitle(item);
+                  return `
+                    <button type="button" class="tes-mech-nav-item${item.id === mechanicsArticleId ? " tes-mech-nav-item--active" : ""}" data-mech-action="select" data-article="${item.id}">
+                      <span>${titleText}</span>
+                      ${isNewTut ? `<span class="tes-mech-nav-new">${t("common.new", null, "NEW")}</span>` : ""}
+                    </button>
+                  `;
+                }).join("")}
+              </div>
+            </details>
+          `;
+        }).join("") || `<div class="muted" style="font-size: 12px; padding: 8px;">${t("mech.noMatches", { q: q.replace(/[<>&"]/g, "") }, `No discovered mechanics match "${q.replace(/[<>&"]/g, "")}".`)}</div>`;
+
+        containerEl.innerHTML = `
+          <div class="tes-modal-overlay" data-action="close-drawer">
+            <div class="tes-modal tes-modal--mechanics" role="dialog" aria-modal="true" aria-label="${t("mech.title", null, "Mechanics Guide")}">
+              <div class="tes-modal-header">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <img src="${tesIconPath("icon-info")}" alt="" style="width: 22px; height: 22px;" />
+                  <h3 class="tes-modal-title">${t("mech.title", null, "Mechanics Guide")}</h3>
+                  <span class="tes-mech-disc-pill">${t("common.discovered", { count: discovered.length }, `${discovered.length} Discovered`)}</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px;">
+                  <button type="button" class="btn-secondary tes-mech-mobile-toggle" data-mech-action="toggle-sidebar">${t("common.topics", null, "Topics")}</button>
+                  <button class="btn-icon-only" data-action="close-drawer" aria-label="Close Mechanics Guide">&times;</button>
+                </div>
+              </div>
+              <div class="tes-mech-layout${mechanicsSidebarOpenMobile ? " tes-mech-layout--sidebar-open" : ""}">
+                <aside class="tes-mech-sidebar" aria-label="Mechanics Navigation">
+                  <input type="search" id="mech-search-input" class="tes-mech-search" placeholder="${t("mech.searchPlaceholder", null, "Search discovered mechanics...")}" value="${String(mechanicsSearchQuery || "").replace(/"/g, "&quot;")}" autocomplete="off" />
+                  <nav class="tes-mech-nav-list">${sidebarHtml}</nav>
+                </aside>
+                <article class="tes-mech-content" id="tes-mech-article-content">
+                  ${renderMechanicsArticleHtml(mechanicsArticleId, state, config, engine.statResolver)}
+                </article>
+              </div>
+            </div>
+          </div>
+        `;
+        break;
+      }
     }
   }
 
@@ -5197,6 +6047,7 @@ export function createRenderer(container, engine) {
     if (popoverContainer && activePopover?.isHover) {
       activePopover = null;
       popoverContainer.innerHTML = "";
+
     }
   }
 
@@ -5282,12 +6133,14 @@ export function createRenderer(container, engine) {
       activeDrawer = drawerName;
       lastActiveDrawer = null;
       render();
+
     }
   };
   render.closeDrawer = () => {
     if (activeDrawer !== null) {
       activeDrawer = null;
       render();
+
     }
   };
   render.refreshDrawer = () => {
@@ -5295,7 +6148,103 @@ export function createRenderer(container, engine) {
     render();
   };
   render.showInfo = showInfoPopover;
+  render.openMechanics = (articleId = null) => {
+    syncDiscoveredMechanics(engine.state, engine.config);
+    if (articleId) {
+      mechanicsArticleId = articleId;
+    } else if (!mechanicsArticleId) {
+      mechanicsArticleId = "energy";
+    }
+    mechanicsSidebarOpenMobile = false;
+    activeDrawer = "mechanics";
+    lastActiveDrawer = null;
+    if (!engine.state.discovery) engine.state.discovery = createInitialDiscoveryState();
+    engine.state.discovery.mechanicsVisited = true;
+    engine._emitMilestone?.("first_mechanics_visit", { article: mechanicsArticleId });
+    // Close any open tooltip popover
+    const pop = container.querySelector("#tes-popover-container");
+    if (pop) {
+      activePopover = null;
+      pop.innerHTML = "";
+    }
+    render();
+  };
+  render.selectMechanicsArticle = (articleId) => {
+    if (!articleId) return;
+    mechanicsArticleId = articleId;
+    const discState = ensureTutorialMaps(engine.state);
+    const art = getDiscoveredMechanicsArticles(engine.state, engine.config).find((a) => a.id === articleId);
+    if (art?.isTutorial && art.tutorialKey) {
+      discState.tutorialsViewed[art.tutorialKey] = true;
+    }
+    mechanicsSidebarOpenMobile = false;
+    lastActiveDrawer = null;
+    render();
+  };
+  render.setLanguage = (lang) => {
+    const safe = setLanguage(lang);
+    if (!engine.state.settings) engine.state.settings = {};
+    engine.state.settings.language = safe;
+    engine.save?.();
+    clearDomWriteCaches();
+    applyI18nAttributes(container);
+    lastActiveDrawer = null;
+    render();
+    return safe;
+  };
+  render.setAutoOpenTutorials = (enabled) => {
+    if (!engine.state.settings) engine.state.settings = {};
+    engine.state.settings.autoOpenTutorials = Boolean(enabled);
+    engine.save?.();
+  };
+  render.setMechanicsSearch = (query) => {
+    mechanicsSearchQuery = String(query ?? "");
+    const navList = container.querySelector(".tes-mech-nav-list");
+    if (!navList) {
+      lastActiveDrawer = null;
+      render();
+      return;
+    }
+    const discState = ensureTutorialMaps(engine.state);
+    const discovered = getDiscoveredMechanicsArticles(engine.state, engine.config);
+    const q = mechanicsSearchQuery.trim().toLowerCase();
+    const filtered = q
+      ? discovered.filter((a) => {
+          const locTitle = getMechanicsArticleTitle(a).toLowerCase();
+          return a.title.toLowerCase().includes(q) || locTitle.includes(q) || (a.keywords || "").toLowerCase().includes(q);
+        })
+      : discovered;
+    navList.innerHTML = MECHANICS_CATEGORIES.map((cat) => {
+      const items = filtered.filter((a) => a.category === cat.id);
+      if (items.length === 0) return "";
+      return `
+        <details class="tes-mech-cat" open>
+          <summary class="tes-mech-cat-title">${getMechanicsCategoryLabel(cat)} <span class="tes-mech-cat-count">${items.length}</span></summary>
+          <div class="tes-mech-cat-items">
+            ${items.map((item) => {
+              const isNewTut = Boolean(item.isTutorial && item.tutorialKey && !discState.tutorialsViewed[item.tutorialKey]);
+              const titleText = getMechanicsArticleTitle(item);
+              return `
+                <button type="button" class="tes-mech-nav-item${item.id === mechanicsArticleId ? " tes-mech-nav-item--active" : ""}" data-mech-action="select" data-article="${item.id}">
+                  <span>${titleText}</span>
+                  ${isNewTut ? `<span class="tes-mech-nav-new">${t("common.new", null, "NEW")}</span>` : ""}
+                </button>
+              `;
+            }).join("")}
+          </div>
+        </details>
+      `;
+    }).join("") || `<div class="muted" style="font-size: 12px; padding: 8px;">${t("mech.noMatches", { q: q.replace(/[<>&"]/g, "") }, `No discovered mechanics match "${q.replace(/[<>&"]/g, "")}".`)}</div>`;
+  };
+  render.toggleMechanicsSidebar = () => {
+    mechanicsSidebarOpenMobile = !mechanicsSidebarOpenMobile;
+    const layout = container.querySelector(".tes-mech-layout");
+    if (layout) layout.classList.toggle("tes-mech-layout--sidebar-open", mechanicsSidebarOpenMobile);
+  };
+  render.recordManualStudyClick = recordManualStudyClick;
+  render.dismissHotkeyHint = dismissHotkeyHint;
   render.isNarrativeModalOpen = isNarrativeModalOpen;
+  render.getNarrativeOpenedAt = () => narrativeOpenedAt;
   render.getActiveNarrativeMilestone = () => activeNarrativeMilestone;
   render.showNarrativeModal = showNarrativeModal;
   render.transitionNarrativeComingSoon = transitionNarrativeComingSoon;
@@ -5312,6 +6261,7 @@ export function createRenderer(container, engine) {
     } else {
       advanceWeightedNews();
       startNewsCarousel();
+
     }
   };
 

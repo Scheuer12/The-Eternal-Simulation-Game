@@ -73,6 +73,7 @@ test("§24.1: Manual study on AImp with 0.5s duration produces 1 AImp unit", () 
 
 test("§24.2: Manual study on AUpg with 12 AImp available consumes 12 AImp and produces 1 AUpg", () => {
   const engine = new GameEngine({ config, developmentMode: false });
+  engine.state.unlocks.AUpg = true;
   engine.state.algorithms.AImp.owned = 15;
   engine.state.algorithms.AImp.produced = 15;
 
@@ -87,6 +88,7 @@ test("§24.2: Manual study on AUpg with 12 AImp available consumes 12 AImp and p
 
 test("§24.3: Manual study on AUpg with < 12 AImp holds progress at 100% without consuming or producing negative units", () => {
   const engine = new GameEngine({ config, developmentMode: false });
+  engine.state.unlocks.AUpg = true;
   engine.state.algorithms.AImp.owned = 5;
 
   engine.startManualStudy("AUpg", 1);
@@ -197,15 +199,15 @@ test("§25.2: 12 AUpg units convert to 1 ARec, reducing available data from 108 
   assert.equal(dataAfter, 81); // 1 * 81
 });
 
-test("§25.3: Data thresholds for Computer Level: 693, 2997, 7996/7997", () => {
+test("§25.3: Data thresholds for Computer Level: 100, 2404, 7404", () => {
   const req1 = calculateRequiredDataForNextComputerLevel(1, config);
-  assert.equal(req1, 693);
+  assert.equal(req1, 100);
 
   const req2 = calculateRequiredDataForNextComputerLevel(2, config);
-  assert.equal(req2, 2997);
+  assert.equal(req2, 2404);
 
   const req3 = calculateRequiredDataForNextComputerLevel(3, config);
-  assert.ok(req3 === 7996 || req3 === 7997, `Expected 7996 or 7997, got ${req3}`);
+  assert.equal(req3, 7404);
 });
 
 test("§25.4: Machine Learning increments level, resets algorithm inventories, preserves hardware", () => {
@@ -932,7 +934,7 @@ test("§35.1: Centralized tooltip content module returns rich content for all ex
     assert.ok(content.title, `Tooltip '${topic}' must have a title`);
     assert.ok(content.body, `Tooltip '${topic}' must have a body`);
     assert.ok(content.body.length > 20, `Tooltip '${topic}' body should be informative`);
-    assert.ok(content.body.includes("Read more on Info Section"), `Tooltip '${topic}' must end with 'Read more on Info Section'`);
+    assert.ok(content.body.includes("View full mechanics"), `Tooltip '${topic}' must include 'View full mechanics' link`);
   }
 });
 
@@ -940,13 +942,12 @@ test("§35.1: Centralized tooltip content module returns rich content for all ex
 // §36: EXPONENTIAL XP PROGRESSION ACCEPTANCE TESTS
 // -------------------------------------------------------------
 test("§36.1: Early-game XP requirements (L <= 5) and anchor value match baseline", () => {
-  assert.equal(calculateRequiredDataForNextComputerLevel(1, config), 693);
-  assert.equal(calculateRequiredDataForNextComputerLevel(2, config), 2997);
-  const req3 = calculateRequiredDataForNextComputerLevel(3, config);
-  assert.ok(req3 === 7996 || req3 === 7997);
-  assert.equal(calculateRequiredDataForNextComputerLevel(4, config), 15034);
+  assert.equal(calculateRequiredDataForNextComputerLevel(1, config), 100);
+  assert.equal(calculateRequiredDataForNextComputerLevel(2, config), 2404);
+  assert.equal(calculateRequiredDataForNextComputerLevel(3, config), 7404);
+  assert.equal(calculateRequiredDataForNextComputerLevel(4, config), 14441);
   // Anchor level A = 5
-  assert.equal(calculateRequiredDataForNextComputerLevel(5, config), 23842);
+  assert.equal(calculateRequiredDataForNextComputerLevel(5, config), 23249);
 });
 
 test("§36.2: Exponential XP scaling applies for L > 5 with configured factor G = 1.45 (no late pressure)", () => {
@@ -962,14 +963,14 @@ test("§36.2: Exponential XP scaling applies for L > 5 with configured factor G 
       },
     },
   };
-  // Configured factor G = 1.45, Anchor A = 5, XP_A = 23842
-  assert.equal(calculateRequiredDataForNextComputerLevel(6, testBaseConfig), 34571);
-  assert.equal(calculateRequiredDataForNextComputerLevel(7, testBaseConfig), 50128);
-  assert.equal(calculateRequiredDataForNextComputerLevel(8, testBaseConfig), 72686);
-  assert.equal(calculateRequiredDataForNextComputerLevel(9, testBaseConfig), 105394);
-  assert.equal(calculateRequiredDataForNextComputerLevel(10, testBaseConfig), 152821);
-  assert.equal(calculateRequiredDataForNextComputerLevel(11, testBaseConfig), 221591);
-  assert.equal(calculateRequiredDataForNextComputerLevel(12, testBaseConfig), 321306);
+  // Configured factor G = 1.45, Anchor A = 5, XP_A = 23249
+  assert.equal(calculateRequiredDataForNextComputerLevel(6, testBaseConfig), 33712);
+  assert.equal(calculateRequiredDataForNextComputerLevel(7, testBaseConfig), 48882);
+  assert.equal(calculateRequiredDataForNextComputerLevel(8, testBaseConfig), 70878);
+  assert.equal(calculateRequiredDataForNextComputerLevel(9, testBaseConfig), 102773);
+  assert.equal(calculateRequiredDataForNextComputerLevel(10, testBaseConfig), 149020);
+  assert.equal(calculateRequiredDataForNextComputerLevel(11, testBaseConfig), 216079);
+  assert.equal(calculateRequiredDataForNextComputerLevel(12, testBaseConfig), 313315);
 });
 
 test("§36.3: Changing xpGrowthFactor dynamically scales requirements without modifying game logic", () => {
@@ -984,8 +985,8 @@ test("§36.3: Changing xpGrowthFactor dynamically scales requirements without mo
       },
     },
   };
-  // Level 6 with +30%: ceil(23842 * 1.30) = 30995
-  assert.equal(calculateRequiredDataForNextComputerLevel(6, customConfig30), 30995);
+  // Level 6 with +30%: ceil(23249 * 1.30) = 30224
+  assert.equal(calculateRequiredDataForNextComputerLevel(6, customConfig30), 30224);
 
   const customConfig60 = {
     ...config,
@@ -998,8 +999,8 @@ test("§36.3: Changing xpGrowthFactor dynamically scales requirements without mo
       },
     },
   };
-  // Level 6 with +60%: ceil(23842 * 1.60) = 38148
-  assert.equal(calculateRequiredDataForNextComputerLevel(6, customConfig60), 38148);
+  // Level 6 with +60%: ceil(23249 * 1.60) = 37199
+  assert.equal(calculateRequiredDataForNextComputerLevel(6, customConfig60), 37199);
 
   const customConfigDoubling = {
     ...config,
@@ -1012,8 +1013,8 @@ test("§36.3: Changing xpGrowthFactor dynamically scales requirements without mo
       },
     },
   };
-  // Level 6 with doubling: ceil(23842 * 2.0) = 47684
-  assert.equal(calculateRequiredDataForNextComputerLevel(6, customConfigDoubling), 47684);
+  // Level 6 with doubling: ceil(23249 * 2.0) = 46498
+  assert.equal(calculateRequiredDataForNextComputerLevel(6, customConfigDoubling), 46498);
 
   // Verification: higher growth factor produces strictly higher requirements
   const testBaseConfig = {
@@ -1048,17 +1049,17 @@ test("§36.4: Machine Learning eligibility & execution uses new exponential requ
   };
   const engine = new GameEngine({ config: testBaseConfig, developmentMode: false });
   engine.state.computerLevel = 6;
-  // Level 6 requires 34571 Data to advance to Level 7
+  // Level 6 requires 33712 Data to advance to Level 7
   const reqForL7 = calculateRequiredDataForNextComputerLevel(6, testBaseConfig);
-  assert.equal(reqForL7, 34571);
+  assert.equal(reqForL7, 33712);
 
   // 1. Below threshold: strictly blocked
-  engine.state.algorithms.AImp.owned = 34570;
+  engine.state.algorithms.AImp.owned = 33711;
   assert.equal(engine.runMachineLearning(), false);
   assert.equal(engine.state.computerLevel, 6);
 
   // 2. At or above threshold: succeeds
-  engine.state.algorithms.AImp.owned = 34571;
+  engine.state.algorithms.AImp.owned = 33712;
   assert.equal(engine.runMachineLearning(), true);
   assert.equal(engine.state.computerLevel, 7);
   assert.equal(engine.state.algorithms.AImp.owned, 0); // Algorithm inventory reset
@@ -1384,6 +1385,7 @@ test("§40.4: AutoCalculator study completions increment completion counter by a
 
 test("§40.5: Conversion does NOT decrease or erase completion counters", () => {
   const engine = new GameEngine({ config, developmentMode: false });
+  engine.state.unlocks.AUpg = true;
   // Manually give 66 completions to AImp
   engine.state.studyImproves.AImp.completions = 66;
   engine.state.algorithms.AImp.owned = 24;
@@ -1615,6 +1617,7 @@ test("§40.13: Logarithmic Study Improve multiplier regression and integration s
 // -------------------------------------------------------------
 test("§41.1: Install Transistor purchases exactly 1 transistor and immediately allocates to target study", () => {
   const engine = new GameEngine({ config, developmentMode: false });
+  engine.state.unlocks.AUpg = true;
   engine.state.devices.transistorBoard.owned = true;
   engine.state.energy = big("500e-12"); // Plenty of energy
   assert.equal(engine.state.devices.transistorsPurchased, 0);
@@ -1654,6 +1657,7 @@ test("§41.2: Global price is shared across all study install actions", () => {
 
 test("§41.3: Purchasing on AUpg increases the price for AImp and ARec", () => {
   const engine = new GameEngine({ config, developmentMode: false });
+  engine.state.unlocks.AUpg = true;
   engine.state.devices.transistorBoard.owned = true;
   engine.state.energy = big("10e-9");
 
@@ -1687,6 +1691,7 @@ test("§41.5: Install Transistor respects Transistor Board unlock requirement", 
 
 test("§41.6: Transistor Board redistribution remains functional and sees installed transistors", () => {
   const engine = new GameEngine({ config, developmentMode: false });
+  engine.state.unlocks.AUpg = true;
   engine.state.devices.transistorBoard.owned = true;
   engine.state.energy = big("10e-9");
 
@@ -1709,24 +1714,24 @@ test("§41.6: Transistor Board redistribution remains functional and sees instal
 // -------------------------------------------------------------
 test("§42.1: Available Data is capped at XP requirement for next Computer Level", () => {
   const state = createInitialState(config);
-  state.computerLevel = 1; // Req = 693
+  state.computerLevel = 1; // Req = 100
   const req = calculateRequiredDataForNextComputerLevel(1, config);
-  assert.equal(req, 693);
+  assert.equal(req, 100);
 
   // 1. Below threshold: effective equals raw
-  state.algorithms.AImp.owned = 300;
-  assert.equal(calculateAvailableData(state, config), 300);
-  assert.equal(calculateEffectiveAvailableData(state, config), 300);
+  state.algorithms.AImp.owned = 60;
+  assert.equal(calculateAvailableData(state, config), 60);
+  assert.equal(calculateEffectiveAvailableData(state, config), 60);
 
   // 2. Exactly at threshold
-  state.algorithms.AImp.owned = 693;
-  assert.equal(calculateAvailableData(state, config), 693);
-  assert.equal(calculateEffectiveAvailableData(state, config), 693);
+  state.algorithms.AImp.owned = 100;
+  assert.equal(calculateAvailableData(state, config), 100);
+  assert.equal(calculateEffectiveAvailableData(state, config), 100);
 
-  // 3. Above threshold: effective clamped to 693
+  // 3. Above threshold: effective clamped to 100
   state.algorithms.AImp.owned = 1500;
   assert.equal(calculateAvailableData(state, config), 1500); // Raw is 1500
-  assert.equal(calculateEffectiveAvailableData(state, config), 693); // Effective is 693
+  assert.equal(calculateEffectiveAvailableData(state, config), 100); // Effective is 100
 });
 
 test("§42.2: Studies and Energy production continue normally when at Data cap", () => {
@@ -1743,10 +1748,10 @@ test("§42.2: Studies and Energy production continue normally when at Data cap",
 
 test("§42.3: No Data overflow carries forward into next Computer Level after Machine Learning", () => {
   const engine = new GameEngine({ config, developmentMode: false });
-  engine.state.computerLevel = 1; // Req = 693
-  engine.state.algorithms.AImp.owned = 5000; // 5000 Data (massive surplus over 693)
+  engine.state.computerLevel = 1; // Req = 100
+  engine.state.algorithms.AImp.owned = 5000; // 5000 Data (massive surplus over 100)
 
-  assert.equal(calculateEffectiveAvailableData(engine.state, config), 693);
+  assert.equal(calculateEffectiveAvailableData(engine.state, config), 100);
   assert.equal(engine.runMachineLearning(), true);
 
   assert.equal(engine.state.computerLevel, 2);
@@ -2043,7 +2048,7 @@ test("§44.8: Hotkey 'M' triggers Machine Learning when eligible", () => {
 test("§44.9: Hotkey 'M' blocked when Machine Learning requirement is not met", () => {
   const engine = new GameEngine({ config, developmentMode: false });
   engine.state.computerLevel = 1;
-  engine.state.algorithms.AImp.owned = 100; // Below 693
+  engine.state.algorithms.AImp.owned = 99; // Below 100
 
   engine.setHotkeyState("M", true);
   assert.equal(engine.state.computerLevel, 1, "Level does not advance when ineligible");
@@ -2102,6 +2107,7 @@ test("§44.12: Improve unlock counts current owned studies rather than produced"
 
 test("§44.13: Multiple manual studies run in parallel simultaneously (AImp, AUpg)", () => {
   const engine = new GameEngine({ config, developmentMode: false });
+  engine.state.unlocks.AUpg = true;
   engine.state.algorithms.AImp.owned = 12; // Enough for 1 AUpg
 
   // Start both studies simultaneously
@@ -2188,6 +2194,7 @@ test("§44.15: Three simultaneous hotkeys ('A', 'U', 'R') run all 3 studies in p
 
 test("§44.16: PauseManualStudy with specific target pauses only that target", () => {
   const engine = new GameEngine({ config, developmentMode: false });
+  engine.state.unlocks.AUpg = true;
   engine.startManualStudy("AImp", 5);
   engine.startManualStudy("AUpg", 5);
 

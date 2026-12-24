@@ -11,7 +11,7 @@
  */
 
 import { big, bigMax, bigMin, toFiniteNumber, setGlobalNotation } from "./numeric.js";
-import { createInitialState, normalizeState, serializeState, serializeSnapshot } from "./state.js";
+import { createInitialState, normalizeState, serializeState, serializeSnapshot, isDevicesUnlocked, hasAnyOwnedDevice, createInitialDiscoveryState } from "./state.js";
 import { getElement, evaluateElement } from "./component-registry.js";
 import { defaultStatResolver } from "./stat-resolver.js";
 import { defaultEffectRegistry } from "./effect-registry.js";
@@ -703,10 +703,32 @@ export class GameEngine {
       if (this.state.studyImproves?.[target]) {
         this.state.studyImproves[target].completions += 1;
       }
+      this._emitMilestone("first_manual_study", { target });
+      if (target === "AUpg") this._emitMilestone("first_aupg", { owned: this.state.algorithms.AUpg.owned });
+      if (target === "ARec") this._emitMilestone("first_arec_study", { owned: this.state.algorithms.ARec.owned });
       this.statResolver.invalidateCache();
       return true;
     }
     return false;
+  }
+
+  _emitMilestone(key, payload = {}) {
+    if (!key) return;
+    if (!this.state.telemetryMilestones || typeof this.state.telemetryMilestones !== "object") {
+      this.state.telemetryMilestones = {};
+    }
+    if (this.state.telemetryMilestones[key]) return;
+    this.state.telemetryMilestones[key] = true;
+    try {
+      globalThis.__TES_TELEMETRY__?.recordMilestone?.(key, {
+        ...payload,
+        game_time: Math.round(Number(this.state.stats?.gameTime ?? 0) * 10) / 10,
+        ml: Math.max(1, Math.floor(this.state.computerLevel ?? 1)),
+        so: Math.max(0, Math.floor(this.state.facilityOptimizations ?? 0)),
+      });
+    } catch {
+      // Telemetry must never interrupt gameplay
+    }
   }
 
   _evaluateUnlocks() {
@@ -714,7 +736,13 @@ export class GameEngine {
     const d = this.state.devices;
     const u = this.state.unlocks;
 
-    if (!u.chips && ((a.AUpg?.produced ?? 0) > 0 || (a.AUpg?.owned ?? 0) > 0)) {
+    if (!u.devices && isDevicesUnlocked(this.state)) {
+      u.devices = true;
+      if ((this.state.computerLevel ?? 1) >= 2) {
+        this._emitMilestone("devices_unlocked", { trigger: "ml2" });
+      }
+    }
+    if (!u.chips && ((this.state.computerLevel ?? 1) >= 2 || (this.state.facilityOptimizations ?? 0) >= 1 || u.devices)) {
       u.chips = true;
     }
     const anyChipAlloc = (d.chips?.allocations?.AImp ?? 0) > 0 || (d.chips?.allocations?.AUpg ?? 0) > 0 || (d.chips?.allocations?.ARec ?? 0) > 0 || (d.chips?.allocations?.ARed ?? 0) > 0;
@@ -739,7 +767,10 @@ export class GameEngine {
     if (!u.ram && (this.state.facilityOptimizations ?? 0) >= 1) {
       u.ram = true;
     }
-    if (!u.ARec && (this.state.facilityOptimizations ?? 0) >= 1) {
+    if (!u.AUpg && ((this.state.computerLevel ?? 1) >= 2 || (this.state.facilityOptimizations ?? 0) >= 1)) {
+      u.AUpg = true;
+    }
+    if (!u.ARec && ((this.state.computerLevel ?? 1) >= 2 || (this.state.facilityOptimizations ?? 0) >= 1)) {
       u.ARec = true;
     }
     if (!u.ARed && (this.state.facilityOptimizations ?? 0) >= 2) {
@@ -864,12 +895,26 @@ export class GameEngine {
   }
 
   _handleHotkeyPress(k) {
-    if (k === "A") this.startContinuousStudy("AImp");
-    else if (k === "U" && this.state.unlocks?.AUpg) this.startContinuousStudy("AUpg");
-    else if (k === "R" && this.state.unlocks?.ARec) this.startContinuousStudy("ARec");
-    else if (k === "G" && this.state.unlocks?.ARed) this.startContinuousStudy("ARed");
-    else if (k === "T") this.installTransistor("AImp");
+    if (k === "A") {
+      this._markHoldToStudyUsed("AImp");
+      this.startContinuousStudy("AImp");
+    } else if (k === "U" && this.state.unlocks?.AUpg) {
+      this._markHoldToStudyUsed("AUpg");
+      this.startContinuousStudy("AUpg");
+    } else if (k === "R" && this.state.unlocks?.ARec) {
+      this._markHoldToStudyUsed("ARec");
+      this.startContinuousStudy("ARec");
+    } else if (k === "G" && this.state.unlocks?.ARed) {
+      this._markHoldToStudyUsed("ARed");
+      this.startContinuousStudy("ARed");
+    } else if (k === "T") this.installTransistor("AImp");
     else if (k === "M") this.runMachineLearning();
+  }
+
+  _markHoldToStudyUsed(target) {
+    if (!this.state.discovery) this.state.discovery = createInitialDiscoveryState();
+    this.state.discovery.holdToStudyUsed = true;
+    this._emitMilestone("first_continuous_study", { target });
   }
 
   _handleHotkeyRelease(k) {
@@ -904,6 +949,7 @@ export class GameEngine {
     if (!allocations) return false;
     if (!["AImp", "AUpg", "ARec", "ARed"].includes(fromTarget)) return false;
     if (!["AImp", "AUpg", "ARec", "ARed"].includes(toTarget)) return false;
+    if (toTarget === "AUpg" && !this.state.unlocks.AUpg) return false;
     if (toTarget === "ARec" && !this.state.unlocks.ARec) return false;
     if (toTarget === "ARed" && !this.state.unlocks.ARed) return false;
 
@@ -933,6 +979,7 @@ export class GameEngine {
     if (!["AImp", "AUpg", "ARec", "ARed"].includes(fromTarget)) return false;
     if (!["AImp", "AUpg", "ARec", "ARed"].includes(toTarget)) return false;
     if (fromTarget === toTarget) return false;
+    if (toTarget === "AUpg" && !this.state.unlocks.AUpg) return false;
     if (toTarget === "ARec" && !this.state.unlocks.ARec) return false;
     if (toTarget === "ARed" && !this.state.unlocks.ARed) return false;
 
@@ -1237,6 +1284,31 @@ export class GameEngine {
     this._runAutoStudyLevelsIfEnabled();
     this._checkChallengeTerminal();
 
+    // First-occurrence telemetry milestones
+    if (purchasedQty > 0) {
+      if (elementId === "chip" || elementId.startsWith("autoCalculator_")) {
+        this._emitMilestone("first_autocalc_purchase", { device_id: elementId });
+      }
+      if (elementId === "autoCalculator_ARec") {
+        this._emitMilestone("arec_autocalc_purchase", { device_id: elementId });
+      }
+      if (elementId === "transistorBoard") {
+        this._emitMilestone("first_transistor_board", {});
+      }
+      if (elementId === "transistor") {
+        this._emitMilestone("first_transistor", { target: options.target ?? "AImp" });
+      }
+      if (elementId === "machineLearning") {
+        const lvl = this.state.computerLevel ?? 1;
+        if (lvl >= 2) {
+          this._emitMilestone("devices_unlocked", { trigger: "ml2" });
+          this._emitMilestone("ml2_reached", { level: lvl });
+        }
+        if (lvl >= 3) this._emitMilestone("ml3_reached", { level: lvl });
+        if (lvl >= 6) this._emitMilestone("ml6_reached", { level: lvl });
+      }
+    }
+
     if (!options.automated) {
       recordPurchaseAudit(this.state, this.config, {
         actionType: "PURCHASE",
@@ -1296,6 +1368,7 @@ export class GameEngine {
     if (currentStudies < nextMilestone) return false;
 
     current.claimed += 1;
+    this._emitMilestone("first_study_level", { target, level: current.claimed });
     const activeCh = getActiveChallenge(this.state);
     if (activeCh && activeCh.id === "ec06") {
       activeCh.attempt.studyLevelPurchasesTotal = (activeCh.attempt.studyLevelPurchasesTotal ?? 0) + 1;
@@ -1597,6 +1670,13 @@ export class GameEngine {
       fresh.devices.statisticsDisplay.owned = hasStatsDisplay ? 1 : 0;
       fresh.unlocks.statisticsDisplay = true;
 
+      // Preserve discovery, encyclopedia history, and telemetry dedup across Particle Synthesis
+      fresh.discovery = { ...(this.state.discovery ?? createInitialDiscoveryState()) };
+      fresh.mechanicsDiscovered = Array.isArray(this.state.mechanicsDiscovered)
+        ? [...this.state.mechanicsDiscovered]
+        : [];
+      fresh.telemetryMilestones = { ...(this.state.telemetryMilestones ?? {}) };
+
       // Preserve lifetime stats, records, narrative, settings, UI preferences, logs
       fresh.stats.gameTime = this.state.stats?.gameTime ?? 0;
       fresh.stats.totalEnergyProduced = big(this.state.stats?.totalEnergyProduced ?? 0);
@@ -1659,6 +1739,10 @@ export class GameEngine {
 
       this.state = fresh;
       this._grantPersistentChallengeAutoCalculators();
+      if (hasAnyOwnedDevice(this.state)) {
+        this.state.unlocks.devices = true;
+        this.state.unlocks.chips = true;
+      }
       this.statResolver.invalidateCache();
       const saveRes = this.save();
       if (!saveRes.ok) {
@@ -1710,7 +1794,7 @@ export class GameEngine {
 
     const grants = [
       { ch: "ec02", target: "AImp", unlocked: true },
-      { ch: "ec03", target: "AUpg", unlocked: Boolean(this.state.unlocks?.AUpg ?? true) },
+      { ch: "ec03", target: "AUpg", unlocked: Boolean(this.state.unlocks?.AUpg) },
       { ch: "ec04", target: "ARec", unlocked: Boolean(this.state.unlocks?.ARec) },
       { ch: "ec05", target: "ARed", unlocked: Boolean(this.state.unlocks?.ARed) },
     ];
@@ -1917,6 +2001,13 @@ export class GameEngine {
       fresh.devices.statisticsDisplay.owned = hasStatsDisplay ? 1 : 0;
       fresh.unlocks.statisticsDisplay = true;
 
+      // Preserve discovery, encyclopedia history, and telemetry dedup across Challenge entry
+      fresh.discovery = { ...(this.state.discovery ?? createInitialDiscoveryState()) };
+      fresh.mechanicsDiscovered = Array.isArray(this.state.mechanicsDiscovered)
+        ? [...this.state.mechanicsDiscovered]
+        : [];
+      fresh.telemetryMilestones = { ...(this.state.telemetryMilestones ?? {}) };
+
       // Preserve lifetime stats, clear run-local metrics
       fresh.stats = {
         ...fresh.stats,
@@ -1957,6 +2048,10 @@ export class GameEngine {
 
       this.state = fresh;
       this._grantPersistentChallengeAutoCalculators();
+      if (hasAnyOwnedDevice(this.state)) {
+        this.state.unlocks.devices = true;
+        this.state.unlocks.chips = true;
+      }
       this.statResolver.invalidateCache();
       const saveRes = this.save();
       if (!saveRes.ok) {
@@ -2597,13 +2692,36 @@ export class GameEngine {
     initial.unlocks = { ...this.state.unlocks };
     initial.science = this.state.science;
     initial.scienceAutomation = this.state.scienceAutomation;
+    const prevDisc = this.state.discovery ?? createInitialDiscoveryState();
+    initial.discovery = {
+      ...prevDisc,
+      tutorialsUnlocked: { ...(prevDisc.tutorialsUnlocked ?? {}) },
+      tutorialsViewed: { ...(prevDisc.tutorialsViewed ?? {}) },
+      tutorialsAutoOpened: { ...(prevDisc.tutorialsAutoOpened ?? {}) },
+    };
+    initial.settings = {
+      ...initial.settings,
+      ...(this.state.settings ?? {}),
+    };
+    initial.mechanicsDiscovered = Array.isArray(this.state.mechanicsDiscovered)
+      ? [...this.state.mechanicsDiscovered]
+      : [];
+    initial.telemetryMilestones = { ...(this.state.telemetryMilestones ?? {}) };
     this.state = initial;
     this.save();
     this.notify();
   }
 
   resetAllProgress() {
+    const prevLang = this.state?.settings?.language;
+    const prevAutoTut = this.state?.settings?.autoOpenTutorials;
     this.state = createInitialState(this.config);
+    if (prevLang && ["en", "pt-BR"].includes(prevLang)) {
+      this.state.settings.language = prevLang;
+    }
+    if (typeof prevAutoTut === "boolean") {
+      this.state.settings.autoOpenTutorials = prevAutoTut;
+    }
     this.chipTimers = { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 };
     this.continuousStudyTargets.clear();
     this.heldHotkeys.clear();

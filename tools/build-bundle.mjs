@@ -5,6 +5,8 @@ import path from "node:path";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const sources = [
   "js/numeric.js",
+  "js/locales/pt-BR.js",
+  "js/i18n.js",
   "js/science-tree.js",
   "js/science-economy.js",
   "js/formula-registry.js",
@@ -22,6 +24,7 @@ const sources = [
   "js/engine.js",
   "js/offline-progress.js",
   "js/news.js",
+  "js/mechanics-info.js",
   "js/ui-tooltip-content.js",
   "js/ui-science.js",
   "js/ui-challenges.js",

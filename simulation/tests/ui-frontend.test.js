@@ -126,10 +126,10 @@ test("§UI.4: Machine Learning progress ratio and required data display values",
   assert.equal(currentData, 210);
 
   const reqLevel1to2 = calculateRequiredDataForNextComputerLevel(1, config);
-  assert.equal(reqLevel1to2, 693);
+  assert.equal(reqLevel1to2, 100);
 
   const ratio = (currentData / reqLevel1to2) * 100;
-  assert.ok(ratio > 30 && ratio < 31, "Progress ratio should be ~30.3%");
+  assert.ok(ratio >= 100, "210 Data exceeds 100 Data requirement for ML1->ML2");
 });
 
 test("§UI.5: Filter bar category grouping logic", () => {
@@ -255,7 +255,9 @@ test("§UI.9: Statistics Display device registration, purchasing, and SO persist
   assert.equal(failedBuy, false, "Should fail to buy without energy");
   assert.equal(engine.state.devices?.statisticsDisplay?.owned ?? 0, 0);
 
-  // Buy with sufficient energy
+  // Buy with sufficient energy after Devices unlocks (ML2)
+  engine.state.computerLevel = 2;
+  engine.state.unlocks.devices = true;
   engine.state.energy = big("1e-6");
   const evalAffordable = engine.evaluateElement("statisticsDisplay", 1);
   assert.equal(evalAffordable.canClick, true, "canClick must be true when affordable and not owned");

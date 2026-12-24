@@ -159,6 +159,8 @@ test("§CHP.4: EC01 short route vs pure ML4 route & blocks reassignment", () => 
   // Short route enabled (default)
   const eShort = makeScienceEngine(1);
   eShort.startChallenge("ec01");
+  eShort.state.computerLevel = 2;
+  eShort.state.unlocks.AUpg = true;
   eShort.state.devices.transistorBoard.owned = true;
   eShort.state.energy = big("1e10");
   assert.equal(eShort.installTransistor("AImp"), true);
@@ -176,6 +178,8 @@ test("§CHP.4: EC01 short route vs pure ML4 route & blocks reassignment", () => 
   ePure.state.science.totalSp = 1;
   ePure.state.challenges.discovered = true;
   ePure.startChallenge("ec01");
+  ePure.state.computerLevel = 2;
+  ePure.state.unlocks.AUpg = true;
   ePure.state.devices.transistorBoard.owned = true;
   ePure.state.energy = big("1e10");
   ePure.installTransistor("AImp");
@@ -211,6 +215,8 @@ test("§CHP.5: EC02-EC05 restrictions, persistent AutoCalculators, EC04 15 cap, 
   // EC03 blocks AImp Transistors
   const e3 = makeScienceEngine(1);
   e3.startChallenge("ec03");
+  e3.state.computerLevel = 2;
+  e3.state.unlocks.AUpg = true;
   e3.state.devices.transistorBoard.owned = true;
   e3.state.energy = big("1e10");
   assert.equal(e3.installTransistor("AImp"), false);
