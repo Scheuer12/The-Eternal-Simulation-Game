@@ -17,6 +17,8 @@ import {
   MECHANICS_CATEGORIES,
   getMechanicsCategoryLabel,
   getMechanicsArticleTitle,
+  getTutorialArticleMeta,
+  renderTutorialContentHtml,
   getDiscoveredMechanicsArticles,
   renderMechanicsArticleHtml,
   syncDiscoveredMechanics,
@@ -73,7 +75,8 @@ import {
 } from "./formulas.js";
 
 export const TES_ICON_ROOT = "icons/";
-export const tesIconPath = (name) => `${TES_ICON_ROOT}${name}.png`;
+export const tesIconPath = (name) =>
+  name === "icon-info" ? `${TES_ICON_ROOT}icon-question.svg` : `${TES_ICON_ROOT}${name}.png`;
 
 function buildMeasureBodyHtml(state, config, engine) {
   const resolver = engine?.statResolver || null;
@@ -315,6 +318,7 @@ export function createRenderer(container, engine) {
   let batchPopoverTarget = null; // target feature id or device id for batch menu
   const crcGrowthTracker = new CrcGrowthTracker();
   let activeNarrativeMilestone = null;
+  let activeTutorialArticleId = null;
   let isNarrativePreview = false;
   let narrativeOpenedAt = 0;
   let hotkeyHintTimer = null;
@@ -658,6 +662,10 @@ export function createRenderer(container, engine) {
       engine.clearAllHotkeys?.();
     }
 
+    // Narrative modals always have priority over instructional tutorial modals
+    if (activeTutorialArticleId) {
+      closeTutorialModal();
+    }
     const overlay = dom?.narrativeOverlay || container.querySelector("#narrative-overlay");
     const titleEl = dom?.narrativeTitle || container.querySelector("#narrative-title");
     const bodyEl = dom?.narrativeBody || container.querySelector("#narrative-body");
@@ -944,21 +952,68 @@ export function createRenderer(container, engine) {
   function ensureTutorialMaps(state) {
     if (!state.discovery) state.discovery = createInitialDiscoveryState();
     if (!state.discovery.tutorialsUnlocked) {
-      state.discovery.tutorialsUnlocked = { gettingStarted: false, energyOrData: false, infrastructure: false };
+      state.discovery.tutorialsUnlocked = { gettingStarted: false, energyOrData: false, infrastructure: false, transistors: false };
     }
     if (!state.discovery.tutorialsViewed) {
-      state.discovery.tutorialsViewed = { gettingStarted: false, energyOrData: false, infrastructure: false };
+      state.discovery.tutorialsViewed = { gettingStarted: false, energyOrData: false, infrastructure: false, transistors: false };
     }
     if (!state.discovery.tutorialsAutoOpened) {
-      state.discovery.tutorialsAutoOpened = { gettingStarted: false, energyOrData: false, infrastructure: false };
+      state.discovery.tutorialsAutoOpened = { gettingStarted: false, energyOrData: false, infrastructure: false, transistors: false };
     }
     return state.discovery;
   }
 
+  function showTutorialModal(articleId) {
+    const meta = getTutorialArticleMeta(articleId);
+    if (!meta) return false;
+    // Never overlap narrative modals; narrative always has priority
+    if (activeNarrativeMilestone || isPendingFirstMlNarrative(engine.state)) return false;
+    const overlay = dom?.tutorialOverlay || container.querySelector("#tutorial-modal-overlay");
+    const titleEl = dom?.tutorialTitle || container.querySelector("#tutorial-modal-title");
+    const pillEl = dom?.tutorialPill || container.querySelector("#tutorial-modal-pill");
+    const bodyEl = dom?.tutorialBody || container.querySelector("#tutorial-modal-body");
+    const checkboxEl = dom?.tutorialCheckbox || container.querySelector("#tutorial-modal-checkbox");
+    const checkLabelEl = dom?.tutorialCheckboxLabel || container.querySelector("#tutorial-modal-checkbox-label");
+    const gotItEl = dom?.tutorialGotIt || container.querySelector("#tutorial-modal-got-it");
+    if (!overlay || !titleEl || !bodyEl) return false;
+
+    const disc = ensureTutorialMaps(engine.state);
+    if (meta.tutorialKey) {
+      disc.tutorialsUnlocked[meta.tutorialKey] = true;
+      disc.tutorialsViewed[meta.tutorialKey] = true;
+    }
+    syncDiscoveredMechanics(engine.state, engine.config);
+
+    if (pillEl) pillEl.textContent = t("common.tutorial", null, "TUTORIAL");
+    titleEl.textContent = meta.title;
+    bodyEl.innerHTML = renderTutorialContentHtml(articleId, engine.state, engine.config, engine.statResolver);
+    if (checkboxEl) checkboxEl.checked = engine.state.settings?.autoOpenTutorials === false;
+    if (checkLabelEl) checkLabelEl.textContent = t("mech.dontAutoOpenTutorials", null, "Don't automatically show new tutorials");
+    if (gotItEl) gotItEl.textContent = t("common.gotIt", null, "Got it");
+
+    activeTutorialArticleId = articleId;
+    overlay.classList.add("tes-tutorial-overlay--active");
+    overlay.setAttribute("aria-hidden", "false");
+    return true;
+  }
+
+  function closeTutorialModal() {
+    const overlay = dom?.tutorialOverlay || container.querySelector("#tutorial-modal-overlay");
+    if (overlay) {
+      overlay.classList.remove("tes-tutorial-overlay--active");
+      overlay.setAttribute("aria-hidden", "true");
+    }
+    activeTutorialArticleId = null;
+  }
+
+  function isTutorialModalOpen() {
+    return activeTutorialArticleId !== null;
+  }
+
   function checkTutorialTriggers(state) {
     if (!state || !state.narrative) return;
-    // Never overlap active or pending narrative modals
-    if (activeNarrativeMilestone || isPendingFirstMlNarrative(state)) return;
+    // Never overlap active or pending narrative modals, or another open tutorial modal
+    if (activeNarrativeMilestone || isPendingFirstMlNarrative(state) || activeTutorialArticleId) return;
     const disc = ensureTutorialMaps(state);
     const autoEnabled = state.settings?.autoOpenTutorials !== false;
 
@@ -973,13 +1028,10 @@ export function createRenderer(container, engine) {
       if (!disc.tutorialsAutoOpened[tutKey] && autoEnabled && !activeDrawer) {
         disc.tutorialsAutoOpened[tutKey] = true;
         disc.tutorialsViewed[tutKey] = true;
-        mechanicsArticleId = articleId;
-        mechanicsSidebarOpenMobile = false;
-        activeDrawer = "mechanics";
-        lastActiveDrawer = null;
-        disc.mechanicsVisited = true;
+        // Dedicated lightweight tutorial modal (NEVER auto-opens Mechanics Guide)
+        const shown = showTutorialModal(articleId);
         engine.save?.();
-        return true;
+        return shown;
       }
       if (changed) {
         engine.save?.();
@@ -1007,6 +1059,14 @@ export function createRenderer(container, engine) {
       "infrastructure",
       "tutorial-infrastructure",
       Boolean(state.ui?.activeTab === "devices" || state.discovery?.devicesVisited),
+    )) {
+      return;
+    }
+    // Tutorial 4 — Transistors: immediately after first Transistor Board purchase
+    if (maybeOpen(
+      "transistors",
+      "tutorial-transistors",
+      Boolean(state.discovery?.firstTransistorBoardGranted || state.devices?.transistorBoard?.owned),
     )) {
       return;
     }
@@ -1039,14 +1099,6 @@ export function createRenderer(container, engine) {
               <button class="btn-utility btn-utility--active" data-action="open-drawer" data-drawer="dev" data-field="dev-mode-btn" title="Developer SandBox & Cheats">
                 <img src="${tesIconPath("icon-settings")}" alt="" class="btn-utility-icon" aria-hidden="true" />
                 <span data-field="dev-btn-label">DEV MODE</span>
-              </button>
-              <button class="btn-utility" data-action="open-drawer" data-drawer="measure" title="Telemetry & Measurement">
-                <img src="${tesIconPath("icon-measure")}" alt="" class="btn-utility-icon" aria-hidden="true" />
-                <span data-i18n="nav.measure">Measure</span>
-              </button>
-              <button class="btn-utility" id="btn-stats" data-action="open-drawer" data-drawer="stats" title="Simulation Statistics">
-                <img src="${tesIconPath("icon-statistics")}" alt="" class="btn-utility-icon" aria-hidden="true" />
-                <span data-i18n="nav.stats">Stats</span>
               </button>
               <button class="btn-utility" id="btn-mechanics-info" data-action="open-mechanics" title="Mechanics Guide">
                 <img src="${tesIconPath("icon-info")}" alt="" class="btn-utility-icon" aria-hidden="true" />
@@ -1093,6 +1145,14 @@ export function createRenderer(container, engine) {
             <button class="tes-nav-tab tes-nav-tab--disabled" id="nav-tab-challenges" data-action="set-tab" data-tab="challenges" disabled aria-label="Unknown locked system" title="Unlock via Particle Synthesis">
               <img src="${tesIconPath("icon-target")}" alt="" class="tes-nav-icon" aria-hidden="true" />
               <span data-field="nav-challenges-label">???</span>
+            </button>
+            <button class="tes-nav-tab" id="nav-btn-measure" data-action="open-drawer" data-drawer="measure" aria-label="Measure" title="Telemetry & Measurement">
+              <img src="${tesIconPath("icon-measure")}" alt="" class="tes-nav-icon" aria-hidden="true" />
+              <span data-i18n="nav.measure">Measure</span>
+            </button>
+            <button class="tes-nav-tab" id="btn-stats" data-action="open-drawer" data-drawer="stats" aria-label="Stats" title="Simulation Statistics">
+              <img src="${tesIconPath("icon-statistics")}" alt="" class="tes-nav-icon" aria-hidden="true" />
+              <span data-i18n="nav.stats">Stats</span>
             </button>
             <button class="tes-nav-tab" id="nav-btn-settings" data-action="open-drawer" data-drawer="settings" aria-label="Settings" title="Settings">
               <img src="${tesIconPath("icon-settings")}" alt="" class="tes-nav-icon" aria-hidden="true" />
@@ -1516,6 +1576,8 @@ export function createRenderer(container, engine) {
                     </button>
                   </div>
 
+                  <p class="tes-ml-desc" data-i18n="so.shortDesc">Resets Energy and devices for a permanent device multiplier.</p>
+
                   <div class="tes-rail-progress-section">
                     <div class="tes-rail-progress-label">
                       <span>Facility Level</span>
@@ -1700,7 +1762,7 @@ export function createRenderer(container, engine) {
                             <span class="tes-device-name">Transistor Board</span>
                             <span class="badge-status badge-status--off" data-field="board-badge">${formatEnergy(2e-10)}</span>
                           </div>
-                          <span class="tes-device-desc">Distributes computational resources between studies.</span>
+                          <span class="tes-device-desc" data-i18n="device.board.desc">Distributes computational resources between studies. Includes 1 Transistor installed on AImp.</span>
                         </div>
                       </div>
                       <div class="tes-device-row-right">
@@ -1972,6 +2034,34 @@ export function createRenderer(container, engine) {
             <div class="tes-narrative-actions" id="narrative-actions"></div>
           </div>
         </div>
+
+        <!-- DEDICATED LIGHTWEIGHT TUTORIAL / INSTRUCTIONAL MODAL OVERLAY -->
+        <div class="tes-tutorial-overlay" id="tutorial-modal-overlay" data-tut-action="backdrop" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="tutorial-modal-title">
+          <div class="tes-tutorial-modal" id="tutorial-modal">
+            <div class="tes-tutorial-header">
+              <div class="tes-tutorial-head-left">
+                <div class="tes-tutorial-badge-row">
+                  <svg class="tes-tutorial-bulb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M9 18h6" />
+                    <path d="M10 22h4" />
+                    <path d="M12 2a7 7 0 0 0-4 12.74c.58.43 1 1.07 1 1.79V17h6v-.47c0-.72.42-1.36 1-1.79A7 7 0 0 0 12 2z" />
+                  </svg>
+                  <span class="tes-tutorial-pill" id="tutorial-modal-pill">TUTORIAL</span>
+                </div>
+                <h3 class="tes-tutorial-title" id="tutorial-modal-title"></h3>
+              </div>
+              <button type="button" class="tes-tutorial-close" data-tut-action="close" aria-label="Close tutorial">&times;</button>
+            </div>
+            <div class="tes-tutorial-body" id="tutorial-modal-body"></div>
+            <div class="tes-tutorial-footer">
+              <label class="tes-tutorial-checkbox">
+                <input type="checkbox" id="tutorial-modal-checkbox" data-tut-action="toggle-auto-open-tutorials" />
+                <span id="tutorial-modal-checkbox-label">Don't automatically show new tutorials</span>
+              </label>
+              <button type="button" class="btn-primary" id="tutorial-modal-got-it" data-tut-action="got-it">Got it</button>
+            </div>
+          </div>
+        </div>
       </div>
     `;
 
@@ -2120,6 +2210,13 @@ export function createRenderer(container, engine) {
       btnStats: container.querySelector("#btn-stats"),
       synthTeaserCard: container.querySelector("#synth-teaser-card"),
       narrativeOverlay: container.querySelector("#narrative-overlay"),
+      tutorialOverlay: container.querySelector("#tutorial-modal-overlay"),
+      tutorialPill: container.querySelector("#tutorial-modal-pill"),
+      tutorialTitle: container.querySelector("#tutorial-modal-title"),
+      tutorialBody: container.querySelector("#tutorial-modal-body"),
+      tutorialCheckbox: container.querySelector("#tutorial-modal-checkbox"),
+      tutorialCheckboxLabel: container.querySelector("#tutorial-modal-checkbox-label"),
+      tutorialGotIt: container.querySelector("#tutorial-modal-got-it"),
       narrativeTitle: container.querySelector("#narrative-title"),
       narrativeBody: container.querySelector("#narrative-body"),
       narrativeActions: container.querySelector("#narrative-actions"),
@@ -2414,12 +2511,12 @@ export function createRenderer(container, engine) {
       const statsUnlocked = Boolean(isOwned || state.devMode);
       if (statsUnlocked) {
         dom.btnStats.disabled = false;
-        setElTitle(dom.btnStats, "Simulation Statistics");
-        dom.btnStats.classList.remove("btn-utility--disabled");
+        setElTitle(dom.btnStats, isPtBr() ? "Estatísticas da Simulação" : "Simulation Statistics");
+        dom.btnStats.classList.remove("btn-utility--disabled", "tes-nav-tab--disabled");
       } else {
         dom.btnStats.disabled = true;
-        setElTitle(dom.btnStats, "Requires Statistics Display");
-        dom.btnStats.classList.add("btn-utility--disabled");
+        setElTitle(dom.btnStats, isPtBr() ? "Requer Painel de Estatísticas" : "Requires Statistics Display");
+        dom.btnStats.classList.add("btn-utility--disabled", "tes-nav-tab--disabled");
       }
     }
 
@@ -2730,6 +2827,39 @@ export function createRenderer(container, engine) {
 
     // Cosmic Radiation Condenser (CRC) displays GROSS Production
     setElText(dom.crcRate, formatRate(prodRate));
+    // Pop-highlight CRC production the first time each Study tier is ever completed in this save
+    if (dom.crcRate && state.discovery) {
+      if (!state.discovery.firstStudiesPurchased || typeof state.discovery.firstStudiesPurchased !== "object") {
+        state.discovery.firstStudiesPurchased = { AImp: false, AUpg: false, ARec: false, ARed: false };
+      }
+      const fsp = state.discovery.firstStudiesPurchased;
+      let triggeredNewStudyPop = false;
+      for (const tier of ["AImp", "AUpg", "ARec", "ARed"]) {
+        const hasAny = Boolean(
+          (state.algorithms?.[tier]?.produced ?? 0) > 0 ||
+          (state.algorithms?.[tier]?.owned ?? 0) > 0 ||
+          (state.stats?.studiesCompleted?.[tier] ?? 0) > 0
+        );
+        if (hasAny && !fsp[tier]) {
+          fsp[tier] = true;
+          triggeredNewStudyPop = true;
+        }
+      }
+      if (triggeredNewStudyPop) {
+        const popTarget = dom.crcRate.closest?.("#crc-gross-line") || dom.crcRate;
+        const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+        if (!reduced) {
+          if (dom._crcPopTimer) clearTimeout(dom._crcPopTimer);
+          popTarget.classList.remove("tes-crc-production--pop");
+          if (popTarget.offsetWidth !== undefined) void popTarget.offsetWidth;
+          popTarget.classList.add("tes-crc-production--pop");
+          dom._crcPopTimer = setTimeout(() => {
+            popTarget?.classList?.remove("tes-crc-production--pop");
+            dom._crcPopTimer = null;
+          }, 820);
+        }
+      }
+    }
     setElText(dom.crcLevelMult, t("rail.level", { level: compLevel }, `Level ${compLevel}`));
 
     // CRC Growth Indicator (Part 4)
@@ -6188,6 +6318,9 @@ export function createRenderer(container, engine) {
     engine.save?.();
     clearDomWriteCaches();
     applyI18nAttributes(container);
+    if (activeTutorialArticleId) {
+      showTutorialModal(activeTutorialArticleId);
+    }
     lastActiveDrawer = null;
     render();
     return safe;
@@ -6244,6 +6377,9 @@ export function createRenderer(container, engine) {
   render.recordManualStudyClick = recordManualStudyClick;
   render.dismissHotkeyHint = dismissHotkeyHint;
   render.isNarrativeModalOpen = isNarrativeModalOpen;
+  render.isTutorialModalOpen = isTutorialModalOpen;
+  render.showTutorialModal = showTutorialModal;
+  render.closeTutorialModal = closeTutorialModal;
   render.getNarrativeOpenedAt = () => narrativeOpenedAt;
   render.getActiveNarrativeMilestone = () => activeNarrativeMilestone;
   render.showNarrativeModal = showNarrativeModal;

@@ -302,7 +302,7 @@ registerElement({
   category: "computation",
   lane: "efficiency",
   icon: "transistor-board",
-  description: "Distributes computational resources between studies.",
+  description: "Distributes computational resources between studies. Includes 1 Transistor installed on AImp.",
   unique: true,
   getCost: (state, config) => calculateDeviceCost("transistorBoard", 0, config, state),
   getOwned: (state) => (state.devices?.transistorBoard?.owned ? 1 : 0),
@@ -338,8 +338,24 @@ registerElement({
     if (big(state.energy).gte(cost)) {
       state.energy = big(state.energy).sub(cost);
     }
+    const wasAlreadyOwned = Boolean(state.devices.transistorBoard.owned);
     state.devices.transistorBoard.owned = true;
     state.unlocks.transistorBoard = true;
+    if (!state.discovery || typeof state.discovery !== "object") {
+      state.discovery = {};
+    }
+    if (!wasAlreadyOwned && !state.discovery.firstTransistorBoardGranted) {
+      state.discovery.firstTransistorBoardGranted = true;
+      state.devices.transistorsPurchased = (state.devices.transistorsPurchased ?? 0) + 1;
+      if (!state.devices.transistorAllocations || typeof state.devices.transistorAllocations !== "object") {
+        state.devices.transistorAllocations = { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 };
+      }
+      state.devices.transistorAllocations.AImp = (state.devices.transistorAllocations.AImp ?? 0) + 1;
+      if (!state.discovery.tutorialsUnlocked || typeof state.discovery.tutorialsUnlocked !== "object") {
+        state.discovery.tutorialsUnlocked = {};
+      }
+      state.discovery.tutorialsUnlocked.transistors = true;
+    }
     const reqT = config.devices?.microprocessor?.transistorsRequiredToUnlock ?? 0;
     if ((state.devices.transistorsPurchased ?? 0) >= reqT) {
       state.unlocks.microprocessor = true;

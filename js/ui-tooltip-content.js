@@ -500,17 +500,19 @@ export function getTooltipContent(topic, context = {}) {
       const hasPrestigeBonus = studySpeedMult > 1.0001;
 
       return {
-        title: "Transistor Board",
+        title: isPtBr() ? "Placa de Transistores" : "Transistor Board",
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Manages and distributes computational Transistors across study targets.</div>
-            <div><strong>Purchased Transistors:</strong> ${formatInteger(totalT)} total units</div>
+            <div>${isPtBr()
+              ? "Gerencia e distribui Transistores computacionais entre os Estudos. Sua primeira compra inclui <strong>1 Transistor</strong> já instalado em Algorithm Improvement (AImp)."
+              : "Manages and distributes computational Transistors across study targets. Your first purchase includes <strong>1 Transistor</strong> already installed on Algorithm Improvement (AImp)."}</div>
+            <div><strong>${isPtBr() ? "Transistores Adquiridos:" : "Purchased Transistors:"}</strong> ${formatInteger(totalT)} ${isPtBr() ? "unidades" : "total units"}</div>
             ${hasPrestigeBonus ? `
-              <div><strong>Effective Speed Bonus:</strong> +${effectiveBonusPercent.toFixed(2)}% per Transistor (+${baseBonusPercent.toFixed(1)}% base × ${studySpeedMult.toFixed(2)}x prestige bonus)</div>
+              <div><strong>${isPtBr() ? "Bônus Efetivo de Velocidade:" : "Effective Speed Bonus:"}</strong> +${effectiveBonusPercent.toFixed(2)}% ${isPtBr() ? "por Transistor" : "per Transistor"} (+${baseBonusPercent.toFixed(1)}% base × ${studySpeedMult.toFixed(2)}x ${isPtBr() ? "bônus de prestígio" : "prestige bonus"})</div>
             ` : `
-              <div><strong>Base Speed Bonus:</strong> +${baseBonusPercent.toFixed(1)}% Study Speed per allocated Transistor</div>
+              <div><strong>${isPtBr() ? "Bônus Base de Velocidade:" : "Base Speed Bonus:"}</strong> +${baseBonusPercent.toFixed(1)}% ${isPtBr() ? "Velocidade de Estudo por Transistor alocado" : "Study Speed per allocated Transistor"}</div>
             `}
-            <div><strong>Next Transistor Cost:</strong> ${formatEnergy(nextCost)}</div>
+            <div><strong>${isPtBr() ? "Custo do Próximo Transistor:" : "Next Transistor Cost:"}</strong> ${formatEnergy(nextCost)}</div>
             ${infoFooter(topic)}
           </div>
         `,

@@ -2698,6 +2698,7 @@ export class GameEngine {
       tutorialsUnlocked: { ...(prevDisc.tutorialsUnlocked ?? {}) },
       tutorialsViewed: { ...(prevDisc.tutorialsViewed ?? {}) },
       tutorialsAutoOpened: { ...(prevDisc.tutorialsAutoOpened ?? {}) },
+      firstStudiesPurchased: { ...(prevDisc.firstStudiesPurchased ?? {}) },
     };
     initial.settings = {
       ...initial.settings,

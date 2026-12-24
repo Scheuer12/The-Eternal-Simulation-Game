@@ -115,6 +115,7 @@ export function createInitialDiscoveryState() {
     backpropUnlocked: false,
     energyBarRevealed: false,
     firstStudyLevelAvailable: false,
+    firstTransistorBoardGranted: false,
     manualStudyClicks: 0,
     holdToStudyUsed: false,
     hotkeyHintShown: false,
@@ -124,16 +125,25 @@ export function createInitialDiscoveryState() {
       gettingStarted: false,
       energyOrData: false,
       infrastructure: false,
+      transistors: false,
     },
     tutorialsViewed: {
       gettingStarted: false,
       energyOrData: false,
       infrastructure: false,
+      transistors: false,
     },
     tutorialsAutoOpened: {
       gettingStarted: false,
       energyOrData: false,
       infrastructure: false,
+      transistors: false,
+    },
+    firstStudiesPurchased: {
+      AImp: false,
+      AUpg: false,
+      ARec: false,
+      ARed: false,
     },
   };
 }
@@ -953,11 +963,33 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
       const hadIntroDone = Boolean(raw.narrative?.introCompleted || isReturning);
       const hadFirstMlDone = Boolean(hadEnergyBar);
       const hadDevicesSeen = Boolean(hadDevices && ((raw.stats?.totalPurchases ?? 0) > 0 || hadExistingHardware));
+      const hadBoardOwned = Boolean(
+        raw.devices?.transistorBoard?.owned ||
+        (raw.devices?.transistorsPurchased ?? 0) > 0 ||
+        (raw.devices?.microprocessor?.owned ?? 0) > 0 ||
+        soCount >= 1 ||
+        science.unlocked ||
+        science.synthesisCount > 0
+      );
       const normTutMap = (src, fallback = {}) => ({
         gettingStarted: Boolean(src?.gettingStarted ?? fallback.gettingStarted),
         energyOrData: Boolean(src?.energyOrData ?? fallback.energyOrData),
         infrastructure: Boolean(src?.infrastructure ?? fallback.infrastructure),
+        transistors: Boolean(src?.transistors ?? fallback.transistors),
       });
+      const normFirstStudyMap = (src) => {
+        const had = (tier) => Boolean(
+          (raw.algorithms?.[tier]?.produced ?? 0) > 0 ||
+          (raw.algorithms?.[tier]?.owned ?? 0) > 0 ||
+          (raw.stats?.studiesCompleted?.[tier] ?? 0) > 0
+        );
+        return {
+          AImp: Boolean(src?.AImp || had("AImp")),
+          AUpg: Boolean(src?.AUpg || had("AUpg")),
+          ARec: Boolean(src?.ARec || had("ARec")),
+          ARed: Boolean(src?.ARed || had("ARed")),
+        };
+      };
       if (rawDisc) {
         return {
           ...createInitialDiscoveryState(),
@@ -971,6 +1003,7 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
           backpropUnlocked: Boolean(rawDisc.backpropUnlocked),
           energyBarRevealed: Boolean(rawDisc.energyBarRevealed || hadEnergyBar),
           firstStudyLevelAvailable: Boolean(rawDisc.firstStudyLevelAvailable),
+          firstTransistorBoardGranted: Boolean(rawDisc.firstTransistorBoardGranted || hadBoardOwned),
           manualStudyClicks: Math.max(0, Math.floor(Number(rawDisc.manualStudyClicks ?? 0) || 0)),
           holdToStudyUsed: Boolean(rawDisc.holdToStudyUsed),
           hotkeyHintShown: Boolean(rawDisc.hotkeyHintShown),
@@ -980,17 +1013,21 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
             gettingStarted: hadIntroDone,
             energyOrData: hadFirstMlDone,
             infrastructure: hadDevicesSeen,
+            transistors: hadBoardOwned,
           }),
           tutorialsViewed: normTutMap(rawDisc.tutorialsViewed, {
             gettingStarted: hadIntroDone,
             energyOrData: hadFirstMlDone,
             infrastructure: hadDevicesSeen,
+            transistors: hadBoardOwned,
           }),
           tutorialsAutoOpened: normTutMap(rawDisc.tutorialsAutoOpened, {
             gettingStarted: hadIntroDone,
             energyOrData: hadFirstMlDone,
             infrastructure: hadDevicesSeen,
+            transistors: hadBoardOwned,
           }),
+          firstStudiesPurchased: normFirstStudyMap(rawDisc.firstStudiesPurchased),
         };
       }
       return {
@@ -1004,6 +1041,7 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
         backpropUnlocked: Boolean(rawUnlocks.backpropagator || (raw.devices?.backpropagator?.owned ?? raw.devices?.backpropagator ?? 0) > 0),
         energyBarRevealed: hadEnergyBar,
         firstStudyLevelAvailable: Boolean(isReturning || (raw.studyImproves?.AImp?.claimed ?? 0) > 0),
+        firstTransistorBoardGranted: hadBoardOwned,
         manualStudyClicks: 0,
         holdToStudyUsed: isReturning,
         hotkeyHintShown: isReturning,
@@ -1013,17 +1051,21 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
           gettingStarted: hadIntroDone,
           energyOrData: hadFirstMlDone,
           infrastructure: hadDevicesSeen,
+          transistors: hadBoardOwned,
         },
         tutorialsViewed: {
           gettingStarted: hadIntroDone,
           energyOrData: hadFirstMlDone,
           infrastructure: hadDevicesSeen,
+          transistors: hadBoardOwned,
         },
         tutorialsAutoOpened: {
           gettingStarted: hadIntroDone,
           energyOrData: hadFirstMlDone,
           infrastructure: hadDevicesSeen,
+          transistors: hadBoardOwned,
         },
+        firstStudiesPurchased: normFirstStudyMap(null),
       };
     })(),
 

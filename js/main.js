@@ -86,6 +86,12 @@ function bindHotkeys(engine, renderer) {
       return;
     }
 
+    if (event.key === "Escape" && renderer?.isTutorialModalOpen?.()) {
+      event.preventDefault();
+      renderer.closeTutorialModal?.();
+      return;
+    }
+
     const key = event.key.toUpperCase();
     if (["A", "U", "R", "G", "T", "M"].includes(key)) {
       event.preventDefault();
@@ -167,6 +173,19 @@ function bindActions(app, engine, saveActions, config, renderer) {
         if (renderer?.render) renderer.render();
         return;
       }
+    }
+
+    const tutBtn = event.target.closest?.("[data-tut-action]");
+    if (tutBtn) {
+      const tAction = tutBtn.dataset.tutAction;
+      if (tAction === "got-it" || tAction === "close") {
+        renderer?.closeTutorialModal?.();
+      } else if (tAction === "backdrop" && event.target === tutBtn) {
+        renderer?.closeTutorialModal?.();
+      } else if (tAction === "toggle-auto-open-tutorials") {
+        return; // handled by change event below
+      }
+      return;
     }
 
     const mechBtn = event.target.closest?.("[data-mech-action]");
@@ -781,6 +800,11 @@ function bindActions(app, engine, saveActions, config, renderer) {
 
   // Handle change actions (checkboxes & selects)
   app.addEventListener("change", (event) => {
+    const tutToggle = event.target.closest?.('[data-tut-action="toggle-auto-open-tutorials"]');
+    if (tutToggle) {
+      renderer?.setAutoOpenTutorials?.(!tutToggle.checked);
+      return;
+    }
     const mechToggle = event.target.closest?.('[data-mech-action="toggle-auto-open-tutorials"]');
     if (mechToggle) {
       renderer?.setAutoOpenTutorials?.(!mechToggle.checked);

@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { createInitialState, normalizeState } from "../../js/state.js";
 import { GameEngine } from "../../js/engine.js";
+import { big } from "../../js/numeric.js";
 import {
   MECHANICS_CATEGORIES,
   getDiscoveredMechanicsArticles,
@@ -149,4 +150,154 @@ test("§UI.5: PT-BR localization switches cleanly with English fallback & persis
 
   // Restore EN for subsequent tests
   setLanguage("en");
+});
+
+test("§UI.6: First Transistor Board grants 1 free AImp Transistor once, unlocks Tutorial 4, no dup on reload/migration", () => {
+  const engine = new GameEngine({ config, developmentMode: false });
+  engine.state.computerLevel = 2;
+  engine.state.unlocks.devices = true;
+  engine.state.unlocks.transistorBoard = true;
+  engine.state.devices.chips.owned = 1;
+  engine.state.devices.chips.allocations.AImp = 1;
+  engine.state.energy = big("1e-6");
+
+  assert.equal(engine.state.devices.transistorsPurchased, 0);
+  assert.equal(engine.state.devices.transistorAllocations.AImp, 0);
+  assert.equal(engine.state.discovery.firstTransistorBoardGranted, false);
+
+  const bought = engine.purchaseElement("transistorBoard");
+  assert.equal(bought, true);
+  assert.equal(engine.state.devices.transistorBoard.owned, true);
+  assert.equal(engine.state.devices.transistorsPurchased, 1, "First Board purchase must grant 1 complimentary Transistor");
+  assert.equal(engine.state.devices.transistorAllocations.AImp, 1, "Complimentary Transistor must be installed on AImp");
+  assert.equal(engine.state.discovery.firstTransistorBoardGranted, true);
+  assert.equal(engine.state.discovery.tutorialsUnlocked.transistors, true);
+
+  // Repeated purchase attempt cannot duplicate
+  engine.purchaseElement("transistorBoard");
+  assert.equal(engine.state.devices.transistorsPurchased, 1);
+
+  // Reload/normalize cannot duplicate
+  const reloaded = normalizeState(JSON.parse(JSON.stringify({
+    ...engine.state,
+    energy: engine.state.energy.toString(),
+    peakEnergy: engine.state.peakEnergy.toString(),
+    stats: { ...engine.state.stats, totalEnergyProduced: "0", totalEnergyProducedEra: "0", totalDecayLoss: "0", decayLossEra: "0", highestStoredEnergy: "0", highestGrossEnergyRate: "0" },
+    science: { ...engine.state.science, quarks: "0", lifetimeQuarks: "0", totalQuarksSpentOnCells: "0", peakEnergySinceSynthesis: "0" },
+  })), config);
+  assert.equal(reloaded.devices.transistorsPurchased, 1);
+  assert.equal(reloaded.discovery.firstTransistorBoardGranted, true);
+
+  // Resetting run preserves firstTransistorBoardGranted so second Board purchase does NOT duplicate
+  engine.resetCurrentRun();
+  assert.equal(engine.state.discovery.firstTransistorBoardGranted, true);
+  engine.state.energy = big("1e-6");
+  engine.state.unlocks.transistorBoard = true;
+  engine.state.devices.chips.owned = 1;
+  engine.state.devices.chips.allocations.AImp = 1;
+  assert.equal(engine.purchaseElement("transistorBoard"), true);
+  assert.equal(engine.state.devices.transistorsPurchased, 0, "Subsequent Board purchase after reset must NOT duplicate free Transistor");
+
+  // Legacy beta save with existing Board gets flag set & Tutorial 4 unlocked without popup
+  const legacy = normalizeState({
+    saveVersion: 7,
+    computerLevel: 3,
+    devices: { transistorBoard: { owned: true }, transistorsPurchased: 5, transistorAllocations: { AImp: 5, AUpg: 0, ARec: 0, ARed: 0 } },
+    stats: { gameTime: 500, totalPurchases: 6 },
+  }, config);
+  assert.equal(legacy.devices.transistorsPurchased, 5);
+  assert.equal(legacy.discovery.firstTransistorBoardGranted, true);
+  assert.equal(legacy.discovery.tutorialsUnlocked.transistors, true);
+  assert.equal(legacy.discovery.tutorialsAutoOpened.transistors, true);
+});
+
+test("§UI.7: Mechanics Guide bodies translate fully in PT-BR & Measure/Stats sit left of Settings in nav bar", async () => {
+  const uiSrc = await readFile(path.join(root, "js/ui.js"), "utf8");
+  const navMatch = uiSrc.match(/<nav class="tes-nav-bar"[\s\S]*?<\/nav>/);
+  assert.ok(navMatch, "nav bar must exist");
+  const navHtml = navMatch[0];
+  const measureIdx = navHtml.indexOf('data-drawer="measure"');
+  const statsIdx = navHtml.indexOf('data-drawer="stats"');
+  const settingsIdx = navHtml.indexOf('id="nav-btn-settings"');
+  assert.ok(measureIdx > 0 && statsIdx > 0 && settingsIdx > 0, "Measure, Stats, and Settings must all be in nav bar");
+  assert.ok(measureIdx < statsIdx && statsIdx < settingsIdx, "Measure and Stats must sit immediately left of Settings");
+
+  const utilMatch = uiSrc.match(/<div class="tes-utilities">[\s\S]*?<\/div>/);
+  assert.ok(utilMatch && !utilMatch[0].includes('data-drawer="measure"') && !utilMatch[0].includes('data-drawer="stats"'), "Measure and Stats must be removed from top utilities bar");
+
+  // Check PT-BR Mechanics Guide body translations
+  const state = createInitialState(config);
+  state.discovery.tutorialsUnlocked.transistors = true;
+  state.unlocks.transistorBoard = true;
+  setLanguage("pt-BR");
+  try {
+    const energyHtml = renderMechanicsArticleHtml("energy", state, config);
+    assert.ok(energyHtml.includes("Objetivo") && energyHtml.includes("Como Funciona") && energyHtml.includes("Estratégia"), "Energy article headings must be translated in PT-BR");
+    assert.ok(energyHtml.includes("Energia é o recurso principal"), "Energy article body must be translated in PT-BR");
+
+    const mlHtml = renderMechanicsArticleHtml("machine-learning", state, config);
+    assert.ok(mlHtml.includes("primeira camada de prestígio"), "ML article body must be translated in PT-BR");
+
+    const tut4Html = renderMechanicsArticleHtml("tutorial-transistors", state, config);
+    assert.ok(tut4Html.includes("Sua Placa de Transistores vem com um"), "Tutorial 4 must be translated in PT-BR");
+  } finally {
+    setLanguage("en");
+  }
+});
+
+test("§UI.8: Question mark icon replaces 'i' icon & CRC pop flag persists safely across migrations/resets", async () => {
+  const uiSrc = await readFile(path.join(root, "js/ui.js"), "utf8");
+  const cssSrc = await readFile(path.join(root, "css/game.css"), "utf8");
+  const svgSrc = await readFile(path.join(root, "icons/icon-question.svg"), "utf8");
+
+  assert.ok(svgSrc.includes("<svg") && svgSrc.includes("#4fd6ff"), "Question mark SVG must exist with cyan fill");
+  assert.ok(uiSrc.includes("icon-question.svg"), "tesIconPath must route icon-info to icon-question.svg");
+  assert.ok(cssSrc.includes(".tes-crc-production--pop"), "CRC production pop animation class must exist");
+  assert.ok(cssSrc.includes("@keyframes tes-crc-rate-pop"), "CRC pop keyframes must exist");
+
+  const fresh = createInitialState(config);
+  assert.deepEqual(fresh.discovery.firstStudiesPurchased, {
+    AImp: false, AUpg: false, ARec: false, ARed: false,
+  });
+
+  // Existing save with AImp & AUpg already produced must NOT retroactively pop on load
+  const legacy = normalizeState({
+    saveVersion: 7,
+    computerLevel: 2,
+    algorithms: { AImp: { owned: 10, produced: 50 }, AUpg: { owned: 1, produced: 2 }, ARec: { owned: 0, produced: 0 }, ARed: { owned: 0, produced: 0 } },
+  }, config);
+  assert.deepEqual(legacy.discovery.firstStudiesPurchased, {
+    AImp: true, AUpg: true, ARec: false, ARed: false,
+  });
+
+  // Persists across resetCurrentRun
+  const engine = new GameEngine({ config, developmentMode: false });
+  engine.state.discovery.firstStudiesPurchased.AImp = true;
+  engine.state.discovery.firstStudiesPurchased.AUpg = true;
+  engine.resetCurrentRun();
+  assert.equal(engine.state.discovery.firstStudiesPurchased.AImp, true);
+  assert.equal(engine.state.discovery.firstStudiesPurchased.AUpg, true);
+  assert.equal(engine.state.discovery.firstStudiesPurchased.ARec, false);
+});
+
+test("§UI.9: Dedicated lightweight tutorial modal, compact '?' icon, and SO card description", async () => {
+  const uiSrc = await readFile(path.join(root, "js/ui.js"), "utf8");
+  const cssSrc = await readFile(path.join(root, "css/game.css"), "utf8");
+  const mechSrc = await readFile(path.join(root, "js/mechanics-info.js"), "utf8");
+
+  // Compact ~30% smaller '?' icon (20px desktop, 21px mobile)
+  assert.ok(cssSrc.includes("width: 20px;\n  height: 20px;") || cssSrc.includes("width: 20px;\r\n  height: 20px;"), "Desktop '?' icon should be 20x20px");
+  assert.ok(cssSrc.includes("width: 21px;\n    height: 21px;") || cssSrc.includes("width: 21px;\r\n    height: 21px;"), "Mobile '?' icon should be 21x21px");
+
+  // Dedicated tutorial modal (separate from Mechanics Guide)
+  assert.ok(uiSrc.includes('id="tutorial-modal-overlay"'), "Dedicated tutorial modal overlay must exist");
+  assert.ok(uiSrc.includes("showTutorialModal(articleId)"), "Auto-trigger must open dedicated tutorial modal");
+  assert.ok(uiSrc.includes("data-tut-action=\"got-it\""), "Tutorial modal must have Got it button");
+  assert.ok(uiSrc.includes("data-tut-action=\"close\""), "Tutorial modal must have close button");
+  assert.ok(uiSrc.includes("data-tut-action=\"toggle-auto-open-tutorials\""), "Tutorial modal must have auto-show preference checkbox");
+  assert.ok(mechSrc.includes("export function renderTutorialContentHtml("), "Shared tutorial content renderer must exist");
+  assert.ok(cssSrc.includes(".tes-tutorial-modal") && cssSrc.includes("max-width: 480px;"), "Tutorial modal should be compact ~480px on desktop");
+
+  // Setup Optimization short description
+  assert.ok(uiSrc.includes('data-i18n="so.shortDesc"'), "SO card must display short description");
 });
