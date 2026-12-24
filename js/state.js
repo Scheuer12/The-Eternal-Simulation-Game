@@ -57,6 +57,97 @@ export function serializeSnapshot(state) {
   return serializeState(flat);
 }
 
+export function hasAnyOwnedDevice(state) {
+  const d = state?.devices;
+  if (!d) return false;
+  if ((d.chips?.owned ?? 0) > 0) return true;
+  const alloc = d.chips?.allocations;
+  if (alloc && ((alloc.AImp ?? 0) > 0 || (alloc.AUpg ?? 0) > 0 || (alloc.ARec ?? 0) > 0 || (alloc.ARed ?? 0) > 0)) return true;
+  const fp = d.chips?.freePersistent;
+  if (fp && (fp.AImp || fp.AUpg || fp.ARec || fp.ARed)) return true;
+  if (d.transistorBoard?.owned) return true;
+  if ((d.transistorsPurchased ?? 0) > 0) return true;
+  if ((d.microprocessor?.owned ?? 0) > 0) return true;
+  if ((d.overclocker?.owned ?? 0) > 0) return true;
+  if ((d.crcGadget?.owned ?? 0) > 0) return true;
+  if ((d.capacitors ?? 0) > 0) return true;
+  if ((d.processors ?? 0) > 0) return true;
+  if ((d.ram?.owned ?? 0) > 0) return true;
+  const bp = typeof d.backpropagator === "object" ? (d.backpropagator?.owned ?? 0) : (d.backpropagator ?? 0);
+  if ((bp ?? 0) > 0) return true;
+  const sd = typeof d.statisticsDisplay === "object" ? (d.statisticsDisplay?.owned ?? 0) : (d.statisticsDisplay ?? 0);
+  if ((sd ?? 0) > 0) return true;
+  return false;
+}
+
+export function isDevicesUnlocked(state) {
+  if (!state) return false;
+  if (state.unlocks?.devices) return true;
+  if (state.unlocks?.chips) return true;
+  if ((state.computerLevel ?? 1) >= 2) return true;
+  if ((state.facilityOptimizations ?? 0) >= 1) return true;
+  if (hasAnyOwnedDevice(state)) return true;
+  return false;
+}
+
+export function isEnergyObjectiveRevealed(state) {
+  if (!state) return false;
+  return Boolean(
+    state.discovery?.energyBarRevealed ||
+    (state.computerLevel ?? 1) >= 2 ||
+    (state.stats?.highestComputerLevel ?? 1) >= 2 ||
+    (state.stats?.totalMachineLearnings ?? 0) >= 1 ||
+    (state.facilityOptimizations ?? 0) >= 1 ||
+    state.science?.unlocked ||
+    (state.science?.synthesisCount ?? 0) >= 1
+  );
+}
+
+export function createInitialDiscoveryState() {
+  return {
+    aUpgAfforded: false,
+    aRecUnlocked: false,
+    aRecAfforded: false,
+    aRedUnlocked: false,
+    aRedAfforded: false,
+    devicesUnlocked: false,
+    soVisible: false,
+    backpropUnlocked: false,
+    energyBarRevealed: false,
+    firstStudyLevelAvailable: false,
+    firstTransistorBoardGranted: false,
+    manualStudyClicks: 0,
+    holdToStudyUsed: false,
+    hotkeyHintShown: false,
+    mechanicsVisited: false,
+    devicesVisited: false,
+    tutorialsUnlocked: {
+      gettingStarted: false,
+      energyOrData: false,
+      infrastructure: false,
+      transistors: false,
+    },
+    tutorialsViewed: {
+      gettingStarted: false,
+      energyOrData: false,
+      infrastructure: false,
+      transistors: false,
+    },
+    tutorialsAutoOpened: {
+      gettingStarted: false,
+      energyOrData: false,
+      infrastructure: false,
+      transistors: false,
+    },
+    firstStudiesPurchased: {
+      AImp: false,
+      AUpg: false,
+      ARec: false,
+      ARed: false,
+    },
+  };
+}
+
 export function createInitialScienceState(config = {}) {
   return {
     unlocked: false,          // True once first synthesis preview confirmed (tab remains accessible even at 0 free SP)
@@ -188,9 +279,10 @@ export function createInitialState(config = {}) {
     // Technological Unlock Milestones
     unlocks: {
       AImp: true,
-      AUpg: true,
+      AUpg: false,
       ARec: false,
       ARed: false,
+      devices: false,
       chips: false,
       transistorBoard: false,
       microprocessor: false,
@@ -202,6 +294,18 @@ export function createInitialState(config = {}) {
       ram: false,
       statisticsDisplay: true,
     },
+
+    // Persistent First-Discovery & Onboarding Flags
+    discovery: createInitialDiscoveryState(),
+
+    // Per-SO affordability tracking (cards stay subdued until first affordable each SO)
+    studyAffordedThisSo: { AUpg: false, ARec: false, ARed: false },
+
+    // Persisted Mechanics Info Encyclopedia Discovery IDs (independent of current ownership)
+    mechanicsDiscovered: [],
+
+    // One-time telemetry milestone dedup map
+    telemetryMilestones: {},
 
     // Science Era state (persistent across Energy Era resets)
     science: createInitialScienceState(config),
@@ -218,6 +322,8 @@ export function createInitialState(config = {}) {
     // Narrative Milestone Progression
     narrative: {
       introCompleted: false,
+      firstMlCompleted: false,
+      ml2AutomationCompleted: false,
       so1Completed: false,
       so2Completed: false,
       energy100e9Completed: false,
@@ -291,6 +397,8 @@ export function createInitialState(config = {}) {
       theme: "default", // 'default' | 'obsidian' | 'matrix'
       autosaveIntervalSeconds: 5, // 0 = Off, else seconds (5..120)
       showMobileHotkeys: true,
+      autoOpenTutorials: true,
+      language: "en", // 'en' | 'pt-BR'
     },
 
     // Developer Sandbox
@@ -730,14 +838,277 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
       },
     },
 
-    unlocks: {
-      ...initial.unlocks,
-      ...rawUnlocks,
-      ram: Boolean(rawUnlocks.ram || hadLegacyHardDiskUnlock || soCount >= 1 || ramOwned > 0),
-      ARed: Boolean(rawUnlocks.ARed || soCount >= 2),
-      backpropagator: Boolean(rawUnlocks.backpropagator || (raw.devices?.backpropagator?.owned > 0) || (raw.devices?.backpropagator > 0)),
-      statisticsDisplay: Boolean(rawUnlocks.statisticsDisplay !== false),
-    },
+    unlocks: (() => {
+      const compLvl = Math.max(1, Number(raw.computerLevel ?? initial.computerLevel));
+      const hadExistingHardware = Boolean(
+        (raw.devices?.chips?.owned ?? raw.devices?.autoCalculators ?? 0) > 0 ||
+        (raw.devices?.chips?.allocations?.AImp ?? 0) > 0 ||
+        (raw.devices?.chips?.allocations?.AUpg ?? 0) > 0 ||
+        (raw.devices?.chips?.allocations?.ARec ?? 0) > 0 ||
+        (raw.devices?.chips?.allocations?.ARed ?? 0) > 0 ||
+        raw.devices?.chips?.freePersistent?.AImp ||
+        raw.devices?.chips?.freePersistent?.AUpg ||
+        raw.devices?.chips?.freePersistent?.ARec ||
+        raw.devices?.chips?.freePersistent?.ARed ||
+        raw.devices?.transistorBoard?.owned ||
+        (raw.devices?.transistorsPurchased ?? 0) > 0 ||
+        (raw.devices?.microprocessor?.owned ?? 0) > 0 ||
+        (raw.devices?.overclocker?.owned ?? 0) > 0 ||
+        (raw.devices?.crcGadget?.owned ?? 0) > 0 ||
+        (raw.devices?.capacitors ?? 0) > 0 ||
+        (raw.devices?.processors ?? 0) > 0 ||
+        ramOwned > 0 ||
+        (raw.devices?.backpropagator?.owned ?? raw.devices?.backpropagator ?? 0) > 0 ||
+        (raw.devices?.statisticsDisplay?.owned ?? (raw.devices?.statisticsDisplay === true ? 1 : 0)) > 0
+      );
+      const aUpgUnlocked = Boolean(
+        compLvl >= 2 ||
+        soCount >= 1 ||
+        (raw.algorithms?.AUpg?.produced ?? 0) > 0 ||
+        (raw.algorithms?.AUpg?.owned ?? 0) > 0 ||
+        (raw.devices?.chips?.allocations?.AUpg ?? 0) > 0
+      );
+      const aRecUnlocked = Boolean(
+        rawUnlocks.ARec ||
+        compLvl >= 2 ||
+        soCount >= 1 ||
+        (raw.algorithms?.ARec?.produced ?? 0) > 0 ||
+        (raw.algorithms?.ARec?.owned ?? 0) > 0 ||
+        (raw.devices?.chips?.allocations?.ARec ?? 0) > 0
+      );
+      const devicesUnlocked = Boolean(
+        rawUnlocks.devices ||
+        rawUnlocks.chips ||
+        compLvl >= 2 ||
+        soCount >= 1 ||
+        hadExistingHardware
+      );
+      return {
+        ...initial.unlocks,
+        ...rawUnlocks,
+        AUpg: aUpgUnlocked,
+        ARec: aRecUnlocked,
+        devices: devicesUnlocked,
+        chips: Boolean(rawUnlocks.chips || devicesUnlocked),
+        ram: Boolean(rawUnlocks.ram || hadLegacyHardDiskUnlock || soCount >= 1 || ramOwned > 0),
+        ARed: Boolean(rawUnlocks.ARed || soCount >= 2),
+        backpropagator: Boolean(rawUnlocks.backpropagator || (raw.devices?.backpropagator?.owned > 0) || (raw.devices?.backpropagator > 0)),
+        statisticsDisplay: Boolean(rawUnlocks.statisticsDisplay !== false),
+      };
+    })(),
+
+    studyAffordedThisSo: (() => {
+      const rawMap = raw.studyAffordedThisSo;
+      if (rawMap && typeof rawMap === "object") {
+        return {
+          AUpg: Boolean(rawMap.AUpg),
+          ARec: Boolean(rawMap.ARec),
+          ARed: Boolean(rawMap.ARed),
+        };
+      }
+      return {
+        AUpg: Boolean((raw.algorithms?.AUpg?.owned ?? 0) > 0 || (raw.algorithms?.AUpg?.produced ?? 0) > 0 || (Math.max(1, Number(raw.computerLevel ?? initial.computerLevel)) >= 2 && (raw.algorithms?.AImp?.owned ?? 0) >= 12)),
+        ARec: Boolean((raw.algorithms?.ARec?.owned ?? 0) > 0 || (raw.algorithms?.ARec?.produced ?? 0) > 0 || (raw.algorithms?.AUpg?.owned ?? 0) >= 12),
+        ARed: Boolean((raw.algorithms?.ARed?.owned ?? 0) > 0 || (raw.algorithms?.ARed?.produced ?? 0) > 0 || (raw.algorithms?.ARec?.owned ?? 0) >= 12),
+      };
+    })(),
+
+    discovery: (() => {
+      const compLvl = Math.max(1, Number(raw.computerLevel ?? initial.computerLevel));
+      const highestLvl = Math.max(compLvl, Number(raw.stats?.highestComputerLevel ?? 1));
+      const rawDisc = raw.discovery && typeof raw.discovery === "object" ? raw.discovery : null;
+      const hadExistingHardware = Boolean(
+        (raw.devices?.chips?.owned ?? raw.devices?.autoCalculators ?? 0) > 0 ||
+        raw.devices?.transistorBoard?.owned ||
+        (raw.devices?.crcGadget?.owned ?? 0) > 0 ||
+        (raw.devices?.capacitors ?? 0) > 0 ||
+        ramOwned > 0 ||
+        (raw.devices?.statisticsDisplay?.owned ?? 0) > 0
+      );
+      const isReturning = Boolean(
+        compLvl >= 2 ||
+        highestLvl >= 2 ||
+        soCount >= 1 ||
+        science.unlocked ||
+        science.synthesisCount > 0 ||
+        hadExistingHardware ||
+        (raw.stats?.totalPurchases ?? 0) > 0 ||
+        (raw.stats?.gameTime ?? 0) > 60
+      );
+      const hadARec = Boolean(
+        rawUnlocks.ARec ||
+        compLvl >= 2 ||
+        highestLvl >= 2 ||
+        soCount >= 1 ||
+        (raw.algorithms?.ARec?.produced ?? 0) > 0 ||
+        (raw.algorithms?.ARec?.owned ?? 0) > 0
+      );
+      const hadARed = Boolean(
+        rawUnlocks.ARed ||
+        soCount >= 2 ||
+        (raw.algorithms?.ARed?.produced ?? 0) > 0 ||
+        (raw.algorithms?.ARed?.owned ?? 0) > 0
+      );
+      const hadDevices = Boolean(rawUnlocks.devices || rawUnlocks.chips || compLvl >= 2 || highestLvl >= 2 || soCount >= 1 || hadExistingHardware);
+      const hadEnergyBar = Boolean(
+        compLvl >= 2 ||
+        highestLvl >= 2 ||
+        (raw.stats?.totalMachineLearnings ?? 0) >= 1 ||
+        soCount >= 1 ||
+        science.unlocked ||
+        science.synthesisCount > 0 ||
+        hadExistingHardware ||
+        (raw.stats?.totalPurchases ?? 0) > 0
+      );
+      const hadIntroDone = Boolean(raw.narrative?.introCompleted || isReturning);
+      const hadFirstMlDone = Boolean(hadEnergyBar);
+      const hadDevicesSeen = Boolean(hadDevices && ((raw.stats?.totalPurchases ?? 0) > 0 || hadExistingHardware));
+      const hadBoardOwned = Boolean(
+        raw.devices?.transistorBoard?.owned ||
+        (raw.devices?.transistorsPurchased ?? 0) > 0 ||
+        (raw.devices?.microprocessor?.owned ?? 0) > 0 ||
+        soCount >= 1 ||
+        science.unlocked ||
+        science.synthesisCount > 0
+      );
+      const normTutMap = (src, fallback = {}) => ({
+        gettingStarted: Boolean(src?.gettingStarted ?? fallback.gettingStarted),
+        energyOrData: Boolean(src?.energyOrData ?? fallback.energyOrData),
+        infrastructure: Boolean(src?.infrastructure ?? fallback.infrastructure),
+        transistors: Boolean(src?.transistors ?? fallback.transistors),
+      });
+      const normFirstStudyMap = (src) => {
+        const had = (tier) => Boolean(
+          (raw.algorithms?.[tier]?.produced ?? 0) > 0 ||
+          (raw.algorithms?.[tier]?.owned ?? 0) > 0 ||
+          (raw.stats?.studiesCompleted?.[tier] ?? 0) > 0
+        );
+        return {
+          AImp: Boolean(src?.AImp || had("AImp")),
+          AUpg: Boolean(src?.AUpg || had("AUpg")),
+          ARec: Boolean(src?.ARec || had("ARec")),
+          ARed: Boolean(src?.ARed || had("ARed")),
+        };
+      };
+      if (rawDisc) {
+        return {
+          ...createInitialDiscoveryState(),
+          aUpgAfforded: Boolean(rawDisc.aUpgAfforded),
+          aRecUnlocked: Boolean(rawDisc.aRecUnlocked),
+          aRecAfforded: Boolean(rawDisc.aRecAfforded),
+          aRedUnlocked: Boolean(rawDisc.aRedUnlocked),
+          aRedAfforded: Boolean(rawDisc.aRedAfforded),
+          devicesUnlocked: Boolean(rawDisc.devicesUnlocked),
+          soVisible: Boolean(rawDisc.soVisible),
+          backpropUnlocked: Boolean(rawDisc.backpropUnlocked),
+          energyBarRevealed: Boolean(rawDisc.energyBarRevealed || hadEnergyBar),
+          firstStudyLevelAvailable: Boolean(rawDisc.firstStudyLevelAvailable),
+          firstTransistorBoardGranted: Boolean(rawDisc.firstTransistorBoardGranted || hadBoardOwned),
+          manualStudyClicks: Math.max(0, Math.floor(Number(rawDisc.manualStudyClicks ?? 0) || 0)),
+          holdToStudyUsed: Boolean(rawDisc.holdToStudyUsed),
+          hotkeyHintShown: Boolean(rawDisc.hotkeyHintShown),
+          mechanicsVisited: Boolean(rawDisc.mechanicsVisited),
+          devicesVisited: Boolean(rawDisc.devicesVisited),
+          tutorialsUnlocked: normTutMap(rawDisc.tutorialsUnlocked, {
+            gettingStarted: hadIntroDone,
+            energyOrData: hadFirstMlDone,
+            infrastructure: hadDevicesSeen,
+            transistors: hadBoardOwned,
+          }),
+          tutorialsViewed: normTutMap(rawDisc.tutorialsViewed, {
+            gettingStarted: hadIntroDone,
+            energyOrData: hadFirstMlDone,
+            infrastructure: hadDevicesSeen,
+            transistors: hadBoardOwned,
+          }),
+          tutorialsAutoOpened: normTutMap(rawDisc.tutorialsAutoOpened, {
+            gettingStarted: hadIntroDone,
+            energyOrData: hadFirstMlDone,
+            infrastructure: hadDevicesSeen,
+            transistors: hadBoardOwned,
+          }),
+          firstStudiesPurchased: normFirstStudyMap(rawDisc.firstStudiesPurchased),
+        };
+      }
+      return {
+        aUpgAfforded: Boolean(isReturning || (raw.algorithms?.AImp?.owned ?? 0) >= 12 || (raw.algorithms?.AUpg?.produced ?? 0) > 0 || (raw.algorithms?.AUpg?.owned ?? 0) > 0),
+        aRecUnlocked: hadARec,
+        aRecAfforded: Boolean(hadARec && ((raw.algorithms?.AUpg?.owned ?? 0) >= 12 || (raw.algorithms?.ARec?.produced ?? 0) > 0 || (raw.algorithms?.ARec?.owned ?? 0) > 0)),
+        aRedUnlocked: hadARed,
+        aRedAfforded: Boolean(hadARed && ((raw.algorithms?.ARec?.owned ?? 0) >= 12 || (raw.algorithms?.ARed?.produced ?? 0) > 0 || (raw.algorithms?.ARed?.owned ?? 0) > 0)),
+        devicesUnlocked: hadDevices,
+        soVisible: Boolean(compLvl >= 3 || highestLvl >= 3 || soCount >= 1),
+        backpropUnlocked: Boolean(rawUnlocks.backpropagator || (raw.devices?.backpropagator?.owned ?? raw.devices?.backpropagator ?? 0) > 0),
+        energyBarRevealed: hadEnergyBar,
+        firstStudyLevelAvailable: Boolean(isReturning || (raw.studyImproves?.AImp?.claimed ?? 0) > 0),
+        firstTransistorBoardGranted: hadBoardOwned,
+        manualStudyClicks: 0,
+        holdToStudyUsed: isReturning,
+        hotkeyHintShown: isReturning,
+        mechanicsVisited: false,
+        devicesVisited: hadDevicesSeen,
+        tutorialsUnlocked: {
+          gettingStarted: hadIntroDone,
+          energyOrData: hadFirstMlDone,
+          infrastructure: hadDevicesSeen,
+          transistors: hadBoardOwned,
+        },
+        tutorialsViewed: {
+          gettingStarted: hadIntroDone,
+          energyOrData: hadFirstMlDone,
+          infrastructure: hadDevicesSeen,
+          transistors: hadBoardOwned,
+        },
+        tutorialsAutoOpened: {
+          gettingStarted: hadIntroDone,
+          energyOrData: hadFirstMlDone,
+          infrastructure: hadDevicesSeen,
+          transistors: hadBoardOwned,
+        },
+        firstStudiesPurchased: normFirstStudyMap(null),
+      };
+    })(),
+
+    mechanicsDiscovered: Array.isArray(raw.mechanicsDiscovered)
+      ? Array.from(new Set(raw.mechanicsDiscovered.filter((id) => typeof id === "string" && id.length > 0 && id.length <= 64)))
+      : [],
+
+    telemetryMilestones: (() => {
+      if (raw.telemetryMilestones && typeof raw.telemetryMilestones === "object" && !Array.isArray(raw.telemetryMilestones)) {
+        const out = {};
+        for (const [k, v] of Object.entries(raw.telemetryMilestones)) {
+          if (k && k !== "__proto__" && k !== "constructor" && k !== "prototype" && v) {
+            out[k] = true;
+          }
+        }
+        return out;
+      }
+      // Conservative seed for existing saves so migrations never emit retroactive first_* events
+      const out = {};
+      const compLvl = Math.max(1, Number(raw.computerLevel ?? 1));
+      const highestLvl = Math.max(compLvl, Number(raw.stats?.highestComputerLevel ?? 1));
+      if ((raw.stats?.studiesCompleted?.AImp ?? raw.algorithms?.AImp?.produced ?? 0) > 0) out.first_manual_study = true;
+      if ((raw.stats?.studiesCompleted?.AUpg ?? raw.algorithms?.AUpg?.produced ?? 0) > 0 || (raw.algorithms?.AUpg?.owned ?? 0) > 0) out.first_aupg = true;
+      if ((raw.studyImproves?.AImp?.claimed ?? 0) > 0 || (raw.studyImproves?.AUpg?.claimed ?? 0) > 0 || (raw.studyImproves?.ARec?.claimed ?? 0) > 0 || (raw.studyImproves?.ARed?.claimed ?? 0) > 0) out.first_study_level = true;
+      if (compLvl >= 2 || highestLvl >= 2 || soCount >= 1) {
+        out.devices_unlocked = true;
+        out.ml2_reached = true;
+      }
+      if (compLvl >= 3 || highestLvl >= 3 || soCount >= 1) out.ml3_reached = true;
+      if (compLvl >= 6 || highestLvl >= 6 || soCount >= 1) out.ml6_reached = true;
+      if ((raw.devices?.chips?.owned ?? 0) > 0) out.first_autocalc_purchase = true;
+      if ((raw.devices?.chips?.allocations?.ARec ?? 0) > 0) out.arec_autocalc_purchase = true;
+      if ((raw.stats?.studiesCompleted?.ARec ?? raw.algorithms?.ARec?.produced ?? 0) > 0 || (raw.algorithms?.ARec?.owned ?? 0) > 0) out.first_arec_study = true;
+      if (raw.devices?.transistorBoard?.owned) out.first_transistor_board = true;
+      if ((raw.devices?.transistorsPurchased ?? 0) > 0) out.first_transistor = true;
+      if (raw.narrative?.ml2AutomationCompleted || compLvl >= 3 || highestLvl >= 3 || soCount >= 1 || science.unlocked) out.ml2_narrative_shown = true;
+      if ((raw.stats?.totalPurchases ?? 0) > 0) out.first_devices_visit = true;
+      if (compLvl >= 2 || soCount >= 1 || science.unlocked || (raw.stats?.gameTime ?? 0) > 60) {
+        out.first_continuous_study = true;
+        out.hotkey_hint_shown = true;
+      }
+      return out;
+    })(),
 
     science,
     scienceAutomation: normalizeScienceAutomation(remappedAuto, config),
@@ -748,6 +1119,26 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
       introCompleted: raw.narrative?.introCompleted !== undefined
         ? Boolean(raw.narrative.introCompleted)
         : (Number(raw.stats?.gameTime ?? 0) > 0 || energyBig.gt(0) || Number(raw.computerLevel ?? 1) > 1),
+      firstMlCompleted: raw.narrative?.firstMlCompleted !== undefined
+        ? Boolean(raw.narrative.firstMlCompleted)
+        : Boolean(
+            Math.max(1, Number(raw.computerLevel ?? 1)) >= 2 ||
+            Number(raw.stats?.highestComputerLevel ?? 1) >= 2 ||
+            (raw.stats?.totalMachineLearnings ?? 0) >= 1 ||
+            soCount >= 1 ||
+            science.unlocked ||
+            science.synthesisCount > 0
+          ),
+      ml2AutomationCompleted: raw.narrative?.ml2AutomationCompleted !== undefined
+        ? Boolean(raw.narrative.ml2AutomationCompleted)
+        : Boolean(
+            Math.max(1, Number(raw.computerLevel ?? 1)) >= 3 ||
+            Number(raw.stats?.highestComputerLevel ?? 1) >= 3 ||
+            (raw.devices?.chips?.allocations?.ARec ?? 0) >= 1 ||
+            soCount >= 1 ||
+            science.unlocked ||
+            science.synthesisCount > 0
+          ),
       so1Completed: raw.narrative?.so1Completed !== undefined
         ? Boolean(raw.narrative.so1Completed)
         : (soCount >= 1),
@@ -838,6 +1229,12 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
       showMobileHotkeys: raw.settings?.showMobileHotkeys !== undefined
         ? Boolean(raw.settings.showMobileHotkeys)
         : true,
+      autoOpenTutorials: raw.settings?.autoOpenTutorials !== undefined
+        ? Boolean(raw.settings.autoOpenTutorials)
+        : true,
+      language: ["en", "pt-BR"].includes(raw.settings?.language)
+        ? raw.settings.language
+        : "en",
     },
 
     devMode: raw.devMode !== undefined ? Boolean(raw.devMode) : false,

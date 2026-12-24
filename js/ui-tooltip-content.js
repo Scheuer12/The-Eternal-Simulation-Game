@@ -9,6 +9,7 @@
  */
 
 import { formatEnergy, formatRate, formatInteger, formatNumber, big } from "./numeric.js";
+import { t, isPtBr } from "./i18n.js";
 import { SCIENCE_NODE_MAP, hasSciencePerk } from "./science-tree.js";
 import {
   calculateAlgorithmStrengths,
@@ -40,8 +41,32 @@ import {
   calculateBackpropagatorARedCost,
   calculateBackpropagatorMultiplier,
 } from "./formulas.js";
+import { mapTooltipTopicToArticleId } from "./mechanics-info.js";
 
-const INFO_FOOTER = `<div style="margin-top: 6px; font-size: 11px; color: var(--tes-text-tertiary); font-style: italic;">Read more on Info Section</div>`;
+function infoFooter(topic) {
+  const articleId = mapTooltipTopicToArticleId(topic);
+  return `<div style="margin-top: 6px; padding-top: 5px; border-top: 1px solid rgba(255,255,255,0.08); display: flex; justify-content: flex-end;"><button type="button" class="tes-tooltip-mech-link" data-action="open-mechanics" data-article="${articleId}">${t("common.viewFullMechanics", null, "View full mechanics →")}</button></div>`;
+}
+
+function fmtDataVal(val) {
+  const n = Number(val) || 0;
+  return Math.abs(n - Math.round(n)) < 1e-6 ? formatInteger(Math.round(n)) : formatNumber(n, 2);
+}
+
+function formatConversionDataLine(inputCount, inputLabel, inputUnitData, outputUnitData) {
+  const totalIn = inputCount * inputUnitData;
+  const diff = outputUnitData - totalIn;
+  const inStr = fmtDataVal(totalIn);
+  const outStr = fmtDataVal(outputUnitData);
+  if (diff > 1e-6) {
+    return t("tip.conv.gain", { out: outStr, in: inStr, diff: fmtDataVal(diff), count: inputCount, label: inputLabel }, `provides <strong>${outStr}</strong> Data instead of <strong>${inStr}</strong> (<span style="color: var(--tes-teal);">+${fmtDataVal(diff)} Data gain</span> from ${inputCount} ${inputLabel})`);
+  }
+  if (diff < -1e-6) {
+    return t("tip.conv.loss", { out: outStr, in: inStr, diff: fmtDataVal(diff) }, `provides <strong>${outStr}</strong> Data instead of <strong>${inStr}</strong> (${fmtDataVal(diff)} Data)`);
+  }
+  return t("tip.conv.equal", { out: outStr, count: inputCount, label: inputLabel }, `provides <strong>${outStr}</strong> Data (equal to ${inputCount} ${inputLabel})`);
+}
+
 
 /**
  * Generates structured tooltip content for a given topic or device id.
@@ -75,6 +100,12 @@ export function getTooltipContent(topic, context = {}) {
 
   const strengths = calculateAlgorithmStrengths(compLevel, config, capacitorMult);
   const baseStrengths = calculateAlgorithmStrengths(compLevel, config, 1.0);
+  const ramBonus = calculateRamAImpBonus(state, config);
+  const s3Mult = hasSciencePerk(state, "s3") ? (config.science?.perks?.s3ConversionDataMult ?? 1.5) : 1;
+  const aImpUnitData = (config.dataXP?.aImpData ?? 1) * (1 + ramBonus) * s3Mult;
+  const aUpgUnitData = (config.dataXP?.aUpgData ?? 9) * s3Mult;
+  const aRecUnitData = (config.dataXP?.aRecData ?? 81) * s3Mult;
+  const aRedUnitData = (config.dataXP?.aRedData ?? 729) * s3Mult;
 
   switch (topic) {
     // ------------------------------------------------------------------------
@@ -84,17 +115,60 @@ export function getTooltipContent(topic, context = {}) {
     case "stored_energy": {
       const decayActive = Boolean(state.science?.decayActive);
       return {
-        title: "Energy Dynamics",
+        title: t("tip.energy.title", null, "Energy"),
         body: `
-          <div style="display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; line-height: 1.45;">
-            <div><strong style="color: var(--tes-cyan);">⚡ Gross Production:</strong> Cosmic radiation condensed into Energy per second.</div>
-            <div><strong style="color: #60a5fa;">📊 Net Production:</strong> Gross Production − Overflow Decay.</div>
+          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45;">
+            <div>${t("tip.energy.p1", null, "Energy is the first layer of The Eternal Simulation.")}</div>
+            <div>${t("tip.energy.p2", null, "Studies generate Energy. Devices automate tasks and improve efficiency.")}</div>
+            <div>${t("tip.energy.p3", null, "Spend Energy to develop your facility and increase production. Your ultimate goal in this era is to fill the Required Energy bar and unlock the next layer of the simulation.")}</div>
+            <div>${t("tip.energy.net", null, "Net Production is gross production minus energy lost to Overflow Decay.")}</div>
+            <div>${decayActive
+              ? t("tip.energy.capacityActive", null, "Stable Capacity is the amount of stored Energy your Power Cells protect from decay.")
+              : t("tip.energy.capacityInactive", null, "Stable Capacity is unlimited while Overflow Decay is inactive.")}</div>
             ${decayActive ? `
-              <div><strong style="color: var(--tes-danger);">⚠ Overflow Decay:</strong> Active in the Science Era. Excess above protected Power Cell capacity decays at 1%/s. Manage Power Cells in the Science tab.</div>
-            ` : `
-              <div><strong style="color: var(--tes-teal);">∞ First Energy Era:</strong> Stored Energy accumulates without decay until your first Particle Synthesis.</div>
-            `}
-            ${INFO_FOOTER}
+              <div style="margin-top: 2px; padding: 5px 8px; border-radius: 5px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); font-size: 11.5px;">
+                <strong style="color: var(--tes-danger);">${t("tip.energy.decay", null, "Overflow Decay active:")}</strong> ${t("tip.energy.decayDesc", { rate: ((config.science?.powerCells?.decayRate ?? 0.01) * 100).toFixed(0) }, `Excess Energy above your protected Power Cell capacity decays at ${((config.science?.powerCells?.decayRate ?? 0.01) * 100).toFixed(0)}%/s.`)}
+              </div>
+            ` : ""}
+            ${infoFooter("energy-summary")}
+          </div>
+        `,
+      };
+    }
+
+    // ------------------------------------------------------------------------
+    // 1B. Data (XP)
+    // ------------------------------------------------------------------------
+    case "data":
+    case "data-xp":
+    case "data_xp": {
+      const currentData = calculateAvailableData(state, config);
+      const reqData = calculateRequiredDataForNextComputerLevel(compLevel, config, state);
+      const rows = [
+        ["Algorithm Improvement", fmtDataVal(aImpUnitData), formatInteger(state.algorithms?.AImp?.owned ?? 0)],
+        ["Algorithm Upgrade", fmtDataVal(aUpgUnitData), formatInteger(state.algorithms?.AUpg?.owned ?? 0)],
+      ];
+      if (state.unlocks?.ARec || (state.computerLevel ?? 1) >= 2) {
+        rows.push(["Algorithm Recalculation", fmtDataVal(aRecUnitData), formatInteger(state.algorithms?.ARec?.owned ?? 0)]);
+      }
+      if (state.unlocks?.ARed || (state.facilityOptimizations ?? 0) >= 2) {
+        rows.push(["Algorithm Redesign", fmtDataVal(aRedUnitData), formatInteger(state.algorithms?.ARed?.owned ?? 0)]);
+      }
+      return {
+        title: t("tip.data.title", null, "Data (XP)"),
+        body: `
+          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45;">
+            <div>${t("tip.data.p1", null, "Data represents the computational knowledge contained in your current algorithms.")}</div>
+            <div>${t("tip.data.p2", null, "Each algorithm contributes a different amount of Data. Converting algorithms can change your total.")}</div>
+            <div>${t("tip.data.p3", null, "Accumulate enough Data to perform Machine Learning and advance your Facility Level.")}</div>
+            <div style="font-size: 11.5px;"><strong>${t("tip.data.progress", null, "Progress:")}</strong> ${fmtDataVal(currentData)} / ${formatInteger(reqData)} ${t("ml.dataSuffix", null, "Data")}</div>
+            <table class="tes-tooltip-table">
+              <thead><tr><th>${t("tip.data.colAlg", null, "Algorithm")}</th><th>${t("tip.data.colUnit", null, "Data / unit")}</th><th>${t("tip.data.colOwned", null, "Owned")}</th></tr></thead>
+              <tbody>
+                ${rows.map(([n, d, o]) => `<tr><td>${n}</td><td class="tabular">${d}</td><td class="tabular">${o}</td></tr>`).join("")}
+              </tbody>
+            </table>
+            ${infoFooter("data-xp")}
           </div>
         `,
       };
@@ -106,18 +180,17 @@ export function getTooltipContent(topic, context = {}) {
     case "crc":
     case "crc_production": {
       const hasGadget = (state.devices?.crcGadget?.owned ?? 0) > 0;
-      const baseMult = config.devices?.crcGadget?.productionMultiplier ?? 2.0;
       const crcMult = calculateCrcMultiplier(state, config, deviceMult);
       const hasPrestigeBonus = deviceMult > 1.0001;
 
       return {
-        title: "Cosmic Radiation Condenser",
+        title: t("tip.crc.title", null, "Cosmic Radiation Condenser"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Harvests background cosmic radiation, converting Algorithm Performance (AP) directly into Energy.</div>
-            <div><strong>Active AP:</strong> Sum of owned algorithm feature contributions.</div>
-            <div><strong>Production Multiplier:</strong> ${hasGadget ? `${crcMult.toFixed(2)}x (CRC Gadget active${hasPrestigeBonus ? ` · ${deviceMult.toFixed(2)}x SO bonus` : ""})` : "1.00x (Standard)"}</div>
-            ${INFO_FOOTER}
+            <div>${t("tip.crc.p1", null, "Harvests background cosmic radiation, converting Algorithm Performance (AP) directly into Energy.")}</div>
+            <div><strong>${t("tip.crc.activeAp", null, "Active AP:")}</strong> ${t("tip.crc.activeApDesc", null, "Sum of owned algorithm feature contributions.")}</div>
+            <div><strong>${t("tip.crc.mult", null, "Production Multiplier:")}</strong> ${hasGadget ? `${crcMult.toFixed(2)}x (CRC Gadget active${hasPrestigeBonus ? ` · ${deviceMult.toFixed(2)}x SO bonus` : ""})` : (isPtBr() ? "1.00x (Padrão)" : "1.00x (Standard)")}</div>
+            ${infoFooter("crc")}
           </div>
         `,
       };
@@ -132,16 +205,21 @@ export function getTooltipContent(topic, context = {}) {
       const owned = state.algorithms?.AImp?.owned ?? 0;
       const unitStrength = strengths.AImp;
       const totalContrib = big(unitStrength).mul(owned);
+      const dataStr = fmtDataVal(aImpUnitData);
+      const dataLabel = ramBonus > 0 || s3Mult !== 1
+        ? t("tip.aimp.modData", null, "Data (with active modifiers)")
+        : t("tip.aimp.baseData", null, "base Data");
 
       return {
-        title: "Algorithm Improvement (A.Imp)",
+        title: t("tip.aimp.title", null, "Algorithm Improvement"),
         body: `
-          <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>First-tier computational study generating baseline Energy and Data. Free to study.</div>
-            <div><strong>Unit Strength:</strong> ${formatEnergy(unitStrength)}/s per unit (Base: ${formatEnergy(baseStrengths.AImp)}/s)</div>
-            ${caps > 0 ? `<div><strong>Capacitor Bonus:</strong> +${((big(capacitorMult).sub(1).mul(100)).toNumber()).toFixed(foMult > 1.0001 ? 1 : 0)}% (${formatNumber(capacitorMult, 2)}x${foMult > 1.0001 ? ` · ${foMult.toFixed(2)}x SO bonus` : ""})</div>` : ""}
-            <div><strong>Owned Units:</strong> ${formatInteger(owned)} (${formatEnergy(totalContrib)}/s · 1 Data/unit)</div>
-            ${INFO_FOOTER}
+          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45;">
+            <div>${t("tip.aimp.p1", null, "The foundation of your computational system.")}</div>
+            <div>${t("tip.aimp.p2", { data: dataStr, label: dataLabel }, `Each Improvement generates Energy and provides ${dataStr} ${dataLabel}.`)}</div>
+            <div>${t("tip.aimp.p3", null, "Accumulate Improvements to perform Machine Learning, or convert them into Upgrades for greater Energy production.")}</div>
+            <div>${t("tip.aimp.p4", null, "Increase your Study Level to research faster.")}</div>
+            <div style="font-size: 11.5px; color: var(--tes-text-secondary);"><strong>${isPtBr() ? "Ao vivo:" : "Live:"}</strong> ${formatEnergy(unitStrength)}/s · ${formatInteger(owned)} (${formatEnergy(totalContrib)}/s)${caps > 0 ? ` · Capacitor ${formatNumber(capacitorMult, 2)}x${foMult > 1.0001 ? ` (${foMult.toFixed(2)}x SO bonus)` : ""}` : ""}</div>
+            ${infoFooter("aimp")}
           </div>
         `,
       };
@@ -152,19 +230,20 @@ export function getTooltipContent(topic, context = {}) {
     case "aupg_study": {
       const owned = state.algorithms?.AUpg?.owned ?? 0;
       const unitStrength = strengths.AUpg;
-      const conversionRatio = compLevel + 1;
       const totalContrib = big(unitStrength).mul(owned);
+      const dataLine = formatConversionDataLine(conversionFactor, "Improvements", aImpUnitData, aUpgUnitData);
+      const locked = !state.unlocks?.AUpg && (state.computerLevel ?? 1) < 2 && (state.facilityOptimizations ?? 0) < 1;
 
       return {
-        title: "Algorithm Upgrade (A.Upg)",
+        title: t("tip.aupg.title", null, "Algorithm Upgrade"),
         body: `
-          <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Second-tier study converting lower-order algorithms into higher efficiency.</div>
-            <div><strong>Conversion Cost:</strong> Consumes ${conversionFactor} A.Imp units per study.</div>
-            <div><strong>Unit Strength:</strong> ${formatEnergy(unitStrength)}/s (${conversionRatio}x conversion efficiency)</div>
-            ${caps > 0 ? `<div><strong>Capacitor Cascade:</strong> +${((big(capacitorMult).sub(1).mul(100)).toNumber()).toFixed(foMult > 1.0001 ? 1 : 0)}% (${formatNumber(capacitorMult, 2)}x inherited${foMult > 1.0001 ? ` · ${foMult.toFixed(2)}x SO bonus` : ""})</div>` : ""}
-            <div><strong>Owned Units:</strong> ${formatInteger(owned)} (${formatEnergy(totalContrib)}/s · 9 Data/unit)</div>
-            ${INFO_FOOTER}
+          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45;">
+            ${locked ? `<div style="color: var(--tes-cyan); font-weight: 600;">${t("tip.aupg.locked", null, "Requires Machine Learning (Facility Level 2).")}</div>` : ""}
+            <div>${t("tip.aupg.p1", { conv: formatInteger(conversionFactor) }, `Convert ${formatInteger(conversionFactor)} Algorithm Improvements into a more powerful algorithm.`)}</div>
+            <div>${t("tip.aupg.p2", { dataLine }, `Each Upgrade generates more Energy than the Improvements used to create it, while ${dataLine}.`)}</div>
+            <div>${t("tip.aupg.p3", null, "Upgrades can later be converted into Algorithm Recalculations.")}</div>
+            ${locked ? "" : `<div style="font-size: 11.5px; color: var(--tes-text-secondary);"><strong>${isPtBr() ? "Ao vivo:" : "Live:"}</strong> ${formatEnergy(unitStrength)}/s · ${formatInteger(owned)} (${formatEnergy(totalContrib)}/s)</div>`}
+            ${infoFooter("aupg")}
           </div>
         `,
       };
@@ -175,19 +254,20 @@ export function getTooltipContent(topic, context = {}) {
     case "arec_study": {
       const owned = state.algorithms?.ARec?.owned ?? 0;
       const unitStrength = strengths.ARec;
-      const conversionRatio = compLevel + 1;
       const totalContrib = big(unitStrength).mul(owned);
+      const dataLine = formatConversionDataLine(conversionFactor, "Upgrades", aUpgUnitData, aRecUnitData);
+      const locked = !state.unlocks?.ARec && (state.computerLevel ?? 1) < 2 && (state.facilityOptimizations ?? 0) < 1;
 
       return {
-        title: "Algorithm Recalculation (A.Rec)",
+        title: t("tip.arec.title", null, "Algorithm Recalculation"),
         body: `
-          <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Third-tier masterwork computation unlocked in Setup Optimization 1.</div>
-            <div><strong>Conversion Cost:</strong> Consumes ${conversionFactor} A.Upg units per study.</div>
-            <div><strong>Unit Strength:</strong> ${formatEnergy(unitStrength)}/s (${conversionRatio}x conversion efficiency)</div>
-            ${caps > 0 ? `<div><strong>Capacitor Cascade:</strong> +${((big(capacitorMult).sub(1).mul(100)).toNumber()).toFixed(foMult > 1.0001 ? 1 : 0)}% (${formatNumber(capacitorMult, 2)}x inherited${foMult > 1.0001 ? ` · ${foMult.toFixed(2)}x SO bonus` : ""})</div>` : ""}
-            <div><strong>Owned Units:</strong> ${formatInteger(owned)} (${formatEnergy(totalContrib)}/s · 81 Data/unit)</div>
-            ${INFO_FOOTER}
+          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45;">
+            ${locked ? `<div style="color: var(--tes-cyan); font-weight: 600;">${t("tip.arec.locked", null, "Requires Machine Learning (Facility Level 2).")}</div>` : ""}
+            <div>${t("tip.arec.p1", { conv: formatInteger(conversionFactor) }, `Convert ${formatInteger(conversionFactor)} Algorithm Upgrades into an even more powerful algorithm.`)}</div>
+            <div>${t("tip.arec.p2", { dataLine }, `Each Recalculation significantly increases Energy production and ${dataLine}.`)}</div>
+            <div>${t("tip.arec.p3", null, "Use Recalculations to accelerate your technological development.")}</div>
+            ${locked ? "" : `<div style="font-size: 11.5px; color: var(--tes-text-secondary);"><strong>${isPtBr() ? "Ao vivo:" : "Live:"}</strong> ${formatEnergy(unitStrength)}/s · ${formatInteger(owned)} (${formatEnergy(totalContrib)}/s)</div>`}
+            ${infoFooter("arec")}
           </div>
         `,
       };
@@ -198,19 +278,17 @@ export function getTooltipContent(topic, context = {}) {
     case "ared_study": {
       const owned = state.algorithms?.ARed?.owned ?? 0;
       const unitStrength = strengths.ARed ?? 0;
-      const conversionRatio = compLevel + 1;
       const totalContrib = big(unitStrength).mul(owned);
+      const dataLine = formatConversionDataLine(conversionFactor, "Recalculations", aRecUnitData, aRedUnitData);
 
       return {
-        title: "Algorithm Redesign (A.Red)",
+        title: t("tip.ared.title", null, "Algorithm Redesign"),
         body: `
-          <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Fourth-tier masterwork computation unlocked in Setup Optimization 2.</div>
-            <div><strong>Conversion Cost:</strong> Consumes ${conversionFactor} A.Rec units per study.</div>
-            <div><strong>Unit Strength:</strong> ${formatEnergy(unitStrength)}/s (${conversionRatio}x conversion efficiency)</div>
-            ${caps > 0 ? `<div><strong>Capacitor Cascade:</strong> +${((big(capacitorMult).sub(1).mul(100)).toNumber()).toFixed(foMult > 1.0001 ? 1 : 0)}% (${formatNumber(capacitorMult, 2)}x inherited${foMult > 1.0001 ? ` · ${foMult.toFixed(2)}x SO bonus` : ""})</div>` : ""}
-            <div><strong>Owned Units:</strong> ${formatInteger(owned)} (${formatEnergy(totalContrib)}/s · ${config.dataXP?.aRedData ?? 729} Data/unit)</div>
-            ${INFO_FOOTER}
+          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45;">
+            <div>${t("tip.ared.p1", { conv: formatInteger(conversionFactor) }, `Convert ${formatInteger(conversionFactor)} Algorithm Recalculations into a more advanced algorithm.`)}</div>
+            <div>${t("tip.ared.p2", { dataLine }, `Each Redesign provides a substantial increase in Energy production and ${dataLine}.`)}</div>
+            <div style="font-size: 11.5px; color: var(--tes-text-secondary);"><strong>${isPtBr() ? "Ao vivo:" : "Live:"}</strong> ${formatEnergy(unitStrength)}/s · ${formatInteger(owned)} (${formatEnergy(totalContrib)}/s)</div>
+            ${infoFooter("ared")}
           </div>
         `,
       };
@@ -226,14 +304,16 @@ export function getTooltipContent(topic, context = {}) {
       const reqData = calculateRequiredDataForNextComputerLevel(compLevel, config, state);
 
       return {
-        title: "Machine Learning (Soft Reset)",
+        title: t("tip.ml.title", null, "Machine Learning"),
         body: `
-          <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Advances Computer Level to increase algorithmic strength and conversion efficiency.</div>
-            <div><strong>Progress:</strong> ${formatInteger(currentData)} / ${formatInteger(reqData)} Available Data (XP)</div>
-            <div><strong>Conversion Yield:</strong> Scales conversion yield to ${(compLevel + 2)}x per tier.</div>
-            <div><strong>Preservation:</strong> Retains all hardware devices, Stored Energy, Science, and Quarks.</div>
-            ${INFO_FOOTER}
+          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45;">
+            <div>${t("tip.ml.p1", null, "Each Machine Learning level makes your algorithms more powerful.")}</div>
+            <div>${t("tip.ml.p2", null, "Machine Learning requires Data (XP), which comes from your current algorithms.")}</div>
+            <div>${t("tip.ml.p3", null, "Converting lower-tier algorithms into higher-tier ones increases Energy production, but normally reduces your available Data.")}</div>
+            <div>${t("tip.ml.p4", null, "Find the right balance between generating Energy and advancing your facility.")}</div>
+            <div>${t("tip.ml.p5", null, "Machine Learning resets your algorithms and Study Levels, but preserves your Energy and Devices.")}</div>
+            <div style="font-size: 11.5px; color: var(--tes-text-secondary);"><strong>${isPtBr() ? "Progresso:" : "Progress:"}</strong> ${formatInteger(currentData)} / ${formatInteger(reqData)} ${t("ml.dataSuffix", null, "Data")} · ${isPtBr() ? "Próximo:" : "Next yield:"} ${(compLevel + 2)}x</div>
+            ${infoFooter("ml")}
           </div>
         `,
       };
@@ -257,42 +337,46 @@ export function getTooltipContent(topic, context = {}) {
         title: "Setup Optimization (Facility Restructure)",
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px; line-height: 1.4;">
-            <div>High-order prestige restructuring the facility for scalable throughput.</div>
-            <div><strong>Requirement:</strong> Computer Level ${reqLevel} (Current: Level ${curLevel} · ${isEligible ? "<span style='color: #c084fc; font-weight: bold;'>Ready</span>" : "Locked"})</div>
-            <div><strong>Logarithmic SO Bonus:</strong> ${curBonus.toFixed(2)}× &rarr; Next: <strong style="color: #c084fc;">${nextBonus.toFixed(2)}×</strong> on eligible devices.</div>
-            <div><strong>Preserves:</strong> Computer Level, Science, Quarks, and Permanent Multipliers.</div>
-            <div><strong>Milestone Unlocks:</strong> SO1 &rarr; A.Rec · SO2 &rarr; A.Red · 3,000 A.Red &rarr; Backpropagator (Study).</div>
-            ${INFO_FOOTER}
+            <div>Restructures your facility for a permanent device effectiveness boost.</div>
+            <div><strong>Requirement:</strong> Facility Level ${reqLevel} (Current: Level ${curLevel} · ${isEligible ? "<span style='color: #c084fc; font-weight: bold;'>Ready</span>" : "In Progress"})</div>
+            <div><strong>Device Multiplier:</strong> ${curBonus.toFixed(2)}× &rarr; Next: <strong style="color: #c084fc;">${nextBonus.toFixed(2)}×</strong></div>
+            <div><strong>Preserves:</strong> Facility Level, Science, Quarks, A.Rec unlock, and Statistics Display.</div>
+            <div><strong>Milestone Unlocks:</strong> SO1 &rarr; RAM &amp; device multiplier · SO2 &rarr; A.Red · 3,000 A.Red &rarr; Backpropagator.</div>
+            ${infoFooter("fo")}
           </div>
         `,
       };
     }
 
     // ------------------------------------------------------------------------
-    // 4C. Study Improve Tooltips
+    // 4C. Study Levels Tooltips
     // ------------------------------------------------------------------------
+    case "study-levels":
     case "study-improve-aimp":
     case "study-improve-aupg":
     case "study-improve-arec":
     case "study-improve-ared": {
-      const featureId = topic.endsWith("aimp") ? "AImp" : topic.endsWith("aupg") ? "AUpg" : topic.endsWith("arec") ? "ARec" : "ARed";
+      const featureId = topic.endsWith("aimp") ? "AImp" : topic.endsWith("aupg") ? "AUpg" : topic.endsWith("arec") ? "ARec" : topic.endsWith("ared") ? "ARed" : "AImp";
       const name = featureId === "AImp" ? "Algorithm Improvement" : featureId === "AUpg" ? "Algorithm Upgrade" : featureId === "ARec" ? "Algorithm Recalculation" : "Algorithm Redesign";
       const cur = state.studyImproves?.[featureId] ?? { completions: 0, claimed: 0 };
       const curLevel = cur.claimed;
       const curMult = calculateStudyImproveMultiplier(curLevel, config);
       const nextMilestone = calculateStudyImproveMilestone(curLevel, config);
       const nextMult = calculateStudyImproveMultiplier(curLevel + 1, config);
-      const isEligible = cur.completions >= nextMilestone;
+      const owned = state.algorithms?.[featureId]?.owned ?? 0;
+      const isEligible = owned >= nextMilestone;
 
       return {
-        title: `Study Improve — ${name}`,
+        title: topic === "study-levels" ? "Study Levels" : `Study Level — ${name}`,
         body: `
-          <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Milestone study completions grant cumulative speed multipliers to ${name}.</div>
-            <div><strong>Level:</strong> Level ${curLevel} (${curMult.toFixed(3)}x speed multiplier)</div>
-            <div><strong>Progress:</strong> ${formatInteger(cur.completions)} / ${formatInteger(nextMilestone)} completions ${isEligible ? "(<span style='color: var(--tes-cyan); font-weight: bold;'>Ready to claim!</span>)" : ""}</div>
-            <div><strong>Next Tier:</strong> ${nextMult.toFixed(3)}x speed multiplier (free to claim).</div>
-            ${INFO_FOOTER}
+          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45;">
+            <div>Accumulate enough algorithms of the same type to improve their Study Level.</div>
+            <div>Higher Study Levels reduce research time without consuming your algorithms.</div>
+            <div>Study Levels reset after Machine Learning or Setup Optimization.</div>
+            ${topic !== "study-levels" ? `
+              <div style="font-size: 11.5px; color: var(--tes-text-secondary);"><strong>${name}:</strong> Lv. ${curLevel} (${curMult.toFixed(3)}x) · ${formatInteger(owned)} / ${formatInteger(nextMilestone)} ${isEligible ? "(<span style='color: var(--tes-cyan); font-weight: bold;'>Ready!</span>)" : `→ Next: ${nextMult.toFixed(3)}x`}</div>
+            ` : ""}
+            ${infoFooter("study-levels")}
           </div>
         `,
       };
@@ -320,7 +404,7 @@ export function getTooltipContent(topic, context = {}) {
             <div><strong>Unit Cost:</strong> ${formatEnergy(cost)} (shared global pricing)</div>
             <div><strong>Allocated on ${name}:</strong> ${formatInteger(allocatedT)} units (Speed: ${speedMult.toFixed(2)}x)</div>
             <div><strong>Global Total:</strong> ${formatInteger(totalT)} purchased across all studies.</div>
-            ${INFO_FOOTER}
+            ${infoFooter(topic)}
           </div>
         `,
       };
@@ -339,7 +423,7 @@ export function getTooltipContent(topic, context = {}) {
             <div>Automates Algorithm Improvement studies continuously in parallel.</div>
             <div><strong>Cycle Duration:</strong> ${dur.toFixed(2)}s per cycle</div>
             <div><strong>Output:</strong> Produces 1 A.Imp unit upon each completion.</div>
-            ${INFO_FOOTER}
+            ${infoFooter(topic)}
           </div>
         `,
       };
@@ -355,7 +439,7 @@ export function getTooltipContent(topic, context = {}) {
             <div>Automates Algorithm Upgrade studies continuously in parallel.</div>
             <div><strong>Cycle Duration:</strong> ${dur.toFixed(2)}s per cycle</div>
             <div><strong>Conversion:</strong> Consumes ${conversionFactor} A.Imp &rarr; Produces 1 A.Upg.</div>
-            ${INFO_FOOTER}
+            ${infoFooter(topic)}
           </div>
         `,
       };
@@ -371,7 +455,7 @@ export function getTooltipContent(topic, context = {}) {
             <div>Automates Algorithm Recalculation studies continuously in parallel.</div>
             <div><strong>Cycle Duration:</strong> ${dur.toFixed(2)}s per cycle</div>
             <div><strong>Conversion:</strong> Consumes ${conversionFactor} A.Upg &rarr; Produces 1 A.Rec.</div>
-            ${INFO_FOOTER}
+            ${infoFooter(topic)}
           </div>
         `,
       };
@@ -387,7 +471,7 @@ export function getTooltipContent(topic, context = {}) {
             <div>Automates Algorithm Redesign studies continuously in parallel.</div>
             <div><strong>Cycle Duration:</strong> ${dur.toFixed(2)}s per cycle</div>
             <div><strong>Conversion:</strong> Consumes ${conversionFactor} A.Rec &rarr; Produces 1 A.Red.</div>
-            ${INFO_FOOTER}
+            ${infoFooter(topic)}
           </div>
         `,
       };
@@ -400,7 +484,7 @@ export function getTooltipContent(topic, context = {}) {
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
             <div>Dedicated parallel calculation worker for algorithm studies.</div>
             <div><strong>Automation:</strong> Conducts hands-free study cycles in the background.</div>
-            ${INFO_FOOTER}
+            ${infoFooter(topic)}
           </div>
         `,
       };
@@ -420,18 +504,20 @@ export function getTooltipContent(topic, context = {}) {
       const hasPrestigeBonus = studySpeedMult > 1.0001;
 
       return {
-        title: "Transistor Board",
+        title: isPtBr() ? "Placa de Transistores" : "Transistor Board",
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Manages and distributes computational Transistors across study targets.</div>
-            <div><strong>Purchased Transistors:</strong> ${formatInteger(totalT)} total units</div>
+            <div>${isPtBr()
+              ? "Gerencia e distribui Transistores computacionais entre os Estudos. Sua primeira compra inclui <strong>1 Transistor</strong> já instalado em Algorithm Improvement (AImp)."
+              : "Manages and distributes computational Transistors across study targets. Your first purchase includes <strong>1 Transistor</strong> already installed on Algorithm Improvement (AImp)."}</div>
+            <div><strong>${isPtBr() ? "Transistores Adquiridos:" : "Purchased Transistors:"}</strong> ${formatInteger(totalT)} ${isPtBr() ? "unidades" : "total units"}</div>
             ${hasPrestigeBonus ? `
-              <div><strong>Effective Speed Bonus:</strong> +${effectiveBonusPercent.toFixed(2)}% per Transistor (+${baseBonusPercent.toFixed(1)}% base × ${studySpeedMult.toFixed(2)}x prestige bonus)</div>
+              <div><strong>${isPtBr() ? "Bônus Efetivo de Velocidade:" : "Effective Speed Bonus:"}</strong> +${effectiveBonusPercent.toFixed(2)}% ${isPtBr() ? "por Transistor" : "per Transistor"} (+${baseBonusPercent.toFixed(1)}% base × ${studySpeedMult.toFixed(2)}x ${isPtBr() ? "bônus de prestígio" : "prestige bonus"})</div>
             ` : `
-              <div><strong>Base Speed Bonus:</strong> +${baseBonusPercent.toFixed(1)}% Study Speed per allocated Transistor</div>
+              <div><strong>${isPtBr() ? "Bônus Base de Velocidade:" : "Base Speed Bonus:"}</strong> +${baseBonusPercent.toFixed(1)}% ${isPtBr() ? "Velocidade de Estudo por Transistor alocado" : "Study Speed per allocated Transistor"}</div>
             `}
-            <div><strong>Next Transistor Cost:</strong> ${formatEnergy(nextCost)}</div>
-            ${INFO_FOOTER}
+            <div><strong>${isPtBr() ? "Custo do Próximo Transistor:" : "Next Transistor Cost:"}</strong> ${formatEnergy(nextCost)}</div>
+            ${infoFooter(topic)}
           </div>
         `,
       };
@@ -479,7 +565,7 @@ export function getTooltipContent(topic, context = {}) {
               <div><strong>Speed Multiplier:</strong> Inactive (Requires Installation)</div>
             `}
             <div><strong>Effective Target Study Speed:</strong> ${speedMult.toFixed(2)}x</div>
-            ${INFO_FOOTER}
+            ${infoFooter(topic)}
           </div>
         `,
       };
@@ -503,7 +589,7 @@ export function getTooltipContent(topic, context = {}) {
             <div><strong>Owned Units:</strong> ${formatInteger(owned)}</div>
             <div><strong>Study Speed-Efficiency Bonus:</strong> +${bonusPerUnit.toFixed(1)}% per unit (+${totalBonus.toFixed(1)}% total · ${procMult.toFixed(2)}x multiplier)</div>
             <div><strong>Affects:</strong> Transistors, Microprocessor, and Overclocker.</div>
-            ${INFO_FOOTER}
+            ${infoFooter(topic)}
           </div>
         `,
       };
@@ -527,7 +613,7 @@ export function getTooltipContent(topic, context = {}) {
             <div><strong>Status:</strong> ${oc?.active ? `Active on ${oc.target} (${oc.consumedTransistors}/${oc.initialTransistors} consumed)` : isOwned ? "Installed" : "Uninstalled"}</div>
             <div><strong>Requirement:</strong> ≥ ${prev.minT} Transistors on target (currently ${formatInteger(prev.T0)} T on ${target}).</div>
             <div><strong>Preview:</strong> ${prev.eligible || prev.T0 >= prev.minT ? `${prev.bonusMult.toFixed(2)}x OC bonus for ${prev.duration.toFixed(2)}s${prev.hasOverdrive ? " (Overdrive)" : ""}` : "Needs more Transistors"}</div>
-            ${INFO_FOOTER}
+            ${infoFooter(topic)}
           </div>
         `,
       };
@@ -555,7 +641,7 @@ export function getTooltipContent(topic, context = {}) {
             ` : `
               <div><strong>Production Multiplier:</strong> ${baseMult.toFixed(2)}x global energy production boost.</div>
             `}
-            ${INFO_FOOTER}
+            ${infoFooter(topic)}
           </div>
         `,
       };
@@ -585,7 +671,7 @@ export function getTooltipContent(topic, context = {}) {
             <div><strong>R = max(0, A.Red &minus; ${formatInteger(bp.offset)}):</strong> ${formatInteger(bp.rawR)} (A.Red: ${formatInteger(bp.aRed)}${bp.rawR > bp.softcapStart ? `, R_eff: ${bp.effectiveR.toFixed(1)}` : ""})</div>
             <div><strong>Uncapped Potential:</strong> ${formatNumber(bp.uncappedMult, 2)}x</div>
             <div><strong>Active Multiplier:</strong> <span style="color: var(--tes-teal); font-weight: 600;">${bp.level > 0 ? `${formatNumber(bp.activeMult, 2)}x` : "1.00x (Build Lv. 1)"}</span></div>
-            ${INFO_FOOTER}
+            ${infoFooter(topic)}
           </div>
         `,
       };
@@ -625,7 +711,7 @@ export function getTooltipContent(topic, context = {}) {
               <div><strong>Unit Cascade Bonus:</strong> +${basePerUnit.toFixed(0)}% per unit</div>
             `}
             <div><strong>Effective Multiplier:</strong> ${formatNumber(capacitorMult, 2)}x (+${totalBonusPct}% total cascade bonus across all tiers)</div>
-            ${INFO_FOOTER}
+            ${infoFooter(topic)}
           </div>
         `,
       };
@@ -658,7 +744,7 @@ export function getTooltipContent(topic, context = {}) {
             <div><strong>Extra AImp Data:</strong> +${formatNumber(extraData, 1)} Data</div>
             <div><strong>Next Unit Cost:</strong> ${owned >= maxUseful && maxUseful > 0 ? "MAXED" : formatEnergy(nextCost)}</div>
             <div style="font-size: 11px; color: var(--tes-text-tertiary);">Persists across Machine Learning. Resets on Setup Optimization and Synthesis.</div>
-            ${INFO_FOOTER}
+            ${infoFooter(topic)}
           </div>
         `,
       };
@@ -678,7 +764,7 @@ export function getTooltipContent(topic, context = {}) {
             <div><strong style="color: var(--tes-cyan);">📊 Facility Telemetry:</strong> Unlocks advanced facility statistics and energy records.</div>
             <div><strong style="color: var(--tes-teal);">🔒 Status:</strong> ${isOwned ? "Installed (Access granted via Stats button)" : "Available for installation"}</div>
             <div><strong style="color: #a78bfa;">⚡ Persistence:</strong> Permanent unlock; preserved across Machine Learning and Setup Optimization.</div>
-            ${INFO_FOOTER}
+            ${infoFooter(topic)}
           </div>
         `,
       };
@@ -717,13 +803,25 @@ export function getTooltipContent(topic, context = {}) {
         `,
       };
     }
+    case "devices-locked": {
+      return {
+        title: "Devices (Locked)",
+        body: `
+          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45;">
+            <div>Unlocks after your first Machine Learning.</div>
+            ${infoFooter("machine-learning")}
+          </div>
+        `,
+      };
+    }
+
     default: {
       return {
         title: "Telemetry Information",
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
             <div>Operational metrics and status overview for ${topic}.</div>
-            ${INFO_FOOTER}
+            ${infoFooter(topic)}
           </div>
         `,
       };

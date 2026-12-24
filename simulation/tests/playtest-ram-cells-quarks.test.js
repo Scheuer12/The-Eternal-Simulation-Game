@@ -183,13 +183,19 @@ test("§PT.2: Restore after Cell purchase, reload, reimport, and rollback on quo
 
 test("§PT.3: New ML XP curve matches reference values, monotonicity, s9 & s5", () => {
   const expected = {
-    8: 8615827,
-    9: 96592111,
-    10: 733385820,
-    11: 4551067798,
-    12: 2850492976354,
-    13: 592617518601669,
-    14: 1.23205183e17,
+    1: 100,
+    2: 2404,
+    3: 7404,
+    4: 14441,
+    5: 23249,
+    6: 33660,
+    8: 8466675,
+    9: 94919811,
+    10: 720689987,
+    11: 4472277245,
+    12: 2801144539513,
+    13: 582357968976465,
+    14: 121072207485355790,
   };
 
   for (const [lvlStr, expVal] of Object.entries(expected)) {
@@ -206,9 +212,9 @@ test("§PT.3: New ML XP curve matches reference values, monotonicity, s9 & s5", 
     prev = cur;
   }
 
-  // Equality with original linear-late curve for L >= 12
+  // Equality with original linear-late curve for L >= 12 (with baseRequirement = 100)
   for (let L = 12; L <= 18; L += 1) {
-    const xp6 = Math.ceil(693 + 2304 * (5 ** 1.6643485138));
+    const xp6 = Math.ceil(100 + 2304 * (5 ** 1.6643485138));
     const baseXp = Math.ceil(xp6 * (2.1 ** (L - 6)));
     const origFormula = Math.ceil(baseXp * (99 ** (L - 9)));
     const actual = calculateRequiredDataForNextComputerLevel(L, config);
@@ -219,7 +225,7 @@ test("§PT.3: New ML XP curve matches reference values, monotonicity, s9 & s5", 
   const stS9 = createInitialState(config);
   stS9.science.activePerks = ["root", "s1", "s3", "s5", "s9"];
   const xpS9S5 = calculateRequiredDataForNextComputerLevel(12, config, stS9);
-  const xp6 = Math.ceil(693 + 2304 * (5 ** 1.6643485138));
+  const xp6 = Math.ceil(100 + 2304 * (5 ** 1.6643485138));
   const base12 = Math.ceil(xp6 * (2.1 ** 6));
   const expS9 = Math.ceil(base12 * (99 ** (3 * 0.8)));
   const expS9S5 = Math.ceil(expS9 * 0.75);
@@ -461,6 +467,7 @@ test("§PT.7: s8 Neural Processor uses parameterized playtest coeff (+0.012) vs 
 
 test("§PT.8: Bulk transistor move (1, 10, max) respects Overclocker reservation", () => {
   const engine = new GameEngine({ config, enableAutosave: false });
+  engine.state.unlocks.AUpg = true;
   engine.state.devices.transistorsPurchased = 30;
   engine.state.devices.transistorAllocations = { AImp: 30, AUpg: 0, ARec: 0, ARed: 0 };
 

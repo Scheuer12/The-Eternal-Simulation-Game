@@ -212,6 +212,44 @@
   box-shadow: 0 0 10px rgba(0, 255, 65, 0.4);
 }
 
+:root[data-theme="matrix"] .tes-ml-card--eligible {
+  border-color: #00ff41;
+  box-shadow: 0 0 0 1px rgba(0, 255, 65, 0.4), 0 4px 24px rgba(0, 255, 65, 0.28);
+}
+
+:root[data-theme="matrix"] .tes-ml-card--just-eligible {
+  animation: none;
+}
+
+:root[data-theme="matrix"] .tes-ml-action-btn--eligible {
+  border-color: #00ff41;
+  box-shadow: 0 0 14px rgba(0, 255, 65, 0.35);
+}
+
+:root[data-theme="matrix"] .tes-rail-ml-ready-btn,
+:root[data-theme="matrix"] .tes-mobile-ml-ready {
+  border-color: rgba(0, 255, 65, 0.65);
+  background: rgba(0, 255, 65, 0.14);
+  color: #5eff88;
+}
+
+:root[data-theme="matrix"] .tes-ml-ready-dot {
+  background: #00ff41;
+  box-shadow: 0 0 6px rgba(0, 255, 65, 0.8);
+}
+
+:root[data-theme="matrix"] .btn-study-improve--available {
+  background: linear-gradient(135deg, #00963d, #00ff41) !important;
+  border-color: #00ff41 !important;
+  color: #021407 !important;
+}
+
+:root[data-theme="matrix"] .btn-study-improve--available .improve-arrow,
+:root[data-theme="matrix"] .btn-study-improve--available .improve-milestone-hint,
+:root[data-theme="matrix"] .btn-study-improve--available .improve-level-badge {
+  color: #021407;
+}
+
 :root[data-theme="matrix"] .tes-fo-card {
   border-color: rgba(0, 255, 65, 0.35);
   box-shadow: 0 4px 20px rgba(0, 255, 65, 0.08);
@@ -564,31 +602,60 @@ button:focus-visible {
   flex: 1;
   width: 100%;
   max-width: 100%;
-  height: 26px;
+  height: 32px;
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 0 4px;
-  font-size: 12px;
+  font-size: 14.5px;
   color: var(--tes-text-secondary);
   overflow: hidden;
   user-select: none;
 }
 
 .tes-news-icon {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   object-fit: contain;
   flex-shrink: 0;
-  opacity: 0.85;
+  opacity: 0.9;
+}
+
+.tes-news-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
 }
 
 .tes-news-content {
-  flex: 1;
+  display: inline-block;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   cursor: default;
+  will-change: transform;
+  line-height: 1.3;
+}
+
+@keyframes tes-news-marquee {
+  from {
+    transform: translateX(var(--tes-marquee-from, 100vw));
+  }
+  to {
+    transform: translateX(var(--tes-marquee-to, -100%));
+  }
+}
+
+.tes-news-content--marquee {
+  position: absolute;
+  left: 0;
+  animation: tes-news-marquee 20s linear 1 forwards;
+}
+
+.tes-news-ticker--paused .tes-news-content--marquee {
+  animation-play-state: paused;
 }
 
 .tes-news-controls {
@@ -660,7 +727,8 @@ button:focus-visible {
   display: flex;
   align-items: center;
   gap: 6px;
-  overflow-x: auto;
+  padding: 12px 4px 8px;
+  overflow: visible;
   scrollbar-width: none;
 }
 .tes-nav-bar::-webkit-scrollbar { display: none; }
@@ -769,6 +837,70 @@ button:focus-visible {
   gap: 5px;
 }
 
+.tes-rail .tes-rail-progress-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 11.5px;
+  color: var(--tes-text-secondary);
+}
+
+.tes-rail [data-field="rail-data-fraction"] {
+  color: var(--tes-text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.tes-rail .tes-rail-progress-bar {
+  width: 100%;
+  height: 9px;
+  background: rgba(255, 255, 255, 0.11);
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.tes-rail-ml-ready-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(168, 85, 247, 0.65);
+  background: rgba(135, 100, 255, 0.16);
+  color: var(--tes-purple-light);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.tes-rail-ml-ready-btn:hover {
+  background: rgba(135, 100, 255, 0.28);
+  border-color: var(--tes-purple-light);
+}
+
+.tes-ml-ready-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--tes-purple-light);
+  box-shadow: 0 0 6px rgba(192, 132, 252, 0.8);
+  flex-shrink: 0;
+}
+
+.tes-mobile-ml-ready {
+  display: none;
+}
+
+@media (min-width: 961px) {
+  .tes-mobile-ml-ready {
+    display: none !important;
+  }
+}
+
 .tes-rail-progress-label {
   display: flex;
   justify-content: space-between;
@@ -787,7 +919,7 @@ button:focus-visible {
 .tes-rail-progress-fill {
   height: 100%;
   background: linear-gradient(90deg, var(--tes-blue), var(--tes-purple-light));
-  border-radius: 3px;
+  border-radius: inherit;
   transition: width var(--tes-motion-regular) ease;
 }
 
@@ -844,20 +976,31 @@ button:focus-visible {
 .tes-energy-tab {
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 15px;
 }
 
-/* Stored Energy Central Card (Section 6.1) */
+/* First Row: Stored Energy (Left) + Cosmic Radiation Condenser (Right) */
+.tes-energy-header-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  width: 100%;
+  max-width: 980px;
+  align-items: stretch;
+}
+
+/* Stored Energy Card (Accumulated resource + progressive Era bar) */
 .tes-stored-energy-card {
   width: 100%;
-  max-width: 520px;
+  min-width: 0;
   background: var(--tes-surface);
   border: 1px solid var(--tes-border);
   border-radius: var(--tes-radius-card);
-  padding: 20px 24px;
+  padding: 14px 20px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  justify-content: flex-start;
+  gap: 8px;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
   position: relative;
 }
@@ -939,15 +1082,34 @@ button:focus-visible {
   font-weight: 600;
 }
 
-/* Energy Era Progression Bar (Section 5) */
+/* Energy Era Progression Bar (Progressive disclosure: hidden until first ML) */
 .tes-energy-era-section {
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   border-top: 1px solid rgba(255, 255, 255, 0.06);
-  padding-top: 10px;
-  margin-top: 4px;
+  padding-top: 8px;
+  margin-top: auto;
+}
+
+.tes-energy-era-section--hidden {
+  display: none;
+}
+
+@keyframes tes-energy-era-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.tes-energy-era-section--fade-in {
+  animation: tes-energy-era-reveal 0.45s ease-out forwards;
 }
 
 .tes-energy-era-header {
@@ -986,31 +1148,38 @@ button:focus-visible {
   transition: width var(--tes-motion-normal) ease;
 }
 
-/* Cosmic Radiation Condenser (CRC) Row (Section 6.2) */
+/* Cosmic Radiation Condenser (CRC) Card (Top-right beside Stored Energy) */
 .tes-crc-row {
   width: 100%;
-  max-width: 980px;
-  min-height: 74px;
+  min-width: 0;
   background: var(--tes-surface);
   border: 1px solid var(--tes-border);
   border-radius: var(--tes-radius-card);
-  padding: 12px 20px;
+  padding: 14px 18px;
   display: flex;
-  align-items: center;
+  flex-direction: column;
   justify-content: space-between;
-  gap: 20px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+  gap: 10px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.3);
+}
+
+.tes-crc-top-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 .tes-crc-left {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
+  min-width: 0;
 }
 
 .tes-crc-icon {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   object-fit: contain;
   flex-shrink: 0;
 }
@@ -1019,26 +1188,82 @@ button:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
+}
+
+.tes-crc-title-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .tes-crc-title {
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 700;
   color: var(--tes-text);
+  margin: 0;
 }
 
-.tes-crc-right {
+.tes-crc-desc {
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--tes-text-secondary);
+}
+
+.tes-crc-rates-block {
   display: flex;
-  align-items: center;
-  gap: 16px;
+  flex-direction: column;
+  gap: 5px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  padding-top: 8px;
+}
+
+.tes-crc-rate-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 8px;
 }
 
 .tes-crc-production {
-  font-size: 14px;
+  display: inline-block;
+  transform-origin: left center;
+  font-size: 1.25rem;
   font-weight: 700;
   color: var(--tes-cyan);
   font-variant-numeric: tabular-nums;
+  line-height: 1.15;
   white-space: nowrap;
+}
+
+@keyframes tes-crc-rate-pop {
+  0% {
+    transform: scale(1);
+    text-shadow: none;
+  }
+  22% {
+    transform: scale(1.26);
+    filter: brightness(1.3);
+    text-shadow: 0 0 16px rgba(79, 214, 255, 0.9), 0 0 6px rgba(79, 214, 255, 0.7);
+  }
+  55% {
+    transform: scale(0.98);
+    text-shadow: 0 0 8px rgba(79, 214, 255, 0.4);
+  }
+  80% {
+    transform: scale(1.04);
+  }
+  100% {
+    transform: scale(1);
+    filter: none;
+    text-shadow: none;
+  }
+}
+
+.tes-crc-production--pop {
+  transform-origin: left center;
+  animation: tes-crc-rate-pop 0.78s cubic-bezier(0.22, 1, 0.36, 1) 1;
 }
 
 .tes-crc-growth {
@@ -1056,19 +1281,24 @@ button:focus-visible {
   color: var(--tes-danger);
 }
 
+.tes-crc-decay-line {
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+
 /* A-Features Compact Rows (Section 6.3) */
 .tes-studies-stack {
   width: 100%;
   max-width: 980px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .tes-study-unit {
   display: flex;
   align-items: stretch;
-  gap: 12px;
+  gap: 10px;
   width: 100%;
 }
 
@@ -1078,14 +1308,15 @@ button:focus-visible {
 }
 
 .tes-study-row {
-  min-height: 74px;
+  min-height: 60px;
   background: var(--tes-surface);
   border: 1px solid var(--tes-border);
   border-radius: var(--tes-radius-card);
-  padding: 10px 18px;
+  padding: 9px 14px;
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
+  overflow: hidden;
   transition: border-color var(--tes-motion-fast) ease, box-shadow var(--tes-motion-fast) ease;
 }
 
@@ -1147,50 +1378,72 @@ button:focus-visible {
   text-overflow: ellipsis;
 }
 
-/* Study Improve Control (Section 1 & 2) */
+.tes-study-desc {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--tes-text-secondary);
+}
+
+.tes-conv-num {
+  color: var(--tes-text);
+  font-weight: 700;
+}
+
+/* Study Improve Control (positioned directly left of circular progress indicator) */
 .btn-study-improve {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  padding: 2px 6px;
-  min-width: 22px;
-  height: 20px;
-  border-radius: 4px;
+  gap: 5px;
+  padding: 4px 10px;
+  min-width: 34px;
+  min-height: 28px;
+  border-radius: 6px;
   border: 1px solid var(--tes-border);
-  background: rgba(255, 255, 255, 0.03);
-  color: var(--tes-text-tertiary);
-  font-size: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--tes-text-secondary);
+  font-size: 11.5px;
   font-weight: 700;
   line-height: 1;
   user-select: none;
   cursor: default;
-  transition: all var(--tes-motion-fast) ease;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background var(--tes-motion-fast) ease, border-color var(--tes-motion-fast) ease, color var(--tes-motion-fast) ease, box-shadow var(--tes-motion-fast) ease;
 }
 
 .btn-study-improve .improve-arrow {
-  font-size: 8px;
+  font-size: 11px;
   line-height: 1;
 }
 
 .btn-study-improve .improve-level-badge {
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
 }
 
 .btn-study-improve .improve-milestone-hint {
-  font-size: 8px;
+  font-size: 11.5px;
   font-family: var(--tes-font-mono);
-  color: var(--tes-text-tertiary);
-  font-weight: 500;
-  opacity: 0.85;
+  color: var(--tes-text-secondary);
+  font-weight: 600;
+  opacity: 0.92;
   letter-spacing: -0.2px;
 }
 
 .btn-study-improve--available .improve-milestone-hint {
-  color: var(--tes-cyan);
-  font-weight: 700;
+  color: #031518;
+  font-weight: 800;
   opacity: 1;
+}
+
+.btn-study-improve--available .improve-arrow {
+  color: #031518;
+  transform: translateY(-0.5px);
+}
+
+.btn-study-improve--available .improve-level-badge {
+  color: #031518;
 }
 
 /* Hotkey hint badges on buttons */
@@ -1210,28 +1463,150 @@ button:focus-visible {
   pointer-events: none;
 }
 
+@keyframes tes-study-improve-once {
+  0% {
+    box-shadow: 0 0 0 0 rgba(54, 213, 250, 0.0), 0 0 8px rgba(48, 217, 183, 0.4);
+  }
+  25%, 60% {
+    box-shadow: 0 0 0 3px rgba(54, 213, 250, 0.5), 0 0 18px rgba(48, 217, 183, 0.72);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(54, 213, 250, 0.0), 0 0 10px rgba(48, 217, 183, 0.42);
+  }
+}
+
+@keyframes tes-study-improve-first {
+  0% {
+    box-shadow: 0 0 0 0 rgba(54, 213, 250, 0.0), 0 0 8px rgba(48, 217, 183, 0.45);
+  }
+  20%, 50%, 80% {
+    box-shadow: 0 0 0 4px rgba(54, 213, 250, 0.65), 0 0 22px rgba(48, 217, 183, 0.85);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(54, 213, 250, 0.0), 0 0 10px rgba(48, 217, 183, 0.42);
+  }
+}
+
+.btn-study-improve--first-discovery {
+  animation: tes-study-improve-first 3.2s ease-out 1;
+}
+
+.tes-mech-tutorial-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: #031518;
+  background: var(--tes-cyan);
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.tes-mech-nav-new {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: #031518;
+  background: var(--tes-cyan);
+  flex-shrink: 0;
+}
+
+.tes-mech-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tes-mech-tutorial-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--tes-text-secondary);
+}
+
+.tes-mech-tutorial-body p {
+  margin: 0;
+}
+
+.tes-mech-tutorial-body strong {
+  color: var(--tes-text);
+  font-weight: 700;
+}
+
+.tes-mech-tutorial-footer {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tes-mech-tutorial-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--tes-text-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.tes-mech-tutorial-checkbox input {
+  accent-color: var(--tes-cyan);
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+
 .btn-study-improve--available {
   cursor: pointer !important;
   border-color: var(--tes-cyan) !important;
-  color: var(--tes-cyan) !important;
-  background: rgba(48, 217, 183, 0.16) !important;
-  box-shadow: 0 0 8px rgba(48, 217, 183, 0.35);
+  color: #031518 !important;
+  background: linear-gradient(135deg, var(--tes-teal), var(--tes-cyan)) !important;
+  box-shadow: 0 0 10px rgba(48, 217, 183, 0.42);
 }
 
 .btn-study-improve--available:hover {
-  background: rgba(48, 217, 183, 0.28) !important;
-  box-shadow: 0 0 12px rgba(48, 217, 183, 0.55);
+  filter: brightness(1.08);
+  box-shadow: 0 0 14px rgba(54, 213, 250, 0.62);
+}
+
+.btn-study-improve--just-available {
+  animation: tes-study-improve-once 2.1s ease-out 1;
 }
 
 .btn-study-improve--disabled {
-  opacity: 0.35;
+  opacity: 0.4;
   cursor: not-allowed;
+}
+
+@media (pointer: coarse) {
+  .btn-study-improve {
+    min-height: 32px;
+    padding: 4px 10px;
+    gap: 5px;
+  }
 }
 
 /* Install Transistor Compact Card (Section 3) */
 .tes-install-transistor-card {
   width: 106px;
-  min-height: 74px;
+  min-height: 60px;
   background: var(--tes-surface);
   border: 1px solid var(--tes-border);
   border-radius: var(--tes-radius-card);
@@ -1292,11 +1667,12 @@ button:focus-visible {
 }
 
 .tes-study-desc {
-  font-size: 11px;
+  font-size: 12.5px;
+  line-height: 1.35;
   color: var(--tes-text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 .tes-study-cost-hint {
@@ -1308,18 +1684,21 @@ button:focus-visible {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 12px;
-  width: 110px;
-  flex-shrink: 0;
+  gap: 10px;
+  width: auto;
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .tes-study-duration {
   font-size: 13px;
   color: var(--tes-text-secondary);
   font-variant-numeric: tabular-nums;
-  min-width: 60px;
+  min-width: 48px;
   text-align: right;
   font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .tes-progress-circle-wrap {
@@ -1340,15 +1719,17 @@ button:focus-visible {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 10px;
-  width: 210px;
-  flex-shrink: 0;
+  gap: 8px;
+  width: auto;
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 /* Auto Toggle & Badges */
 .badge-auto {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 4px;
   padding: 5px 9px;
   border-radius: 6px;
@@ -1357,6 +1738,31 @@ button:focus-visible {
   letter-spacing: 0.04em;
   user-select: none;
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Intermediate desktop/tablet widths: wrap Study controls cleanly below description so nothing squeezes or overlaps */
+@media (max-width: 1240px) and (min-width: 861px) {
+  .tes-study-row {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    column-gap: 12px;
+    padding: 10px 14px;
+  }
+
+  .tes-study-left {
+    flex: 1 1 100%;
+  }
+
+  .tes-study-center {
+    margin-left: 42px;
+    justify-content: flex-start;
+  }
+
+  .tes-study-right {
+    margin-left: auto;
+  }
 }
 
 .badge-auto--on {
@@ -1412,6 +1818,64 @@ button:focus-visible {
   flex-direction: column;
   gap: 12px;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.tes-ml-card .tes-rail-progress-bar {
+  height: 9px;
+  background: rgba(255, 255, 255, 0.11);
+  border-radius: 5px;
+}
+
+.tes-ml-progress-label {
+  align-items: baseline;
+  gap: 8px;
+}
+
+.tes-ml-data-text {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--tes-text-secondary);
+  white-space: nowrap;
+}
+
+.tes-ml-data-cur {
+  color: var(--tes-text);
+  font-weight: 600;
+}
+
+.tes-ml-action-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+@keyframes tes-ml-ready-pulse-purple {
+  0% {
+    border-color: rgba(168, 85, 247, 0.55);
+    box-shadow: 0 0 0 0 rgba(168, 85, 247, 0.0), 0 4px 20px rgba(168, 85, 247, 0.18);
+  }
+  25%, 60% {
+    border-color: var(--tes-purple-light);
+    box-shadow: 0 0 0 2px rgba(168, 85, 247, 0.45), 0 4px 28px rgba(168, 85, 247, 0.4);
+  }
+  100% {
+    border-color: rgba(168, 85, 247, 0.72);
+    box-shadow: 0 0 0 1px rgba(168, 85, 247, 0.28), 0 4px 22px rgba(168, 85, 247, 0.22);
+  }
+}
+
+.tes-ml-card--eligible {
+  border-color: rgba(168, 85, 247, 0.72);
+  box-shadow: 0 0 0 1px rgba(168, 85, 247, 0.28), 0 4px 22px rgba(168, 85, 247, 0.22);
+}
+
+.tes-ml-card--just-eligible {
+  animation: tes-ml-ready-pulse-purple 2.1s ease-out 1;
+}
+
+.tes-ml-action-btn--eligible {
+  box-shadow: 0 0 14px rgba(168, 85, 247, 0.42);
+  border-color: rgba(192, 132, 252, 0.85);
 }
 
 .tes-ml-header {
@@ -1822,6 +2286,34 @@ button:disabled {
   width: 15px;
   height: 15px;
   object-fit: contain;
+}
+
+/* Higher-visibility borderless "?" tooltip buttons on cards (compact & balanced) */
+.btn-icon-only[data-action="show-info"] {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--tes-cyan);
+  transition: transform 0.14s ease, background 0.15s ease, filter 0.15s ease;
+}
+
+.btn-icon-only[data-action="show-info"] img {
+  width: 20px;
+  height: 20px;
+  opacity: 0.96;
+  filter: drop-shadow(0 0 5px rgba(54, 213, 250, 0.35));
+}
+
+.btn-icon-only[data-action="show-info"]:hover {
+  background: rgba(54, 213, 250, 0.12);
+  transform: scale(1.1);
+}
+
+.btn-icon-only[data-action="show-info"]:hover img {
+  opacity: 1;
+  filter: drop-shadow(0 0 10px rgba(54, 213, 250, 0.65));
 }
 
 /* Badges */
@@ -3061,7 +3553,7 @@ button:disabled {
 
 @media (max-width: 960px) {
   .app-shell { padding: 0 12px; }
-  .tes-nav-bar { overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
+  .tes-nav-bar { overflow-x: auto; max-width: 100%; padding: 12px 4px 8px; -webkit-overflow-scrolling: touch; }
   .tes-tab-viewport, .tes-science-tab, .tes-particles-tab { width: 100%; max-width: 100%; min-width: 0; }
   .sci-header, .sci-binding-card, .sci-status-bar, .sci-toolbar { padding: 10px; }
   .sci-status-bar { justify-content: flex-start; }
@@ -3365,16 +3857,59 @@ button:disabled {
   }
 
   .tes-energy-tab {
-    gap: 16px;
+    gap: 14px;
+  }
+
+  .tes-energy-header-row {
+    grid-template-columns: 1fr;
+    gap: 12px;
   }
 
   .tes-stored-energy-card {
     max-width: 100%;
+    padding: 14px 16px;
+  }
+
+  .tes-crc-row {
+    padding: 14px 16px;
+  }
+
+  .tes-study-desc {
+    font-size: 12px;
   }
 
   .tes-prestige-row .tes-ml-card,
   .tes-prestige-row .tes-fo-card {
     max-width: 100%;
+  }
+
+  .tes-rail-ml-ready-btn {
+    display: none !important;
+  }
+
+  .tes-mobile-ml-ready {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    z-index: 840;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(168, 85, 247, 0.78);
+    background: rgba(16, 12, 28, 0.94);
+    backdrop-filter: blur(8px);
+    color: var(--tes-purple-light);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.48), 0 0 12px rgba(168, 85, 247, 0.35);
+    cursor: pointer;
+  }
+
+  .tes-shell--has-hotkeys .tes-mobile-ml-ready {
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
   }
 
   .tes-drawer {
@@ -3385,9 +3920,7 @@ button:disabled {
 @media (max-width: 760px) {
   /* CRC Row stacks cleanly instead of squeezing title & breaking rates */
   .tes-crc-row {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
+    gap: 8px;
     padding: 12px 14px;
     min-height: 0;
   }
@@ -3450,24 +3983,32 @@ button:disabled {
 
   .tes-study-center {
     width: 100%;
-    justify-content: space-between;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 8px 10px;
     border-top: 1px solid rgba(255, 255, 255, 0.06);
     padding-top: 8px;
   }
 
+  .tes-study-center .tes-progress-circle-wrap {
+    margin-left: auto;
+  }
+
   .tes-study-duration {
     text-align: left;
+    min-width: 0;
   }
 
   .tes-study-right {
     width: 100%;
-    justify-content: space-between;
+    justify-content: flex-start;
     flex-wrap: wrap;
     gap: 8px;
   }
 
   .tes-study-right .btn-primary {
     flex: 1 1 auto;
+    min-width: 100px;
     text-align: center;
   }
 
@@ -3496,6 +4037,7 @@ button:disabled {
   .tes-nav-bar {
     flex-wrap: wrap;
     overflow-x: visible;
+    padding: 12px 4px 8px;
     gap: 5px;
   }
 
@@ -3758,6 +4300,18 @@ button:disabled {
     min-height: 36px;
   }
 
+  .btn-icon-only[data-action="show-info"] {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+  }
+
+  .btn-icon-only[data-action="show-info"] img {
+    width: 21px;
+    height: 21px;
+  }
+
   .tes-nav-tab,
   .tes-filter-pill,
   .sci-filter-btn {
@@ -3914,5 +4468,716 @@ button:disabled {
   .tes-mobile-hotkey-btn--held:not(:disabled) .tes-mobile-hotkey-sub {
     color: inherit;
     opacity: 0.9;
+  }
+}
+
+/* ==========================================================================
+   Early Game Progression, Discovery Highlights, Hints & Mechanics Info
+   ========================================================================== */
+
+/* Locked Study Card (AUpg & ARec before ML2) */
+.tes-study-row--locked {
+  opacity: 0.62;
+  border-style: dashed;
+  filter: saturate(0.35) grayscale(0.45);
+}
+
+.tes-study-row--locked:hover {
+  border-color: var(--tes-border);
+}
+
+/* Unlocked but not yet affordable in the current SO cycle (stays gray until first highlight) */
+.tes-study-row--unreached {
+  opacity: 0.66;
+  filter: grayscale(0.65) saturate(0.35);
+}
+
+.tes-study-row--unreached:hover {
+  opacity: 0.78;
+}
+
+.tes-study-locked-hint {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--tes-cyan);
+  letter-spacing: 0.02em;
+  margin-top: 2px;
+}
+
+/* Prominent locked requirement replacing the Study button on ARec before ML2 */
+.tes-study-locked-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px dashed rgba(54, 213, 250, 0.55);
+  background: rgba(54, 213, 250, 0.08);
+  color: var(--tes-cyan);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.tes-ml-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--tes-text-secondary);
+}
+
+/* Devices Tab Purchase Indicator */
+.tes-nav-tab--devices {
+  position: relative;
+}
+
+.tes-nav-indicator {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  margin-left: 5px;
+  flex-shrink: 0;
+  background: var(--tes-cyan);
+  box-shadow: 0 0 6px rgba(54, 213, 250, 0.7);
+}
+
+.tes-nav-indicator--static {
+  background: var(--tes-teal);
+  box-shadow: none;
+  opacity: 0.9;
+}
+
+@keyframes tes-indicator-pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+    box-shadow: 0 0 4px rgba(54, 213, 250, 0.55);
+  }
+  50% {
+    transform: scale(1.28);
+    opacity: 0.85;
+    box-shadow: 0 0 11px rgba(54, 213, 250, 0.95);
+  }
+}
+
+.tes-nav-indicator--pulse {
+  animation: tes-indicator-pulse 1.9s ease-in-out infinite;
+}
+
+/* Persistent highlight on Devices tab after ML2 unlock until first click */
+@keyframes tes-devices-first-unlock {
+  0%, 100% {
+    border-color: rgba(54, 213, 250, 0.55);
+    box-shadow: 0 0 0 1px rgba(54, 213, 250, 0.3), 0 0 10px rgba(54, 213, 250, 0.25);
+  }
+  50% {
+    border-color: var(--tes-cyan);
+    box-shadow: 0 0 0 2px rgba(54, 213, 250, 0.55), 0 0 20px rgba(54, 213, 250, 0.45);
+  }
+}
+
+.tes-nav-tab--first-unlock {
+  position: relative;
+  color: var(--tes-cyan);
+  animation: tes-devices-first-unlock 2s ease-in-out infinite;
+}
+
+.tes-discovery-badge--devices {
+  top: -8px;
+  right: 6px;
+  z-index: 2;
+}
+
+/* First-Discovery Highlights (2.6s border glow/pulse) */
+@keyframes tes-discovery-glow {
+  0% {
+    box-shadow: 0 0 0 0 rgba(54, 213, 250, 0.0);
+    border-color: var(--tes-border);
+  }
+  20%, 65% {
+    box-shadow: 0 0 0 2px rgba(54, 213, 250, 0.55), 0 0 18px rgba(54, 213, 250, 0.35);
+    border-color: var(--tes-cyan);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(54, 213, 250, 0.0);
+  }
+}
+
+.tes-discovery-highlight {
+  position: relative;
+  animation: tes-discovery-glow 2.5s ease-out forwards;
+}
+
+.tes-discovery-highlight--reduced {
+  position: relative;
+  border-color: var(--tes-cyan) !important;
+  box-shadow: 0 0 0 1px rgba(54, 213, 250, 0.5);
+}
+
+.tes-discovery-badge {
+  position: absolute;
+  top: -8px;
+  right: 10px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #031018;
+  background: var(--tes-cyan);
+  box-shadow: 0 2px 8px rgba(54, 213, 250, 0.45);
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* Contextual Hotkey Hint Toast (anchored near clicked card on desktop, top banner on mobile) */
+.tes-hotkey-hint-toast {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(380px, calc(100vw - 24px));
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(54, 213, 250, 0.65);
+  background: rgba(8, 16, 30, 0.96);
+  color: var(--tes-text);
+  font-size: 12.5px;
+  line-height: 1.4;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6), 0 0 16px rgba(54, 213, 250, 0.18);
+  backdrop-filter: blur(8px);
+}
+
+.tes-hotkey-hint-toast--anchored {
+  animation: fade-in 0.16s ease-out;
+}
+
+.tes-hotkey-hint-toast--mobile-top {
+  top: max(12px, env(safe-area-inset-top, 0px)) !important;
+  left: 12px !important;
+  right: 12px !important;
+  bottom: auto !important;
+  max-width: none;
+  z-index: 90;
+  animation: fade-in 0.18s ease-out;
+}
+
+.tes-hotkey-hint-toast-close {
+  border: none;
+  background: transparent;
+  color: var(--tes-text-secondary);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.tes-hotkey-hint-toast-close:hover {
+  color: var(--tes-text);
+}
+
+/* Tooltip Mechanics Link & Compact Data Table */
+.tes-tooltip-mech-link {
+  border: none;
+  background: transparent;
+  color: var(--tes-cyan);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 0;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.tes-tooltip-mech-link:hover {
+  text-decoration: underline;
+}
+
+.tes-tooltip-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  margin-top: 2px;
+}
+
+.tes-tooltip-table th,
+.tes-tooltip-table td {
+  padding: 3px 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  text-align: left;
+}
+
+.tes-tooltip-table th {
+  color: var(--tes-text-tertiary);
+  font-weight: 600;
+  font-size: 10px;
+  text-transform: uppercase;
+}
+
+/* Mechanics Info Encyclopedia Modal */
+.tes-modal--mechanics {
+  max-width: 980px;
+  width: min(980px, 96vw);
+  height: min(86vh, 760px);
+  display: flex;
+  flex-direction: column;
+  padding: 18px 20px;
+  overflow: hidden;
+}
+
+.tes-mech-disc-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(54, 213, 250, 0.14);
+  border: 1px solid rgba(54, 213, 250, 0.35);
+  color: var(--tes-cyan);
+}
+
+.tes-mech-mobile-toggle {
+  display: none;
+  font-size: 11px;
+  padding: 4px 10px;
+}
+
+.tes-mech-layout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.tes-mech-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  border-right: 1px solid var(--tes-border);
+  padding-right: 12px;
+}
+
+.tes-mech-search {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--tes-border);
+  background: rgba(5, 11, 21, 0.85);
+  color: var(--tes-text);
+  font-size: 12.5px;
+}
+
+.tes-mech-search:focus {
+  outline: none;
+  border-color: var(--tes-cyan);
+}
+
+.tes-mech-nav-list {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 4px;
+}
+
+.tes-mech-cat {
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.tes-mech-cat-title {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 9px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--tes-text-secondary);
+}
+
+.tes-mech-cat-count {
+  font-size: 10px;
+  color: var(--tes-text-tertiary);
+}
+
+.tes-mech-cat-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 5px 6px;
+}
+
+.tes-mech-nav-item {
+  border: none;
+  background: transparent;
+  color: var(--tes-text);
+  font-size: 12.5px;
+  text-align: left;
+  padding: 6px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.tes-mech-nav-item:hover {
+  background: rgba(54, 213, 250, 0.09);
+}
+
+.tes-mech-nav-item--active {
+  background: rgba(54, 213, 250, 0.16);
+  color: var(--tes-cyan);
+  font-weight: 600;
+}
+
+.tes-mech-content {
+  overflow-y: auto;
+  padding: 4px 8px 16px 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.tes-mech-article-head h3 {
+  margin: 0;
+  font-size: 18px;
+  color: var(--tes-cyan);
+}
+
+.tes-mech-section h4 {
+  margin: 0 0 5px 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tes-text-tertiary);
+}
+
+.tes-mech-section p {
+  margin: 0;
+  color: var(--tes-text-secondary);
+}
+
+.tes-mech-kv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+}
+
+.tes-mech-kv {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.tes-mech-kv-label {
+  font-size: 10.5px;
+  color: var(--tes-text-tertiary);
+}
+
+.tes-mech-kv-val {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--tes-text);
+}
+
+.tes-mech-formula {
+  padding: 8px 12px;
+  border-radius: 6px;
+  border-left: 2px solid var(--tes-cyan);
+  background: rgba(5, 11, 21, 0.8);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  color: var(--tes-text);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-x: auto;
+}
+
+.tes-mech-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.tes-mech-table th,
+.tes-mech-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  text-align: left;
+}
+
+.tes-mech-table th {
+  color: var(--tes-text-tertiary);
+  font-size: 10.5px;
+  text-transform: uppercase;
+}
+
+.tes-mech-list {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--tes-text-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tes-mech-inline-link {
+  border: none;
+  background: transparent;
+  color: var(--tes-cyan);
+  font: inherit;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+@media (max-width: 860px) {
+  .tes-hotkey-hint-toast {
+    top: max(12px, env(safe-area-inset-top, 0px));
+    left: 12px;
+    right: 12px;
+    bottom: auto;
+    max-width: none;
+    z-index: 90;
+  }
+
+  .tes-modal--mechanics {
+    height: 92vh;
+    padding: 14px;
+  }
+
+  .tes-mech-mobile-toggle {
+    display: inline-flex;
+  }
+
+  .tes-mech-layout {
+    grid-template-columns: 1fr;
+    position: relative;
+  }
+
+  .tes-mech-sidebar {
+    display: none;
+    border-right: none;
+    border-bottom: 1px solid var(--tes-border);
+    padding-right: 0;
+    padding-bottom: 10px;
+    max-height: 44vh;
+  }
+
+  .tes-mech-layout--sidebar-open .tes-mech-sidebar {
+    display: flex;
+  }
+}
+
+/* ==========================================================================
+   Dedicated Lightweight Tutorial / Instructional Modal
+   ========================================================================== */
+@keyframes tes-tutorial-in {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.tes-tutorial-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(3, 8, 18, 0.54);
+  backdrop-filter: blur(2px);
+}
+
+.tes-tutorial-overlay--active {
+  display: flex;
+}
+
+.tes-tutorial-modal {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  background: rgba(11, 18, 32, 0.97);
+  border: 1px solid rgba(79, 214, 255, 0.34);
+  border-radius: 12px;
+  padding: 18px 22px 16px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(79, 214, 255, 0.08), 0 0 28px rgba(54, 213, 250, 0.12);
+  color: var(--tes-text);
+  text-align: left;
+  animation: tes-tutorial-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+.tes-tutorial-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.tes-tutorial-head-left {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tes-tutorial-badge-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tes-tutorial-bulb {
+  width: 15px;
+  height: 15px;
+  color: var(--tes-cyan);
+  flex-shrink: 0;
+}
+
+.tes-tutorial-pill {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.75px;
+  text-transform: uppercase;
+  color: var(--tes-cyan);
+}
+
+.tes-tutorial-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--tes-text);
+}
+
+.tes-tutorial-close {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--tes-text-tertiary);
+  font-size: 20px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.14s ease, background 0.14s ease;
+}
+
+.tes-tutorial-close:hover {
+  color: var(--tes-text);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.tes-tutorial-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13.5px;
+  line-height: 1.58;
+  color: var(--tes-text-secondary);
+}
+
+.tes-tutorial-body p {
+  margin: 0;
+}
+
+.tes-tutorial-body strong {
+  color: var(--tes-text);
+  font-weight: 700;
+}
+
+.tes-tutorial-footer {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+
+.tes-tutorial-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  color: var(--tes-text-tertiary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.tes-tutorial-checkbox:hover {
+  color: var(--tes-text-secondary);
+}
+
+.tes-tutorial-checkbox input {
+  accent-color: var(--tes-cyan);
+  width: 14px;
+  height: 14px;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tes-nav-indicator--pulse,
+  .tes-nav-tab--first-unlock,
+  .tes-ml-card--just-eligible,
+  .tes-discovery-highlight,
+  .tes-news-content--marquee,
+  .tes-energy-era-section--fade-in,
+  .btn-study-improve--just-available,
+  .btn-study-improve--first-discovery,
+  .tes-crc-production--pop,
+  .tes-tutorial-modal {
+    animation: none !important;
+  }
+
+  .tes-nav-tab--first-unlock {
+    border-color: var(--tes-cyan) !important;
+    box-shadow: 0 0 0 1px rgba(54, 213, 250, 0.55) !important;
+  }
+
+  .tes-ml-card--eligible {
+    border-color: rgba(168, 85, 247, 0.85) !important;
+    box-shadow: 0 0 0 1px rgba(168, 85, 247, 0.45) !important;
   }
 }

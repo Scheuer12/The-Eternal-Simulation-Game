@@ -363,7 +363,7 @@ export function calculateUsefulHardDiskCapacity() {
 
 export function calculatePolynomialDataRequirement(level = 1, config = {}) {
   const k = Math.max(1, Math.floor(level ?? 1));
-  const base = config.dataXP?.machineLearning?.baseRequirement ?? 693;
+  const base = config.dataXP?.machineLearning?.baseRequirement ?? 100;
   const scale = config.dataXP?.machineLearning?.scaleMultiplier ?? 2304;
   const exp = config.dataXP?.machineLearning?.powerExponent ?? 1.6643485138;
   return Math.ceil(base + scale * ((k - 1) ** exp));

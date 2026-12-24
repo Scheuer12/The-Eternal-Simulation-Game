@@ -34,7 +34,28 @@ const ALLOWED_EVENT_TYPES = new Set([
   "perk_allocated",
   "power_cell_buy",
   "challenge_event",
+  "milestone",
   "js_error",
+]);
+
+const ALLOWED_MILESTONES = new Set([
+  "first_manual_study",
+  "first_aupg",
+  "first_study_level",
+  "first_continuous_study",
+  "hotkey_hint_shown",
+  "devices_unlocked",
+  "first_devices_visit",
+  "first_autocalc_purchase",
+  "first_arec_study",
+  "arec_autocalc_purchase",
+  "first_transistor_board",
+  "first_transistor",
+  "ml2_narrative_shown",
+  "ml2_reached",
+  "ml3_reached",
+  "ml6_reached",
+  "first_mechanics_visit",
 ]);
 
 function isSafeKey(key) {
@@ -154,6 +175,7 @@ export function createTelemetryClient(engine, config = {}, options = {}) {
   let sessionEventCount = 0;
   let recentEventTimestamps = [];
   const recentErrorMap = new Map();
+  const emittedMilestones = new Set();
   let queue = [];
   // Immediately discard any orphaned previous-session queue left over from a prior reload/crash
   if (consent?.status === "accepted") {
@@ -599,6 +621,7 @@ export function createTelemetryClient(engine, config = {}, options = {}) {
     sessionEventCount = 0;
     recentEventTimestamps = [];
     recentErrorMap.clear();
+    emittedMilestones.clear();
     backoffMs = 0;
     nextAllowedFlushAt = 0;
     return true;
@@ -645,6 +668,22 @@ export function createTelemetryClient(engine, config = {}, options = {}) {
     // Wait for flush + session_end dispatch before closing ended_at so tes_session_is_open stays true during INSERT
     Promise.allSettled([flushPromise, endEventPromise]).finally(() => {
       sendHeartbeat({ ended: true, keepalive: true });
+    });
+  }
+
+  function recordMilestone(milestoneKey, payload = {}) {
+    if (!isEnabled() || sessionEnded) return false;
+    const key = String(milestoneKey || "");
+    if (!ALLOWED_MILESTONES.has(key)) return false;
+    if (emittedMilestones.has(key)) return false;
+    emittedMilestones.add(key);
+    const st = engine?.state;
+    return track("milestone", {
+      milestone: key,
+      game_time: Math.round(Number(payload.game_time ?? st?.stats?.gameTime ?? 0) * 10) / 10,
+      ml: Math.max(1, Math.floor(payload.ml ?? st?.computerLevel ?? 1)),
+      so: Math.max(0, Math.floor(payload.so ?? st?.facilityOptimizations ?? 0)),
+      ...payload,
     });
   }
 
@@ -861,6 +900,7 @@ export function createTelemetryClient(engine, config = {}, options = {}) {
   return {
     init,
     track,
+    recordMilestone,
     trackStateChanges,
     flush,
     sendHeartbeat,

@@ -17,6 +17,7 @@ import {
   calculateBulkBackpropagatorARedCost,
 } from "./formulas.js";
 import { checkChallengeActionAllowed } from "./challenges.js";
+import { isDevicesUnlocked } from "./state.js";
 
 export const ELEMENT_REGISTRY = new Map();
 
@@ -47,21 +48,15 @@ registerElement({
   getCost: (state, config, count = 1) =>
     calculateBulkDeviceCost("chip", state.devices?.chips?.owned ?? 0, count, config, state),
   getOwned: (state) => state.devices?.chips?.owned ?? 0,
-  isRevealed: (state) => Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0,
-  isUnlocked: (state, config) => {
-    if (state.unlocks?.chips) return true;
-    const aupgDone = (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0;
-    return aupgDone;
-  },
+  isRevealed: (state) => isDevicesUnlocked(state),
+  isUnlocked: (state) => isDevicesUnlocked(state),
   isEligible: (state, config, count = 1) => {
-    const strictUnlocked = (state.unlocks?.chips) ||
-      (state.algorithms?.AUpg?.produced ?? 0) > 0 ||
-      (state.algorithms?.AUpg?.owned ?? 0) > 0;
+    const strictUnlocked = isDevicesUnlocked(state);
     const unlocked = strictUnlocked || Boolean(state.devMode);
     const cost = calculateBulkDeviceCost("chip", state.devices?.chips?.owned ?? 0, count, config, state);
     const canAfford = big(state.energy).gte(cost);
     const reasons = [];
-    if (!strictUnlocked) reasons.push("Requires completing your first A.Upgrade study");
+    if (!strictUnlocked) reasons.push("Unlocks after your first Machine Learning.");
     if (!canAfford) reasons.push("Insufficient energy");
     return {
       eligible: unlocked && canAfford,
@@ -101,16 +96,16 @@ registerElement({
   unique: true,
   getCost: (state, config) => calculateAutoCalculatorFixedCost("AImp", config, state),
   getOwned: (state) => (state.devices?.chips?.allocations?.AImp > 0 ? 1 : 0),
-  isRevealed: (state) => Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0,
-  isUnlocked: (state) => Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0,
+  isRevealed: (state) => isDevicesUnlocked(state),
+  isUnlocked: (state) => isDevicesUnlocked(state),
   isEligible: (state, config) => {
-    const strictUnlocked = Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0;
+    const strictUnlocked = isDevicesUnlocked(state);
     const unlocked = strictUnlocked || Boolean(state.devMode);
     const cost = calculateAutoCalculatorFixedCost("AImp", config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = (state.devices?.chips?.allocations?.AImp ?? 0) === 0;
     const reasons = [];
-    if (!strictUnlocked) reasons.push("Requires completing your first A.Upgrade study");
+    if (!strictUnlocked) reasons.push("Unlocks after your first Machine Learning.");
     if (!notOwned) reasons.push("Already installed (1/1)");
     if (!canAfford) reasons.push("Insufficient energy");
     return {
@@ -151,16 +146,16 @@ registerElement({
   unique: true,
   getCost: (state, config) => calculateAutoCalculatorFixedCost("AUpg", config, state),
   getOwned: (state) => (state.devices?.chips?.allocations?.AUpg > 0 ? 1 : 0),
-  isRevealed: (state) => Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0,
-  isUnlocked: (state) => Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0,
+  isRevealed: (state) => isDevicesUnlocked(state),
+  isUnlocked: (state) => isDevicesUnlocked(state),
   isEligible: (state, config) => {
-    const strictUnlocked = Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0;
+    const strictUnlocked = isDevicesUnlocked(state);
     const unlocked = strictUnlocked || Boolean(state.devMode);
     const cost = calculateAutoCalculatorFixedCost("AUpg", config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = (state.devices?.chips?.allocations?.AUpg ?? 0) === 0;
     const reasons = [];
-    if (!strictUnlocked) reasons.push("Requires completing your first A.Upgrade study");
+    if (!strictUnlocked) reasons.push("Unlocks after your first Machine Learning.");
     if (!notOwned) reasons.push("Already installed (1/1)");
     if (!canAfford) reasons.push("Insufficient energy");
     return {
@@ -201,16 +196,16 @@ registerElement({
   unique: true,
   getCost: (state, config) => calculateAutoCalculatorFixedCost("ARec", config, state),
   getOwned: (state) => (state.devices?.chips?.allocations?.ARec > 0 ? 1 : 0),
-  isRevealed: (state) => Boolean(state.unlocks?.ARec),
-  isUnlocked: (state) => Boolean(state.unlocks?.ARec),
+  isRevealed: (state) => Boolean(state.unlocks?.ARec || (state.computerLevel ?? 1) >= 2 || (state.facilityOptimizations ?? 0) >= 1 || (state.devices?.chips?.allocations?.ARec ?? 0) > 0),
+  isUnlocked: (state) => Boolean(state.unlocks?.ARec || (state.computerLevel ?? 1) >= 2 || (state.facilityOptimizations ?? 0) >= 1 || (state.devices?.chips?.allocations?.ARec ?? 0) > 0),
   isEligible: (state, config) => {
-    const strictUnlocked = Boolean(state.unlocks?.ARec);
+    const strictUnlocked = Boolean(state.unlocks?.ARec || (state.computerLevel ?? 1) >= 2 || (state.facilityOptimizations ?? 0) >= 1 || (state.devices?.chips?.allocations?.ARec ?? 0) > 0);
     const unlocked = strictUnlocked || Boolean(state.devMode);
     const cost = calculateAutoCalculatorFixedCost("ARec", config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = (state.devices?.chips?.allocations?.ARec ?? 0) === 0;
     const reasons = [];
-    if (!strictUnlocked) reasons.push("Requires unlocking Algorithm Recalculation via Facility Optimization");
+    if (!strictUnlocked) reasons.push("Requires Machine Learning (Facility Level 2)");
     if (!notOwned) reasons.push("Already installed (1/1)");
     if (!canAfford) reasons.push("Insufficient energy");
     return {
@@ -307,7 +302,7 @@ registerElement({
   category: "computation",
   lane: "efficiency",
   icon: "transistor-board",
-  description: "Distributes computational resources between studies.",
+  description: "Distributes computational resources between studies. Includes 1 Transistor installed on AImp.",
   unique: true,
   getCost: (state, config) => calculateDeviceCost("transistorBoard", 0, config, state),
   getOwned: (state) => (state.devices?.transistorBoard?.owned ? 1 : 0),
@@ -343,8 +338,24 @@ registerElement({
     if (big(state.energy).gte(cost)) {
       state.energy = big(state.energy).sub(cost);
     }
+    const wasAlreadyOwned = Boolean(state.devices.transistorBoard.owned);
     state.devices.transistorBoard.owned = true;
     state.unlocks.transistorBoard = true;
+    if (!state.discovery || typeof state.discovery !== "object") {
+      state.discovery = {};
+    }
+    if (!wasAlreadyOwned && !state.discovery.firstTransistorBoardGranted) {
+      state.discovery.firstTransistorBoardGranted = true;
+      state.devices.transistorsPurchased = (state.devices.transistorsPurchased ?? 0) + 1;
+      if (!state.devices.transistorAllocations || typeof state.devices.transistorAllocations !== "object") {
+        state.devices.transistorAllocations = { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 };
+      }
+      state.devices.transistorAllocations.AImp = (state.devices.transistorAllocations.AImp ?? 0) + 1;
+      if (!state.discovery.tutorialsUnlocked || typeof state.discovery.tutorialsUnlocked !== "object") {
+        state.discovery.tutorialsUnlocked = {};
+      }
+      state.discovery.tutorialsUnlocked.transistors = true;
+    }
     const reqT = config.devices?.microprocessor?.transistorsRequiredToUnlock ?? 0;
     if ((state.devices.transistorsPurchased ?? 0) >= reqT) {
       state.unlocks.microprocessor = true;
@@ -540,18 +551,21 @@ registerElement({
   getCost: (state, config) => calculateDeviceCost("crcGadget", 0, config, state),
   getOwned: (state) => state.devices?.crcGadget?.owned ?? 0,
   isRevealed: () => true,
-  isUnlocked: () => true,
+  isUnlocked: (state) => isDevicesUnlocked(state),
   isEligible: (state, config) => {
+    const strictUnlocked = isDevicesUnlocked(state);
+    const unlocked = strictUnlocked || Boolean(state.devMode);
     const cost = calculateDeviceCost("crcGadget", 0, config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = (state.devices?.crcGadget?.owned ?? 0) === 0;
     const reasons = [];
+    if (!strictUnlocked) reasons.push("Unlocks after your first Machine Learning.");
     if (!notOwned) reasons.push("Already owned (unique)");
     if (!canAfford) reasons.push("Insufficient energy");
     return {
-      eligible: canAfford && notOwned,
-      isUnlocked: true,
-      strictUnlocked: true,
+      eligible: unlocked && canAfford && notOwned,
+      isUnlocked: unlocked,
+      strictUnlocked,
       canAfford,
       cost,
       reasons,
@@ -749,18 +763,21 @@ registerElement({
   getCost: (state, config) => calculateDeviceCost("statisticsDisplay", 0, config, state),
   getOwned: (state) => (((state.devices?.statisticsDisplay?.owned ?? state.devices?.statisticsDisplay) ?? 0) >= 1 ? 1 : 0),
   isRevealed: () => true,
-  isUnlocked: () => true,
+  isUnlocked: (state) => isDevicesUnlocked(state),
   isEligible: (state, config) => {
     const isOwned = ((state.devices?.statisticsDisplay?.owned ?? state.devices?.statisticsDisplay ?? 0) >= 1);
+    const strictUnlocked = isDevicesUnlocked(state);
+    const unlocked = strictUnlocked || Boolean(state.devMode);
     const cost = calculateDeviceCost("statisticsDisplay", 0, config, state);
     const canAfford = big(state.energy).gte(cost);
     const reasons = [];
+    if (!strictUnlocked) reasons.push("Unlocks after your first Machine Learning.");
     if (isOwned) reasons.push("Statistics Display is already installed (Unique device)");
     if (!canAfford) reasons.push("Insufficient energy");
     return {
-      eligible: !isOwned && canAfford,
-      isUnlocked: true,
-      strictUnlocked: true,
+      eligible: unlocked && !isOwned && canAfford,
+      isUnlocked: unlocked,
+      strictUnlocked,
       canAfford,
       cost,
       reasons,
@@ -962,9 +979,13 @@ registerElement({
     // Preserve active Overclocker and its transistor reservation coherently across ML
     state.stats.totalMachineLearningsEra = (state.stats.totalMachineLearningsEra ?? 0) + 1;
 
-    // Check unlocks (e.g. Capacitor unlocks after 1st ML)
+    // Check unlocks (Devices, AutoCalculators, Capacitor, AUpg, and ARec unlock at ML2)
     if (state.computerLevel >= 2) {
       state.unlocks.capacitor = true;
+      state.unlocks.devices = true;
+      state.unlocks.chips = true;
+      state.unlocks.AUpg = true;
+      state.unlocks.ARec = true;
     }
 
     state.stats.totalMachineLearnings = (state.stats.totalMachineLearnings ?? 0) + 1;
@@ -1085,9 +1106,12 @@ registerElement({
     // 6. Quark-paid Science Era Power Cells persist across Setup Optimization!
 
     // 7. Tech unlocks:
-    // ARec and RAM are unlocked permanently across facility optimizations!
+    // AUpg, ARec, Devices, and RAM are unlocked permanently across facility optimizations!
+    state.unlocks.AUpg = true;
     state.unlocks.ARec = true;
+    state.unlocks.devices = true;
     state.unlocks.ram = true;
+    state.studyAffordedThisSo = { AUpg: false, ARec: false, ARed: false };
     if (state.facilityOptimizations >= 2) {
       state.unlocks.ARed = true;
     }
@@ -1096,8 +1120,8 @@ registerElement({
     state.unlocks.transistorBoard = false;
     state.unlocks.microprocessor = false;
     state.unlocks.overclocker = false;
-    state.unlocks.capacitor = false;
-    state.unlocks.chips = false;
+    state.unlocks.capacitor = true;
+    state.unlocks.chips = true;
 
     state.stats.totalFacilityOptimizations = (state.stats.totalFacilityOptimizations ?? 0) + 1;
     if (state.stats) {

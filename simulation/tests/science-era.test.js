@@ -461,6 +461,7 @@ test("§SCI.10: Studies interactions (s4+s12 priority, s6 Overdrive, s11 Recursi
 test("§SCI.11: Transistor presets use largest-remainder with tie-break and respect Overclock lock", () => {
   const st = createInitialState(config);
   st.devices.transistorsPurchased = 10;
+  st.unlocks.AUpg = true;
   st.unlocks.ARec = true;
   st.unlocks.ARed = true;
   const equal = computePresetAllocation({ AImp: 25, AUpg: 25, ARec: 25, ARed: 25 }, st);

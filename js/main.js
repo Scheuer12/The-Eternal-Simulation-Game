@@ -9,7 +9,7 @@ import {
   exportSaveCode,
   importSaveCode,
 } from "./save-system.js";
-import { serializeState } from "./state.js";
+import { serializeState, isDevicesUnlocked } from "./state.js";
 import { simulateOfflineProgress } from "./offline-progress.js";
 import { createTelemetryClient } from "./telemetry.js";
 import { createRenderer } from "./ui.js";
@@ -60,6 +60,12 @@ function bindHotkeys(engine, renderer) {
     }
 
     if (renderer?.isNarrativeModalOpen?.()) {
+      // Prevent held hotkeys or key repeat from accidentally dismissing a newly opened transmission
+      const msSinceOpen = Date.now() - (renderer.getNarrativeOpenedAt?.() ?? 0);
+      if (event.repeat || msSinceOpen < 350) {
+        event.preventDefault();
+        return;
+      }
       if (event.key === "Escape") {
         const milestone = renderer.getActiveNarrativeMilestone?.();
         if (milestone !== "intro") {
@@ -77,6 +83,12 @@ function bindHotkeys(engine, renderer) {
         }
         return;
       }
+      return;
+    }
+
+    if (event.key === "Escape" && renderer?.isTutorialModalOpen?.()) {
+      event.preventDefault();
+      renderer.closeTutorialModal?.();
       return;
     }
 
@@ -154,12 +166,41 @@ function bindActions(app, engine, saveActions, config, renderer) {
   // Handle click actions
   app.addEventListener("click", (event) => {
     if (event.target && event.target.id === "narrative-overlay") {
+      const msSinceOpen = Date.now() - (renderer?.getNarrativeOpenedAt?.() ?? 0);
       const milestone = renderer?.getActiveNarrativeMilestone?.();
-      if (milestone && milestone !== "intro") {
+      if (milestone && milestone !== "intro" && msSinceOpen >= 350) {
         if (renderer?.closeNarrativeModal) renderer.closeNarrativeModal(milestone);
         if (renderer?.render) renderer.render();
         return;
       }
+    }
+
+    const tutBtn = event.target.closest?.("[data-tut-action]");
+    if (tutBtn) {
+      const tAction = tutBtn.dataset.tutAction;
+      if (tAction === "got-it" || tAction === "close") {
+        renderer?.closeTutorialModal?.();
+      } else if (tAction === "backdrop" && event.target === tutBtn) {
+        renderer?.closeTutorialModal?.();
+      } else if (tAction === "toggle-auto-open-tutorials") {
+        return; // handled by change event below
+      }
+      return;
+    }
+
+    const mechBtn = event.target.closest?.("[data-mech-action]");
+    if (mechBtn) {
+      const mAction = mechBtn.dataset.mechAction;
+      if (mAction === "select") {
+        renderer?.selectMechanicsArticle?.(mechBtn.dataset.article);
+      } else if (mAction === "toggle-sidebar") {
+        renderer?.toggleMechanicsSidebar?.();
+      } else if (mAction === "got-it") {
+        renderer?.closeDrawer?.();
+      } else if (mAction === "toggle-auto-open-tutorials") {
+        return; // handled by change event below
+      }
+      return;
     }
 
     const target = event.target.closest("[data-action]");
@@ -171,14 +212,37 @@ function bindActions(app, engine, saveActions, config, renderer) {
       // 1. Navigation / Tabs
       case "set-tab": {
         const tab = target.dataset.tab || "energy";
+        if (tab === "devices" && !isDevicesUnlocked(engine.state) && !engine.state.devMode) {
+          break;
+        }
         if (engine.state.ui.activeTab !== tab) {
           engine.state.ui.activeTab = tab;
+          if (tab === "devices") {
+            if (engine.state.discovery && !engine.state.discovery.devicesVisited) {
+              engine.state.discovery.devicesVisited = true;
+              engine.state.discovery.devicesUnlocked = true;
+              engine.save?.();
+            }
+            engine._emitMilestone?.("first_devices_visit", {});
+          }
           try {
             renderer.render();
           } catch (err) {
             console.error("[Main] Error during tab switch render:", err);
           }
         }
+        break;
+      }
+
+      // 1B. Mechanics Info Encyclopedia & Hint Controls
+      case "open-mechanics": {
+        const articleId = target.dataset.article || null;
+        if (renderer?.openMechanics) renderer.openMechanics(articleId);
+        window.__TES_TELEMETRY__?.track?.("drawer_open", { drawer: "mechanics", article: articleId || "" });
+        break;
+      }
+      case "dismiss-hotkey-hint": {
+        renderer?.dismissHotkeyHint?.();
         break;
       }
 
@@ -272,6 +336,18 @@ function bindActions(app, engine, saveActions, config, renderer) {
       }
 
       // 4. Info Popovers
+      case "scroll-to-ml": {
+        if ((engine.state.ui?.activeTab || "energy") !== "energy") {
+          engine.state.ui.activeTab = "energy";
+          if (renderer?.render) renderer.render();
+        }
+        const mlCard = document.querySelector("#ml-card") || document.querySelector(".tes-ml-card");
+        if (mlCard?.scrollIntoView) {
+          const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+          mlCard.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
+        }
+        break;
+      }
       case "show-info": {
         if (renderer?.showInfo) renderer.showInfo(target.dataset.topic, target);
         break;
@@ -281,7 +357,10 @@ function bindActions(app, engine, saveActions, config, renderer) {
       case "study-feature": {
         const feat = target.dataset.target;
         const count = parseInt(target.dataset.count || "1", 10);
-        engine.startManualStudy(feat, count);
+        const started = engine.startManualStudy(feat, count);
+        if (started && event.isTrusted !== false) {
+          renderer?.recordManualStudyClick?.(feat);
+        }
         break;
       }
       case "toggle-auto-study": {
@@ -712,8 +791,25 @@ function bindActions(app, engine, saveActions, config, renderer) {
     }
   });
 
-  // Handle change actions (checkboxes)
+  // Handle live search input inside Mechanics Info encyclopedia
+  app.addEventListener("input", (event) => {
+    if (event.target?.id === "mech-search-input") {
+      renderer?.setMechanicsSearch?.(event.target.value ?? "");
+    }
+  });
+
+  // Handle change actions (checkboxes & selects)
   app.addEventListener("change", (event) => {
+    const tutToggle = event.target.closest?.('[data-tut-action="toggle-auto-open-tutorials"]');
+    if (tutToggle) {
+      renderer?.setAutoOpenTutorials?.(!tutToggle.checked);
+      return;
+    }
+    const mechToggle = event.target.closest?.('[data-mech-action="toggle-auto-open-tutorials"]');
+    if (mechToggle) {
+      renderer?.setAutoOpenTutorials?.(!mechToggle.checked);
+      return;
+    }
     const target = event.target.closest("[data-action]");
     if (!target) return;
 
@@ -724,6 +820,13 @@ function bindActions(app, engine, saveActions, config, renderer) {
     } else if (action === "toggle-filter-unavailable") {
       engine.state.ui.showUnavailable = target.checked;
       engine.notify();
+    } else if (action === "set-language") {
+      const lang = target.value;
+      if (lang && renderer?.setLanguage) {
+        renderer.setLanguage(lang);
+      }
+    } else if (action === "toggle-auto-open-tutorials") {
+      renderer?.setAutoOpenTutorials?.(Boolean(target.checked));
     } else if (action === "set-notation") {
       const notation = target.value;
       if (notation && engine.getNotation?.() !== notation) {
@@ -979,9 +1082,10 @@ async function start() {
       console.error("[Main] Error during initial render:", err);
     }
 
+    const minOfflineModalSeconds = Number(config.offlineProgress?.minModalSeconds ?? 90);
     if (initialDrawer && renderer?.openDrawer) {
       renderer.openDrawer(initialDrawer);
-    } else if (offlineSummary && offlineSummary.simulatedSeconds >= 5 && renderer?.openDrawer) {
+    } else if (offlineSummary && offlineSummary.simulatedSeconds >= minOfflineModalSeconds && renderer?.openDrawer) {
       renderer.openDrawer("offline");
     }
 
@@ -1009,7 +1113,7 @@ async function start() {
 
       if (rawDelta > 3.0) {
         const bgSummary = simulateOfflineProgress(engine.state, config, { developmentMode, now: Date.now() });
-        if (bgSummary && bgSummary.simulatedSeconds >= 5 && !renderer.getActiveDrawer?.()) {
+        if (bgSummary && bgSummary.simulatedSeconds >= minOfflineModalSeconds && !renderer.getActiveDrawer?.()) {
           renderer.openDrawer("offline");
         }
         try {
@@ -1065,7 +1169,7 @@ async function start() {
         if (elapsed >= 3.0) {
           const bgSummary = simulateOfflineProgress(engine.state, config, { developmentMode, now });
           previousTime = performance.now();
-          if (bgSummary && bgSummary.simulatedSeconds >= 5 && !renderer.getActiveDrawer?.()) {
+          if (bgSummary && bgSummary.simulatedSeconds >= minOfflineModalSeconds && !renderer.getActiveDrawer?.()) {
             renderer.openDrawer("offline");
           }
           renderer.render();

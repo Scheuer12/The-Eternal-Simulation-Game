@@ -5681,6 +5681,7 @@
   },
   "offlineProgress": {
     "maxOfflineSeconds": 86400,
+    "minModalSeconds": 90,
     "stepSeconds": 0.25,
     "maxSteps": 345600
   },
@@ -5713,7 +5714,7 @@
     "aUpgData": 9,
     "aRecData": 81,
     "machineLearning": {
-      "baseRequirement": 693,
+      "baseRequirement": 100,
       "scaleMultiplier": 2304,
       "powerExponent": 1.6643485138,
       "xpExponentialStartLevel": 6,
@@ -5741,7 +5742,7 @@
       "autoCalculatorPrices": {
         "AImp": 3e-11,
         "AUpg": 1.2e-10,
-        "ARec": 4.8e-10,
+        "ARec": 1.92e-9,
         "ARed": 1.92e-9
       }
     },
@@ -5953,7 +5954,7 @@
     "supabaseUrl": "https://ageoqffhdqzgkebckhgx.supabase.co",
     "supabasePublishableKey": "sb_publishable_6FOusvRXYAGbhtc5S2aW3A_TTENDcxV",
     "consentVersion": 1,
-    "gameVersion": "beta-v0",
+    "gameVersion": "beta-v0-ui2",
     "heartbeatSeconds": 60,
     "flushIntervalSeconds": 10,
     "maxBatchSize": 25,
@@ -7538,6 +7539,429 @@ function getEnergyEquivalenceText(value, notation = currentNotation, view = null
   return tesScaleAtLog(L, view ?? tesDefaultEnergyView(L));
 }
 
+
+
+// ---- js/locales/pt-BR.js ----
+/**
+ * js/locales/pt-BR.js
+ * Brazilian Portuguese localization dictionary for The Eternal Simulation.
+ * Preserves scientific notation, formulas, internal IDs, abbreviations
+ * (AImp, AUpg, ARec, ARed, ML, SO, SP, Q, CRC, RAM), and hotkeys.
+ */
+
+const PT_BR = Object.freeze({
+  // Navigation & Header
+  "nav.energy": "Energia",
+  "nav.devices": "Dispositivos",
+  "nav.science": "Ciência",
+  "nav.particles": "Partículas",
+  "nav.challenges": "Desafios",
+  "nav.settings": "Configurações",
+  "nav.mechanicsGuide": "Guia de Mecânicas",
+  "nav.measure": "Medição",
+  "nav.stats": "Estatísticas",
+  "nav.news": "Notícias",
+  "nav.save": "Salvar",
+  "nav.new": "NOVO",
+  "nav.devicesTitleUnlocked": "Dispositivos e Hardware",
+  "nav.devicesTitleLocked": "Desbloqueia após seu primeiro Machine Learning.",
+  "nav.devicesAriaLocked": "Dispositivos bloqueados. Desbloqueia após seu primeiro Machine Learning.",
+  "nav.scienceTitleUnlocked": "Árvore de Ciência e Automação",
+  "nav.scienceTitleLocked": "Desbloqueie via Síntese de Partículas (100e9 J)",
+  "nav.particlesTitleUnlocked": "Era das Partículas",
+  "nav.particlesTitleLocked": "Bloqueado",
+  "nav.challengesTitleUnlocked": "Desafios de Energia",
+  "nav.challengesTitleLocked": "Desbloqueie via Síntese de Partículas",
+  "nav.indicatorNewDevice": "Novo dispositivo acessível disponível",
+  "nav.indicatorUpgrade": "Melhoria acessível disponível",
+
+  // Sidebar / Rail
+  "rail.facilityLevel": "NÍVEL DA INSTALAÇÃO",
+  "rail.level": "Nível {level}",
+  "rail.dataXp": "Dados (XP)",
+  "rail.storedEnergy": "ENERGIA ARMAZENADA",
+  "rail.mlAvailable": "Machine Learning disponível",
+  "rail.sciencePoints": "PONTOS DE CIÊNCIA",
+  "rail.quarks": "QUARKS",
+
+  // Energy Tab
+  "energy.storedTitle": "ENERGIA ARMAZENADA",
+  "energy.requiredLabel": "ENERGIA TOTAL ARMAZENADA NECESSÁRIA",
+  "energy.crcEyebrow": "DISPOSITIVO ATIVO",
+  "energy.crcTitle": "Cosmic Radiation Condenser",
+  "energy.crcDesc": "Converte desempenho algorítmico em Energia.",
+  "energy.crcLevel": "NÍVEL {level}",
+  "energy.crcGross": "Bruta:",
+  "energy.crcNet": "Líquida:",
+  "energy.crcCap": "Cap:",
+  "energy.crcDecay": "Decaimento:",
+  "energy.perSec": "/s",
+
+  // Studies Section
+  "study.sectionTitle": "ESTUDOS",
+  "study.btn": "Estudar",
+  "study.requiresMl": "Requer Machine Learning",
+  "study.autoLocked": "Auto: Bloq.",
+  "study.autoOn": "Auto: ON",
+  "study.autoOff": "Auto: OFF",
+  "study.autoLockedTitle": "Requer AutoCalculator",
+  "study.autoToggleTitle": "Clique para alternar o estudo automático",
+  "study.installTransistor": "Instalar Transistor",
+  "study.requiresBoard": "Requer Placa de Transistores",
+  "study.studyLocked": "Estudo bloqueado",
+  "study.insufficientEnergy": "Energia insuficiente ({cost} necessária)",
+  "study.installTransistorTitle": "Instalar 1 Transistor em {target} ({alloc} instalados)",
+  "study.improveClaimTitle": "Clique para obter Melhoria Nível {level} ({mult}x velocidade de estudo)",
+  "study.improveLockedTitle": "Melhoria de Estudo: {lvlPrefix}{cur} / {req} estudos atuais",
+  "study.improveLevelPrefix": "Nível {level} | ",
+
+  "study.aimp.name": "Algorithm Improvement",
+  "study.aimp.desc": "Gera Energia por meio de melhorias computacionais.",
+  "study.aupg.name": "Algorithm Upgrade",
+  "study.aupg.desc": "Acelere a produção de energia: converta {cost} Algorithm Improvements em uma versão mais poderosa!",
+  "study.aupg.lockedDesc": "Converte Algorithm Improvements em um algoritmo mais poderoso.",
+  "study.aupg.title": "Estudar Algorithm Upgrade (Atalho: U)",
+  "study.arec.name": "Algorithm Recalculation",
+  "study.arec.desc": "Acelere a produção de energia: converta {cost} Algorithm Upgrades em uma versão mais poderosa!",
+  "study.arec.lockedDesc": "Converte Algorithm Upgrades em um nível de computação muito mais forte.",
+  "study.arec.title": "Estudar Algorithm Recalculation (Atalho: R)",
+  "study.ared.name": "Algorithm Redesign",
+  "study.ared.desc": "Acelere a produção de energia: converta {cost} Algorithm Recalculations em uma versão mais poderosa!",
+
+  // Prestige Cards
+  "ml.eyebrow": "APRENDIZADO DE MÁQUINA",
+  "ml.title": "Machine Learning (Reset Suave)",
+  "ml.desc": "Reseta estudos para torná-los mais fortes.",
+  "ml.availableData": "Dados Disponíveis (XP)",
+  "ml.btnRun": "Executar Machine Learning (Avançar para Nível {level})",
+  "ml.btnDev": "[DEV] Avançar para Nível {level}",
+  "ml.btnNeed": "Precisa de {req} Dados",
+  "ml.dataSuffix": "Dados",
+  "ml.mobileToast": "Machine Learning disponível",
+
+  "so.eyebrow": "OTIMIZAÇÃO DA INSTALAÇÃO",
+  "so.title": "Setup Optimization (Reset Forte)",
+  "so.desc": "Reestrutura a instalação para aplicar um multiplicador permanente aos dispositivos.",
+  "so.shortDesc": "Reseta Energia e dispositivos para um multiplicador permanente nos dispositivos.",
+  "so.progressLabel": "Progresso até o próximo SO",
+  "so.levelProgress": "Nível {cur} / {req}",
+  "so.btnRun": "Executar Setup Optimization (Nv. {level})",
+  "so.btnNeed": "Requer Nível do Computador {req} (Atual: Nv. {cur})",
+  "so.bonusLabel": "Bônus de Dispositivos:",
+
+  // Contextual Hotkey Hint
+  "hint.dismiss": "Fechar",
+  "hint.desktop": "Dica: Segure {key} para estudar {plural} continuamente.",
+  "hint.mobile": "Dica: Pressione e segure {key} na barra inferior para estudar {plural} continuamente.",
+  "hint.plural.AImp": "Algorithm Improvements",
+  "hint.plural.AUpg": "Algorithm Upgrades",
+  "hint.plural.ARec": "Algorithm Recalculations",
+  "hint.plural.ARed": "Algorithm Redesigns",
+
+  // Common Buttons & Actions
+  "common.continue": "Continuar",
+  "common.close": "Fechar",
+  "common.cancel": "Cancelar",
+  "common.confirm": "Confirmar",
+  "common.gotIt": "Entendi",
+  "common.topics": "Tópicos",
+  "common.discovered": "{count} Descobertos",
+  "common.viewFullMechanics": "Ver mecânicas completas →",
+  "common.new": "NOVO",
+  "common.tutorial": "TUTORIAL",
+
+  // Settings Drawer
+  "settings.title": "Configurações",
+  "settings.language": "Idioma",
+  "settings.languageDesc": "Escolha o idioma exibido no jogo. Aplicado imediatamente.",
+  "settings.notation": "Notação Numérica",
+  "settings.theme": "Tema Visual",
+  "settings.autosave": "Salvamento Automático",
+  "settings.mobileHotkeys": "Barra de Atalhos Móvel",
+  "settings.saveManagement": "Gerenciamento de Saves",
+  "settings.exportCode": "Exportar Código",
+  "settings.importCode": "Importar Código",
+  "settings.exportJson": "Exportar JSON",
+  "settings.importJson": "Importar JSON",
+  "settings.reset": "Resetar Save",
+
+  // Mechanics Guide
+  "mech.title": "Guia de Mecânicas",
+  "mech.searchPlaceholder": "Buscar mecânicas descobertas...",
+  "mech.noMatches": "Nenhuma mecânica descoberta corresponde a \"{q}\".",
+  "mech.dontAutoOpenTutorials": "Não mostrar novos tutoriais automaticamente",
+  "settings.autoOpenTutorials": "Mostrar novos tutoriais automaticamente",
+  "mech.cat.tutorials": "Tutoriais",
+  "mech.cat.core": "Sistemas Principais",
+  "mech.cat.studies": "Algoritmos e Estudos",
+  "mech.cat.devices": "Dispositivos e Hardware",
+  "mech.cat.prestige": "Camadas de Prestígio",
+  "mech.cat.science": "Era da Ciência",
+  "mech.cat.reference": "Referência e Controles",
+
+  // Mechanics Article Titles (PT-BR)
+  "mech.title.tutorial-getting-started": "Primeiros Passos",
+  "mech.title.tutorial-energy-or-data": "Energia ou Dados?",
+  "mech.title.tutorial-infrastructure": "Construindo Sua Infraestrutura",
+  "mech.title.tutorial-transistors": "Transistores",
+  "device.board.desc": "Distribui recursos computacionais entre os Estudos. Inclui 1 Transistor instalado em AImp.",
+  "mech.title.energy": "Energia e Produção",
+  "mech.title.crc": "Cosmic Radiation Condenser (CRC)",
+  "mech.title.data-xp": "Dados (XP) e Níveis da Instalação",
+  "mech.title.offline-progression": "Progresso Offline",
+  "mech.title.controls-settings": "Controles, Notação e Saves",
+  "mech.title.aimp": "Algorithm Improvement",
+  "mech.title.aupg": "Algorithm Upgrade",
+  "mech.title.arec": "Algorithm Recalculation",
+  "mech.title.ared": "Algorithm Redesign",
+  "mech.title.study-levels": "Níveis de Estudo",
+  "mech.title.autocalculators": "AutoCalculators",
+  "mech.title.transistor-board": "Placa de Transistores e Transistores",
+  "mech.title.microprocessor": "Microprocessador",
+  "mech.title.overclocker": "Overclocker",
+  "mech.title.crc-gadget": "CRC Gadget",
+  "mech.title.capacitor": "Capacitor",
+  "mech.title.processor": "Processador",
+  "mech.title.ram": "RAM",
+  "mech.title.backpropagator": "Backpropagator",
+  "mech.title.statistics-display": "Painel de Estatísticas",
+  "mech.title.machine-learning": "Machine Learning",
+  "mech.title.setup-optimization": "Setup Optimization",
+  "mech.title.particle-synthesis": "Síntese de Partículas",
+  "mech.title.science-points": "Pontos de Ciência (SP)",
+  "mech.title.science-tree": "Árvore de Ciência e Vantagens",
+  "mech.title.quarks-quantum": "Quarks e Efeitos Quânticos",
+  "mech.title.power-cells": "Células de Energia",
+  "mech.title.overflow-decay": "Decaimento por Excedente",
+  "mech.title.challenges": "Desafios de Energia",
+  "mech.title.automation": "Sistemas de Automação",
+  "mech.title.presets": "Predefinições de Dispositivos",
+  "mech.title.statistics": "Estatísticas e Medição",
+
+  // Tutorials (PT-BR)
+  "tut.gettingStarted.p1": "Sua instalação gera Energia por meio de algoritmos. Realizar Estudos melhora esses algoritmos, aumentando a produção de Energia.",
+  "tut.gettingStarted.p2": "Estudos também fornecem <strong>Dados (XP)</strong>, que permitem subir de nível através do Machine Learning.",
+  "tut.gettingStarted.p3": "<strong>Seu primeiro objetivo: executar o Machine Learning.</strong>",
+  "tut.gettingStarted.p4": "Use os ícones \"?\" para saber mais.",
+
+  "tut.energyOrData.p1": "O Machine Learning reseta seus Estudos, mas torna seus algoritmos mais poderosos.",
+  "tut.energyOrData.p2": "Cada {conv} estudos de um tipo podem ser convertidos em um estudo de nível superior (ou seja, cada Estudo de nível superior <em>custa</em> {conv} algoritmos do nível anterior). Um estudo superior é muito melhor para a produção de Energia. O quanto melhor depende do seu Nível da Instalação (MLs).",
+  "tut.energyOrData.p3": "Porém, converter algoritmos pode reduzir seus Dados disponíveis. <strong>Mais Energia significa Dispositivos melhores. Mais Dados significa subir de nível mais rápido.</strong> Encontrar o equilíbrio certo em cada momento cabe a você.",
+  "tut.energyOrData.p4": "Use os ícones \"?\" para saber mais.",
+
+  "tut.infrastructure.p1": "Gaste Energia em Dispositivos para acelerar pesquisas, aumentar a produção e automatizar tarefas.",
+  "tut.infrastructure.p2": "<strong>AutoCalculators</strong> — Realizam Estudos automaticamente, mesmo enquanto você está ausente.",
+  "tut.infrastructure.p3": "<strong>Placa de Transistores</strong> — Permite instalar Transistores para acelerar Estudos específicos.",
+  "tut.infrastructure.p4": "<strong>Microprocessadores</strong> — Amplificam os efeitos dos Transistores.",
+  "tut.infrastructure.p5": "<strong>Capacitores</strong> — Aumentam a produção de Energia ao longo da cadeia de algoritmos.",
+  "tut.infrastructure.p6": "Experimente diferentes configurações e use os ícones <strong>?</strong> para saber mais.",
+
+  "tut.transistors.p1": "Sua Placa de Transistores vem com um <strong>Transistor</strong>, já instalado em Algorithm Improvement!",
+  "tut.transistors.p2": "Transistores aceleram os Estudos em que estão instalados.",
+  "tut.transistors.p3": "Compre mais usando <strong>Instalar Transistor</strong> na aba Energia e use os controles de <strong>Realocar</strong> da Placa de Transistores para movê-los entre os Estudos.",
+  "tut.transistors.p4": "<strong>Experimente diferentes alocações.</strong> A melhor configuração depende do que você está tentando alcançar.",
+  "tut.transistors.p5": "Use os botões <strong>\"?\"</strong> ou o <strong>Guia de Mecânicas</strong> para saber mais.",
+
+  // Narrative Modals (PT-BR)
+  "narr.intro.title": "DESPERTAR DA INSTALAÇÃO",
+  "narr.intro.btn": "Iniciar Simulação",
+  "narr.intro.body": `<p>Os sistemas estão despertando lentamente.</p><p>O Cosmic Radiation Condenser capta energia residual suficiente para manter as operações básicas.</p><p>Execute <strong>Algorithm Improvements</strong> para aumentar a produção e acumular <strong>Dados (XP)</strong>.</p>`,
+  "narr.firstMl.title": "ATUALIZAÇÃO DO SISTEMA",
+  "narr.firstMl.btn": "Continuar",
+  "narr.firstMl.body": `<p>Uma nova barra de progresso aparece na tela.</p><p>"Energia Total Armazenada Necessária."</p><p><em>Necessária para... o quê?</em></p><p>Parece que você vai ter que descobrir.</p>`,
+  "narr.ml2Auto.title": "TRANSMISSÃO RECEBIDA",
+  "narr.ml2Auto.btn": "Continuar",
+  "narr.ml2Auto.body": `<p style="color: var(--tes-text-secondary); font-style: italic;">Um chiado suave interrompe o zumbido constante do maquinário.</p><p>"Interessante... Você já está automatizando as coisas."</p><p>"Vamos ver como você se sai quando os sistemas ficarem mais complexos."</p><p>"Ainda há bastante maquinário nesta instalação que você não descobriu."</p><p style="color: var(--tes-text-secondary); font-style: italic;">A transmissão se encerra abruptamente.</p>`,
+  "narr.comingSoon.title": "EM BREVE...",
+  "narr.comingSoon.btn": "Fechar",
+  "narr.comingSoon.body": `<p>O Sintetizador de Partículas está respondendo.</p><p>Mas o próximo experimento ainda não está pronto.</p><p>A simulação continuará.</p>`,
+
+  // Introductory Tooltips (PT-BR)
+  "tip.energy.title": "Energia",
+  "tip.energy.p1": "Energia é a primeira camada de The Eternal Simulation.",
+  "tip.energy.p2": "Estudos geram Energia. Dispositivos automatizam tarefas e melhoram a eficiência.",
+  "tip.energy.p3": "Gaste Energia para desenvolver sua instalação e aumentar a produção. Seu objetivo final nesta era é preencher a barra de Energia Necessária e desbloquear a próxima camada da simulação.",
+  "tip.energy.net": "A produção líquida é a produção bruta menos a energia perdida por decaimento do excedente.",
+  "tip.energy.capacityActive": "A capacidade estável é a quantidade de Energia armazenada que suas Células de Energia protegem do decaimento.",
+  "tip.energy.capacityInactive": "A capacidade estável é ilimitada enquanto o decaimento por excedente estiver inativo.",
+  "tip.energy.decay": "Decaimento por Excedente ativo:",
+  "tip.energy.decayDesc": "A Energia excedente acima da capacidade protegida das Células de Energia decai a {rate}%/s.",
+
+  "tip.data.title": "Dados (XP)",
+  "tip.data.p1": "Dados representam o conhecimento computacional contido nos seus algoritmos atuais.",
+  "tip.data.p2": "Cada algoritmo contribui com uma quantidade diferente de Dados. Converter algoritmos pode alterar seu total.",
+  "tip.data.p3": "Acumule Dados suficientes para executar o Machine Learning e avançar seu Nível da Instalação.",
+  "tip.data.progress": "Progresso:",
+  "tip.data.colAlg": "Algoritmo",
+  "tip.data.colUnit": "Dados / unid.",
+  "tip.data.colOwned": "Qtd.",
+
+  "tip.crc.title": "Cosmic Radiation Condenser",
+  "tip.crc.p1": "Capta radiação cósmica de fundo, convertendo Desempenho Algorítmico (AP) diretamente em Energia.",
+  "tip.crc.activeAp": "AP Ativo:",
+  "tip.crc.activeApDesc": "Soma das contribuições dos algoritmos que você possui.",
+  "tip.crc.mult": "Multiplicador de Produção:",
+
+  "tip.aimp.title": "Algorithm Improvement",
+  "tip.aimp.p1": "A base do seu sistema computacional.",
+  "tip.aimp.p2": "Cada Improvement gera Energia e fornece {data} {label}.",
+  "tip.aimp.baseData": "Dados base",
+  "tip.aimp.modData": "Dados (com modificadores ativos)",
+  "tip.aimp.p3": "Acumule Improvements para executar o Machine Learning ou converta-os em Upgrades para maior produção de Energia.",
+  "tip.aimp.p4": "Aumente seu Nível de Estudo para pesquisar mais rápido.",
+
+  "tip.aupg.title": "Algorithm Upgrade",
+  "tip.aupg.locked": "Requer Machine Learning (Nível da Instalação 2).",
+  "tip.aupg.p1": "Converta {conv} Algorithm Improvements em um algoritmo mais poderoso.",
+  "tip.aupg.p2": "Cada Upgrade gera mais Energia do que os Improvements usados para criá-lo, enquanto {dataLine}.",
+  "tip.aupg.p3": "Upgrades podem posteriormente ser convertidos em Algorithm Recalculations.",
+
+  "tip.arec.title": "Algorithm Recalculation",
+  "tip.arec.locked": "Requer Machine Learning (Nível da Instalação 2).",
+  "tip.arec.p1": "Converta {conv} Algorithm Upgrades em um algoritmo ainda mais poderoso.",
+  "tip.arec.p2": "Cada Recalculation aumenta significativamente a produção de Energia e {dataLine}.",
+  "tip.arec.p3": "Use Recalculations para acelerar seu desenvolvimento tecnológico.",
+
+  "tip.ared.title": "Algorithm Redesign",
+  "tip.ared.p1": "Converta {conv} Algorithm Recalculations em um algoritmo mais avançado.",
+  "tip.ared.p2": "Cada Redesign oferece um aumento substancial na produção de Energia e {dataLine}.",
+
+  "tip.studyImprove.title": "Níveis de Estudo",
+  "tip.studyImprove.p1": "Acumule algoritmos suficientes do mesmo tipo para melhorar seu Nível de Estudo.",
+  "tip.studyImprove.p2": "Níveis de Estudo mais altos reduzem o tempo de pesquisa sem consumir seus algoritmos.",
+  "tip.studyImprove.p3": "Os Níveis de Estudo são resetados após o Machine Learning ou Setup Optimization.",
+
+  "tip.ml.title": "Machine Learning",
+  "tip.ml.p1": "Cada nível de Machine Learning torna seus algoritmos mais poderosos.",
+  "tip.ml.p2": "O Machine Learning exige Dados (XP), vindos dos seus algoritmos atuais.",
+  "tip.ml.p3": "Converter algoritmos inferiores em superiores aumenta a produção de Energia, mas normalmente reduz seus Dados disponíveis.",
+  "tip.ml.p4": "Encontre o equilíbrio certo entre gerar Energia e avançar sua instalação.",
+  "tip.ml.p5": "O Machine Learning reseta seus algoritmos e Níveis de Estudo, mas preserva sua Energia e Dispositivos.",
+
+  "tip.fo.title": "Setup Optimization",
+  "tip.fo.p1": "Reestrutura sua instalação para conceder um multiplicador permanente aos dispositivos operacionais.",
+  "tip.fo.p2": "Reseta Energia, algoritmos, Níveis de Estudo e hardware convencional, preservando Nível da Instalação e conquistas permanentes.",
+
+  "tip.conv.gain": "fornece <strong>{out}</strong> Dados em vez de <strong>{in}</strong> (<span style=\"color: var(--tes-teal);\">+{diff} Dados</span> a partir de {count} {label})",
+  "tip.conv.loss": "fornece <strong>{out}</strong> Dados em vez de <strong>{in}</strong> ({diff} Dados)",
+  "tip.conv.equal": "fornece <strong>{out}</strong> Dados (igual a {count} {label})",
+});
+
+
+// ---- js/i18n.js ----
+/**
+ * js/i18n.js
+ * Lightweight centralized internationalization layer for The Eternal Simulation.
+ * English ("en") is the default and fallback language.
+ * Adding a new language only requires registering a dictionary in LOCALES.
+ */
+
+
+const STORAGE_KEY = "tes.language";
+
+const SUPPORTED_LANGUAGES = Object.freeze([
+  { code: "en", label: "English" },
+  { code: "pt-BR", label: "Português (Brasil)" },
+]);
+
+const LOCALES = {
+  "pt-BR": PT_BR,
+};
+
+let currentLanguage = (() => {
+  try {
+    if (typeof localStorage !== "undefined") {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved && SUPPORTED_LANGUAGES.some((l) => l.code === saved)) {
+        return saved;
+      }
+    }
+  } catch {
+    // Ignore storage access errors in restricted contexts
+  }
+  return "en";
+})();
+
+function getLanguage() {
+  return currentLanguage;
+}
+
+function setLanguage(lang) {
+  const valid = SUPPORTED_LANGUAGES.some((l) => l.code === lang) ? lang : "en";
+  currentLanguage = valid;
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(STORAGE_KEY, valid);
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  if (typeof document !== "undefined" && document.documentElement) {
+    document.documentElement.lang = valid;
+  }
+  return valid;
+}
+
+function interpolate(template, params = null) {
+  const str = String(template ?? "");
+  if (!params || typeof params !== "object") return str;
+  return str.replace(/\{([a-zA-Z0-9_]+)\}/g, (_, k) => {
+    return Object.prototype.hasOwnProperty.call(params, k) ? String(params[k]) : `{${k}}`;
+  });
+}
+
+/**
+ * Translate a key into the active language, falling back to `fallback` (English).
+ * When active language is "en", returns `fallback` directly (zero overhead, exact EN text).
+ */
+function t(key, params = null, fallback = "") {
+  if (currentLanguage !== "en") {
+    const dict = LOCALES[currentLanguage];
+    if (dict && Object.prototype.hasOwnProperty.call(dict, key)) {
+      return interpolate(dict[key], params);
+    }
+  }
+  return interpolate(fallback || key, params);
+}
+
+/**
+ * Convenience helper for inline EN/PT-BR text inside rich article/modal templates
+ * where English is already the canonical literal.
+ */
+function isPtBr() {
+  return currentLanguage === "pt-BR";
+}
+
+function applyI18nAttributes(rootEl) {
+  if (!rootEl || typeof rootEl.querySelectorAll !== "function") return;
+  rootEl.querySelectorAll("[data-i18n]").forEach((el) => {
+    const key = el.getAttribute("data-i18n");
+    if (!key) return;
+    if (!el.dataset.i18nFallback) {
+      el.dataset.i18nFallback = el.textContent;
+    }
+    const next = t(key, null, el.dataset.i18nFallback);
+    if (el.textContent !== next) el.textContent = next;
+  });
+  rootEl.querySelectorAll("[data-i18n-title]").forEach((el) => {
+    const key = el.getAttribute("data-i18n-title");
+    if (!key) return;
+    if (!el.dataset.i18nTitleFallback) {
+      el.dataset.i18nTitleFallback = el.getAttribute("title") || "";
+    }
+    const next = t(key, null, el.dataset.i18nTitleFallback);
+    if (el.getAttribute("title") !== next) el.setAttribute("title", next);
+  });
+  rootEl.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+    const key = el.getAttribute("data-i18n-placeholder");
+    if (!key) return;
+    if (!el.dataset.i18nPlaceholderFallback) {
+      el.dataset.i18nPlaceholderFallback = el.getAttribute("placeholder") || "";
+    }
+    const next = t(key, null, el.dataset.i18nPlaceholderFallback);
+    if (el.getAttribute("placeholder") !== next) el.setAttribute("placeholder", next);
+  });
+}
 
 
 // ---- js/science-tree.js ----
@@ -9462,7 +9886,7 @@ function calculateUsefulHardDiskCapacity() {
 
 function calculatePolynomialDataRequirement(level = 1, config = {}) {
   const k = Math.max(1, Math.floor(level ?? 1));
-  const base = config.dataXP?.machineLearning?.baseRequirement ?? 693;
+  const base = config.dataXP?.machineLearning?.baseRequirement ?? 100;
   const scale = config.dataXP?.machineLearning?.scaleMultiplier ?? 2304;
   const exp = config.dataXP?.machineLearning?.powerExponent ?? 1.6643485138;
   return Math.ceil(base + scale * ((k - 1) ** exp));
@@ -10788,21 +11212,15 @@ registerElement({
   getCost: (state, config, count = 1) =>
     calculateBulkDeviceCost("chip", state.devices?.chips?.owned ?? 0, count, config, state),
   getOwned: (state) => state.devices?.chips?.owned ?? 0,
-  isRevealed: (state) => Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0,
-  isUnlocked: (state, config) => {
-    if (state.unlocks?.chips) return true;
-    const aupgDone = (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0;
-    return aupgDone;
-  },
+  isRevealed: (state) => isDevicesUnlocked(state),
+  isUnlocked: (state) => isDevicesUnlocked(state),
   isEligible: (state, config, count = 1) => {
-    const strictUnlocked = (state.unlocks?.chips) ||
-      (state.algorithms?.AUpg?.produced ?? 0) > 0 ||
-      (state.algorithms?.AUpg?.owned ?? 0) > 0;
+    const strictUnlocked = isDevicesUnlocked(state);
     const unlocked = strictUnlocked || Boolean(state.devMode);
     const cost = calculateBulkDeviceCost("chip", state.devices?.chips?.owned ?? 0, count, config, state);
     const canAfford = big(state.energy).gte(cost);
     const reasons = [];
-    if (!strictUnlocked) reasons.push("Requires completing your first A.Upgrade study");
+    if (!strictUnlocked) reasons.push("Unlocks after your first Machine Learning.");
     if (!canAfford) reasons.push("Insufficient energy");
     return {
       eligible: unlocked && canAfford,
@@ -10842,16 +11260,16 @@ registerElement({
   unique: true,
   getCost: (state, config) => calculateAutoCalculatorFixedCost("AImp", config, state),
   getOwned: (state) => (state.devices?.chips?.allocations?.AImp > 0 ? 1 : 0),
-  isRevealed: (state) => Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0,
-  isUnlocked: (state) => Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0,
+  isRevealed: (state) => isDevicesUnlocked(state),
+  isUnlocked: (state) => isDevicesUnlocked(state),
   isEligible: (state, config) => {
-    const strictUnlocked = Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0;
+    const strictUnlocked = isDevicesUnlocked(state);
     const unlocked = strictUnlocked || Boolean(state.devMode);
     const cost = calculateAutoCalculatorFixedCost("AImp", config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = (state.devices?.chips?.allocations?.AImp ?? 0) === 0;
     const reasons = [];
-    if (!strictUnlocked) reasons.push("Requires completing your first A.Upgrade study");
+    if (!strictUnlocked) reasons.push("Unlocks after your first Machine Learning.");
     if (!notOwned) reasons.push("Already installed (1/1)");
     if (!canAfford) reasons.push("Insufficient energy");
     return {
@@ -10892,16 +11310,16 @@ registerElement({
   unique: true,
   getCost: (state, config) => calculateAutoCalculatorFixedCost("AUpg", config, state),
   getOwned: (state) => (state.devices?.chips?.allocations?.AUpg > 0 ? 1 : 0),
-  isRevealed: (state) => Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0,
-  isUnlocked: (state) => Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0,
+  isRevealed: (state) => isDevicesUnlocked(state),
+  isUnlocked: (state) => isDevicesUnlocked(state),
   isEligible: (state, config) => {
-    const strictUnlocked = Boolean(state.unlocks?.chips) || (state.algorithms?.AUpg?.produced ?? 0) > 0 || (state.algorithms?.AUpg?.owned ?? 0) > 0;
+    const strictUnlocked = isDevicesUnlocked(state);
     const unlocked = strictUnlocked || Boolean(state.devMode);
     const cost = calculateAutoCalculatorFixedCost("AUpg", config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = (state.devices?.chips?.allocations?.AUpg ?? 0) === 0;
     const reasons = [];
-    if (!strictUnlocked) reasons.push("Requires completing your first A.Upgrade study");
+    if (!strictUnlocked) reasons.push("Unlocks after your first Machine Learning.");
     if (!notOwned) reasons.push("Already installed (1/1)");
     if (!canAfford) reasons.push("Insufficient energy");
     return {
@@ -10942,16 +11360,16 @@ registerElement({
   unique: true,
   getCost: (state, config) => calculateAutoCalculatorFixedCost("ARec", config, state),
   getOwned: (state) => (state.devices?.chips?.allocations?.ARec > 0 ? 1 : 0),
-  isRevealed: (state) => Boolean(state.unlocks?.ARec),
-  isUnlocked: (state) => Boolean(state.unlocks?.ARec),
+  isRevealed: (state) => Boolean(state.unlocks?.ARec || (state.computerLevel ?? 1) >= 2 || (state.facilityOptimizations ?? 0) >= 1 || (state.devices?.chips?.allocations?.ARec ?? 0) > 0),
+  isUnlocked: (state) => Boolean(state.unlocks?.ARec || (state.computerLevel ?? 1) >= 2 || (state.facilityOptimizations ?? 0) >= 1 || (state.devices?.chips?.allocations?.ARec ?? 0) > 0),
   isEligible: (state, config) => {
-    const strictUnlocked = Boolean(state.unlocks?.ARec);
+    const strictUnlocked = Boolean(state.unlocks?.ARec || (state.computerLevel ?? 1) >= 2 || (state.facilityOptimizations ?? 0) >= 1 || (state.devices?.chips?.allocations?.ARec ?? 0) > 0);
     const unlocked = strictUnlocked || Boolean(state.devMode);
     const cost = calculateAutoCalculatorFixedCost("ARec", config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = (state.devices?.chips?.allocations?.ARec ?? 0) === 0;
     const reasons = [];
-    if (!strictUnlocked) reasons.push("Requires unlocking Algorithm Recalculation via Facility Optimization");
+    if (!strictUnlocked) reasons.push("Requires Machine Learning (Facility Level 2)");
     if (!notOwned) reasons.push("Already installed (1/1)");
     if (!canAfford) reasons.push("Insufficient energy");
     return {
@@ -11048,7 +11466,7 @@ registerElement({
   category: "computation",
   lane: "efficiency",
   icon: "transistor-board",
-  description: "Distributes computational resources between studies.",
+  description: "Distributes computational resources between studies. Includes 1 Transistor installed on AImp.",
   unique: true,
   getCost: (state, config) => calculateDeviceCost("transistorBoard", 0, config, state),
   getOwned: (state) => (state.devices?.transistorBoard?.owned ? 1 : 0),
@@ -11084,8 +11502,24 @@ registerElement({
     if (big(state.energy).gte(cost)) {
       state.energy = big(state.energy).sub(cost);
     }
+    const wasAlreadyOwned = Boolean(state.devices.transistorBoard.owned);
     state.devices.transistorBoard.owned = true;
     state.unlocks.transistorBoard = true;
+    if (!state.discovery || typeof state.discovery !== "object") {
+      state.discovery = {};
+    }
+    if (!wasAlreadyOwned && !state.discovery.firstTransistorBoardGranted) {
+      state.discovery.firstTransistorBoardGranted = true;
+      state.devices.transistorsPurchased = (state.devices.transistorsPurchased ?? 0) + 1;
+      if (!state.devices.transistorAllocations || typeof state.devices.transistorAllocations !== "object") {
+        state.devices.transistorAllocations = { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 };
+      }
+      state.devices.transistorAllocations.AImp = (state.devices.transistorAllocations.AImp ?? 0) + 1;
+      if (!state.discovery.tutorialsUnlocked || typeof state.discovery.tutorialsUnlocked !== "object") {
+        state.discovery.tutorialsUnlocked = {};
+      }
+      state.discovery.tutorialsUnlocked.transistors = true;
+    }
     const reqT = config.devices?.microprocessor?.transistorsRequiredToUnlock ?? 0;
     if ((state.devices.transistorsPurchased ?? 0) >= reqT) {
       state.unlocks.microprocessor = true;
@@ -11281,18 +11715,21 @@ registerElement({
   getCost: (state, config) => calculateDeviceCost("crcGadget", 0, config, state),
   getOwned: (state) => state.devices?.crcGadget?.owned ?? 0,
   isRevealed: () => true,
-  isUnlocked: () => true,
+  isUnlocked: (state) => isDevicesUnlocked(state),
   isEligible: (state, config) => {
+    const strictUnlocked = isDevicesUnlocked(state);
+    const unlocked = strictUnlocked || Boolean(state.devMode);
     const cost = calculateDeviceCost("crcGadget", 0, config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = (state.devices?.crcGadget?.owned ?? 0) === 0;
     const reasons = [];
+    if (!strictUnlocked) reasons.push("Unlocks after your first Machine Learning.");
     if (!notOwned) reasons.push("Already owned (unique)");
     if (!canAfford) reasons.push("Insufficient energy");
     return {
-      eligible: canAfford && notOwned,
-      isUnlocked: true,
-      strictUnlocked: true,
+      eligible: unlocked && canAfford && notOwned,
+      isUnlocked: unlocked,
+      strictUnlocked,
       canAfford,
       cost,
       reasons,
@@ -11490,18 +11927,21 @@ registerElement({
   getCost: (state, config) => calculateDeviceCost("statisticsDisplay", 0, config, state),
   getOwned: (state) => (((state.devices?.statisticsDisplay?.owned ?? state.devices?.statisticsDisplay) ?? 0) >= 1 ? 1 : 0),
   isRevealed: () => true,
-  isUnlocked: () => true,
+  isUnlocked: (state) => isDevicesUnlocked(state),
   isEligible: (state, config) => {
     const isOwned = ((state.devices?.statisticsDisplay?.owned ?? state.devices?.statisticsDisplay ?? 0) >= 1);
+    const strictUnlocked = isDevicesUnlocked(state);
+    const unlocked = strictUnlocked || Boolean(state.devMode);
     const cost = calculateDeviceCost("statisticsDisplay", 0, config, state);
     const canAfford = big(state.energy).gte(cost);
     const reasons = [];
+    if (!strictUnlocked) reasons.push("Unlocks after your first Machine Learning.");
     if (isOwned) reasons.push("Statistics Display is already installed (Unique device)");
     if (!canAfford) reasons.push("Insufficient energy");
     return {
-      eligible: !isOwned && canAfford,
-      isUnlocked: true,
-      strictUnlocked: true,
+      eligible: unlocked && !isOwned && canAfford,
+      isUnlocked: unlocked,
+      strictUnlocked,
       canAfford,
       cost,
       reasons,
@@ -11703,9 +12143,13 @@ registerElement({
     // Preserve active Overclocker and its transistor reservation coherently across ML
     state.stats.totalMachineLearningsEra = (state.stats.totalMachineLearningsEra ?? 0) + 1;
 
-    // Check unlocks (e.g. Capacitor unlocks after 1st ML)
+    // Check unlocks (Devices, AutoCalculators, Capacitor, AUpg, and ARec unlock at ML2)
     if (state.computerLevel >= 2) {
       state.unlocks.capacitor = true;
+      state.unlocks.devices = true;
+      state.unlocks.chips = true;
+      state.unlocks.AUpg = true;
+      state.unlocks.ARec = true;
     }
 
     state.stats.totalMachineLearnings = (state.stats.totalMachineLearnings ?? 0) + 1;
@@ -11826,9 +12270,12 @@ registerElement({
     // 6. Quark-paid Science Era Power Cells persist across Setup Optimization!
 
     // 7. Tech unlocks:
-    // ARec and RAM are unlocked permanently across facility optimizations!
+    // AUpg, ARec, Devices, and RAM are unlocked permanently across facility optimizations!
+    state.unlocks.AUpg = true;
     state.unlocks.ARec = true;
+    state.unlocks.devices = true;
     state.unlocks.ram = true;
+    state.studyAffordedThisSo = { AUpg: false, ARec: false, ARed: false };
     if (state.facilityOptimizations >= 2) {
       state.unlocks.ARed = true;
     }
@@ -11837,8 +12284,8 @@ registerElement({
     state.unlocks.transistorBoard = false;
     state.unlocks.microprocessor = false;
     state.unlocks.overclocker = false;
-    state.unlocks.capacitor = false;
-    state.unlocks.chips = false;
+    state.unlocks.capacitor = true;
+    state.unlocks.chips = true;
 
     state.stats.totalFacilityOptimizations = (state.stats.totalFacilityOptimizations ?? 0) + 1;
     if (state.stats) {
@@ -13711,6 +14158,97 @@ function serializeSnapshot(state) {
   return serializeState(flat);
 }
 
+function hasAnyOwnedDevice(state) {
+  const d = state?.devices;
+  if (!d) return false;
+  if ((d.chips?.owned ?? 0) > 0) return true;
+  const alloc = d.chips?.allocations;
+  if (alloc && ((alloc.AImp ?? 0) > 0 || (alloc.AUpg ?? 0) > 0 || (alloc.ARec ?? 0) > 0 || (alloc.ARed ?? 0) > 0)) return true;
+  const fp = d.chips?.freePersistent;
+  if (fp && (fp.AImp || fp.AUpg || fp.ARec || fp.ARed)) return true;
+  if (d.transistorBoard?.owned) return true;
+  if ((d.transistorsPurchased ?? 0) > 0) return true;
+  if ((d.microprocessor?.owned ?? 0) > 0) return true;
+  if ((d.overclocker?.owned ?? 0) > 0) return true;
+  if ((d.crcGadget?.owned ?? 0) > 0) return true;
+  if ((d.capacitors ?? 0) > 0) return true;
+  if ((d.processors ?? 0) > 0) return true;
+  if ((d.ram?.owned ?? 0) > 0) return true;
+  const bp = typeof d.backpropagator === "object" ? (d.backpropagator?.owned ?? 0) : (d.backpropagator ?? 0);
+  if ((bp ?? 0) > 0) return true;
+  const sd = typeof d.statisticsDisplay === "object" ? (d.statisticsDisplay?.owned ?? 0) : (d.statisticsDisplay ?? 0);
+  if ((sd ?? 0) > 0) return true;
+  return false;
+}
+
+function isDevicesUnlocked(state) {
+  if (!state) return false;
+  if (state.unlocks?.devices) return true;
+  if (state.unlocks?.chips) return true;
+  if ((state.computerLevel ?? 1) >= 2) return true;
+  if ((state.facilityOptimizations ?? 0) >= 1) return true;
+  if (hasAnyOwnedDevice(state)) return true;
+  return false;
+}
+
+function isEnergyObjectiveRevealed(state) {
+  if (!state) return false;
+  return Boolean(
+    state.discovery?.energyBarRevealed ||
+    (state.computerLevel ?? 1) >= 2 ||
+    (state.stats?.highestComputerLevel ?? 1) >= 2 ||
+    (state.stats?.totalMachineLearnings ?? 0) >= 1 ||
+    (state.facilityOptimizations ?? 0) >= 1 ||
+    state.science?.unlocked ||
+    (state.science?.synthesisCount ?? 0) >= 1
+  );
+}
+
+function createInitialDiscoveryState() {
+  return {
+    aUpgAfforded: false,
+    aRecUnlocked: false,
+    aRecAfforded: false,
+    aRedUnlocked: false,
+    aRedAfforded: false,
+    devicesUnlocked: false,
+    soVisible: false,
+    backpropUnlocked: false,
+    energyBarRevealed: false,
+    firstStudyLevelAvailable: false,
+    firstTransistorBoardGranted: false,
+    manualStudyClicks: 0,
+    holdToStudyUsed: false,
+    hotkeyHintShown: false,
+    mechanicsVisited: false,
+    devicesVisited: false,
+    tutorialsUnlocked: {
+      gettingStarted: false,
+      energyOrData: false,
+      infrastructure: false,
+      transistors: false,
+    },
+    tutorialsViewed: {
+      gettingStarted: false,
+      energyOrData: false,
+      infrastructure: false,
+      transistors: false,
+    },
+    tutorialsAutoOpened: {
+      gettingStarted: false,
+      energyOrData: false,
+      infrastructure: false,
+      transistors: false,
+    },
+    firstStudiesPurchased: {
+      AImp: false,
+      AUpg: false,
+      ARec: false,
+      ARed: false,
+    },
+  };
+}
+
 function createInitialScienceState(config = {}) {
   return {
     unlocked: false,          // True once first synthesis preview confirmed (tab remains accessible even at 0 free SP)
@@ -13842,9 +14380,10 @@ function createInitialState(config = {}) {
     // Technological Unlock Milestones
     unlocks: {
       AImp: true,
-      AUpg: true,
+      AUpg: false,
       ARec: false,
       ARed: false,
+      devices: false,
       chips: false,
       transistorBoard: false,
       microprocessor: false,
@@ -13856,6 +14395,18 @@ function createInitialState(config = {}) {
       ram: false,
       statisticsDisplay: true,
     },
+
+    // Persistent First-Discovery & Onboarding Flags
+    discovery: createInitialDiscoveryState(),
+
+    // Per-SO affordability tracking (cards stay subdued until first affordable each SO)
+    studyAffordedThisSo: { AUpg: false, ARec: false, ARed: false },
+
+    // Persisted Mechanics Info Encyclopedia Discovery IDs (independent of current ownership)
+    mechanicsDiscovered: [],
+
+    // One-time telemetry milestone dedup map
+    telemetryMilestones: {},
 
     // Science Era state (persistent across Energy Era resets)
     science: createInitialScienceState(config),
@@ -13872,6 +14423,8 @@ function createInitialState(config = {}) {
     // Narrative Milestone Progression
     narrative: {
       introCompleted: false,
+      firstMlCompleted: false,
+      ml2AutomationCompleted: false,
       so1Completed: false,
       so2Completed: false,
       energy100e9Completed: false,
@@ -13945,6 +14498,8 @@ function createInitialState(config = {}) {
       theme: "default", // 'default' | 'obsidian' | 'matrix'
       autosaveIntervalSeconds: 5, // 0 = Off, else seconds (5..120)
       showMobileHotkeys: true,
+      autoOpenTutorials: true,
+      language: "en", // 'en' | 'pt-BR'
     },
 
     // Developer Sandbox
@@ -14384,14 +14939,277 @@ function normalizeState(raw = {}, config = {}, { isLegacyMigration = false } = {
       },
     },
 
-    unlocks: {
-      ...initial.unlocks,
-      ...rawUnlocks,
-      ram: Boolean(rawUnlocks.ram || hadLegacyHardDiskUnlock || soCount >= 1 || ramOwned > 0),
-      ARed: Boolean(rawUnlocks.ARed || soCount >= 2),
-      backpropagator: Boolean(rawUnlocks.backpropagator || (raw.devices?.backpropagator?.owned > 0) || (raw.devices?.backpropagator > 0)),
-      statisticsDisplay: Boolean(rawUnlocks.statisticsDisplay !== false),
-    },
+    unlocks: (() => {
+      const compLvl = Math.max(1, Number(raw.computerLevel ?? initial.computerLevel));
+      const hadExistingHardware = Boolean(
+        (raw.devices?.chips?.owned ?? raw.devices?.autoCalculators ?? 0) > 0 ||
+        (raw.devices?.chips?.allocations?.AImp ?? 0) > 0 ||
+        (raw.devices?.chips?.allocations?.AUpg ?? 0) > 0 ||
+        (raw.devices?.chips?.allocations?.ARec ?? 0) > 0 ||
+        (raw.devices?.chips?.allocations?.ARed ?? 0) > 0 ||
+        raw.devices?.chips?.freePersistent?.AImp ||
+        raw.devices?.chips?.freePersistent?.AUpg ||
+        raw.devices?.chips?.freePersistent?.ARec ||
+        raw.devices?.chips?.freePersistent?.ARed ||
+        raw.devices?.transistorBoard?.owned ||
+        (raw.devices?.transistorsPurchased ?? 0) > 0 ||
+        (raw.devices?.microprocessor?.owned ?? 0) > 0 ||
+        (raw.devices?.overclocker?.owned ?? 0) > 0 ||
+        (raw.devices?.crcGadget?.owned ?? 0) > 0 ||
+        (raw.devices?.capacitors ?? 0) > 0 ||
+        (raw.devices?.processors ?? 0) > 0 ||
+        ramOwned > 0 ||
+        (raw.devices?.backpropagator?.owned ?? raw.devices?.backpropagator ?? 0) > 0 ||
+        (raw.devices?.statisticsDisplay?.owned ?? (raw.devices?.statisticsDisplay === true ? 1 : 0)) > 0
+      );
+      const aUpgUnlocked = Boolean(
+        compLvl >= 2 ||
+        soCount >= 1 ||
+        (raw.algorithms?.AUpg?.produced ?? 0) > 0 ||
+        (raw.algorithms?.AUpg?.owned ?? 0) > 0 ||
+        (raw.devices?.chips?.allocations?.AUpg ?? 0) > 0
+      );
+      const aRecUnlocked = Boolean(
+        rawUnlocks.ARec ||
+        compLvl >= 2 ||
+        soCount >= 1 ||
+        (raw.algorithms?.ARec?.produced ?? 0) > 0 ||
+        (raw.algorithms?.ARec?.owned ?? 0) > 0 ||
+        (raw.devices?.chips?.allocations?.ARec ?? 0) > 0
+      );
+      const devicesUnlocked = Boolean(
+        rawUnlocks.devices ||
+        rawUnlocks.chips ||
+        compLvl >= 2 ||
+        soCount >= 1 ||
+        hadExistingHardware
+      );
+      return {
+        ...initial.unlocks,
+        ...rawUnlocks,
+        AUpg: aUpgUnlocked,
+        ARec: aRecUnlocked,
+        devices: devicesUnlocked,
+        chips: Boolean(rawUnlocks.chips || devicesUnlocked),
+        ram: Boolean(rawUnlocks.ram || hadLegacyHardDiskUnlock || soCount >= 1 || ramOwned > 0),
+        ARed: Boolean(rawUnlocks.ARed || soCount >= 2),
+        backpropagator: Boolean(rawUnlocks.backpropagator || (raw.devices?.backpropagator?.owned > 0) || (raw.devices?.backpropagator > 0)),
+        statisticsDisplay: Boolean(rawUnlocks.statisticsDisplay !== false),
+      };
+    })(),
+
+    studyAffordedThisSo: (() => {
+      const rawMap = raw.studyAffordedThisSo;
+      if (rawMap && typeof rawMap === "object") {
+        return {
+          AUpg: Boolean(rawMap.AUpg),
+          ARec: Boolean(rawMap.ARec),
+          ARed: Boolean(rawMap.ARed),
+        };
+      }
+      return {
+        AUpg: Boolean((raw.algorithms?.AUpg?.owned ?? 0) > 0 || (raw.algorithms?.AUpg?.produced ?? 0) > 0 || (Math.max(1, Number(raw.computerLevel ?? initial.computerLevel)) >= 2 && (raw.algorithms?.AImp?.owned ?? 0) >= 12)),
+        ARec: Boolean((raw.algorithms?.ARec?.owned ?? 0) > 0 || (raw.algorithms?.ARec?.produced ?? 0) > 0 || (raw.algorithms?.AUpg?.owned ?? 0) >= 12),
+        ARed: Boolean((raw.algorithms?.ARed?.owned ?? 0) > 0 || (raw.algorithms?.ARed?.produced ?? 0) > 0 || (raw.algorithms?.ARec?.owned ?? 0) >= 12),
+      };
+    })(),
+
+    discovery: (() => {
+      const compLvl = Math.max(1, Number(raw.computerLevel ?? initial.computerLevel));
+      const highestLvl = Math.max(compLvl, Number(raw.stats?.highestComputerLevel ?? 1));
+      const rawDisc = raw.discovery && typeof raw.discovery === "object" ? raw.discovery : null;
+      const hadExistingHardware = Boolean(
+        (raw.devices?.chips?.owned ?? raw.devices?.autoCalculators ?? 0) > 0 ||
+        raw.devices?.transistorBoard?.owned ||
+        (raw.devices?.crcGadget?.owned ?? 0) > 0 ||
+        (raw.devices?.capacitors ?? 0) > 0 ||
+        ramOwned > 0 ||
+        (raw.devices?.statisticsDisplay?.owned ?? 0) > 0
+      );
+      const isReturning = Boolean(
+        compLvl >= 2 ||
+        highestLvl >= 2 ||
+        soCount >= 1 ||
+        science.unlocked ||
+        science.synthesisCount > 0 ||
+        hadExistingHardware ||
+        (raw.stats?.totalPurchases ?? 0) > 0 ||
+        (raw.stats?.gameTime ?? 0) > 60
+      );
+      const hadARec = Boolean(
+        rawUnlocks.ARec ||
+        compLvl >= 2 ||
+        highestLvl >= 2 ||
+        soCount >= 1 ||
+        (raw.algorithms?.ARec?.produced ?? 0) > 0 ||
+        (raw.algorithms?.ARec?.owned ?? 0) > 0
+      );
+      const hadARed = Boolean(
+        rawUnlocks.ARed ||
+        soCount >= 2 ||
+        (raw.algorithms?.ARed?.produced ?? 0) > 0 ||
+        (raw.algorithms?.ARed?.owned ?? 0) > 0
+      );
+      const hadDevices = Boolean(rawUnlocks.devices || rawUnlocks.chips || compLvl >= 2 || highestLvl >= 2 || soCount >= 1 || hadExistingHardware);
+      const hadEnergyBar = Boolean(
+        compLvl >= 2 ||
+        highestLvl >= 2 ||
+        (raw.stats?.totalMachineLearnings ?? 0) >= 1 ||
+        soCount >= 1 ||
+        science.unlocked ||
+        science.synthesisCount > 0 ||
+        hadExistingHardware ||
+        (raw.stats?.totalPurchases ?? 0) > 0
+      );
+      const hadIntroDone = Boolean(raw.narrative?.introCompleted || isReturning);
+      const hadFirstMlDone = Boolean(hadEnergyBar);
+      const hadDevicesSeen = Boolean(hadDevices && ((raw.stats?.totalPurchases ?? 0) > 0 || hadExistingHardware));
+      const hadBoardOwned = Boolean(
+        raw.devices?.transistorBoard?.owned ||
+        (raw.devices?.transistorsPurchased ?? 0) > 0 ||
+        (raw.devices?.microprocessor?.owned ?? 0) > 0 ||
+        soCount >= 1 ||
+        science.unlocked ||
+        science.synthesisCount > 0
+      );
+      const normTutMap = (src, fallback = {}) => ({
+        gettingStarted: Boolean(src?.gettingStarted ?? fallback.gettingStarted),
+        energyOrData: Boolean(src?.energyOrData ?? fallback.energyOrData),
+        infrastructure: Boolean(src?.infrastructure ?? fallback.infrastructure),
+        transistors: Boolean(src?.transistors ?? fallback.transistors),
+      });
+      const normFirstStudyMap = (src) => {
+        const had = (tier) => Boolean(
+          (raw.algorithms?.[tier]?.produced ?? 0) > 0 ||
+          (raw.algorithms?.[tier]?.owned ?? 0) > 0 ||
+          (raw.stats?.studiesCompleted?.[tier] ?? 0) > 0
+        );
+        return {
+          AImp: Boolean(src?.AImp || had("AImp")),
+          AUpg: Boolean(src?.AUpg || had("AUpg")),
+          ARec: Boolean(src?.ARec || had("ARec")),
+          ARed: Boolean(src?.ARed || had("ARed")),
+        };
+      };
+      if (rawDisc) {
+        return {
+          ...createInitialDiscoveryState(),
+          aUpgAfforded: Boolean(rawDisc.aUpgAfforded),
+          aRecUnlocked: Boolean(rawDisc.aRecUnlocked),
+          aRecAfforded: Boolean(rawDisc.aRecAfforded),
+          aRedUnlocked: Boolean(rawDisc.aRedUnlocked),
+          aRedAfforded: Boolean(rawDisc.aRedAfforded),
+          devicesUnlocked: Boolean(rawDisc.devicesUnlocked),
+          soVisible: Boolean(rawDisc.soVisible),
+          backpropUnlocked: Boolean(rawDisc.backpropUnlocked),
+          energyBarRevealed: Boolean(rawDisc.energyBarRevealed || hadEnergyBar),
+          firstStudyLevelAvailable: Boolean(rawDisc.firstStudyLevelAvailable),
+          firstTransistorBoardGranted: Boolean(rawDisc.firstTransistorBoardGranted || hadBoardOwned),
+          manualStudyClicks: Math.max(0, Math.floor(Number(rawDisc.manualStudyClicks ?? 0) || 0)),
+          holdToStudyUsed: Boolean(rawDisc.holdToStudyUsed),
+          hotkeyHintShown: Boolean(rawDisc.hotkeyHintShown),
+          mechanicsVisited: Boolean(rawDisc.mechanicsVisited),
+          devicesVisited: Boolean(rawDisc.devicesVisited),
+          tutorialsUnlocked: normTutMap(rawDisc.tutorialsUnlocked, {
+            gettingStarted: hadIntroDone,
+            energyOrData: hadFirstMlDone,
+            infrastructure: hadDevicesSeen,
+            transistors: hadBoardOwned,
+          }),
+          tutorialsViewed: normTutMap(rawDisc.tutorialsViewed, {
+            gettingStarted: hadIntroDone,
+            energyOrData: hadFirstMlDone,
+            infrastructure: hadDevicesSeen,
+            transistors: hadBoardOwned,
+          }),
+          tutorialsAutoOpened: normTutMap(rawDisc.tutorialsAutoOpened, {
+            gettingStarted: hadIntroDone,
+            energyOrData: hadFirstMlDone,
+            infrastructure: hadDevicesSeen,
+            transistors: hadBoardOwned,
+          }),
+          firstStudiesPurchased: normFirstStudyMap(rawDisc.firstStudiesPurchased),
+        };
+      }
+      return {
+        aUpgAfforded: Boolean(isReturning || (raw.algorithms?.AImp?.owned ?? 0) >= 12 || (raw.algorithms?.AUpg?.produced ?? 0) > 0 || (raw.algorithms?.AUpg?.owned ?? 0) > 0),
+        aRecUnlocked: hadARec,
+        aRecAfforded: Boolean(hadARec && ((raw.algorithms?.AUpg?.owned ?? 0) >= 12 || (raw.algorithms?.ARec?.produced ?? 0) > 0 || (raw.algorithms?.ARec?.owned ?? 0) > 0)),
+        aRedUnlocked: hadARed,
+        aRedAfforded: Boolean(hadARed && ((raw.algorithms?.ARec?.owned ?? 0) >= 12 || (raw.algorithms?.ARed?.produced ?? 0) > 0 || (raw.algorithms?.ARed?.owned ?? 0) > 0)),
+        devicesUnlocked: hadDevices,
+        soVisible: Boolean(compLvl >= 3 || highestLvl >= 3 || soCount >= 1),
+        backpropUnlocked: Boolean(rawUnlocks.backpropagator || (raw.devices?.backpropagator?.owned ?? raw.devices?.backpropagator ?? 0) > 0),
+        energyBarRevealed: hadEnergyBar,
+        firstStudyLevelAvailable: Boolean(isReturning || (raw.studyImproves?.AImp?.claimed ?? 0) > 0),
+        firstTransistorBoardGranted: hadBoardOwned,
+        manualStudyClicks: 0,
+        holdToStudyUsed: isReturning,
+        hotkeyHintShown: isReturning,
+        mechanicsVisited: false,
+        devicesVisited: hadDevicesSeen,
+        tutorialsUnlocked: {
+          gettingStarted: hadIntroDone,
+          energyOrData: hadFirstMlDone,
+          infrastructure: hadDevicesSeen,
+          transistors: hadBoardOwned,
+        },
+        tutorialsViewed: {
+          gettingStarted: hadIntroDone,
+          energyOrData: hadFirstMlDone,
+          infrastructure: hadDevicesSeen,
+          transistors: hadBoardOwned,
+        },
+        tutorialsAutoOpened: {
+          gettingStarted: hadIntroDone,
+          energyOrData: hadFirstMlDone,
+          infrastructure: hadDevicesSeen,
+          transistors: hadBoardOwned,
+        },
+        firstStudiesPurchased: normFirstStudyMap(null),
+      };
+    })(),
+
+    mechanicsDiscovered: Array.isArray(raw.mechanicsDiscovered)
+      ? Array.from(new Set(raw.mechanicsDiscovered.filter((id) => typeof id === "string" && id.length > 0 && id.length <= 64)))
+      : [],
+
+    telemetryMilestones: (() => {
+      if (raw.telemetryMilestones && typeof raw.telemetryMilestones === "object" && !Array.isArray(raw.telemetryMilestones)) {
+        const out = {};
+        for (const [k, v] of Object.entries(raw.telemetryMilestones)) {
+          if (k && k !== "__proto__" && k !== "constructor" && k !== "prototype" && v) {
+            out[k] = true;
+          }
+        }
+        return out;
+      }
+      // Conservative seed for existing saves so migrations never emit retroactive first_* events
+      const out = {};
+      const compLvl = Math.max(1, Number(raw.computerLevel ?? 1));
+      const highestLvl = Math.max(compLvl, Number(raw.stats?.highestComputerLevel ?? 1));
+      if ((raw.stats?.studiesCompleted?.AImp ?? raw.algorithms?.AImp?.produced ?? 0) > 0) out.first_manual_study = true;
+      if ((raw.stats?.studiesCompleted?.AUpg ?? raw.algorithms?.AUpg?.produced ?? 0) > 0 || (raw.algorithms?.AUpg?.owned ?? 0) > 0) out.first_aupg = true;
+      if ((raw.studyImproves?.AImp?.claimed ?? 0) > 0 || (raw.studyImproves?.AUpg?.claimed ?? 0) > 0 || (raw.studyImproves?.ARec?.claimed ?? 0) > 0 || (raw.studyImproves?.ARed?.claimed ?? 0) > 0) out.first_study_level = true;
+      if (compLvl >= 2 || highestLvl >= 2 || soCount >= 1) {
+        out.devices_unlocked = true;
+        out.ml2_reached = true;
+      }
+      if (compLvl >= 3 || highestLvl >= 3 || soCount >= 1) out.ml3_reached = true;
+      if (compLvl >= 6 || highestLvl >= 6 || soCount >= 1) out.ml6_reached = true;
+      if ((raw.devices?.chips?.owned ?? 0) > 0) out.first_autocalc_purchase = true;
+      if ((raw.devices?.chips?.allocations?.ARec ?? 0) > 0) out.arec_autocalc_purchase = true;
+      if ((raw.stats?.studiesCompleted?.ARec ?? raw.algorithms?.ARec?.produced ?? 0) > 0 || (raw.algorithms?.ARec?.owned ?? 0) > 0) out.first_arec_study = true;
+      if (raw.devices?.transistorBoard?.owned) out.first_transistor_board = true;
+      if ((raw.devices?.transistorsPurchased ?? 0) > 0) out.first_transistor = true;
+      if (raw.narrative?.ml2AutomationCompleted || compLvl >= 3 || highestLvl >= 3 || soCount >= 1 || science.unlocked) out.ml2_narrative_shown = true;
+      if ((raw.stats?.totalPurchases ?? 0) > 0) out.first_devices_visit = true;
+      if (compLvl >= 2 || soCount >= 1 || science.unlocked || (raw.stats?.gameTime ?? 0) > 60) {
+        out.first_continuous_study = true;
+        out.hotkey_hint_shown = true;
+      }
+      return out;
+    })(),
 
     science,
     scienceAutomation: normalizeScienceAutomation(remappedAuto, config),
@@ -14402,6 +15220,26 @@ function normalizeState(raw = {}, config = {}, { isLegacyMigration = false } = {
       introCompleted: raw.narrative?.introCompleted !== undefined
         ? Boolean(raw.narrative.introCompleted)
         : (Number(raw.stats?.gameTime ?? 0) > 0 || energyBig.gt(0) || Number(raw.computerLevel ?? 1) > 1),
+      firstMlCompleted: raw.narrative?.firstMlCompleted !== undefined
+        ? Boolean(raw.narrative.firstMlCompleted)
+        : Boolean(
+            Math.max(1, Number(raw.computerLevel ?? 1)) >= 2 ||
+            Number(raw.stats?.highestComputerLevel ?? 1) >= 2 ||
+            (raw.stats?.totalMachineLearnings ?? 0) >= 1 ||
+            soCount >= 1 ||
+            science.unlocked ||
+            science.synthesisCount > 0
+          ),
+      ml2AutomationCompleted: raw.narrative?.ml2AutomationCompleted !== undefined
+        ? Boolean(raw.narrative.ml2AutomationCompleted)
+        : Boolean(
+            Math.max(1, Number(raw.computerLevel ?? 1)) >= 3 ||
+            Number(raw.stats?.highestComputerLevel ?? 1) >= 3 ||
+            (raw.devices?.chips?.allocations?.ARec ?? 0) >= 1 ||
+            soCount >= 1 ||
+            science.unlocked ||
+            science.synthesisCount > 0
+          ),
       so1Completed: raw.narrative?.so1Completed !== undefined
         ? Boolean(raw.narrative.so1Completed)
         : (soCount >= 1),
@@ -14492,6 +15330,12 @@ function normalizeState(raw = {}, config = {}, { isLegacyMigration = false } = {
       showMobileHotkeys: raw.settings?.showMobileHotkeys !== undefined
         ? Boolean(raw.settings.showMobileHotkeys)
         : true,
+      autoOpenTutorials: raw.settings?.autoOpenTutorials !== undefined
+        ? Boolean(raw.settings.autoOpenTutorials)
+        : true,
+      language: ["en", "pt-BR"].includes(raw.settings?.language)
+        ? raw.settings.language
+        : "en",
     },
 
     devMode: raw.devMode !== undefined ? Boolean(raw.devMode) : false,
@@ -15801,10 +16645,32 @@ class GameEngine {
       if (this.state.studyImproves?.[target]) {
         this.state.studyImproves[target].completions += 1;
       }
+      this._emitMilestone("first_manual_study", { target });
+      if (target === "AUpg") this._emitMilestone("first_aupg", { owned: this.state.algorithms.AUpg.owned });
+      if (target === "ARec") this._emitMilestone("first_arec_study", { owned: this.state.algorithms.ARec.owned });
       this.statResolver.invalidateCache();
       return true;
     }
     return false;
+  }
+
+  _emitMilestone(key, payload = {}) {
+    if (!key) return;
+    if (!this.state.telemetryMilestones || typeof this.state.telemetryMilestones !== "object") {
+      this.state.telemetryMilestones = {};
+    }
+    if (this.state.telemetryMilestones[key]) return;
+    this.state.telemetryMilestones[key] = true;
+    try {
+      globalThis.__TES_TELEMETRY__?.recordMilestone?.(key, {
+        ...payload,
+        game_time: Math.round(Number(this.state.stats?.gameTime ?? 0) * 10) / 10,
+        ml: Math.max(1, Math.floor(this.state.computerLevel ?? 1)),
+        so: Math.max(0, Math.floor(this.state.facilityOptimizations ?? 0)),
+      });
+    } catch {
+      // Telemetry must never interrupt gameplay
+    }
   }
 
   _evaluateUnlocks() {
@@ -15812,7 +16678,13 @@ class GameEngine {
     const d = this.state.devices;
     const u = this.state.unlocks;
 
-    if (!u.chips && ((a.AUpg?.produced ?? 0) > 0 || (a.AUpg?.owned ?? 0) > 0)) {
+    if (!u.devices && isDevicesUnlocked(this.state)) {
+      u.devices = true;
+      if ((this.state.computerLevel ?? 1) >= 2) {
+        this._emitMilestone("devices_unlocked", { trigger: "ml2" });
+      }
+    }
+    if (!u.chips && ((this.state.computerLevel ?? 1) >= 2 || (this.state.facilityOptimizations ?? 0) >= 1 || u.devices)) {
       u.chips = true;
     }
     const anyChipAlloc = (d.chips?.allocations?.AImp ?? 0) > 0 || (d.chips?.allocations?.AUpg ?? 0) > 0 || (d.chips?.allocations?.ARec ?? 0) > 0 || (d.chips?.allocations?.ARed ?? 0) > 0;
@@ -15837,7 +16709,10 @@ class GameEngine {
     if (!u.ram && (this.state.facilityOptimizations ?? 0) >= 1) {
       u.ram = true;
     }
-    if (!u.ARec && (this.state.facilityOptimizations ?? 0) >= 1) {
+    if (!u.AUpg && ((this.state.computerLevel ?? 1) >= 2 || (this.state.facilityOptimizations ?? 0) >= 1)) {
+      u.AUpg = true;
+    }
+    if (!u.ARec && ((this.state.computerLevel ?? 1) >= 2 || (this.state.facilityOptimizations ?? 0) >= 1)) {
       u.ARec = true;
     }
     if (!u.ARed && (this.state.facilityOptimizations ?? 0) >= 2) {
@@ -15962,12 +16837,26 @@ class GameEngine {
   }
 
   _handleHotkeyPress(k) {
-    if (k === "A") this.startContinuousStudy("AImp");
-    else if (k === "U" && this.state.unlocks?.AUpg) this.startContinuousStudy("AUpg");
-    else if (k === "R" && this.state.unlocks?.ARec) this.startContinuousStudy("ARec");
-    else if (k === "G" && this.state.unlocks?.ARed) this.startContinuousStudy("ARed");
-    else if (k === "T") this.installTransistor("AImp");
+    if (k === "A") {
+      this._markHoldToStudyUsed("AImp");
+      this.startContinuousStudy("AImp");
+    } else if (k === "U" && this.state.unlocks?.AUpg) {
+      this._markHoldToStudyUsed("AUpg");
+      this.startContinuousStudy("AUpg");
+    } else if (k === "R" && this.state.unlocks?.ARec) {
+      this._markHoldToStudyUsed("ARec");
+      this.startContinuousStudy("ARec");
+    } else if (k === "G" && this.state.unlocks?.ARed) {
+      this._markHoldToStudyUsed("ARed");
+      this.startContinuousStudy("ARed");
+    } else if (k === "T") this.installTransistor("AImp");
     else if (k === "M") this.runMachineLearning();
+  }
+
+  _markHoldToStudyUsed(target) {
+    if (!this.state.discovery) this.state.discovery = createInitialDiscoveryState();
+    this.state.discovery.holdToStudyUsed = true;
+    this._emitMilestone("first_continuous_study", { target });
   }
 
   _handleHotkeyRelease(k) {
@@ -16002,6 +16891,7 @@ class GameEngine {
     if (!allocations) return false;
     if (!["AImp", "AUpg", "ARec", "ARed"].includes(fromTarget)) return false;
     if (!["AImp", "AUpg", "ARec", "ARed"].includes(toTarget)) return false;
+    if (toTarget === "AUpg" && !this.state.unlocks.AUpg) return false;
     if (toTarget === "ARec" && !this.state.unlocks.ARec) return false;
     if (toTarget === "ARed" && !this.state.unlocks.ARed) return false;
 
@@ -16031,6 +16921,7 @@ class GameEngine {
     if (!["AImp", "AUpg", "ARec", "ARed"].includes(fromTarget)) return false;
     if (!["AImp", "AUpg", "ARec", "ARed"].includes(toTarget)) return false;
     if (fromTarget === toTarget) return false;
+    if (toTarget === "AUpg" && !this.state.unlocks.AUpg) return false;
     if (toTarget === "ARec" && !this.state.unlocks.ARec) return false;
     if (toTarget === "ARed" && !this.state.unlocks.ARed) return false;
 
@@ -16335,6 +17226,31 @@ class GameEngine {
     this._runAutoStudyLevelsIfEnabled();
     this._checkChallengeTerminal();
 
+    // First-occurrence telemetry milestones
+    if (purchasedQty > 0) {
+      if (elementId === "chip" || elementId.startsWith("autoCalculator_")) {
+        this._emitMilestone("first_autocalc_purchase", { device_id: elementId });
+      }
+      if (elementId === "autoCalculator_ARec") {
+        this._emitMilestone("arec_autocalc_purchase", { device_id: elementId });
+      }
+      if (elementId === "transistorBoard") {
+        this._emitMilestone("first_transistor_board", {});
+      }
+      if (elementId === "transistor") {
+        this._emitMilestone("first_transistor", { target: options.target ?? "AImp" });
+      }
+      if (elementId === "machineLearning") {
+        const lvl = this.state.computerLevel ?? 1;
+        if (lvl >= 2) {
+          this._emitMilestone("devices_unlocked", { trigger: "ml2" });
+          this._emitMilestone("ml2_reached", { level: lvl });
+        }
+        if (lvl >= 3) this._emitMilestone("ml3_reached", { level: lvl });
+        if (lvl >= 6) this._emitMilestone("ml6_reached", { level: lvl });
+      }
+    }
+
     if (!options.automated) {
       recordPurchaseAudit(this.state, this.config, {
         actionType: "PURCHASE",
@@ -16394,6 +17310,7 @@ class GameEngine {
     if (currentStudies < nextMilestone) return false;
 
     current.claimed += 1;
+    this._emitMilestone("first_study_level", { target, level: current.claimed });
     const activeCh = getActiveChallenge(this.state);
     if (activeCh && activeCh.id === "ec06") {
       activeCh.attempt.studyLevelPurchasesTotal = (activeCh.attempt.studyLevelPurchasesTotal ?? 0) + 1;
@@ -16695,6 +17612,13 @@ class GameEngine {
       fresh.devices.statisticsDisplay.owned = hasStatsDisplay ? 1 : 0;
       fresh.unlocks.statisticsDisplay = true;
 
+      // Preserve discovery, encyclopedia history, and telemetry dedup across Particle Synthesis
+      fresh.discovery = { ...(this.state.discovery ?? createInitialDiscoveryState()) };
+      fresh.mechanicsDiscovered = Array.isArray(this.state.mechanicsDiscovered)
+        ? [...this.state.mechanicsDiscovered]
+        : [];
+      fresh.telemetryMilestones = { ...(this.state.telemetryMilestones ?? {}) };
+
       // Preserve lifetime stats, records, narrative, settings, UI preferences, logs
       fresh.stats.gameTime = this.state.stats?.gameTime ?? 0;
       fresh.stats.totalEnergyProduced = big(this.state.stats?.totalEnergyProduced ?? 0);
@@ -16757,6 +17681,10 @@ class GameEngine {
 
       this.state = fresh;
       this._grantPersistentChallengeAutoCalculators();
+      if (hasAnyOwnedDevice(this.state)) {
+        this.state.unlocks.devices = true;
+        this.state.unlocks.chips = true;
+      }
       this.statResolver.invalidateCache();
       const saveRes = this.save();
       if (!saveRes.ok) {
@@ -16808,7 +17736,7 @@ class GameEngine {
 
     const grants = [
       { ch: "ec02", target: "AImp", unlocked: true },
-      { ch: "ec03", target: "AUpg", unlocked: Boolean(this.state.unlocks?.AUpg ?? true) },
+      { ch: "ec03", target: "AUpg", unlocked: Boolean(this.state.unlocks?.AUpg) },
       { ch: "ec04", target: "ARec", unlocked: Boolean(this.state.unlocks?.ARec) },
       { ch: "ec05", target: "ARed", unlocked: Boolean(this.state.unlocks?.ARed) },
     ];
@@ -17015,6 +17943,13 @@ class GameEngine {
       fresh.devices.statisticsDisplay.owned = hasStatsDisplay ? 1 : 0;
       fresh.unlocks.statisticsDisplay = true;
 
+      // Preserve discovery, encyclopedia history, and telemetry dedup across Challenge entry
+      fresh.discovery = { ...(this.state.discovery ?? createInitialDiscoveryState()) };
+      fresh.mechanicsDiscovered = Array.isArray(this.state.mechanicsDiscovered)
+        ? [...this.state.mechanicsDiscovered]
+        : [];
+      fresh.telemetryMilestones = { ...(this.state.telemetryMilestones ?? {}) };
+
       // Preserve lifetime stats, clear run-local metrics
       fresh.stats = {
         ...fresh.stats,
@@ -17055,6 +17990,10 @@ class GameEngine {
 
       this.state = fresh;
       this._grantPersistentChallengeAutoCalculators();
+      if (hasAnyOwnedDevice(this.state)) {
+        this.state.unlocks.devices = true;
+        this.state.unlocks.chips = true;
+      }
       this.statResolver.invalidateCache();
       const saveRes = this.save();
       if (!saveRes.ok) {
@@ -17695,13 +18634,37 @@ class GameEngine {
     initial.unlocks = { ...this.state.unlocks };
     initial.science = this.state.science;
     initial.scienceAutomation = this.state.scienceAutomation;
+    const prevDisc = this.state.discovery ?? createInitialDiscoveryState();
+    initial.discovery = {
+      ...prevDisc,
+      tutorialsUnlocked: { ...(prevDisc.tutorialsUnlocked ?? {}) },
+      tutorialsViewed: { ...(prevDisc.tutorialsViewed ?? {}) },
+      tutorialsAutoOpened: { ...(prevDisc.tutorialsAutoOpened ?? {}) },
+      firstStudiesPurchased: { ...(prevDisc.firstStudiesPurchased ?? {}) },
+    };
+    initial.settings = {
+      ...initial.settings,
+      ...(this.state.settings ?? {}),
+    };
+    initial.mechanicsDiscovered = Array.isArray(this.state.mechanicsDiscovered)
+      ? [...this.state.mechanicsDiscovered]
+      : [];
+    initial.telemetryMilestones = { ...(this.state.telemetryMilestones ?? {}) };
     this.state = initial;
     this.save();
     this.notify();
   }
 
   resetAllProgress() {
+    const prevLang = this.state?.settings?.language;
+    const prevAutoTut = this.state?.settings?.autoOpenTutorials;
     this.state = createInitialState(this.config);
+    if (prevLang && ["en", "pt-BR"].includes(prevLang)) {
+      this.state.settings.language = prevLang;
+    }
+    if (typeof prevAutoTut === "boolean") {
+      this.state.settings.autoOpenTutorials = prevAutoTut;
+    }
     this.chipTimers = { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 };
     this.continuousStudyTargets.clear();
     this.heldHotkeys.clear();
@@ -18040,6 +19003,1393 @@ function getNewsItem(newsList, id) {
 }
 
 
+// ---- js/mechanics-info.js ----
+/**
+ * mechanics-info.js
+ * Discovery-based Mechanics Info encyclopedia for The Eternal Simulation.
+ *
+ * Uses actual engine configuration, state, and formula functions as the single
+ * source of truth. Never exposes undiscovered mechanics, secret rewards, hidden
+ * technologies, or future narrative content.
+ *
+ * Discovery IDs are persisted in state.mechanicsDiscovered independently from
+ * current ownership so previously discovered mechanics remain readable after resets.
+ */
+
+
+function esc(value) {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+function fmtDur(seconds) {
+  const s = Number(seconds) || 0;
+  if (s < 0.01) return `${(s * 1000).toFixed(2)} ms`;
+  if (s < 1) return `${s.toFixed(3)}s`;
+  return `${s.toFixed(2)}s`;
+}
+
+function discSet(state) {
+  return new Set(Array.isArray(state?.mechanicsDiscovered) ? state.mechanicsDiscovered : []);
+}
+
+function hasDisc(state, id) {
+  return discSet(state).has(id);
+}
+
+function section(title, bodyHtml) {
+  const ptTitles = {
+    "Purpose": "Objetivo",
+    "How It Works": "Como Funciona",
+    "Current Values & Active Modifiers": "Valores Atuais e Modificadores Ativos",
+    "Current Values": "Valores Atuais",
+    "Current Parameters": "Parâmetros Atuais",
+    "Current Settings": "Configurações Atuais",
+    "Current Preview": "Prévia Atual",
+    "Current Snapshot": "Resumo Atual",
+    "Current Data Contribution Table": "Tabela de Contribuição de Dados Atual",
+    "Current Prices & Status": "Preços e Status Atuais",
+    "Upcoming Level Requirements": "Próximos Requisitos de Nível",
+    "Exact Formulas": "Fórmulas Exatas",
+    "Related Systems": "Sistemas Relacionados",
+    "Strategy": "Estratégia",
+    "Reset & Persistence": "Reset e Persistência",
+    "Controls": "Controles",
+    "Save Management": "Gerenciamento de Saves",
+    "Status": "Status",
+    "Milestone Unlocks": "Desbloqueios de Marcos",
+    "Configured Slots": "Slots Configurados",
+    "Discovered Challenges": "Desafios Descobertos",
+  };
+  let displayTitle = title;
+  if (isPtBr()) {
+    displayTitle = ptTitles[title] || (title.startsWith("Active Perks (") ? title.replace("Active Perks (", "Vantagens Ativas (") : title);
+  }
+  return `
+    <div class="tes-mech-section">
+      <h4>${displayTitle}</h4>
+      ${bodyHtml}
+    </div>
+  `;
+}
+
+function formulaBlock(lines) {
+  const arr = Array.isArray(lines) ? lines : [lines];
+  return `<div class="tes-mech-formula">${arr.map((l) => `<div><code>${l}</code></div>`).join("")}</div>`;
+}
+
+function kvGrid(rows) {
+  return `
+    <div class="tes-mech-kv-grid">
+      ${rows.map(([k, v]) => `
+        <div class="tes-mech-kv">
+          <span class="tes-mech-kv-label">${k}</span>
+          <span class="tes-mech-kv-val tabular">${v}</span>
+        </div>
+      `).join("")}
+    </div>
+  `;
+}
+
+function linkTo(id, label) {
+  return `<button type="button" class="tes-mech-inline-link" data-mech-action="select" data-article="${esc(id)}">${esc(label)}</button>`;
+}
+
+const MECHANICS_CATEGORIES = Object.freeze([
+  { id: "tutorials", label: "Tutorials" },
+  { id: "core", label: "Core Systems" },
+  { id: "studies", label: "Algorithms & Studies" },
+  { id: "devices", label: "Devices & Hardware" },
+  { id: "prestige", label: "Prestige Layers" },
+  { id: "science", label: "Science Era" },
+  { id: "reference", label: "Reference & Controls" },
+]);
+
+function getMechanicsCategoryLabel(cat) {
+  return t(`mech.cat.${cat.id}`, null, cat.label);
+}
+
+function getMechanicsArticleTitle(article) {
+  return t(`mech.title.${article.id}`, null, article.title);
+}
+
+function renderTutorialFooter(state) {
+  const checked = state?.settings?.autoOpenTutorials === false ? " checked" : "";
+  return `
+    <div class="tes-mech-tutorial-footer">
+      <label class="tes-mech-tutorial-checkbox">
+        <input type="checkbox" data-mech-action="toggle-auto-open-tutorials"${checked} />
+        <span>${esc(t("mech.dontAutoOpenTutorials", null, "Don't automatically open new tutorials"))}</span>
+      </label>
+      <button type="button" class="btn-primary" data-mech-action="got-it">${esc(t("common.gotIt", null, "Got it"))}</button>
+    </div>
+  `;
+}
+
+function createArticleDefinitions() {
+  return [
+    // ========================================================================
+    // TUTORIALS (Progressive Onboarding — hidden until unlocked)
+    // ========================================================================
+    {
+      id: "tutorial-getting-started",
+      tutorialKey: "gettingStarted",
+      isTutorial: true,
+      category: "tutorials",
+      title: "Getting Started",
+      keywords: "tutorial getting started energy data xp machine learning first objective",
+      isDiscovered: (state) => Boolean(state?.discovery?.tutorialsUnlocked?.gettingStarted),
+      render: (state) => `
+        <div class="tes-mech-tutorial-body">
+          <p>${t("tut.gettingStarted.p1", null, "Your facility generates Energy through algorithms. Performing Studies improves these algorithms, increasing Energy production.")}</p>
+          <p>${t("tut.gettingStarted.p2", null, "Studies also provide <strong>Data (XP)</strong>, which allows you to level up through Machine Learning.")}</p>
+          <p>${t("tut.gettingStarted.p3", null, "<strong>Your first objective: perform Machine Learning.</strong>")}</p>
+          <p>${t("tut.gettingStarted.p4", null, "Use \"?\" icons to learn more.")}</p>
+        </div>
+        ${renderTutorialFooter(state)}
+      `,
+    },
+    {
+      id: "tutorial-energy-or-data",
+      tutorialKey: "energyOrData",
+      isTutorial: true,
+      category: "tutorials",
+      title: "Energy or Data?",
+      keywords: "tutorial energy data conversion machine learning study level",
+      isDiscovered: (state) => Boolean(state?.discovery?.tutorialsUnlocked?.energyOrData),
+      render: (state, config) => {
+        const conv = formatInteger(calculateEffectiveConversionFactor(state, config));
+        return `
+          <div class="tes-mech-tutorial-body">
+            <p>${t("tut.energyOrData.p1", null, "Machine Learning resets your Studies but makes your algorithms more powerful.")}</p>
+            <p>${t("tut.energyOrData.p2", { conv }, `Each ${conv} studies of one type can be converted into a higher tier study (or in other words, each higher-tier Study <em>costs</em> ${conv} algorithms from the previous tier). A higher tier study is way better for energy production. How much better, depends on your facility level (MLs).`)}</p>
+            <p>${t("tut.energyOrData.p3", null, "However, converting algorithms can reduce your available Data. <strong>More Energy means better Devices. More Data means faster leveling.</strong> Finding the right balance at each moment is up to you.")}</p>
+            <p>${t("tut.energyOrData.p4", null, "Use \"?\" icons to learn more.")}</p>
+          </div>
+          ${renderTutorialFooter(state)}
+        `;
+      },
+    },
+    {
+      id: "tutorial-infrastructure",
+      tutorialKey: "infrastructure",
+      isTutorial: true,
+      category: "tutorials",
+      title: "Building Your Infrastructure",
+      keywords: "tutorial devices infrastructure autocalculators transistor board microprocessors capacitors",
+      isDiscovered: (state) => Boolean(state?.discovery?.tutorialsUnlocked?.infrastructure),
+      render: (state) => `
+        <div class="tes-mech-tutorial-body">
+          <p>${t("tut.infrastructure.p1", null, "Spend Energy on Devices to accelerate research, increase production and automate tasks.")}</p>
+          <p>${t("tut.infrastructure.p2", null, "<strong>AutoCalculators</strong> — Perform Studies automatically, even while you're away.")}</p>
+          <p>${t("tut.infrastructure.p3", null, "<strong>Transistor Board</strong> — Allows you to install Transistors to accelerate specific Studies.")}</p>
+          <p>${t("tut.infrastructure.p4", null, "<strong>Microprocessors</strong> — Amplify the effects of Transistors.")}</p>
+          <p>${t("tut.infrastructure.p5", null, "<strong>Capacitors</strong> — Increase Energy production throughout the algorithm chain.")}</p>
+          <p>${t("tut.infrastructure.p6", null, "Experiment with different setups and use the <strong>?</strong> icons to learn more.")}</p>
+        </div>
+        ${renderTutorialFooter(state)}
+      `,
+    },
+    {
+      id: "tutorial-transistors",
+      tutorialKey: "transistors",
+      isTutorial: true,
+      category: "tutorials",
+      title: "Transistors",
+      keywords: "tutorial transistors board install reassign allocate aimp speed",
+      isDiscovered: (state) => Boolean(state?.discovery?.tutorialsUnlocked?.transistors || state?.discovery?.firstTransistorBoardGranted || state?.devices?.transistorBoard?.owned),
+      render: (state) => `
+        <div class="tes-mech-tutorial-body">
+          <p>${t("tut.transistors.p1", null, "Your Transistor Board comes with one <strong>Transistor</strong>, already installed on Algorithm Improvement!")}</p>
+          <p>${t("tut.transistors.p2", null, "Transistors accelerate the Studies they're installed on.")}</p>
+          <p>${t("tut.transistors.p3", null, "Buy more using <strong>Install Transistor</strong> in the Energy tab and use the Transistor Board's <strong>Reassign</strong> controls to move them between Studies.")}</p>
+          <p>${t("tut.transistors.p4", null, "<strong>Experiment with different allocations.</strong> Your best setup depends on what you're trying to achieve.")}</p>
+          <p>${t("tut.transistors.p5", null, "Use the <strong>\"?\"</strong> buttons or the <strong>Mechanics Guide</strong> to learn more.")}</p>
+        </div>
+        ${renderTutorialFooter(state)}
+      `,
+    },
+    // ========================================================================
+    // CORE SYSTEMS
+    // ========================================================================
+    {
+      id: "energy",
+      category: "core",
+      title: "Energy & Production",
+      keywords: "energy stored joules gross net production era bar target decay",
+      isDiscovered: () => true,
+      render: (state, config, resolver) => {
+        const gross = calculateEnergyProduction(state, config, resolver);
+        const eraTarget = big(config.energyEraProgress?.targetStoredEnergy ?? 1e11);
+        const eraPct = calculateEnergyEraPercent(state.energy ?? 0, config);
+        const decayActive = Boolean(state.science?.decayActive);
+        const cap = decayActive ? calculatePowerCellCapacity(state.science?.powerCells ?? 0, config) : null;
+        const decayRate = Number(config.science?.powerCells?.decayRate ?? 0.01);
+        const excess = decayActive && cap ? big(state.energy ?? 0).sub(cap) : big(0);
+        const decayPerSec = decayActive && excess.gt(0) ? excess.mul(decayRate) : big(0);
+        const net = gross.sub(decayPerSec);
+        const pt = isPtBr();
+        const related = [linkTo("crc", "Cosmic Radiation Condenser"), linkTo("aimp", "Algorithm Improvement")];
+        if (hasDisc(state, "autocalculators")) related.push(linkTo("autocalculators", "AutoCalculators"));
+        if (hasDisc(state, "machine-learning")) related.push(linkTo("machine-learning", "Machine Learning"));
+        if (decayActive) related.push(linkTo("overflow-decay", pt ? "Decaimento por Excedente" : "Overflow Decay"));
+        return [
+          section("Purpose", pt
+            ? `<p>Energia é o recurso principal da Era da Energia. Os Estudos geram Energia através do Cosmic Radiation Condenser, e você gasta Energia em Dispositivos para automatizar pesquisas e acelerar o avanço até a meta de Energia Necessária.</p>`
+            : `<p>Energy is the primary currency of the Energy Era. Studies generate Energy through the Cosmic Radiation Condenser, and you spend Energy on Devices to automate research and accelerate progression toward the Required Energy milestone.</p>`),
+          section("How It Works", pt
+            ? `<p>A cada tick da simulação, a Energia líquida por segundo é adicionada à sua Energia Armazenada. Durante a primeira Era da Energia, a Energia se acumula sem decaimento. Ao atingir a meta de Energia Necessária (<code>${formatEnergy(eraTarget)}</code>), a próxima camada da simulação é liberada.</p>`
+            : `<p>Every simulation tick adds net Energy per second to your Stored Energy balance. During the first Energy Era, Stored Energy accumulates without decay. Once you reach the Required Energy target (<code>${formatEnergy(eraTarget)}</code>), the next major simulation layer opens.</p>`),
+          section("Current Values & Active Modifiers", kvGrid([
+            [pt ? "Energia Armazenada" : "Stored Energy", formatEnergy(state.energy ?? 0)],
+            [pt ? "Produção Bruta" : "Gross Production", formatRate(gross)],
+            [pt ? "Produção Líquida" : "Net Production", `${net.gte(0) ? (formatRate(net).startsWith("+") ? "" : "+") : ""}${formatRate(net)}`],
+            [pt ? "Meta da Era da Energia" : "Energy Era Target", `${formatEnergy(eraTarget)} (${eraPct.toFixed(1)}%)`],
+            ...(decayActive
+              ? [[pt ? "Capacidade Protegida" : "Protected Capacity", formatEnergy(cap)], [pt ? "Decaimento por Excedente" : "Overflow Decay", `-${formatRate(decayPerSec)}`]]
+              : [[pt ? "Decaimento por Excedente" : "Overflow Decay", pt ? "Inativo na 1ª Era da Energia" : "Inactive in 1st Energy Era"]]),
+          ])),
+          section("Exact Formulas", formulaBlock([
+            `Gross = AP${hasDisc(state, "crc-gadget") ? " × CRC_Mult" : ""}${hasDisc(state, "backpropagator") ? " × Backprop_Mult" : ""}${hasDisc(state, "science-tree") ? " × Science_Mults" : ""}`,
+            "Net = Gross − OverflowDecay",
+            "Progress = ln(1 + E / 1e-12) / ln(1 + Target / 1e-12)",
+            ...(decayActive ? ["OverflowDecay = max(0, E − Capacity) × " + decayRate] : []),
+          ])),
+          section("Related Systems", `<p>${related.join(" · ")}</p>`),
+          section("Strategy", pt
+            ? `<p>Concentre-se em construir uma base sólida de algoritmos no início e, assim que os Dispositivos desbloquearem, converta o excesso de Energia em automação e melhorias de velocidade. Evite acumular Energia parada quando um bom multiplicador já estiver acessível.</p>`
+            : `<p>Focus on building a steady algorithm base early, then convert excess Energy into automation and speed upgrades as soon as Devices unlock. Don't sit on unspent Energy once a meaningful multiplier becomes affordable.</p>`),
+          section("Reset & Persistence", pt
+            ? `<p>A Energia Armazenada é preservada no Machine Learning, mas volta a 0 no Setup Optimization${hasDisc(state, "particle-synthesis") ? " e na Síntese de Partículas" : ""}.</p>`
+            : `<p>Stored Energy is preserved across Machine Learning, but resets to 0 on Setup Optimization${hasDisc(state, "particle-synthesis") ? " and Particle Synthesis" : ""}.</p>`),
+        ].join("");
+      },
+    },
+    {
+      id: "crc",
+      category: "core",
+      title: "Cosmic Radiation Condenser (CRC)",
+      keywords: "crc cosmic radiation condenser ap algorithm performance production",
+      isDiscovered: () => true,
+      render: (state, config, resolver) => {
+        const compLevel = state.computerLevel ?? 1;
+        const devMult = resolver ? resolver.resolve("devices.globalMultiplier", { state, config }) : calculateTotalDeviceMultiplier(state, config);
+        const crcMult = calculateCrcMultiplier(state, config, devMult);
+        const capMult = calculateCapacitorMultiplier(state.devices?.capacitors ?? 0, config, devMult, state);
+        const strengths = calculateAlgorithmStrengths(compLevel, config, capMult);
+        const ap = big(strengths.AImp).mul(state.algorithms?.AImp?.owned ?? 0)
+          .add(big(strengths.AUpg).mul(state.algorithms?.AUpg?.owned ?? 0))
+          .add(big(strengths.ARec).mul(state.algorithms?.ARec?.owned ?? 0))
+          .add(big(strengths.ARed ?? 0).mul(state.algorithms?.ARed?.owned ?? 0));
+        const gross = calculateEnergyProduction(state, config, resolver);
+        const hasGadget = (state.devices?.crcGadget?.owned ?? 0) > 0;
+        const pt = isPtBr();
+        const related = [linkTo("energy", pt ? "Energia e Produção" : "Energy & Production"), linkTo("aimp", "Algorithm Improvement")];
+        if (hasDisc(state, "crc-gadget")) related.push(linkTo("crc-gadget", "CRC Gadget"));
+        if (hasDisc(state, "capacitor")) related.push(linkTo("capacitor", "Capacitor"));
+        return [
+          section("Purpose", pt
+            ? `<p>O Cosmic Radiation Condenser transforma diretamente seu Desempenho Algorítmico (AP) total em produção de Energia por segundo.</p>`
+            : `<p>The Cosmic Radiation Condenser turns your total Algorithm Performance (AP) directly into Energy production every second.</p>`),
+          section("How It Works", pt
+            ? `<p>Cada algoritmo que você possui contribui com sua força unitária atual para o AP. O CRC soma todos os níveis de algoritmos e aplica multiplicadores de produção como o CRC Gadget${hasDisc(state, "backpropagator") ? ", Backpropagation" : ""}${hasDisc(state, "science-tree") ? " e vantagens de Ciência" : ""}.</p>`
+            : `<p>Each owned algorithm contributes its current unit strength to AP. The CRC sums all algorithm tiers together and applies production multipliers such as the CRC Gadget${hasDisc(state, "backpropagator") ? ", Backpropagation," : ""}${hasDisc(state, "science-tree") ? " and Science perks" : ""}.</p>`),
+          section("Current Values & Active Modifiers", kvGrid([
+            [pt ? "Nível da Instalação" : "Facility Level", `${pt ? "Nível" : "Level"} ${compLevel}`],
+            [pt ? "Desempenho Algorítmico (AP)" : "Algorithm Performance (AP)", formatRate(ap)],
+            [pt ? "Multiplicador do CRC Gadget" : "CRC Gadget Multiplier", `${formatNumber(crcMult, 2)}x (${hasGadget ? (pt ? "Ativo" : "Active") : (pt ? "Não Instalado" : "Not Installed")})`],
+            [pt ? "Taxa Bruta Final" : "Final Gross Rate", formatRate(gross)],
+          ])),
+          section("Exact Formulas", formulaBlock([
+            "AP = Σ (Owned[tier] × UnitStrength[tier])",
+            "CRC_Mult = 1 + (BaseMult − 1) × DeviceMultiplier",
+            "Gross = AP × CRC_Mult (before higher-order multipliers)",
+          ])),
+          section("Related Systems", `<p>${related.join(" · ")}</p>`),
+          section("Reset & Persistence", pt
+            ? `<p>O CRC está sempre ativo permanentemente. Seu AP de entrada é resetado sempre que os algoritmos são resetados (Machine Learning e Setup Optimization).</p>`
+            : `<p>The CRC itself is permanently active. Its input AP resets whenever algorithms reset (Machine Learning and Setup Optimization).</p>`),
+        ].join("");
+      },
+    },
+    {
+      id: "data-xp",
+      category: "core",
+      title: "Data (XP) & Facility Levels",
+      keywords: "data xp facility level computer level machine learning requirement curve",
+      isDiscovered: () => true,
+      render: (state, config) => {
+        const compLevel = Math.max(1, Math.floor(state.computerLevel ?? 1));
+        const rawData = calculateAvailableData(state, config);
+        const reqData = calculateRequiredDataForNextComputerLevel(compLevel, config, state);
+        const mlCfg = config.dataXP?.machineLearning ?? {};
+        const ramBonus = calculateRamAImpBonus(state, config);
+        const s3Mult = hasSciencePerk(state, "s3") ? (config.science?.perks?.s3ConversionDataMult ?? 1.5) : 1;
+        const hasS5 = hasSciencePerk(state, "s5");
+        const hasS9 = hasSciencePerk(state, "s9");
+        const dImp = (config.dataXP?.aImpData ?? 1) * (1 + ramBonus) * s3Mult;
+        const dUpg = (config.dataXP?.aUpgData ?? 9) * s3Mult;
+        const dRec = (config.dataXP?.aRecData ?? 81) * s3Mult;
+        const dRed = (config.dataXP?.aRedData ?? 729) * s3Mult;
+
+        const hasRam = hasDisc(state, "ram") || Boolean(state.unlocks?.ram) || (state.facilityOptimizations ?? 0) >= 1;
+        const tiers = [
+          ["Algorithm Improvement", formatNumber(dImp, dImp % 1 === 0 ? 0 : 2), formatInteger(state.algorithms?.AImp?.owned ?? 0)],
+          ["Algorithm Upgrade", formatNumber(dUpg, dUpg % 1 === 0 ? 0 : 2), formatInteger(state.algorithms?.AUpg?.owned ?? 0)],
+        ];
+        if (hasDisc(state, "arec") || state.unlocks?.ARec) tiers.push(["Algorithm Recalculation", formatNumber(dRec, dRec % 1 === 0 ? 0 : 2), formatInteger(state.algorithms?.ARec?.owned ?? 0)]);
+        if (hasDisc(state, "ared") || state.unlocks?.ARed) tiers.push(["Algorithm Redesign", formatNumber(dRed, dRed % 1 === 0 ? 0 : 2), formatInteger(state.algorithms?.ARed?.owned ?? 0)]);
+
+        const pt = isPtBr();
+        const nextRows = [];
+        for (let lv = compLevel; lv < compLevel + 4; lv += 1) {
+          nextRows.push([`ML${lv} → ML${lv + 1}`, `${formatInteger(calculateRequiredDataForNextComputerLevel(lv, config, state))} ${pt ? "Dados" : "Data"}`]);
+        }
+
+        return [
+          section("Purpose", pt
+            ? `<p>Dados (XP) representam o conhecimento computacional armazenado nos seus algoritmos atuais. Acumular Dados suficientes permite executar o Machine Learning para avançar seu Nível da Instalação.</p>`
+            : `<p>Data (XP) represents the computational knowledge stored in your currently owned algorithms. Accumulating enough Data lets you perform Machine Learning to advance your Facility Level.</p>`),
+          section("How It Works", pt
+            ? `<p>Os Dados vêm diretamente do seu inventário atual de algoritmos — não são gastos separadamente ao converter. Algoritmos inferiores normalmente são convertidos em maior produção de Energia ao custo de menos Dados totais, salvo quando modificadores desbloqueados compensam isso.</p>`
+            : `<p>Data is derived directly from your current algorithm inventory—not spent separately when converting. Lower-tier algorithms normally convert into higher total Energy output at the cost of lower total Data unless unlocked modifiers compensate.</p>`),
+          section("Current Data Contribution Table", `
+            <table class="tes-mech-table">
+              <thead><tr><th>${pt ? "Algoritmo" : "Algorithm"}</th><th>${pt ? "Dados / Unid." : "Data / Unit"}</th><th>${pt ? "Qtd." : "Owned"}</th></tr></thead>
+              <tbody>
+                ${tiers.map(([n, d, o]) => `<tr><td>${n}</td><td class="tabular">${d}</td><td class="tabular">${o}</td></tr>`).join("")}
+              </tbody>
+            </table>
+          `),
+          section("Upcoming Level Requirements", kvGrid([
+            [pt ? "Dados Atuais" : "Current Data", `${formatNumber(rawData, rawData % 1 === 0 ? 0 : 1)} ${pt ? "Dados" : "Data"}`],
+            [pt ? "Próximo Requisito" : "Next Requirement", `${formatInteger(reqData)} ${pt ? "Dados" : "Data"}`],
+            ...nextRows,
+          ])),
+          section("Exact Formulas", formulaBlock([
+            `Data = (AImp×1${hasRam ? "×(1+RAM)" : ""} + AUpg×9${hasDisc(state, "arec") || state.unlocks?.ARec ? " + ARec×81" : ""}${hasDisc(state, "ared") || state.unlocks?.ARed ? " + ARed×729" : ""})${s3Mult !== 1 ? ` × ${s3Mult}` : ""}`,
+            `Poly(L) = ceil(${mlCfg.baseRequirement ?? 100} + ${mlCfg.scaleMultiplier ?? 2304} × (L − 1)^${mlCfg.powerExponent ?? 1.6643485138})`,
+            `Exp(L) for L > ${mlCfg.xpExponentialStartLevel ?? 6}: ceil(Poly(${mlCfg.xpExponentialStartLevel ?? 6}) × ${mlCfg.xpGrowthFactor ?? 2.1}^(L − ${mlCfg.xpExponentialStartLevel ?? 6}))`,
+            ...(compLevel >= 7 || hasS9 || hasS5 ? [
+              `Pressure(L) = max(${mlCfg.earlyPressureCoeff ?? 0.88}×√max(0, L−${mlCfg.earlyPressureStartLevel ?? 7}), x×min(1, x/${mlCfg.latePressureRampLevels ?? 3})) where x = max(0, L−${mlCfg.latePressureStartLevel ?? 9})`,
+              `Req(L) = ceil(Base(L) × ${mlCfg.latePressureFactor ?? 99}^(Pressure(L)${hasS9 ? ` × ${config.science?.perks?.s9LateXpExponentMult ?? 0.8}` : ""}))${hasS5 ? ` × ${config.science?.perks?.s5MlRequirementMult ?? 0.75}` : ""}`,
+            ] : []),
+          ])),
+          section("Strategy", pt
+            ? `<p>Ao buscar Energia para Dispositivos, converta para algoritmos de nível superior. Quando estiver perto de executar o Machine Learning, pause as conversões para que seus Dados disponíveis preencham a barra mais rápido.</p>`
+            : `<p>When pushing Energy for devices, convert upward into higher-tier algorithms. When preparing to Machine Learn, pause upward conversions near the target so your available Data fills efficiently.</p>`),
+          section("Reset & Persistence", pt
+            ? `<p>Os Dados atuais voltam a 0 sempre que seus algoritmos são resetados. Seu Nível da Instalação persiste através do Machine Learning e do Setup Optimization.</p>`
+            : `<p>Current Data resets to 0 whenever your algorithms reset. Your Facility Level persists across Machine Learning and Setup Optimization.</p>`),
+        ].join("");
+      },
+    },
+    {
+      id: "offline-progression",
+      category: "core",
+      title: "Offline Progression",
+      keywords: "offline away recovery simulation cap time",
+      isDiscovered: () => true,
+      render: (_state, config) => {
+        const op = config.offlineProgress ?? {};
+        const maxHrs = Math.round(((op.maxOfflineSeconds ?? 86400) / 3600) * 10) / 10;
+        const pt = isPtBr();
+        return [
+          section("Purpose", pt
+            ? `<p>Sua instalação continua operando de forma determinística enquanto a aba está fechada, concedendo Energia e conclusões automáticas de Estudos quando você retorna.</p>`
+            : `<p>Your facility continues operating deterministically while the game tab is closed, awarding Energy and automated study completions when you return.</p>`),
+          section("How It Works", pt
+            ? `<p>Ao recarregar, o simulador compara o horário atual com o carimbo <code>lastSavedAt</code> do seu save e avança a engine com passos adaptativos até o limite configurado.</p>`
+            : `<p>On reload, the simulator compares the current clock to your save's <code>lastSavedAt</code> timestamp and advances the game engine using adaptive step sizes up to the configured cap.</p>`),
+          section("Current Parameters", kvGrid([
+            [pt ? "Janela Máxima Offline" : "Maximum Offline Window", `${maxHrs} ${pt ? "horas" : "hours"}`],
+            [pt ? "Tamanho Base do Passo" : "Base Step Size", `${op.stepSeconds ?? 0.25}s`],
+            [pt ? "Passos Máx. da Simulação" : "Max Simulation Steps", formatInteger(op.maxSteps ?? 345600)],
+          ])),
+          section("Exact Formulas", formulaBlock([
+            "SimulatedTime = min(max(0, (now − lastSavedAt) / 1000), maxOfflineSeconds)",
+          ])),
+          section("Reset & Persistence", pt
+            ? `<p>A simulação offline preserva com precisão os temporizadores dos AutoCalculators, a duração do Overclock ativo e os cronômetros de desafios.</p>`
+            : `<p>Offline simulation preserves AutoCalculator phase timers, active Overclock duration, and active challenge timers accurately.</p>`),
+        ].join("");
+      },
+    },
+    {
+      id: "controls-settings",
+      category: "reference",
+      title: "Controls, Notation & Saves",
+      keywords: "controls hotkeys keyboard mobile notation theme autosave export import save code",
+      isDiscovered: () => true,
+      render: (state) => {
+        const notation = state.settings?.notation ?? "engineering_num";
+        const theme = state.settings?.theme ?? "default";
+        const autosave = state.settings?.autosaveIntervalSeconds ?? 5;
+        const pt = isPtBr();
+        return [
+          section("Purpose", pt
+            ? `<p>Referência de atalhos de teclado/mobile, formatação numérica, temas visuais, salvamento automático e exportação/importação de saves.</p>`
+            : `<p>Reference for keyboard/mobile hotkeys, number formatting, visual themes, autosaving, and save portability.</p>`),
+          section("Controls", kvGrid([
+            [pt ? "Segure A" : "Hold A", pt ? "Estudar Algorithm Improvement continuamente" : "Continuously study Algorithm Improvement"],
+            [pt ? "Segure U" : "Hold U", pt ? "Estudar Algorithm Upgrade continuamente" : "Continuously study Algorithm Upgrade"],
+            ...(hasDisc(state, "arec") || state.unlocks?.ARec ? [[pt ? "Segure R" : "Hold R", pt ? "Estudar Algorithm Recalculation continuamente" : "Continuously study Algorithm Recalculation"]] : []),
+            ...(hasDisc(state, "ared") || state.unlocks?.ARed ? [[pt ? "Segure G" : "Hold G", pt ? "Estudar Algorithm Redesign continuamente" : "Continuously study Algorithm Redesign"]] : []),
+            ...(hasDisc(state, "transistor-board") ? [[pt ? "Pressione / Segure T" : "Press / Hold T", pt ? "Instalar Transistor em AImp" : "Install Transistor into A.Imp"]] : []),
+            [pt ? "Pressione M" : "Press M", pt ? "Executar Machine Learning quando pronto" : "Run Machine Learning when ready"],
+          ])),
+          section("Current Settings", kvGrid([
+            [pt ? "Notação" : "Notation", notation],
+            [pt ? "Tema" : "Theme", theme],
+            [pt ? "Intervalo de Autosave" : "Autosave Interval", autosave > 0 ? `${autosave}s` : (pt ? "Desligado" : "Off")],
+            [pt ? "Barra de Atalhos Móvel" : "Mobile Hotkey Bar", state.settings?.showMobileHotkeys !== false ? (pt ? "Visível" : "Visible") : (pt ? "Oculta" : "Hidden")],
+          ])),
+          section("Save Management", pt
+            ? `<p>Seu save fica armazenado localmente no navegador com backup automático rotativo. Você pode exportar/importar arquivos <code>.json</code> ou códigos de save <code>TES1:...</code> com soma de verificação quando quiser nas Configurações.</p>`
+            : `<p>Your save is stored locally in the browser with an automatic rotating backup. You can export/import <code>.json</code> files or <code>TES1:...</code> checksummed save codes anytime from Settings.</p>`),
+        ].join("");
+      },
+    },
+
+    // ========================================================================
+    // ALGORITHMS & STUDIES
+    // ========================================================================
+    {
+      id: "aimp",
+      category: "studies",
+      title: "Algorithm Improvement (A.Imp)",
+      keywords: "aimp algorithm improvement base study tier 1 data energy",
+      isDiscovered: () => true,
+      render: (state, config, resolver) => {
+        const compLevel = state.computerLevel ?? 1;
+        const devMult = resolver ? resolver.resolve("devices.globalMultiplier", { state, config }) : calculateTotalDeviceMultiplier(state, config);
+        const capMult = calculateCapacitorMultiplier(state.devices?.capacitors ?? 0, config, devMult, state);
+        const s = calculateAlgorithmStrengths(compLevel, config, capMult);
+        const dur = calculateEffectiveStudyDuration("AImp", state, config, resolver);
+        const spd = calculateEffectiveStudySpeed("AImp", state, config, resolver);
+        const ramBonus = calculateRamAImpBonus(state, config);
+        const s3Mult = hasSciencePerk(state, "s3") ? (config.science?.perks?.s3ConversionDataMult ?? 1.5) : 1;
+        const unitData = (config.dataXP?.aImpData ?? 1) * (1 + ramBonus) * s3Mult;
+        const owned = state.algorithms?.AImp?.owned ?? 0;
+        const baseStr = config.economy?.algorithmBaseStrength ?? 1e-15;
+        const hasRam = hasDisc(state, "ram") || Boolean(state.unlocks?.ram) || (state.facilityOptimizations ?? 0) >= 1;
+        const hasCap = hasDisc(state, "capacitor") || Boolean(state.unlocks?.capacitor) || (state.computerLevel ?? 1) >= 2;
+        const pt = isPtBr();
+        return [
+          section("Purpose", pt
+            ? `<p>A base do seu sistema computacional. Cada Improvement gera Energia, contribui com Dados base e serve de insumo para Algorithm Upgrades.</p>`
+            : `<p>The foundation of your computational system. Each Improvement generates Energy and contributes base Data, and serves as the input for Algorithm Upgrades.</p>`),
+          section("How It Works", pt
+            ? `<p>AImp não exige recursos de entrada para ser estudado. Clique em Estudar (ou segure <code>A</code>). Níveis da Instalação mais altos multiplicam diretamente a força de produção de AImp.</p>`
+            : `<p>A.Imp requires no input resources to study. Click Study (or hold <code>A</code>) to queue research. Higher Facility Levels multiply A.Imp output strength directly.</p>`),
+          section("Current Values & Active Modifiers", kvGrid([
+            [pt ? "Quantidade" : "Owned", formatInteger(owned)],
+            [pt ? "Energia por Unidade" : "Unit Energy Strength", `${formatEnergy(s.AImp)}/s`],
+            [pt ? "Contribuição Total" : "Total Contribution", `${formatEnergy(big(s.AImp).mul(owned))}/s`],
+            [pt ? "Dados por Unidade" : "Data per Unit", `${formatNumber(unitData, unitData % 1 === 0 ? 0 : 2)} ${pt ? "Dados" : "Data"}`],
+            [pt ? "Duração / Velocidade" : "Study Duration / Speed", `${fmtDur(dur)} (${spd.toFixed(2)}x)`],
+          ])),
+          section("Exact Formulas", formulaBlock([
+            `Strength_AImp = ${formatEnergy(baseStr)} × L${hasCap ? " × CapacitorMult" : ""}`,
+            `Data_AImp = ${config.dataXP?.aImpData ?? 1}${hasRam ? " × (1 + RAM_Bonus)" : ""}${s3Mult !== 1 ? ` × ${s3Mult}` : ""}`,
+          ])),
+          section("Reset & Persistence", pt
+            ? `<p>AImp e seu Nível de Estudo são resetados no Machine Learning, Setup Optimization${hasDisc(state, "particle-synthesis") ? " e Síntese de Partículas" : ""}.</p>`
+            : `<p>Owned A.Imp and Study Levels reset on Machine Learning, Setup Optimization${hasDisc(state, "particle-synthesis") ? ", and Particle Synthesis" : ""}.</p>`),
+        ].join("");
+      },
+    },
+    {
+      id: "aupg",
+      category: "studies",
+      title: "Algorithm Upgrade (A.Upg)",
+      keywords: "aupg algorithm upgrade conversion tier 2 data energy",
+      isDiscovered: () => true,
+      render: (state, config, resolver) => {
+        const compLevel = state.computerLevel ?? 1;
+        const conv = calculateEffectiveConversionFactor(state, config);
+        const refConv = config.economy?.algorithmConversionFactor ?? 12;
+        const devMult = resolver ? resolver.resolve("devices.globalMultiplier", { state, config }) : calculateTotalDeviceMultiplier(state, config);
+        const capMult = calculateCapacitorMultiplier(state.devices?.capacitors ?? 0, config, devMult, state);
+        const s = calculateAlgorithmStrengths(compLevel, config, capMult);
+        const dur = calculateEffectiveStudyDuration("AUpg", state, config, resolver);
+        const ramBonus = calculateRamAImpBonus(state, config);
+        const s3Mult = hasSciencePerk(state, "s3") ? (config.science?.perks?.s3ConversionDataMult ?? 1.5) : 1;
+        const inData = conv * (config.dataXP?.aImpData ?? 1) * (1 + ramBonus) * s3Mult;
+        const outData = (config.dataXP?.aUpgData ?? 9) * s3Mult;
+        const owned = state.algorithms?.AUpg?.owned ?? 0;
+        const pt = isPtBr();
+        return [
+          section("Purpose", pt
+            ? `<p>Converte Algorithm Improvements em um nível de algoritmo muito mais forte que acelera a produção de Energia.</p>`
+            : `<p>Converts Algorithm Improvements into a significantly stronger algorithm tier that accelerates Energy production.</p>`),
+          section("How It Works", pt
+            ? `<p>Cada estudo concluído consome <strong>${conv} AImp</strong> e produz <strong>1 AUpg</strong>. A força unitária sempre usa o fator de referência (${refConv}), portanto descontos de conversão nunca reduzem a potência individual.</p>`
+            : `<p>Each completed study consumes <strong>${conv} A.Imp</strong> and produces <strong>1 A.Upg</strong>. Note that unit output strength always uses the reference factor (${refConv}), so conversion discounts never reduce unit power.</p>`),
+          section("Current Values & Active Modifiers", kvGrid([
+            [pt ? "Quantidade" : "Owned", formatInteger(owned)],
+            [pt ? "Custo de Conversão" : "Conversion Cost", `${conv} AImp`],
+            [pt ? "Energia por Unidade" : "Unit Energy Strength", `${formatEnergy(s.AUpg)}/s`],
+            [pt ? "Ganho de Energia vs Insumos" : "Energy Gain vs Inputs", `${((big(s.AUpg).div(big(s.AImp).mul(conv))).toNumber()).toFixed(2)}x`],
+            [pt ? "Variação de Dados / Conversão" : "Data Change per Conversion", `${formatNumber(inData, inData % 1 === 0 ? 0 : 1)} → ${formatNumber(outData, outData % 1 === 0 ? 0 : 1)} ${pt ? "Dados" : "Data"}`],
+            [pt ? "Duração do Estudo" : "Study Duration", fmtDur(dur)],
+          ])),
+          section("Exact Formulas", formulaBlock([
+            `Strength_AUpg = Strength_AImp × ${refConv} × (L + 1)`,
+            `InputCost = ${conv} AImp`,
+            `NetData = OutData − InData = ${formatNumber(outData - inData, 2)} Data`,
+          ])),
+          section("Strategy", pt
+            ? `<p>Converter aumenta drasticamente a produção de Energia em Níveis da Instalação mais altos. Se a conversão atualmente reduzir seus Dados, pause-a perto de uma meta de Machine Learning.</p>`
+            : `<p>Converting boosts Energy production dramatically at higher Facility Levels. If converting currently decreases your Data, pause upgrades briefly right before a Machine Learning threshold.</p>`),
+          section("Reset & Persistence", pt
+            ? `<p>AUpg e seu Nível de Estudo são resetados no Machine Learning e em resets superiores.</p>`
+            : `<p>Owned A.Upg and Study Levels reset on Machine Learning and higher resets.</p>`),
+        ].join("");
+      },
+    },
+    {
+      id: "arec",
+      category: "studies",
+      title: "Algorithm Recalculation (A.Rec)",
+      keywords: "arec algorithm recalculation ml2 tier 3 conversion",
+      isDiscovered: (state) => Boolean(state.unlocks?.ARec || (state.computerLevel ?? 1) >= 2 || (state.facilityOptimizations ?? 0) >= 1 || (state.algorithms?.ARec?.produced ?? 0) > 0),
+      render: (state, config, resolver) => {
+        const compLevel = state.computerLevel ?? 1;
+        const conv = calculateEffectiveConversionFactor(state, config);
+        const refConv = config.economy?.algorithmConversionFactor ?? 12;
+        const devMult = resolver ? resolver.resolve("devices.globalMultiplier", { state, config }) : calculateTotalDeviceMultiplier(state, config);
+        const capMult = calculateCapacitorMultiplier(state.devices?.capacitors ?? 0, config, devMult, state);
+        const s = calculateAlgorithmStrengths(compLevel, config, capMult);
+        const dur = calculateEffectiveStudyDuration("ARec", state, config, resolver);
+        const s3Mult = hasSciencePerk(state, "s3") ? (config.science?.perks?.s3ConversionDataMult ?? 1.5) : 1;
+        const inData = conv * (config.dataXP?.aUpgData ?? 9) * s3Mult;
+        const outData = (config.dataXP?.aRecData ?? 81) * s3Mult;
+        const owned = state.algorithms?.ARec?.owned ?? 0;
+        const pt = isPtBr();
+        return [
+          section("Purpose", pt
+            ? `<p>Algoritmo de terceiro nível, desbloqueado imediatamente ao atingir o Nível da Instalação 2 (seu primeiro Machine Learning). Converte Algorithm Upgrades em um nível de computação muito mais forte.</p>`
+            : `<p>Third-tier algorithm unlocking immediately upon reaching Facility Level 2 (your first Machine Learning). Converts Algorithm Upgrades into a much stronger computation tier.</p>`),
+          section("How It Works", pt
+            ? `<p>Cada estudo consome <strong>${conv} AUpg</strong> e produz <strong>1 ARec</strong>. A força unitária de Energia escala a partir de AUpg usando o fator de referência (${refConv}) × (L + 1).</p>`
+            : `<p>Each study consumes <strong>${conv} A.Upg</strong> and produces <strong>1 A.Rec</strong>. Unit Energy strength cascades upward from A.Upg using the reference factor (${refConv}) × (L + 1).</p>`),
+          section("Current Values & Active Modifiers", kvGrid([
+            [pt ? "Quantidade" : "Owned", formatInteger(owned)],
+            [pt ? "Custo de Conversão" : "Conversion Cost", `${conv} AUpg`],
+            [pt ? "Energia por Unidade" : "Unit Energy Strength", `${formatEnergy(s.ARec)}/s`],
+            [pt ? "Variação de Dados / Conversão" : "Data Change per Conversion", `${formatNumber(inData, inData % 1 === 0 ? 0 : 1)} → ${formatNumber(outData, outData % 1 === 0 ? 0 : 1)} ${pt ? "Dados" : "Data"}`],
+            [pt ? "Duração do Estudo" : "Study Duration", fmtDur(dur)],
+          ])),
+          section("Exact Formulas", formulaBlock([
+            `Strength_ARec = Strength_AUpg × ${refConv} × (L + 1)`,
+            `InputCost = ${conv} AUpg`,
+            `NetData = ${formatNumber(outData - inData, 2)} Data`,
+          ])),
+          section("Reset & Persistence", pt
+            ? `<p>ARec permanece desbloqueado após Machine Learning e Setup Optimization subsequentes. Resets superiores (Síntese de Partículas e Desafios) bloqueiam ARec novamente até o Nível da Instalação 2.</p>`
+            : `<p>A.Rec stays unlocked across subsequent Machine Learning and Setup Optimization resets. Higher-order resets (Particle Synthesis and Challenges) re-lock A.Rec until Facility Level 2.</p>`),
+        ].join("");
+      },
+    },
+    {
+      id: "ared",
+      category: "studies",
+      title: "Algorithm Redesign (A.Red)",
+      keywords: "ared algorithm redesign so2 tier 4 conversion",
+      isDiscovered: (state) => Boolean(state.unlocks?.ARed || (state.facilityOptimizations ?? 0) >= 2 || (state.algorithms?.ARed?.produced ?? 0) > 0),
+      render: (state, config, resolver) => {
+        const compLevel = state.computerLevel ?? 1;
+        const conv = calculateEffectiveConversionFactor(state, config);
+        const refConv = config.economy?.algorithmConversionFactor ?? 12;
+        const devMult = resolver ? resolver.resolve("devices.globalMultiplier", { state, config }) : calculateTotalDeviceMultiplier(state, config);
+        const capMult = calculateCapacitorMultiplier(state.devices?.capacitors ?? 0, config, devMult, state);
+        const s = calculateAlgorithmStrengths(compLevel, config, capMult);
+        const dur = calculateEffectiveStudyDuration("ARed", state, config, resolver);
+        const s3Mult = hasSciencePerk(state, "s3") ? (config.science?.perks?.s3ConversionDataMult ?? 1.5) : 1;
+        const inData = conv * (config.dataXP?.aRecData ?? 81) * s3Mult;
+        const outData = (config.dataXP?.aRedData ?? 729) * s3Mult;
+        const owned = state.algorithms?.ARed?.owned ?? 0;
+        const pt = isPtBr();
+        return [
+          section("Purpose", pt
+            ? `<p>Algoritmo de quarto nível, desbloqueado no Setup Optimization 2 (SO2). Converte Algorithm Recalculations em unidades Redesign de alta eficiência.</p>`
+            : `<p>Fourth-tier algorithm unlocked at Setup Optimization 2 (SO2). Converts Algorithm Recalculations into high-efficiency Redesign units.</p>`),
+          section("Current Values & Active Modifiers", kvGrid([
+            [pt ? "Quantidade" : "Owned", formatInteger(owned)],
+            [pt ? "Custo de Conversão" : "Conversion Cost", `${conv} ARec`],
+            [pt ? "Energia por Unidade" : "Unit Energy Strength", `${formatEnergy(s.ARed)}/s`],
+            [pt ? "Variação de Dados / Conversão" : "Data Change per Conversion", `${formatNumber(inData, inData % 1 === 0 ? 0 : 1)} → ${formatNumber(outData, outData % 1 === 0 ? 0 : 1)} ${pt ? "Dados" : "Data"}`],
+            [pt ? "Duração do Estudo" : "Study Duration", fmtDur(dur)],
+          ])),
+          section("Exact Formulas", formulaBlock([
+            `Strength_ARed = Strength_ARec × ${refConv} × (L + 1)`,
+            `InputCost = ${conv} ARec`,
+          ])),
+          section("Reset & Persistence", pt
+            ? `<p>O desbloqueio persiste após Machine Learning e Setup Optimization assim que SO2 for atingido.</p>`
+            : `<p>Unlock persists across Machine Learning and Setup Optimization once SO2 is reached.</p>`),
+        ].join("");
+      },
+    },
+    {
+      id: "study-levels",
+      category: "studies",
+      title: "Study Levels (Study Improve)",
+      keywords: "study level improve milestone speed multiplier free claim",
+      isDiscovered: () => true,
+      render: (state, config) => {
+        const siCfg = config.studyImprove ?? {};
+        const coeff = siCfg.speedCoefficient ?? 0.69;
+        const init = siCfg.initialMilestones ?? [21, 36, 99];
+        const growth = siCfg.milestoneGrowthFactor ?? 1.8;
+        const rows = ["AImp", "AUpg", "ARec", "ARed"]
+          .filter((id) => id === "AImp" || id === "AUpg" || state.unlocks?.[id] || hasDisc(state, id.toLowerCase()))
+          .map((id) => {
+            const k = state.studyImproves?.[id]?.claimed ?? 0;
+            const owned = state.algorithms?.[id]?.owned ?? 0;
+            const next = calculateStudyImproveMilestone(k, config);
+            return [id, `Lv. ${k} (${calculateStudyImproveMultiplier(k, config).toFixed(3)}x) · ${formatInteger(owned)}/${formatInteger(next)}`];
+          });
+        const pt = isPtBr();
+        return [
+          section("Purpose", pt
+            ? `<p>Acumular algoritmos suficientes do mesmo tipo permite subir o Nível de Estudo gratuitamente, acelerando permanentemente sua velocidade de pesquisa durante o ciclo atual de Machine Learning.</p>`
+            : `<p>Accumulating enough algorithms of the same type lets you raise that study's Study Level for free, permanently accelerating its research speed for the current Machine Learning cycle.</p>`),
+          section("How It Works", pt
+            ? `<p>Resgatar um Nível de Estudo <strong>não</strong> consome seus algoritmos. Ele apenas verifica sua quantidade atual em relação ao marco necessário.</p>`
+            : `<p>Claiming a Study Level does <strong>not</strong> consume your algorithms. It only checks your currently owned count against the milestone threshold.</p>`),
+          section("Current Values", kvGrid(rows)),
+          section("Exact Formulas", formulaBlock([
+            `${pt ? "Marcos iniciais" : "Initial milestones"}: [${init.join(", ")}]`,
+            `${pt ? "Marcos posteriores" : "Later milestones"} (level > ${init.length}): ceil(${init[init.length - 1]} × ${growth}^(level − ${init.length}))`,
+            `SpeedMult(k) = 1 + ${coeff} × log2(k + 1)`,
+          ])),
+          section("Reset & Persistence", pt
+            ? `<p>Os Níveis de Estudo são resetados após Machine Learning e Setup Optimization.</p>`
+            : `<p>Study Levels reset after Machine Learning and Setup Optimization.</p>`),
+        ].join("");
+      },
+    },
+    {
+      id: "backpropagator",
+      category: "studies",
+      title: "Backpropagator",
+      keywords: "backpropagator backprop ared resonance cap softcap hardcap",
+      isDiscovered: (state) => Boolean(state.unlocks?.backpropagator || (state.devices?.backpropagator?.owned ?? 0) > 0),
+      render: (state, config, resolver) => {
+        const bp = calculateBackpropagatorDetails(state, config, resolver);
+        const bpCfg = config.devices?.backpropagator ?? {};
+        const nextCost = calculateBackpropagatorARedCost(bp.level, config);
+        const pt = isPtBr();
+        return [
+          section("Purpose", pt
+            ? `<p>Um estudo computacional avançado revelado em ${formatInteger(bpCfg.revealARedThreshold ?? 3000)} ARed. Pago diretamente em ARed para elevar o limite do multiplicador de ressonância na produção de Energia.</p>`
+            : `<p>A high-tier computational study revealed at ${formatInteger(bpCfg.revealARedThreshold ?? 3000)} A.Red. Spent directly in A.Red to raise the resonance multiplier cap on your Energy production.</p>`),
+          section("Current Values & Active Modifiers", kvGrid([
+            [pt ? "Nível" : "Level", `${pt ? "Nv." : "Lv."} ${bp.level} / ${bpCfg.maxLevel ?? 12}`],
+            [pt ? "Custo do Próximo Nível" : "Next Level Cost", `${formatInteger(nextCost)} ARed`],
+            [pt ? "Multiplicador Ativo" : "Active Multiplier", `${formatNumber(bp.activeMult, 2)}x${bp.isCapped ? (pt ? " (NO LIMITE)" : " (CAPPED)") : ""}`],
+            [pt ? "Potencial Sem Limite" : "Uncapped Potential", `${formatNumber(bp.uncappedMult, 2)}x`],
+            [pt ? "Limite Atual" : "Current Cap", `${formatNumber(bp.capMult, 0)}x`],
+            ["R_eff / Raw R", `${bp.effectiveR.toFixed(1)} / ${formatInteger(bp.rawR)}`],
+          ])),
+          section("Exact Formulas", formulaBlock([
+            `R = max(0, ARed − ${bp.offset}), R_bounded = min(R, ${bp.hardcapStart})`,
+            `R_eff = R_bounded > ${bp.softcapStart} ? ${bp.softcapStart} + ${bp.softcapScale} × ln(1 + (R_bounded − ${bp.softcapStart}) / ${bp.softcapScale}) : R_bounded`,
+            `Uncapped = ${bp.resonanceBase}^√R_eff, Cap = ${bp.capBase}^N, Active = min(Uncapped, Cap)`,
+          ])),
+          section("Reset & Persistence", pt
+            ? `<p>Reseta no Setup Optimization e em resets superiores. Nível máximo: ${bpCfg.maxLevel ?? 12}.</p>`
+            : `<p>Resets on Setup Optimization and higher resets. Level is capped at ${bpCfg.maxLevel ?? 12}.</p>`),
+        ].join("");
+      },
+    },
+
+    // ========================================================================
+    // DEVICES & HARDWARE
+    // ========================================================================
+    {
+      id: "autocalculators",
+      category: "devices",
+      title: "AutoCalculators",
+      keywords: "autocalculator chip automation aimp aupg arec ared price",
+      isDiscovered: (state) => isDevicesUnlocked(state),
+      render: (state, config) => {
+        const pt = isPtBr();
+        const prices = [
+          ["AImp AutoCalculator", formatEnergy(calculateAutoCalculatorFixedCost("AImp", config, state)), (state.devices?.chips?.allocations?.AImp ?? 0) > 0 ? (pt ? "Instalado" : "Installed") : (pt ? "Disponível" : "Available")],
+          ["AUpg AutoCalculator", formatEnergy(calculateAutoCalculatorFixedCost("AUpg", config, state)), (state.devices?.chips?.allocations?.AUpg ?? 0) > 0 ? (pt ? "Instalado" : "Installed") : (pt ? "Disponível" : "Available")],
+        ];
+        if (hasDisc(state, "arec") || state.unlocks?.ARec) {
+          prices.push(["ARec AutoCalculator", formatEnergy(calculateAutoCalculatorFixedCost("ARec", config, state)), (state.devices?.chips?.allocations?.ARec ?? 0) > 0 ? (pt ? "Instalado" : "Installed") : (pt ? "Disponível" : "Available")]);
+        }
+        if (hasDisc(state, "ared") || state.unlocks?.ARed) {
+          prices.push(["ARed AutoCalculator", formatEnergy(calculateAutoCalculatorFixedCost("ARed", config, state)), (state.devices?.chips?.allocations?.ARed ?? 0) > 0 ? (pt ? "Instalado" : "Installed") : (pt ? "Disponível" : "Available")]);
+        }
+        return [
+          section("Purpose", pt
+            ? `<p>Trabalhadores paralelos dedicados que realizam Estudos continuamente para seu algoritmo designado, liberando você de segurar atalhos.</p>`
+            : `<p>Dedicated parallel workers that continuously perform studies for their assigned algorithm tier, freeing you from holding hotkeys.</p>`),
+          section("How It Works", pt
+            ? `<p>Os AutoCalculators de AImp, AUpg e ARec ficam disponíveis assim que os Dispositivos desbloqueiam no Nível da Instalação 2. Cada um tem preço fixo (afetado por descontos globais quando desbloqueados) e pode ser ligado/desligado no card do estudo ou na aba Dispositivos.</p>`
+            : `<p>A.Imp, A.Upg, and A.Rec AutoCalculators become purchasable as soon as Devices unlock at Facility Level 2. Each AutoCalculator has a fixed price (affected by global device discounts when unlocked) and can be toggled ON/OFF from either the study card or Devices tab.</p>`),
+          section("Current Prices & Status", kvGrid(prices.map(([n, p, s]) => [n, `${p} · ${s}`]))),
+          section("Reset & Persistence", pt
+            ? `<p>AutoCalculators comprados persistem após Machine Learning e são resetados no Setup Optimization (exceto os obtidos como recompensas persistentes).</p>`
+            : `<p>Purchased AutoCalculators persist across Machine Learning and reset on Setup Optimization (unless granted as persistent rewards).</p>`),
+        ].join("");
+      },
+    },
+    {
+      id: "transistor-board",
+      category: "devices",
+      title: "Transistor Board & Transistors",
+      keywords: "transistor board transistors allocate speed bonus cost late pressure",
+      isDiscovered: (state) => Boolean(state.unlocks?.transistorBoard || state.devices?.transistorBoard?.owned || (state.devices?.chips?.owned ?? 0) > 0),
+      render: (state, config, resolver) => {
+        const tCfg = config.devices?.transistor ?? {};
+        const owned = state.devices?.transistorsPurchased ?? 0;
+        const speedMult = resolver ? resolver.resolve("devices.studySpeedMultiplier", { state, config }) : calculateStudySpeedDeviceMultiplier(state, config);
+        const s2Mult = hasSciencePerk(state, "s2") ? (config.science?.perks?.s2TransistorEfficiencyMult ?? 1.2) : 1;
+        const effRate = (tCfg.speedBonusPerUnit ?? 0.069) * s2Mult * speedMult * 100;
+        const pt = isPtBr();
+        return [
+          section("Purpose", pt
+            ? `<p>A Placa de Transistores permite comprar e alocar Transistores em Estudos individuais para acelerar sua velocidade de pesquisa. Sua primeira compra inclui <strong>1 Transistor</strong> já instalado em AImp.</p>`
+            : `<p>The Transistor Board lets you purchase and allocate Transistors onto individual Studies to accelerate their research speed. Your first purchase includes <strong>1 complimentary Transistor</strong> already installed on A.Imp.</p>`),
+          section("Current Values & Active Modifiers", kvGrid([
+            [pt ? "Custo da Placa" : "Board Cost", formatEnergy(calculateDeviceCost("transistorBoard", 0, config, state))],
+            [pt ? "Status da Placa" : "Board Status", state.devices?.transistorBoard?.owned ? (pt ? "Instalada" : "Installed") : (pt ? "Disponível" : "Available")],
+            [pt ? "Transistores Adquiridos" : "Transistors Purchased", formatInteger(owned)],
+            [pt ? "Custo do Próximo Transistor" : "Next Transistor Cost", formatEnergy(calculateDeviceCost("transistor", owned, config, state))],
+            [pt ? "Bônus de Velocidade / Transistor" : "Speed Bonus / Transistor", `+${effRate.toFixed(2)}%`],
+          ])),
+          section("Exact Formulas", formulaBlock([
+            `TransistorSpeed(T) = 1 + ${(tCfg.speedBonusPerUnit ?? 0.069)}${s2Mult !== 1 ? ` × ${s2Mult}` : ""} × T × StudySpeedDeviceMult`,
+            `BaseCost(N) = ${formatEnergy(tCfg.initialCost ?? 2.5e-10)} × ${tCfg.costMultiplier ?? 1.6}^N`,
+            `Late scaling (N > ${tCfg.latePressureStart ?? 24}): extra multiplier via kappa=${tCfg.latePressureKappa ?? 0.18}`,
+          ])),
+          section("Reset & Persistence", pt
+            ? `<p>A Placa de Transistores e os Transistores persistem após Machine Learning e são resetados no Setup Optimization.</p>`
+            : `<p>Transistor Board and Transistors persist across Machine Learning and reset on Setup Optimization.</p>`),
+        ].join("");
+      },
+    },
+    {
+      id: "microprocessor",
+      category: "devices",
+      title: "Microprocessor",
+      keywords: "microprocessor unique target exponential speed multiplier",
+      isDiscovered: (state) => Boolean(state.unlocks?.microprocessor || state.devices?.transistorBoard?.owned || (state.devices?.microprocessor?.owned ?? 0) > 0),
+      render: (state, config, resolver) => {
+        const target = state.devices?.microprocessor?.target ?? "AImp";
+        const allocT = state.devices?.transistorAllocations?.[target] ?? 0;
+        const microOwned = state.devices?.microprocessor?.owned ?? 0;
+        const devMult = resolver ? resolver.resolve("devices.studySpeedMultiplier", { state, config }) : calculateStudySpeedDeviceMultiplier(state, config);
+        const base = calculateEffectiveMicroBase(allocT, state, config);
+        const mult = calculateMicroprocessorStudyMultiplier(allocT, config, devMult, microOwned, state);
+        const pt = isPtBr();
+        return [
+          section("Purpose", pt
+            ? `<p>Melhoria única de hardware que transforma os Transistores no Estudo alvo selecionado em um multiplicador <strong>exponencial</strong> de velocidade de pesquisa.</p>`
+            : `<p>A unique hardware upgrade that turns the Transistors on its selected target study into an <strong>exponential</strong> study speed multiplier.</p>`),
+          section("Current Values & Active Modifiers", kvGrid([
+            [pt ? "Status" : "Status", microOwned > 0 ? (pt ? "Instalado" : "Installed") : `${pt ? "Não instalado" : "Uninstalled"} (${formatEnergy(calculateDeviceCost("microprocessor", 0, config, state))})`],
+            [pt ? "Estudo Alvo" : "Target Study", `${target} (${formatInteger(allocT)} T)`],
+            [pt ? "Base Efetiva" : "Effective Base", base.toFixed(3)],
+            [pt ? "Multiplicador Ativo" : "Active Microprocessor Mult", `${mult.toFixed(2)}x`],
+          ])),
+          section("Exact Formulas", formulaBlock([
+            "MicroMult(T) = 1 + (base^T − 1) × M × StudySpeedDeviceMult",
+          ])),
+          section("Reset & Persistence", pt
+            ? `<p>Persiste após Machine Learning; reseta no Setup Optimization.</p>`
+            : `<p>Persists across Machine Learning; resets on Setup Optimization.</p>`),
+        ].join("");
+      },
+    },
+    {
+      id: "overclocker",
+      category: "devices",
+      title: "Overclocker",
+      keywords: "overclocker overclock burst duration consume transistors",
+      isDiscovered: (state) => Boolean(state.unlocks?.overclocker || (state.devices?.microprocessor?.owned ?? 0) > 0 || (state.devices?.overclocker?.owned ?? 0) > 0),
+      render: (state, config) => {
+        const target = state.devices?.microprocessor?.target ?? "AImp";
+        const prev = calculateOverclockPreview(target, state, config);
+        const ocCfg = config.devices?.overclocker ?? {};
+        const pt = isPtBr();
+        return [
+          section("Purpose", pt
+            ? `<p>Amplifica temporariamente o bônus de velocidade do alvo do Microprocessador ao reservar e consumir gradualmente seus Transistores alocados (T0).</p>`
+            : `<p>Temporarily supercharges your Microprocessor target's speed bonus by reserving and gradually consuming its allocated Transistors (T0).</p>`),
+          section("Current Values & Active Modifiers", kvGrid([
+            [pt ? "Custo" : "Cost", formatEnergy(calculateDeviceCost("overclocker", 0, config, state))],
+            [pt ? "Status" : "Status", state.devices?.overclocker?.active
+              ? `${pt ? "Ativo em" : "Active on"} ${state.devices.overclocker.target}`
+              : (state.devices?.overclocker?.owned ?? 0) > 0 ? (pt ? "Instalado (Pronto)" : "Installed (Ready)") : (pt ? "Não instalado" : "Uninstalled")],
+            [pt ? "T0 do Alvo" : "Target T0", `${formatInteger(prev.T0)} T (min ${prev.minT})`],
+            [pt ? "Prévia Bônus / Duração" : "Preview Bonus / Duration", `${prev.bonusMult.toFixed(2)}x ${pt ? "por" : "for"} ${prev.duration.toFixed(2)}s`],
+          ])),
+          section("Exact Formulas", formulaBlock([
+            `Duration(T0) = ln(T0) / ln(${ocCfg.durationBase ?? 1.5})${hasSciencePerk(state, "s6") ? ` × ${config.science?.perks?.s6OverdriveDurationMult ?? 2.0}` : ""}`,
+            `Bonus(T0) = 1 + (T0 / ${ocCfg.bonusDivisor ?? 3})${hasSciencePerk(state, "s6") ? ` × ${config.science?.perks?.s6OverdriveBonusMult ?? 1.5}` : ""}`,
+          ])),
+          section("Reset & Persistence", pt
+            ? `<p>A reserva do Overclock ativo persiste com segurança após Machine Learning e é limpa no Setup Optimization.</p>`
+            : `<p>Active Overclock reservation persists safely across Machine Learning and clears cleanly on Setup Optimization.</p>`),
+        ].join("");
+      },
+    },
+    {
+      id: "crc-gadget",
+      category: "devices",
+      title: "CRC Gadget",
+      keywords: "crc gadget unique production multiplier double energy",
+      isDiscovered: (state) => isDevicesUnlocked(state),
+      render: (state, config, resolver) => {
+        const devMult = resolver ? resolver.resolve("devices.globalMultiplier", { state, config }) : calculateTotalDeviceMultiplier(state, config);
+        const crcMult = calculateCrcMultiplier(state, config, devMult);
+        const base = config.devices?.crcGadget?.productionMultiplier ?? 2;
+        const pt = isPtBr();
+        return [
+          section("Purpose", pt
+            ? `<p>Dispositivo único que amplifica permanentemente a produção de Energia do Cosmic Radiation Condenser durante o ciclo atual de Setup Optimization.</p>`
+            : `<p>Unique device that permanently amplifies your Cosmic Radiation Condenser's Energy output for the current Setup Optimization cycle.</p>`),
+          section("Current Values & Active Modifiers", kvGrid([
+            [pt ? "Status" : "Status", (state.devices?.crcGadget?.owned ?? 0) > 0 ? (pt ? "Instalado" : "Installed") : `${pt ? "Disponível" : "Available"} (${formatEnergy(calculateDeviceCost("crcGadget", 0, config, state))})`],
+            [pt ? "Multiplicador Base" : "Base Multiplier", `${base.toFixed(2)}x`],
+            [pt ? "Multiplicador Efetivo" : "Effective Multiplier", `${crcMult.toFixed(2)}x`],
+          ])),
+          section("Exact Formulas", formulaBlock([
+            `CRC_Mult = 1 + (BaseMult − 1) × DeviceMultiplier`,
+          ])),
+        ].join("");
+      },
+    },
+    {
+      id: "capacitor",
+      category: "devices",
+      title: "Capacitor",
+      keywords: "capacitor cascade energy multiplier flyback",
+      isDiscovered: (state) => Boolean(state.unlocks?.capacitor || (state.computerLevel ?? 1) >= 2 || (state.devices?.capacitors ?? 0) > 0),
+      render: (state, config, resolver) => {
+        const owned = state.devices?.capacitors ?? 0;
+        const devMult = resolver ? resolver.resolve("devices.globalMultiplier", { state, config }) : calculateTotalDeviceMultiplier(state, config);
+        const mult = calculateCapacitorMultiplier(owned, config, devMult, state);
+        const cCfg = config.devices?.capacitor ?? {};
+        const hasFlyback = hasSciencePerk(state, "e2");
+        const pt = isPtBr();
+        return [
+          section("Purpose", pt
+            ? `<p>Amplifica a força unitária de Energia de Algorithm Improvement, propagando esse multiplicador para todos os níveis superiores de algoritmo.</p>`
+            : `<p>Amplifies Algorithm Improvement unit Energy strength, cascading that multiplier up to every higher algorithm tier.</p>`),
+          section("Current Values & Active Modifiers", kvGrid([
+            [pt ? "Quantidade" : "Owned", formatInteger(owned)],
+            [pt ? "Próximo Custo" : "Next Cost", formatEnergy(calculateDeviceCost("capacitor", owned, config, state))],
+            [pt ? "Multiplicador Efetivo" : "Effective Multiplier", `${formatNumber(mult, 2)}x`],
+            [pt ? "Modo de Escala" : "Scaling Mode", hasFlyback ? (pt ? "Flyback Exponencial (Ciência)" : "Exponential Flyback (Science)") : `${pt ? "Linear" : "Linear"} (+${((cCfg.bonusPerUnit ?? 0.5) * 100).toFixed(0)}%/${pt ? "unid." : "unit base"})`],
+          ])),
+          section("Exact Formulas", formulaBlock([
+            hasFlyback
+              ? (pt ? "Escala exponencial Flyback aplicada via e2 (e e6/e8 quando ativos)" : "Flyback exponential scaling applied via e2 (and e6/e8 when owned)")
+              : `CapMult = 1 + ${cCfg.bonusPerUnit ?? 0.5} × Owned × DeviceMultiplier`,
+          ])),
+        ].join("");
+      },
+    },
+    {
+      id: "processor",
+      category: "devices",
+      title: "Processor",
+      keywords: "processor study speed device multiplier 1 uJ",
+      isDiscovered: (state) => Boolean(state.unlocks?.processor || (state.devices?.processors ?? 0) > 0 || big(state.peakEnergy ?? 0).gte(1e-6)),
+      render: (state, config) => {
+        const owned = state.devices?.processors ?? 0;
+        const mult = calculateProcessorDeviceMultiplier(owned, config);
+        const pCfg = config.devices?.processor ?? {};
+        const pt = isPtBr();
+        return [
+          section("Purpose", pt
+            ? `<p>Revelado em 1 µJ de Energia armazenada. Cada Processador aumenta a eficácia de todos os dispositivos de velocidade de estudo (Transistores, Microprocessador e Overclocker).</p>`
+            : `<p>Revealed at 1 µJ stored Energy. Each Processor boosts the effectiveness of all study speed-efficiency devices (Transistors, Microprocessor, and Overclocker).</p>`),
+          section("Current Values & Active Modifiers", kvGrid([
+            [pt ? "Quantidade" : "Owned", formatInteger(owned)],
+            [pt ? "Próximo Custo" : "Next Cost", formatEnergy(calculateDeviceCost("processor", owned, config, state))],
+            [pt ? "Multiplicador do Processador" : "Processor Multiplier", `${mult.toFixed(2)}x (+${((pCfg.bonusPerUnit ?? 0.05) * 100).toFixed(1)}%/${pt ? "unid." : "ea"})`],
+          ])),
+          section("Exact Formulas", formulaBlock([
+            `ProcessorMult = 1 + ${pCfg.bonusPerUnit ?? 0.05} × Owned`,
+            "StudySpeedDeviceMult = SetupOptMult × ProcessorMult",
+          ])),
+        ].join("");
+      },
+    },
+    {
+      id: "ram",
+      category: "devices",
+      title: "RAM",
+      keywords: "ram data aimp multiplier cap so1 setup optimization",
+      isDiscovered: (state) => Boolean(state.unlocks?.ram || (state.facilityOptimizations ?? 0) >= 1 || (state.devices?.ram?.owned ?? 0) > 0),
+      render: (state, config) => {
+        const owned = state.devices?.ram?.owned ?? 0;
+        const maxUseful = calculateRamMaxUsefulUnits(state, config);
+        const bonus = calculateRamAImpBonus(state, config);
+        const cap = calculateRamBonusCap(state, config);
+        const rCfg = config.devices?.ram ?? {};
+        const pt = isPtBr();
+        return [
+          section("Purpose", pt
+            ? `<p>Desbloqueado no Setup Optimization 1 (SO1). Multiplica passivamente a contribuição de Dados de Algorithm Improvement sem consumo de Energia, acelerando o Machine Learning.</p>`
+            : `<p>Unlocked at Setup Optimization 1 (SO1). Passively multiplies Algorithm Improvement Data contribution with zero Energy drain, helping accelerate Machine Learning.</p>`),
+          section("Current Values & Active Modifiers", kvGrid([
+            [pt ? "Qtd. / Máx. Útil" : "Owned / Max Useful", `${formatInteger(owned)} / ${formatInteger(maxUseful)}`],
+            [pt ? "Bônus Atual" : "Current Bonus", `+${(bonus * 100).toFixed(1)}% (${pt ? "limite" : "cap"} +${Math.round(cap * 100)}%)`],
+            [pt ? "Próximo Custo" : "Next Cost", owned >= maxUseful && maxUseful > 0 ? (pt ? "MÁXIMO" : "MAXED") : formatEnergy(calculateDeviceCost("ram", owned, config, state))],
+          ])),
+          section("Exact Formulas", formulaBlock([
+            `Bonus = min(${cap}, ${rCfg.bonusPerUnit ?? 0.09} × Owned × SetupOptMult)`,
+          ])),
+          section("Reset & Persistence", pt
+            ? `<p>A RAM persiste após Machine Learning e é resetada no Setup Optimization.</p>`
+            : `<p>RAM persists across Machine Learning and resets on Setup Optimization.</p>`),
+        ].join("");
+      },
+    },
+    {
+      id: "statistics-display",
+      category: "devices",
+      title: "Statistics Display",
+      keywords: "statistics display stats records permanent unlock",
+      isDiscovered: (state) => isDevicesUnlocked(state),
+      render: (state, config) => {
+        const owned = ((state.devices?.statisticsDisplay?.owned ?? state.devices?.statisticsDisplay) ?? 0) >= 1;
+        const pt = isPtBr();
+        return [
+          section("Purpose", pt
+            ? `<p>Melhoria única permanente que desbloqueia o painel de Estatísticas e Recordes da Instalação (botão Estatísticas).</p>`
+            : `<p>Permanent unique upgrade unlocking the Facility Instrumentation & Records panel (Stats button).</p>`),
+          section("Status", kvGrid([
+            [pt ? "Status" : "Status", owned ? (pt ? "Instalado (Permanente)" : "Installed (Permanent)") : `${pt ? "Disponível" : "Available"} (${formatEnergy(calculateDeviceCost("statisticsDisplay", 0, config, state))})`],
+          ])),
+          section("Reset & Persistence", pt
+            ? `<p>Uma vez adquirido, o Painel de Estatísticas persiste permanentemente após Machine Learning, Setup Optimization, Síntese de Partículas e Desafios.</p>`
+            : `<p>Once purchased, Statistics Display persists permanently across Machine Learning, Setup Optimization, Particle Synthesis, and Challenges.</p>`),
+        ].join("");
+      },
+    },
+
+    // ========================================================================
+    // PRESTIGE LAYERS
+    // ========================================================================
+    {
+      id: "machine-learning",
+      category: "prestige",
+      title: "Machine Learning (ML)",
+      keywords: "machine learning soft reset ml facility level data",
+      isDiscovered: () => true,
+      render: (state, config) => {
+        const lv = state.computerLevel ?? 1;
+        const rawData = calculateAvailableData(state, config);
+        const reqData = calculateRequiredDataForNextComputerLevel(lv, config, state);
+        const pt = isPtBr();
+        return [
+          section("Purpose", pt
+            ? `<p>O Machine Learning é a primeira camada de prestígio. Cada Nível da Instalação torna todos os algoritmos drasticamente mais fortes e melhora o rendimento de conversão em todos os níveis.</p>`
+            : `<p>Machine Learning is the first prestige layer. Each Facility Level makes every algorithm dramatically stronger and improves conversion yields across every tier.</p>`),
+          section("How It Works", pt
+            ? `<p>Acumule Dados (XP) suficientes dos seus algoritmos atuais e execute o Machine Learning para avançar do Nível ${lv} para o Nível ${lv + 1}. Seu primeiro Machine Learning (Nível 2) desbloqueia Dispositivos, AutoCalculators, Capacitor e Algorithm Recalculation.</p>`
+            : `<p>Accumulate enough Data (XP) from your current algorithms, then run Machine Learning to advance from Level ${lv} to Level ${lv + 1}. Your first Machine Learning (reaching Level 2) unlocks Devices, AutoCalculators, Capacitor, and Algorithm Recalculation.</p>`),
+          section("Current Values", kvGrid([
+            [pt ? "Nível Atual da Instalação" : "Current Facility Level", `${pt ? "Nível" : "Level"} ${lv}`],
+            [pt ? "Dados Disponíveis" : "Available Data", `${formatNumber(rawData, rawData % 1 === 0 ? 0 : 1)} / ${formatInteger(reqData)}`],
+            [pt ? "Eficiência de Conversão" : "Conversion Efficiency", `${lv + 1}x → ${lv + 2}x ${pt ? "por nível" : "per tier"}`],
+            [pt ? "Total de MLs Executados" : "Total MLs Performed", formatInteger(state.stats?.totalMachineLearnings ?? 0)],
+          ])),
+          section("Reset & Persistence", pt
+            ? `<p><strong>Reseta:</strong> algoritmos, Níveis de Estudo e filas ativas de estudo.<br><strong>Preserva:</strong> Energia Armazenada, Dispositivos, Nível da Instalação e desbloqueios permanentes.</p>`
+            : `<p><strong>Resets:</strong> Owned algorithms, Study Levels, active study queues.<br><strong>Preserves:</strong> Stored Energy, Devices, Facility Level, and permanent unlocks.</p>`),
+        ].join("");
+      },
+    },
+    {
+      id: "setup-optimization",
+      category: "prestige",
+      title: "Setup Optimization (SO)",
+      keywords: "setup optimization facility optimization so hard reset device multiplier ram ared",
+      isDiscovered: (state) => Boolean((state.computerLevel ?? 1) >= 3 || (state.stats?.highestComputerLevel ?? 1) >= 3 || (state.facilityOptimizations ?? 0) >= 1),
+      render: (state, config) => {
+        const so = state.facilityOptimizations ?? 0;
+        const reqLv = calculateFacilityOptimizationRequirement(so, config);
+        const curMult = calculateFacilityDeviceMultiplier(so, config);
+        const nextMult = calculateFacilityDeviceMultiplier(so + 1, config);
+        const foCfg = config.facilityOptimization ?? {};
+        const pt = isPtBr();
+        return [
+          section("Purpose", pt
+            ? `<p>O Setup Optimization reestrutura sua instalação para conceder dispositivos permanentemente mais fortes e desbloqueios de marcos, preservando seu Nível da Instalação.</p>`
+            : `<p>Setup Optimization restructures your facility for permanently stronger devices and milestone unlocks while preserving your Facility Level.</p>`),
+          section("Milestone Unlocks", pt
+            ? `<p><strong>SO1:</strong> Desbloqueia RAM e aumenta o multiplicador de eficácia dos dispositivos.<br><strong>SO2:</strong> Desbloqueia Algorithm Redesign (ARed).${hasDisc(state, "backpropagator") ? `<br><strong>3.000 ARed:</strong> Revela o Backpropagator.` : ""}</p>`
+            : `<p><strong>SO1:</strong> Unlocks RAM and increases your device effectiveness multiplier.<br><strong>SO2:</strong> Unlocks Algorithm Redesign (A.Red).${hasDisc(state, "backpropagator") ? `<br><strong>3,000 A.Red:</strong> Reveals Backpropagator.` : ""}</p>`),
+          section("Current Values", kvGrid([
+            [pt ? "SOs Concluídos" : "Completed SOs", formatInteger(so)],
+            [pt ? "Próximo Nível Necessário" : "Next Required Level", `${pt ? "Nível" : "Level"} ${reqLv} (${pt ? "Atual: Nível" : "Current: Level"} ${state.computerLevel ?? 1})`],
+            [pt ? "Multiplicador de Dispositivos" : "Device Multiplier", `${curMult.toFixed(2)}x → ${nextMult.toFixed(2)}x`],
+          ])),
+          section("Exact Formulas", formulaBlock([
+            `ReqLevel(S) = ${foCfg.initialLevelRequired ?? 6} + ${foCfg.levelIncrement ?? 3} × S`,
+            `DeviceMult(S) = 1 + ${foCfg.deviceEffectCoefficient ?? 1.35} × ln(1 + S)`,
+          ])),
+          section("Reset & Persistence", pt
+            ? `<p><strong>Reseta:</strong> Energia Armazenada, algoritmos, Níveis de Estudo, hardware adquirido e RAM.<br><strong>Preserva:</strong> Nível da Instalação, multiplicador permanente de SO, desbloqueio de ARec, Painel de Estatísticas${hasDisc(state, "particle-synthesis") ? ", Ciência, Quarks e Células de Energia" : ""}.</p>`
+            : `<p><strong>Resets:</strong> Stored Energy, algorithms, Study Levels, purchased hardware, RAM.<br><strong>Preserves:</strong> Facility Level, permanent SO multiplier, A.Rec unlock, Statistics Display${hasDisc(state, "particle-synthesis") ? ", Science, Quarks, and Power Cells" : ""}.</p>`),
+        ].join("");
+      },
+    },
+    {
+      id: "particle-synthesis",
+      category: "prestige",
+      title: "Particle Synthesis",
+      keywords: "particle synthesis sp quarks reset science era",
+      isDiscovered: (state) => Boolean(state.science?.unlocked || (state.science?.synthesisCount ?? 0) > 0 || state.narrative?.synthTeaserUnlocked),
+      render: (state, config) => {
+        const preview = calculateSynthesisPreview(state, config);
+        const pt = isPtBr();
+        return [
+          section("Purpose", pt
+            ? `<p>Grande transição de prestígio para a Era da Ciência, convertendo sua Energia Armazenada em Pontos de Ciência (SP) e Quarks (Q) permanentes.</p>`
+            : `<p>Major prestige transition into the Science Era, converting your Stored Energy into permanent Science Points (SP) and Quarks (Q).</p>`),
+          section("Current Preview", kvGrid([
+            [pt ? "Sínteses Concluídas" : "Syntheses Completed", formatInteger(state.science?.synthesisCount ?? 0)],
+            [pt ? "Limite de Energia" : "Energy Threshold", formatEnergy(preview.threshold)],
+            [pt ? "Ganho Pendente de SP" : "Pending SP Gain", `+${formatInteger(preview.spGain)} SP`],
+            [pt ? "Ganho Pendente de Quarks" : "Pending Quarks Gain", `+${formatNumber(preview.quarksGain, 2)} Q`],
+          ])),
+          section("Reset & Persistence", pt
+            ? `<p>Reseta a Era da Energia (incluindo Nível da Instalação, SO e hardware padrão) e desbloqueia/preserva Pontos de Ciência, Quarks, vantagens de Ciência, Células de Energia, Painel de Estatísticas e Desafios concluídos.</p>`
+            : `<p>Resets the Energy Era (including Facility Level, SO count, and standard hardware) and unlocks/retains Science Points, Quarks, Science Perks, Power Cells, Statistics Display, and completed Challenges.</p>`),
+        ].join("");
+      },
+    },
+
+    // ========================================================================
+    // SCIENCE ERA (Strictly gated behind Science unlock)
+    // ========================================================================
+    {
+      id: "science-points",
+      category: "science",
+      title: "Science Points (SP)",
+      keywords: "science points sp perks allocation synthesis",
+      isDiscovered: (state) => Boolean(state.science?.unlocked),
+      render: (state) => {
+        const total = state.science?.totalSp ?? 0;
+        const used = computeBuildCost(state.science?.activePerks ?? []);
+        const pt = isPtBr();
+        return [
+          section("Purpose", pt
+            ? `<p>Moeda permanente de progressão obtida na Síntese de Partículas e investida na Árvore de Ciência.</p>`
+            : `<p>Permanent progression currency earned from Particle Synthesis and invested in the Science Tree.</p>`),
+          section("Current Values", kvGrid([
+            [pt ? "Total Histórico de SP" : "Historical Total SP", formatInteger(total)],
+            [pt ? "SP Investidos" : "Invested SP", formatInteger(used)],
+            [pt ? "SP Disponíveis" : "Available SP", formatInteger(Math.max(0, total - used))],
+          ])),
+        ].join("");
+      },
+    },
+    {
+      id: "science-tree",
+      category: "science",
+      title: "Science Tree & Active Perks",
+      keywords: "science tree perks energy studies automation quantum",
+      isDiscovered: (state) => Boolean(state.science?.unlocked),
+      render: (state) => {
+        const active = (state.science?.activePerks ?? [])
+          .map((id) => SCIENCE_NODE_MAP.get(id))
+          .filter(Boolean);
+        const pt = isPtBr();
+        return [
+          section("Purpose", pt
+            ? `<p>Aloque Pontos de Ciência em vantagens permanentes distribuídas em ramos especializados.</p>`
+            : `<p>Allocate Science Points into permanent perks across specialized branches.</p>`),
+          section(`Active Perks (${active.length})`, active.length > 0
+            ? `<ul class="tes-mech-list">${active.map((n) => `<li><strong>${esc(n.name)}</strong> (${n.cost} SP): ${esc(n.description || n.summary || "")}</li>`).join("")}</ul>`
+            : `<p class="muted">${pt ? "Nenhuma vantagem alocada ainda." : "No perks allocated yet."}</p>`),
+        ].join("");
+      },
+    },
+    {
+      id: "quarks-quantum",
+      category: "science",
+      title: "Quarks & Quantum Effects",
+      keywords: "quarks quantum branch q1 q2 q3 q4 q5",
+      isDiscovered: (state) => Boolean(state.science?.unlocked && ((state.science?.totalSp ?? 0) >= 5 || big(state.science?.quarks ?? 0).gt(0))),
+      render: (state, config) => {
+        const qb = calculateQuantumBonuses(state.science?.quarks ?? 0, state, config);
+        const pt = isPtBr();
+        return [
+          section("Purpose", pt
+            ? `<p>Quarks são gerados na Síntese de Partículas como <code>floor(StoredEnergy / 100 GJ)</code> e potencializam as vantagens Quânticas com base no seu saldo <strong>atual</strong> disponível.</p>`
+            : `<p>Quarks are generated on Particle Synthesis at <code>floor(StoredEnergy / 100 GJ)</code> and empower Quantum perks based on your <strong>current</strong> spendable balance.</p>`),
+          section("Current Values", kvGrid([
+            [pt ? "Quarks Atuais (Q)" : "Current Quarks (Q)", formatNumber(state.science?.quarks ?? 0, 2)],
+            [pt ? "Quarks Acumulados (Total)" : "Lifetime Quarks", formatNumber(state.science?.lifetimeQuarks ?? 0, 2)],
+            [pt ? "Mult. Velocidade Estudo (q1)" : "q1 Study Speed Mult", `${qb.q1StudyMult.toFixed(3)}x`],
+            [pt ? "Mult. Produção (q2)" : "q2 Production Mult", `${qb.q2ProdMult.toFixed(3)}x`],
+            [pt ? "Mult. Custo Dispositivos (q5)" : "q5 Device Cost Mult", `${qb.q5CostMult.toFixed(4)}x`],
+          ])),
+        ].join("");
+      },
+    },
+    {
+      id: "power-cells",
+      category: "science",
+      title: "Power Cells",
+      keywords: "power cells capacity quark cost overflow decay",
+      isDiscovered: (state) => Boolean(state.science?.unlocked && state.science?.decayActive),
+      render: (state, config) => {
+        const owned = state.science?.powerCells ?? 0;
+        const maxCells = config.science?.powerCells?.maxCells ?? 48;
+        const cap = calculatePowerCellCapacity(owned, config);
+        const nextCost = owned < maxCells ? calculatePowerCellCost(owned, config) : null;
+        const pt = isPtBr();
+        return [
+          section("Purpose", pt
+            ? `<p>Melhorias permanentes compradas com Quarks que expandem sua capacidade protegida de Energia Armazenada na Era da Ciência, evitando Decaimento por Excedente até esse limite.</p>`
+            : `<p>Permanent Quark-purchased upgrades that expand your protected Stored Energy capacity during the Science Era, preventing Overflow Decay up to that limit.</p>`),
+          section("Current Values", kvGrid([
+            [pt ? "Células de Energia" : "Power Cells Owned", `${owned} / ${maxCells}`],
+            [pt ? "Capacidade Protegida" : "Protected Capacity", formatEnergy(cap)],
+            [pt ? "Próximo Custo" : "Next Power Cell Cost", nextCost ? `${formatNumber(nextCost, 0)} Q` : (pt ? "MÁXIMO" : "MAXED")],
+          ])),
+        ].join("");
+      },
+    },
+    {
+      id: "overflow-decay",
+      category: "science",
+      title: "Overflow Decay",
+      keywords: "overflow decay science era 1% capacity",
+      isDiscovered: (state) => Boolean(state.science?.decayActive),
+      render: (state, config) => {
+        const rate = Number(config.science?.powerCells?.decayRate ?? 0.01);
+        const cap = calculatePowerCellCapacity(state.science?.powerCells ?? 0, config);
+        const excess = big(state.energy ?? 0).sub(cap);
+        const loss = excess.gt(0) ? excess.mul(rate) : big(0);
+        const pt = isPtBr();
+        return [
+          section("Purpose", pt
+            ? `<p>Ativo apenas após sua primeira Síntese de Partículas. A Energia Armazenada acima da capacidade protegida pelas Células de Energia decai exponencialmente a ${(rate * 100).toFixed(2)}%/s.</p>`
+            : `<p>Active only after your first Particle Synthesis. Stored Energy above your protected Power Cell capacity decays exponentially at ${(rate * 100).toFixed(2)}%/s.</p>`),
+          section("Current Values", kvGrid([
+            [pt ? "Capacidade Protegida" : "Protected Capacity", formatEnergy(cap)],
+            [pt ? "Perda Atual por Decaimento" : "Current Decay Loss", `-${formatRate(loss)}`],
+            [pt ? "Total Perdido na Era" : "Era Decay Loss Total", formatEnergy(state.stats?.decayLossEra ?? 0)],
+          ])),
+          section("Exact Formulas", formulaBlock([
+            `DecayRate = max(0, E − Capacity) × ${rate}`,
+          ])),
+        ].join("");
+      },
+    },
+    {
+      id: "automation-systems",
+      category: "science",
+      title: "Science Automation",
+      keywords: "science automation interval autobuyer rules profiles",
+      isDiscovered: (state) => Boolean(state.science?.unlocked && isAnyAutomationPerkOwned(state)),
+      render: (state, config) => {
+        const interval = getAutomationIntervalSeconds(state, config);
+        const pt = isPtBr();
+        return [
+          section("Purpose", pt
+            ? `<p>Automação baseada em regras para compras, alocação de Transistores, Machine Learning, Setup Optimization e Backpropagation desbloqueada através da Árvore de Ciência.</p>`
+            : `<p>Rule-driven automation for purchases, transistor allocation, Machine Learning, Setup Optimization, and Backpropagation unlocked through the Science Tree.</p>`),
+          section("Current Values", kvGrid([
+            [pt ? "Chave Mestra" : "Master Toggle", state.scienceAutomation?.masterEnabled ? (pt ? "Ativada" : "Enabled") : (pt ? "Desativada" : "Disabled")],
+            [pt ? "Intervalo de Ciclo" : "Cycle Interval", fmtDur(interval)],
+            [pt ? "Ciclos Executados" : "Cycles Executed", formatInteger(state.stats?.automation?.cyclesExecuted ?? 0)],
+          ])),
+        ].join("");
+      },
+    },
+    {
+      id: "presets",
+      category: "science",
+      title: "Device & Transistor Presets",
+      keywords: "presets ec01 weights allocation slots",
+      isDiscovered: (state) => Boolean(state.science?.unlocked && (isChallengeCompleted(state, "ec01") || isAnyAutomationPerkOwned(state))),
+      render: (state) => {
+        const slots = Array.isArray(state.devicePresets) ? state.devicePresets : [];
+        const pt = isPtBr();
+        return [
+          section("Purpose", pt
+            ? `<p>Modelos reutilizáveis de distribuição de Transistores usando alocação inteira de maior resto, respeitando bloqueios do Overclocker.</p>`
+            : `<p>Reusable Transistor distribution templates using largest-remainder integer allocation, respecting Overclocker locks.</p>`),
+          section("Configured Slots", kvGrid(slots.map((p, i) => [`Slot ${i + 1}: ${esc(p.name)}`, `${p.weights?.AImp ?? 0}/${p.weights?.AUpg ?? 0}/${p.weights?.ARec ?? 0}/${p.weights?.ARed ?? 0}`]))),
+        ].join("");
+      },
+    },
+    {
+      id: "challenges",
+      category: "science",
+      title: "Energy Challenges (EC01–EC09)",
+      keywords: "challenges ec01 ec02 ec03 ec04 ec05 ec06 ec07 ec08 ec09 rewards",
+      isDiscovered: (state) => Boolean(state.challenges?.discovered || state.science?.unlocked),
+      render: (state, config) => {
+        const totalSp = Math.max(0, Math.floor(state.science?.totalSp ?? 0));
+        const cfg = getChallengeConfig(config);
+        const visible = ENERGY_CHALLENGES.filter((ch) => totalSp >= (cfg.tierUnlockSp[ch.tier] ?? 1) || isChallengeCompleted(state, ch.id));
+        const pt = isPtBr();
+        return [
+          section("Purpose", pt
+            ? `<p>Execuções opcionais com restrições que concedem recompensas permanentes como Predefinições de Dispositivos, AutoCalculators persistentes, Níveis de Estudo automáticos e desbloqueios avançados de Automação.</p>`
+            : `<p>Optional restriction runs that grant permanent rewards such as Device Presets, persistent AutoCalculators, Automatic Study Levels, and advanced Automation unlocks.</p>`),
+          section("Discovered Challenges", visible.length > 0
+            ? `<ul class="tes-mech-list">${visible.map((ch) => `<li><strong>${ch.code}: ${esc(ch.name)}</strong>${isChallengeCompleted(state, ch.id) ? " ✓" : ""} — ${esc(getChallengeGoalText(ch, config))}</li>`).join("")}</ul>`
+            : `<p class="muted">${pt ? "Ganhe mais Pontos de Ciência para desbloquear níveis de desafio." : "Earn more Science Points to unlock challenge tiers."}</p>`),
+        ].join("");
+      },
+    },
+    {
+      id: "statistics",
+      category: "reference",
+      title: "Statistics & Telemetry",
+      keywords: "statistics records metrics measurement playtime",
+      isDiscovered: (state) => Boolean(((state.devices?.statisticsDisplay?.owned ?? state.devices?.statisticsDisplay) ?? 0) >= 1),
+      render: (state) => {
+        const pt = isPtBr();
+        return [
+          section("Purpose", pt
+            ? `<p>Acompanha métricas totais e da era atual, incluindo tempo de jogo, históricos de ML/SO, pico de Energia e detalhamento da produção.</p>`
+            : `<p>Tracks lifetime and era-local metrics including playtime, ML/SO histories, peak Energy, and production breakdowns.</p>`),
+          section("Current Snapshot", kvGrid([
+            [pt ? "Tempo Total de Jogo" : "Total Playtime", formatDuration(state.stats?.gameTime ?? 0)],
+            [pt ? "Maior Nível da Instalação" : "Highest Facility Level", `${pt ? "Nível" : "Level"} ${state.stats?.highestComputerLevel ?? state.computerLevel ?? 1}`],
+            [pt ? "Energia Total Produzida" : "Total Energy Produced", formatEnergy(state.stats?.totalEnergyProduced ?? 0)],
+            [pt ? "Total de Compras" : "Total Purchases", formatInteger(state.stats?.totalPurchases ?? 0)],
+          ])),
+        ].join("");
+      },
+    },
+  ];
+}
+
+const MECHANICS_ARTICLES = Object.freeze(createArticleDefinitions());
+const MECHANICS_ARTICLE_MAP = new Map(MECHANICS_ARTICLES.map((a) => [a.id, a]));
+
+function reconstructDiscoveredMechanics(state, config = {}) {
+  const discovered = new Set(Array.isArray(state?.mechanicsDiscovered) ? state.mechanicsDiscovered : []);
+  for (const article of MECHANICS_ARTICLES) {
+    if (article.isDiscovered(state, config)) {
+      discovered.add(article.id);
+    }
+  }
+  return Array.from(discovered);
+}
+
+function syncDiscoveredMechanics(state, config = {}) {
+  if (!state) return [];
+  const next = reconstructDiscoveredMechanics(state, config);
+  state.mechanicsDiscovered = next;
+  return next;
+}
+
+function getDiscoveredMechanicsArticles(state, config = {}) {
+  const d = new Set(reconstructDiscoveredMechanics(state, config));
+  return MECHANICS_ARTICLES.filter((a) => d.has(a.id));
+}
+
+function getTutorialArticleMeta(articleId) {
+  const article = MECHANICS_ARTICLE_MAP.get(articleId);
+  if (!article || !article.isTutorial) return null;
+  return {
+    id: article.id,
+    tutorialKey: article.tutorialKey,
+    title: getMechanicsArticleTitle(article),
+  };
+}
+
+function renderTutorialContentHtml(articleId, state, config, resolver = null) {
+  const article = MECHANICS_ARTICLE_MAP.get(articleId);
+  if (!article || !article.isTutorial) return "";
+  // Call the body section without duplicating the Mechanics Guide footer
+  const full = article.render(state, config, resolver);
+  return full.replace(/<div class="tes-mech-tutorial-footer">[\s\S]*?<\/div>\s*$/, "");
+}
+
+function renderMechanicsArticleHtml(articleId, state, config, resolver = null) {
+  const article = MECHANICS_ARTICLE_MAP.get(articleId);
+  if (!article) return `<p class="muted">${isPtBr() ? "Selecione uma mecânica na lista para ver os detalhes." : "Select a mechanic from the list to view details."}</p>`;
+  const allowed = new Set(reconstructDiscoveredMechanics(state, config));
+  if (!allowed.has(article.id)) {
+    return `<p class="muted">${isPtBr() ? "Esta mecânica ainda não foi descoberta." : "This mechanic has not been discovered yet."}</p>`;
+  }
+  const tutPill = article.isTutorial
+    ? `<span class="tes-mech-tutorial-pill">${esc(t("common.tutorial", null, "TUTORIAL"))}</span>`
+    : "";
+  return `
+    <div class="tes-mech-article-head">
+      <h3>${tutPill}${esc(getMechanicsArticleTitle(article))}</h3>
+    </div>
+    ${article.render(state, config, resolver)}
+  `;
+}
+
+function mapTooltipTopicToArticleId(topic = "") {
+  const t = String(topic || "").toLowerCase();
+  if (t.includes("energy-summary") || t.includes("stored_energy")) return "energy";
+  if (t === "crc" || t === "crc_production") return "crc";
+  if (t.includes("aimp") || t.includes("algorithmimprovement")) {
+    if (t.includes("study-improve")) return "study-levels";
+    if (t.includes("chip")) return "autocalculators";
+    if (t.includes("transistor")) return "transistor-board";
+    return "aimp";
+  }
+  if (t.includes("aupg") || t.includes("algorithmupgrade")) {
+    if (t.includes("study-improve")) return "study-levels";
+    if (t.includes("chip")) return "autocalculators";
+    if (t.includes("transistor")) return "transistor-board";
+    return "aupg";
+  }
+  if (t.includes("arec") || t.includes("algorithmrecalculation")) {
+    if (t.includes("study-improve")) return "study-levels";
+    if (t.includes("chip")) return "autocalculators";
+    if (t.includes("transistor")) return "transistor-board";
+    return "arec";
+  }
+  if (t.includes("ared") || t.includes("algorithmredesign")) {
+    if (t.includes("study-improve")) return "study-levels";
+    if (t.includes("chip")) return "autocalculators";
+    if (t.includes("transistor")) return "transistor-board";
+    return "ared";
+  }
+  if (t.includes("study-improve") || t.includes("study-level")) return "study-levels";
+  if (t.includes("data") || t.includes("xp")) return "data-xp";
+  if (t === "ml" || t.includes("machinelearning") || t.includes("machine_learning")) return "machine-learning";
+  if (t === "fo" || t.includes("facilityoptimization") || t.includes("setupoptimization")) return "setup-optimization";
+  if (t.includes("chip") || t.includes("autocalculator")) return "autocalculators";
+  if (t.includes("board") || t.includes("transistor")) return "transistor-board";
+  if (t.includes("micro")) return "microprocessor";
+  if (t.includes("overclock")) return "overclocker";
+  if (t.includes("crc-gadget") || t.includes("crcgadget") || t.includes("crc_gadget")) return "crc-gadget";
+  if (t.includes("capacitor")) return "capacitor";
+  if (t.includes("processor")) return "processor";
+  if (t.includes("ram") || t.includes("harddisk")) return "ram";
+  if (t.includes("backprop")) return "backpropagator";
+  if (t.includes("statistics")) return "statistics-display";
+  if (t.includes("science-sp")) return "science-points";
+  if (t.includes("science-quark")) return "quarks-quantum";
+  if (t.includes("devices-locked")) return "machine-learning";
+  return "energy";
+}
+
+
 // ---- js/ui-tooltip-content.js ----
 /**
  * ui-tooltip-content.js
@@ -18052,7 +20402,30 @@ function getNewsItem(newsList, id) {
  */
 
 
-const INFO_FOOTER = `<div style="margin-top: 6px; font-size: 11px; color: var(--tes-text-tertiary); font-style: italic;">Read more on Info Section</div>`;
+function infoFooter(topic) {
+  const articleId = mapTooltipTopicToArticleId(topic);
+  return `<div style="margin-top: 6px; padding-top: 5px; border-top: 1px solid rgba(255,255,255,0.08); display: flex; justify-content: flex-end;"><button type="button" class="tes-tooltip-mech-link" data-action="open-mechanics" data-article="${articleId}">${t("common.viewFullMechanics", null, "View full mechanics →")}</button></div>`;
+}
+
+function fmtDataVal(val) {
+  const n = Number(val) || 0;
+  return Math.abs(n - Math.round(n)) < 1e-6 ? formatInteger(Math.round(n)) : formatNumber(n, 2);
+}
+
+function formatConversionDataLine(inputCount, inputLabel, inputUnitData, outputUnitData) {
+  const totalIn = inputCount * inputUnitData;
+  const diff = outputUnitData - totalIn;
+  const inStr = fmtDataVal(totalIn);
+  const outStr = fmtDataVal(outputUnitData);
+  if (diff > 1e-6) {
+    return t("tip.conv.gain", { out: outStr, in: inStr, diff: fmtDataVal(diff), count: inputCount, label: inputLabel }, `provides <strong>${outStr}</strong> Data instead of <strong>${inStr}</strong> (<span style="color: var(--tes-teal);">+${fmtDataVal(diff)} Data gain</span> from ${inputCount} ${inputLabel})`);
+  }
+  if (diff < -1e-6) {
+    return t("tip.conv.loss", { out: outStr, in: inStr, diff: fmtDataVal(diff) }, `provides <strong>${outStr}</strong> Data instead of <strong>${inStr}</strong> (${fmtDataVal(diff)} Data)`);
+  }
+  return t("tip.conv.equal", { out: outStr, count: inputCount, label: inputLabel }, `provides <strong>${outStr}</strong> Data (equal to ${inputCount} ${inputLabel})`);
+}
+
 
 /**
  * Generates structured tooltip content for a given topic or device id.
@@ -18086,6 +20459,12 @@ function getTooltipContent(topic, context = {}) {
 
   const strengths = calculateAlgorithmStrengths(compLevel, config, capacitorMult);
   const baseStrengths = calculateAlgorithmStrengths(compLevel, config, 1.0);
+  const ramBonus = calculateRamAImpBonus(state, config);
+  const s3Mult = hasSciencePerk(state, "s3") ? (config.science?.perks?.s3ConversionDataMult ?? 1.5) : 1;
+  const aImpUnitData = (config.dataXP?.aImpData ?? 1) * (1 + ramBonus) * s3Mult;
+  const aUpgUnitData = (config.dataXP?.aUpgData ?? 9) * s3Mult;
+  const aRecUnitData = (config.dataXP?.aRecData ?? 81) * s3Mult;
+  const aRedUnitData = (config.dataXP?.aRedData ?? 729) * s3Mult;
 
   switch (topic) {
     // ------------------------------------------------------------------------
@@ -18095,17 +20474,60 @@ function getTooltipContent(topic, context = {}) {
     case "stored_energy": {
       const decayActive = Boolean(state.science?.decayActive);
       return {
-        title: "Energy Dynamics",
+        title: t("tip.energy.title", null, "Energy"),
         body: `
-          <div style="display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; line-height: 1.45;">
-            <div><strong style="color: var(--tes-cyan);">⚡ Gross Production:</strong> Cosmic radiation condensed into Energy per second.</div>
-            <div><strong style="color: #60a5fa;">📊 Net Production:</strong> Gross Production − Overflow Decay.</div>
+          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45;">
+            <div>${t("tip.energy.p1", null, "Energy is the first layer of The Eternal Simulation.")}</div>
+            <div>${t("tip.energy.p2", null, "Studies generate Energy. Devices automate tasks and improve efficiency.")}</div>
+            <div>${t("tip.energy.p3", null, "Spend Energy to develop your facility and increase production. Your ultimate goal in this era is to fill the Required Energy bar and unlock the next layer of the simulation.")}</div>
+            <div>${t("tip.energy.net", null, "Net Production is gross production minus energy lost to Overflow Decay.")}</div>
+            <div>${decayActive
+              ? t("tip.energy.capacityActive", null, "Stable Capacity is the amount of stored Energy your Power Cells protect from decay.")
+              : t("tip.energy.capacityInactive", null, "Stable Capacity is unlimited while Overflow Decay is inactive.")}</div>
             ${decayActive ? `
-              <div><strong style="color: var(--tes-danger);">⚠ Overflow Decay:</strong> Active in the Science Era. Excess above protected Power Cell capacity decays at 1%/s. Manage Power Cells in the Science tab.</div>
-            ` : `
-              <div><strong style="color: var(--tes-teal);">∞ First Energy Era:</strong> Stored Energy accumulates without decay until your first Particle Synthesis.</div>
-            `}
-            ${INFO_FOOTER}
+              <div style="margin-top: 2px; padding: 5px 8px; border-radius: 5px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); font-size: 11.5px;">
+                <strong style="color: var(--tes-danger);">${t("tip.energy.decay", null, "Overflow Decay active:")}</strong> ${t("tip.energy.decayDesc", { rate: ((config.science?.powerCells?.decayRate ?? 0.01) * 100).toFixed(0) }, `Excess Energy above your protected Power Cell capacity decays at ${((config.science?.powerCells?.decayRate ?? 0.01) * 100).toFixed(0)}%/s.`)}
+              </div>
+            ` : ""}
+            ${infoFooter("energy-summary")}
+          </div>
+        `,
+      };
+    }
+
+    // ------------------------------------------------------------------------
+    // 1B. Data (XP)
+    // ------------------------------------------------------------------------
+    case "data":
+    case "data-xp":
+    case "data_xp": {
+      const currentData = calculateAvailableData(state, config);
+      const reqData = calculateRequiredDataForNextComputerLevel(compLevel, config, state);
+      const rows = [
+        ["Algorithm Improvement", fmtDataVal(aImpUnitData), formatInteger(state.algorithms?.AImp?.owned ?? 0)],
+        ["Algorithm Upgrade", fmtDataVal(aUpgUnitData), formatInteger(state.algorithms?.AUpg?.owned ?? 0)],
+      ];
+      if (state.unlocks?.ARec || (state.computerLevel ?? 1) >= 2) {
+        rows.push(["Algorithm Recalculation", fmtDataVal(aRecUnitData), formatInteger(state.algorithms?.ARec?.owned ?? 0)]);
+      }
+      if (state.unlocks?.ARed || (state.facilityOptimizations ?? 0) >= 2) {
+        rows.push(["Algorithm Redesign", fmtDataVal(aRedUnitData), formatInteger(state.algorithms?.ARed?.owned ?? 0)]);
+      }
+      return {
+        title: t("tip.data.title", null, "Data (XP)"),
+        body: `
+          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45;">
+            <div>${t("tip.data.p1", null, "Data represents the computational knowledge contained in your current algorithms.")}</div>
+            <div>${t("tip.data.p2", null, "Each algorithm contributes a different amount of Data. Converting algorithms can change your total.")}</div>
+            <div>${t("tip.data.p3", null, "Accumulate enough Data to perform Machine Learning and advance your Facility Level.")}</div>
+            <div style="font-size: 11.5px;"><strong>${t("tip.data.progress", null, "Progress:")}</strong> ${fmtDataVal(currentData)} / ${formatInteger(reqData)} ${t("ml.dataSuffix", null, "Data")}</div>
+            <table class="tes-tooltip-table">
+              <thead><tr><th>${t("tip.data.colAlg", null, "Algorithm")}</th><th>${t("tip.data.colUnit", null, "Data / unit")}</th><th>${t("tip.data.colOwned", null, "Owned")}</th></tr></thead>
+              <tbody>
+                ${rows.map(([n, d, o]) => `<tr><td>${n}</td><td class="tabular">${d}</td><td class="tabular">${o}</td></tr>`).join("")}
+              </tbody>
+            </table>
+            ${infoFooter("data-xp")}
           </div>
         `,
       };
@@ -18117,18 +20539,17 @@ function getTooltipContent(topic, context = {}) {
     case "crc":
     case "crc_production": {
       const hasGadget = (state.devices?.crcGadget?.owned ?? 0) > 0;
-      const baseMult = config.devices?.crcGadget?.productionMultiplier ?? 2.0;
       const crcMult = calculateCrcMultiplier(state, config, deviceMult);
       const hasPrestigeBonus = deviceMult > 1.0001;
 
       return {
-        title: "Cosmic Radiation Condenser",
+        title: t("tip.crc.title", null, "Cosmic Radiation Condenser"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Harvests background cosmic radiation, converting Algorithm Performance (AP) directly into Energy.</div>
-            <div><strong>Active AP:</strong> Sum of owned algorithm feature contributions.</div>
-            <div><strong>Production Multiplier:</strong> ${hasGadget ? `${crcMult.toFixed(2)}x (CRC Gadget active${hasPrestigeBonus ? ` · ${deviceMult.toFixed(2)}x SO bonus` : ""})` : "1.00x (Standard)"}</div>
-            ${INFO_FOOTER}
+            <div>${t("tip.crc.p1", null, "Harvests background cosmic radiation, converting Algorithm Performance (AP) directly into Energy.")}</div>
+            <div><strong>${t("tip.crc.activeAp", null, "Active AP:")}</strong> ${t("tip.crc.activeApDesc", null, "Sum of owned algorithm feature contributions.")}</div>
+            <div><strong>${t("tip.crc.mult", null, "Production Multiplier:")}</strong> ${hasGadget ? `${crcMult.toFixed(2)}x (CRC Gadget active${hasPrestigeBonus ? ` · ${deviceMult.toFixed(2)}x SO bonus` : ""})` : (isPtBr() ? "1.00x (Padrão)" : "1.00x (Standard)")}</div>
+            ${infoFooter("crc")}
           </div>
         `,
       };
@@ -18143,16 +20564,21 @@ function getTooltipContent(topic, context = {}) {
       const owned = state.algorithms?.AImp?.owned ?? 0;
       const unitStrength = strengths.AImp;
       const totalContrib = big(unitStrength).mul(owned);
+      const dataStr = fmtDataVal(aImpUnitData);
+      const dataLabel = ramBonus > 0 || s3Mult !== 1
+        ? t("tip.aimp.modData", null, "Data (with active modifiers)")
+        : t("tip.aimp.baseData", null, "base Data");
 
       return {
-        title: "Algorithm Improvement (A.Imp)",
+        title: t("tip.aimp.title", null, "Algorithm Improvement"),
         body: `
-          <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>First-tier computational study generating baseline Energy and Data. Free to study.</div>
-            <div><strong>Unit Strength:</strong> ${formatEnergy(unitStrength)}/s per unit (Base: ${formatEnergy(baseStrengths.AImp)}/s)</div>
-            ${caps > 0 ? `<div><strong>Capacitor Bonus:</strong> +${((big(capacitorMult).sub(1).mul(100)).toNumber()).toFixed(foMult > 1.0001 ? 1 : 0)}% (${formatNumber(capacitorMult, 2)}x${foMult > 1.0001 ? ` · ${foMult.toFixed(2)}x SO bonus` : ""})</div>` : ""}
-            <div><strong>Owned Units:</strong> ${formatInteger(owned)} (${formatEnergy(totalContrib)}/s · 1 Data/unit)</div>
-            ${INFO_FOOTER}
+          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45;">
+            <div>${t("tip.aimp.p1", null, "The foundation of your computational system.")}</div>
+            <div>${t("tip.aimp.p2", { data: dataStr, label: dataLabel }, `Each Improvement generates Energy and provides ${dataStr} ${dataLabel}.`)}</div>
+            <div>${t("tip.aimp.p3", null, "Accumulate Improvements to perform Machine Learning, or convert them into Upgrades for greater Energy production.")}</div>
+            <div>${t("tip.aimp.p4", null, "Increase your Study Level to research faster.")}</div>
+            <div style="font-size: 11.5px; color: var(--tes-text-secondary);"><strong>${isPtBr() ? "Ao vivo:" : "Live:"}</strong> ${formatEnergy(unitStrength)}/s · ${formatInteger(owned)} (${formatEnergy(totalContrib)}/s)${caps > 0 ? ` · Capacitor ${formatNumber(capacitorMult, 2)}x${foMult > 1.0001 ? ` (${foMult.toFixed(2)}x SO bonus)` : ""}` : ""}</div>
+            ${infoFooter("aimp")}
           </div>
         `,
       };
@@ -18163,19 +20589,20 @@ function getTooltipContent(topic, context = {}) {
     case "aupg_study": {
       const owned = state.algorithms?.AUpg?.owned ?? 0;
       const unitStrength = strengths.AUpg;
-      const conversionRatio = compLevel + 1;
       const totalContrib = big(unitStrength).mul(owned);
+      const dataLine = formatConversionDataLine(conversionFactor, "Improvements", aImpUnitData, aUpgUnitData);
+      const locked = !state.unlocks?.AUpg && (state.computerLevel ?? 1) < 2 && (state.facilityOptimizations ?? 0) < 1;
 
       return {
-        title: "Algorithm Upgrade (A.Upg)",
+        title: t("tip.aupg.title", null, "Algorithm Upgrade"),
         body: `
-          <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Second-tier study converting lower-order algorithms into higher efficiency.</div>
-            <div><strong>Conversion Cost:</strong> Consumes ${conversionFactor} A.Imp units per study.</div>
-            <div><strong>Unit Strength:</strong> ${formatEnergy(unitStrength)}/s (${conversionRatio}x conversion efficiency)</div>
-            ${caps > 0 ? `<div><strong>Capacitor Cascade:</strong> +${((big(capacitorMult).sub(1).mul(100)).toNumber()).toFixed(foMult > 1.0001 ? 1 : 0)}% (${formatNumber(capacitorMult, 2)}x inherited${foMult > 1.0001 ? ` · ${foMult.toFixed(2)}x SO bonus` : ""})</div>` : ""}
-            <div><strong>Owned Units:</strong> ${formatInteger(owned)} (${formatEnergy(totalContrib)}/s · 9 Data/unit)</div>
-            ${INFO_FOOTER}
+          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45;">
+            ${locked ? `<div style="color: var(--tes-cyan); font-weight: 600;">${t("tip.aupg.locked", null, "Requires Machine Learning (Facility Level 2).")}</div>` : ""}
+            <div>${t("tip.aupg.p1", { conv: formatInteger(conversionFactor) }, `Convert ${formatInteger(conversionFactor)} Algorithm Improvements into a more powerful algorithm.`)}</div>
+            <div>${t("tip.aupg.p2", { dataLine }, `Each Upgrade generates more Energy than the Improvements used to create it, while ${dataLine}.`)}</div>
+            <div>${t("tip.aupg.p3", null, "Upgrades can later be converted into Algorithm Recalculations.")}</div>
+            ${locked ? "" : `<div style="font-size: 11.5px; color: var(--tes-text-secondary);"><strong>${isPtBr() ? "Ao vivo:" : "Live:"}</strong> ${formatEnergy(unitStrength)}/s · ${formatInteger(owned)} (${formatEnergy(totalContrib)}/s)</div>`}
+            ${infoFooter("aupg")}
           </div>
         `,
       };
@@ -18186,19 +20613,20 @@ function getTooltipContent(topic, context = {}) {
     case "arec_study": {
       const owned = state.algorithms?.ARec?.owned ?? 0;
       const unitStrength = strengths.ARec;
-      const conversionRatio = compLevel + 1;
       const totalContrib = big(unitStrength).mul(owned);
+      const dataLine = formatConversionDataLine(conversionFactor, "Upgrades", aUpgUnitData, aRecUnitData);
+      const locked = !state.unlocks?.ARec && (state.computerLevel ?? 1) < 2 && (state.facilityOptimizations ?? 0) < 1;
 
       return {
-        title: "Algorithm Recalculation (A.Rec)",
+        title: t("tip.arec.title", null, "Algorithm Recalculation"),
         body: `
-          <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Third-tier masterwork computation unlocked in Setup Optimization 1.</div>
-            <div><strong>Conversion Cost:</strong> Consumes ${conversionFactor} A.Upg units per study.</div>
-            <div><strong>Unit Strength:</strong> ${formatEnergy(unitStrength)}/s (${conversionRatio}x conversion efficiency)</div>
-            ${caps > 0 ? `<div><strong>Capacitor Cascade:</strong> +${((big(capacitorMult).sub(1).mul(100)).toNumber()).toFixed(foMult > 1.0001 ? 1 : 0)}% (${formatNumber(capacitorMult, 2)}x inherited${foMult > 1.0001 ? ` · ${foMult.toFixed(2)}x SO bonus` : ""})</div>` : ""}
-            <div><strong>Owned Units:</strong> ${formatInteger(owned)} (${formatEnergy(totalContrib)}/s · 81 Data/unit)</div>
-            ${INFO_FOOTER}
+          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45;">
+            ${locked ? `<div style="color: var(--tes-cyan); font-weight: 600;">${t("tip.arec.locked", null, "Requires Machine Learning (Facility Level 2).")}</div>` : ""}
+            <div>${t("tip.arec.p1", { conv: formatInteger(conversionFactor) }, `Convert ${formatInteger(conversionFactor)} Algorithm Upgrades into an even more powerful algorithm.`)}</div>
+            <div>${t("tip.arec.p2", { dataLine }, `Each Recalculation significantly increases Energy production and ${dataLine}.`)}</div>
+            <div>${t("tip.arec.p3", null, "Use Recalculations to accelerate your technological development.")}</div>
+            ${locked ? "" : `<div style="font-size: 11.5px; color: var(--tes-text-secondary);"><strong>${isPtBr() ? "Ao vivo:" : "Live:"}</strong> ${formatEnergy(unitStrength)}/s · ${formatInteger(owned)} (${formatEnergy(totalContrib)}/s)</div>`}
+            ${infoFooter("arec")}
           </div>
         `,
       };
@@ -18209,19 +20637,17 @@ function getTooltipContent(topic, context = {}) {
     case "ared_study": {
       const owned = state.algorithms?.ARed?.owned ?? 0;
       const unitStrength = strengths.ARed ?? 0;
-      const conversionRatio = compLevel + 1;
       const totalContrib = big(unitStrength).mul(owned);
+      const dataLine = formatConversionDataLine(conversionFactor, "Recalculations", aRecUnitData, aRedUnitData);
 
       return {
-        title: "Algorithm Redesign (A.Red)",
+        title: t("tip.ared.title", null, "Algorithm Redesign"),
         body: `
-          <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Fourth-tier masterwork computation unlocked in Setup Optimization 2.</div>
-            <div><strong>Conversion Cost:</strong> Consumes ${conversionFactor} A.Rec units per study.</div>
-            <div><strong>Unit Strength:</strong> ${formatEnergy(unitStrength)}/s (${conversionRatio}x conversion efficiency)</div>
-            ${caps > 0 ? `<div><strong>Capacitor Cascade:</strong> +${((big(capacitorMult).sub(1).mul(100)).toNumber()).toFixed(foMult > 1.0001 ? 1 : 0)}% (${formatNumber(capacitorMult, 2)}x inherited${foMult > 1.0001 ? ` · ${foMult.toFixed(2)}x SO bonus` : ""})</div>` : ""}
-            <div><strong>Owned Units:</strong> ${formatInteger(owned)} (${formatEnergy(totalContrib)}/s · ${config.dataXP?.aRedData ?? 729} Data/unit)</div>
-            ${INFO_FOOTER}
+          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45;">
+            <div>${t("tip.ared.p1", { conv: formatInteger(conversionFactor) }, `Convert ${formatInteger(conversionFactor)} Algorithm Recalculations into a more advanced algorithm.`)}</div>
+            <div>${t("tip.ared.p2", { dataLine }, `Each Redesign provides a substantial increase in Energy production and ${dataLine}.`)}</div>
+            <div style="font-size: 11.5px; color: var(--tes-text-secondary);"><strong>${isPtBr() ? "Ao vivo:" : "Live:"}</strong> ${formatEnergy(unitStrength)}/s · ${formatInteger(owned)} (${formatEnergy(totalContrib)}/s)</div>
+            ${infoFooter("ared")}
           </div>
         `,
       };
@@ -18237,14 +20663,16 @@ function getTooltipContent(topic, context = {}) {
       const reqData = calculateRequiredDataForNextComputerLevel(compLevel, config, state);
 
       return {
-        title: "Machine Learning (Soft Reset)",
+        title: t("tip.ml.title", null, "Machine Learning"),
         body: `
-          <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Advances Computer Level to increase algorithmic strength and conversion efficiency.</div>
-            <div><strong>Progress:</strong> ${formatInteger(currentData)} / ${formatInteger(reqData)} Available Data (XP)</div>
-            <div><strong>Conversion Yield:</strong> Scales conversion yield to ${(compLevel + 2)}x per tier.</div>
-            <div><strong>Preservation:</strong> Retains all hardware devices, Stored Energy, Science, and Quarks.</div>
-            ${INFO_FOOTER}
+          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45;">
+            <div>${t("tip.ml.p1", null, "Each Machine Learning level makes your algorithms more powerful.")}</div>
+            <div>${t("tip.ml.p2", null, "Machine Learning requires Data (XP), which comes from your current algorithms.")}</div>
+            <div>${t("tip.ml.p3", null, "Converting lower-tier algorithms into higher-tier ones increases Energy production, but normally reduces your available Data.")}</div>
+            <div>${t("tip.ml.p4", null, "Find the right balance between generating Energy and advancing your facility.")}</div>
+            <div>${t("tip.ml.p5", null, "Machine Learning resets your algorithms and Study Levels, but preserves your Energy and Devices.")}</div>
+            <div style="font-size: 11.5px; color: var(--tes-text-secondary);"><strong>${isPtBr() ? "Progresso:" : "Progress:"}</strong> ${formatInteger(currentData)} / ${formatInteger(reqData)} ${t("ml.dataSuffix", null, "Data")} · ${isPtBr() ? "Próximo:" : "Next yield:"} ${(compLevel + 2)}x</div>
+            ${infoFooter("ml")}
           </div>
         `,
       };
@@ -18268,42 +20696,46 @@ function getTooltipContent(topic, context = {}) {
         title: "Setup Optimization (Facility Restructure)",
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px; line-height: 1.4;">
-            <div>High-order prestige restructuring the facility for scalable throughput.</div>
-            <div><strong>Requirement:</strong> Computer Level ${reqLevel} (Current: Level ${curLevel} · ${isEligible ? "<span style='color: #c084fc; font-weight: bold;'>Ready</span>" : "Locked"})</div>
-            <div><strong>Logarithmic SO Bonus:</strong> ${curBonus.toFixed(2)}× &rarr; Next: <strong style="color: #c084fc;">${nextBonus.toFixed(2)}×</strong> on eligible devices.</div>
-            <div><strong>Preserves:</strong> Computer Level, Science, Quarks, and Permanent Multipliers.</div>
-            <div><strong>Milestone Unlocks:</strong> SO1 &rarr; A.Rec · SO2 &rarr; A.Red · 3,000 A.Red &rarr; Backpropagator (Study).</div>
-            ${INFO_FOOTER}
+            <div>Restructures your facility for a permanent device effectiveness boost.</div>
+            <div><strong>Requirement:</strong> Facility Level ${reqLevel} (Current: Level ${curLevel} · ${isEligible ? "<span style='color: #c084fc; font-weight: bold;'>Ready</span>" : "In Progress"})</div>
+            <div><strong>Device Multiplier:</strong> ${curBonus.toFixed(2)}× &rarr; Next: <strong style="color: #c084fc;">${nextBonus.toFixed(2)}×</strong></div>
+            <div><strong>Preserves:</strong> Facility Level, Science, Quarks, A.Rec unlock, and Statistics Display.</div>
+            <div><strong>Milestone Unlocks:</strong> SO1 &rarr; RAM &amp; device multiplier · SO2 &rarr; A.Red · 3,000 A.Red &rarr; Backpropagator.</div>
+            ${infoFooter("fo")}
           </div>
         `,
       };
     }
 
     // ------------------------------------------------------------------------
-    // 4C. Study Improve Tooltips
+    // 4C. Study Levels Tooltips
     // ------------------------------------------------------------------------
+    case "study-levels":
     case "study-improve-aimp":
     case "study-improve-aupg":
     case "study-improve-arec":
     case "study-improve-ared": {
-      const featureId = topic.endsWith("aimp") ? "AImp" : topic.endsWith("aupg") ? "AUpg" : topic.endsWith("arec") ? "ARec" : "ARed";
+      const featureId = topic.endsWith("aimp") ? "AImp" : topic.endsWith("aupg") ? "AUpg" : topic.endsWith("arec") ? "ARec" : topic.endsWith("ared") ? "ARed" : "AImp";
       const name = featureId === "AImp" ? "Algorithm Improvement" : featureId === "AUpg" ? "Algorithm Upgrade" : featureId === "ARec" ? "Algorithm Recalculation" : "Algorithm Redesign";
       const cur = state.studyImproves?.[featureId] ?? { completions: 0, claimed: 0 };
       const curLevel = cur.claimed;
       const curMult = calculateStudyImproveMultiplier(curLevel, config);
       const nextMilestone = calculateStudyImproveMilestone(curLevel, config);
       const nextMult = calculateStudyImproveMultiplier(curLevel + 1, config);
-      const isEligible = cur.completions >= nextMilestone;
+      const owned = state.algorithms?.[featureId]?.owned ?? 0;
+      const isEligible = owned >= nextMilestone;
 
       return {
-        title: `Study Improve — ${name}`,
+        title: topic === "study-levels" ? "Study Levels" : `Study Level — ${name}`,
         body: `
-          <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Milestone study completions grant cumulative speed multipliers to ${name}.</div>
-            <div><strong>Level:</strong> Level ${curLevel} (${curMult.toFixed(3)}x speed multiplier)</div>
-            <div><strong>Progress:</strong> ${formatInteger(cur.completions)} / ${formatInteger(nextMilestone)} completions ${isEligible ? "(<span style='color: var(--tes-cyan); font-weight: bold;'>Ready to claim!</span>)" : ""}</div>
-            <div><strong>Next Tier:</strong> ${nextMult.toFixed(3)}x speed multiplier (free to claim).</div>
-            ${INFO_FOOTER}
+          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45;">
+            <div>Accumulate enough algorithms of the same type to improve their Study Level.</div>
+            <div>Higher Study Levels reduce research time without consuming your algorithms.</div>
+            <div>Study Levels reset after Machine Learning or Setup Optimization.</div>
+            ${topic !== "study-levels" ? `
+              <div style="font-size: 11.5px; color: var(--tes-text-secondary);"><strong>${name}:</strong> Lv. ${curLevel} (${curMult.toFixed(3)}x) · ${formatInteger(owned)} / ${formatInteger(nextMilestone)} ${isEligible ? "(<span style='color: var(--tes-cyan); font-weight: bold;'>Ready!</span>)" : `→ Next: ${nextMult.toFixed(3)}x`}</div>
+            ` : ""}
+            ${infoFooter("study-levels")}
           </div>
         `,
       };
@@ -18331,7 +20763,7 @@ function getTooltipContent(topic, context = {}) {
             <div><strong>Unit Cost:</strong> ${formatEnergy(cost)} (shared global pricing)</div>
             <div><strong>Allocated on ${name}:</strong> ${formatInteger(allocatedT)} units (Speed: ${speedMult.toFixed(2)}x)</div>
             <div><strong>Global Total:</strong> ${formatInteger(totalT)} purchased across all studies.</div>
-            ${INFO_FOOTER}
+            ${infoFooter(topic)}
           </div>
         `,
       };
@@ -18350,7 +20782,7 @@ function getTooltipContent(topic, context = {}) {
             <div>Automates Algorithm Improvement studies continuously in parallel.</div>
             <div><strong>Cycle Duration:</strong> ${dur.toFixed(2)}s per cycle</div>
             <div><strong>Output:</strong> Produces 1 A.Imp unit upon each completion.</div>
-            ${INFO_FOOTER}
+            ${infoFooter(topic)}
           </div>
         `,
       };
@@ -18366,7 +20798,7 @@ function getTooltipContent(topic, context = {}) {
             <div>Automates Algorithm Upgrade studies continuously in parallel.</div>
             <div><strong>Cycle Duration:</strong> ${dur.toFixed(2)}s per cycle</div>
             <div><strong>Conversion:</strong> Consumes ${conversionFactor} A.Imp &rarr; Produces 1 A.Upg.</div>
-            ${INFO_FOOTER}
+            ${infoFooter(topic)}
           </div>
         `,
       };
@@ -18382,7 +20814,7 @@ function getTooltipContent(topic, context = {}) {
             <div>Automates Algorithm Recalculation studies continuously in parallel.</div>
             <div><strong>Cycle Duration:</strong> ${dur.toFixed(2)}s per cycle</div>
             <div><strong>Conversion:</strong> Consumes ${conversionFactor} A.Upg &rarr; Produces 1 A.Rec.</div>
-            ${INFO_FOOTER}
+            ${infoFooter(topic)}
           </div>
         `,
       };
@@ -18398,7 +20830,7 @@ function getTooltipContent(topic, context = {}) {
             <div>Automates Algorithm Redesign studies continuously in parallel.</div>
             <div><strong>Cycle Duration:</strong> ${dur.toFixed(2)}s per cycle</div>
             <div><strong>Conversion:</strong> Consumes ${conversionFactor} A.Rec &rarr; Produces 1 A.Red.</div>
-            ${INFO_FOOTER}
+            ${infoFooter(topic)}
           </div>
         `,
       };
@@ -18411,7 +20843,7 @@ function getTooltipContent(topic, context = {}) {
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
             <div>Dedicated parallel calculation worker for algorithm studies.</div>
             <div><strong>Automation:</strong> Conducts hands-free study cycles in the background.</div>
-            ${INFO_FOOTER}
+            ${infoFooter(topic)}
           </div>
         `,
       };
@@ -18431,18 +20863,20 @@ function getTooltipContent(topic, context = {}) {
       const hasPrestigeBonus = studySpeedMult > 1.0001;
 
       return {
-        title: "Transistor Board",
+        title: isPtBr() ? "Placa de Transistores" : "Transistor Board",
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Manages and distributes computational Transistors across study targets.</div>
-            <div><strong>Purchased Transistors:</strong> ${formatInteger(totalT)} total units</div>
+            <div>${isPtBr()
+              ? "Gerencia e distribui Transistores computacionais entre os Estudos. Sua primeira compra inclui <strong>1 Transistor</strong> já instalado em Algorithm Improvement (AImp)."
+              : "Manages and distributes computational Transistors across study targets. Your first purchase includes <strong>1 Transistor</strong> already installed on Algorithm Improvement (AImp)."}</div>
+            <div><strong>${isPtBr() ? "Transistores Adquiridos:" : "Purchased Transistors:"}</strong> ${formatInteger(totalT)} ${isPtBr() ? "unidades" : "total units"}</div>
             ${hasPrestigeBonus ? `
-              <div><strong>Effective Speed Bonus:</strong> +${effectiveBonusPercent.toFixed(2)}% per Transistor (+${baseBonusPercent.toFixed(1)}% base × ${studySpeedMult.toFixed(2)}x prestige bonus)</div>
+              <div><strong>${isPtBr() ? "Bônus Efetivo de Velocidade:" : "Effective Speed Bonus:"}</strong> +${effectiveBonusPercent.toFixed(2)}% ${isPtBr() ? "por Transistor" : "per Transistor"} (+${baseBonusPercent.toFixed(1)}% base × ${studySpeedMult.toFixed(2)}x ${isPtBr() ? "bônus de prestígio" : "prestige bonus"})</div>
             ` : `
-              <div><strong>Base Speed Bonus:</strong> +${baseBonusPercent.toFixed(1)}% Study Speed per allocated Transistor</div>
+              <div><strong>${isPtBr() ? "Bônus Base de Velocidade:" : "Base Speed Bonus:"}</strong> +${baseBonusPercent.toFixed(1)}% ${isPtBr() ? "Velocidade de Estudo por Transistor alocado" : "Study Speed per allocated Transistor"}</div>
             `}
-            <div><strong>Next Transistor Cost:</strong> ${formatEnergy(nextCost)}</div>
-            ${INFO_FOOTER}
+            <div><strong>${isPtBr() ? "Custo do Próximo Transistor:" : "Next Transistor Cost:"}</strong> ${formatEnergy(nextCost)}</div>
+            ${infoFooter(topic)}
           </div>
         `,
       };
@@ -18490,7 +20924,7 @@ function getTooltipContent(topic, context = {}) {
               <div><strong>Speed Multiplier:</strong> Inactive (Requires Installation)</div>
             `}
             <div><strong>Effective Target Study Speed:</strong> ${speedMult.toFixed(2)}x</div>
-            ${INFO_FOOTER}
+            ${infoFooter(topic)}
           </div>
         `,
       };
@@ -18514,7 +20948,7 @@ function getTooltipContent(topic, context = {}) {
             <div><strong>Owned Units:</strong> ${formatInteger(owned)}</div>
             <div><strong>Study Speed-Efficiency Bonus:</strong> +${bonusPerUnit.toFixed(1)}% per unit (+${totalBonus.toFixed(1)}% total · ${procMult.toFixed(2)}x multiplier)</div>
             <div><strong>Affects:</strong> Transistors, Microprocessor, and Overclocker.</div>
-            ${INFO_FOOTER}
+            ${infoFooter(topic)}
           </div>
         `,
       };
@@ -18538,7 +20972,7 @@ function getTooltipContent(topic, context = {}) {
             <div><strong>Status:</strong> ${oc?.active ? `Active on ${oc.target} (${oc.consumedTransistors}/${oc.initialTransistors} consumed)` : isOwned ? "Installed" : "Uninstalled"}</div>
             <div><strong>Requirement:</strong> ≥ ${prev.minT} Transistors on target (currently ${formatInteger(prev.T0)} T on ${target}).</div>
             <div><strong>Preview:</strong> ${prev.eligible || prev.T0 >= prev.minT ? `${prev.bonusMult.toFixed(2)}x OC bonus for ${prev.duration.toFixed(2)}s${prev.hasOverdrive ? " (Overdrive)" : ""}` : "Needs more Transistors"}</div>
-            ${INFO_FOOTER}
+            ${infoFooter(topic)}
           </div>
         `,
       };
@@ -18566,7 +21000,7 @@ function getTooltipContent(topic, context = {}) {
             ` : `
               <div><strong>Production Multiplier:</strong> ${baseMult.toFixed(2)}x global energy production boost.</div>
             `}
-            ${INFO_FOOTER}
+            ${infoFooter(topic)}
           </div>
         `,
       };
@@ -18596,7 +21030,7 @@ function getTooltipContent(topic, context = {}) {
             <div><strong>R = max(0, A.Red &minus; ${formatInteger(bp.offset)}):</strong> ${formatInteger(bp.rawR)} (A.Red: ${formatInteger(bp.aRed)}${bp.rawR > bp.softcapStart ? `, R_eff: ${bp.effectiveR.toFixed(1)}` : ""})</div>
             <div><strong>Uncapped Potential:</strong> ${formatNumber(bp.uncappedMult, 2)}x</div>
             <div><strong>Active Multiplier:</strong> <span style="color: var(--tes-teal); font-weight: 600;">${bp.level > 0 ? `${formatNumber(bp.activeMult, 2)}x` : "1.00x (Build Lv. 1)"}</span></div>
-            ${INFO_FOOTER}
+            ${infoFooter(topic)}
           </div>
         `,
       };
@@ -18636,7 +21070,7 @@ function getTooltipContent(topic, context = {}) {
               <div><strong>Unit Cascade Bonus:</strong> +${basePerUnit.toFixed(0)}% per unit</div>
             `}
             <div><strong>Effective Multiplier:</strong> ${formatNumber(capacitorMult, 2)}x (+${totalBonusPct}% total cascade bonus across all tiers)</div>
-            ${INFO_FOOTER}
+            ${infoFooter(topic)}
           </div>
         `,
       };
@@ -18669,7 +21103,7 @@ function getTooltipContent(topic, context = {}) {
             <div><strong>Extra AImp Data:</strong> +${formatNumber(extraData, 1)} Data</div>
             <div><strong>Next Unit Cost:</strong> ${owned >= maxUseful && maxUseful > 0 ? "MAXED" : formatEnergy(nextCost)}</div>
             <div style="font-size: 11px; color: var(--tes-text-tertiary);">Persists across Machine Learning. Resets on Setup Optimization and Synthesis.</div>
-            ${INFO_FOOTER}
+            ${infoFooter(topic)}
           </div>
         `,
       };
@@ -18689,7 +21123,7 @@ function getTooltipContent(topic, context = {}) {
             <div><strong style="color: var(--tes-cyan);">📊 Facility Telemetry:</strong> Unlocks advanced facility statistics and energy records.</div>
             <div><strong style="color: var(--tes-teal);">🔒 Status:</strong> ${isOwned ? "Installed (Access granted via Stats button)" : "Available for installation"}</div>
             <div><strong style="color: #a78bfa;">⚡ Persistence:</strong> Permanent unlock; preserved across Machine Learning and Setup Optimization.</div>
-            ${INFO_FOOTER}
+            ${infoFooter(topic)}
           </div>
         `,
       };
@@ -18728,13 +21162,25 @@ function getTooltipContent(topic, context = {}) {
         `,
       };
     }
+    case "devices-locked": {
+      return {
+        title: "Devices (Locked)",
+        body: `
+          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45;">
+            <div>Unlocks after your first Machine Learning.</div>
+            ${infoFooter("machine-learning")}
+          </div>
+        `,
+      };
+    }
+
     default: {
       return {
         title: "Telemetry Information",
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
             <div>Operational metrics and status overview for ${topic}.</div>
-            ${INFO_FOOTER}
+            ${infoFooter(topic)}
           </div>
         `,
       };
@@ -20882,7 +23328,28 @@ const ALLOWED_EVENT_TYPES = new Set([
   "perk_allocated",
   "power_cell_buy",
   "challenge_event",
+  "milestone",
   "js_error",
+]);
+
+const ALLOWED_MILESTONES = new Set([
+  "first_manual_study",
+  "first_aupg",
+  "first_study_level",
+  "first_continuous_study",
+  "hotkey_hint_shown",
+  "devices_unlocked",
+  "first_devices_visit",
+  "first_autocalc_purchase",
+  "first_arec_study",
+  "arec_autocalc_purchase",
+  "first_transistor_board",
+  "first_transistor",
+  "ml2_narrative_shown",
+  "ml2_reached",
+  "ml3_reached",
+  "ml6_reached",
+  "first_mechanics_visit",
 ]);
 
 function isSafeKey(key) {
@@ -21002,6 +23469,7 @@ function createTelemetryClient(engine, config = {}, options = {}) {
   let sessionEventCount = 0;
   let recentEventTimestamps = [];
   const recentErrorMap = new Map();
+  const emittedMilestones = new Set();
   let queue = [];
   // Immediately discard any orphaned previous-session queue left over from a prior reload/crash
   if (consent?.status === "accepted") {
@@ -21447,6 +23915,7 @@ function createTelemetryClient(engine, config = {}, options = {}) {
     sessionEventCount = 0;
     recentEventTimestamps = [];
     recentErrorMap.clear();
+    emittedMilestones.clear();
     backoffMs = 0;
     nextAllowedFlushAt = 0;
     return true;
@@ -21493,6 +23962,22 @@ function createTelemetryClient(engine, config = {}, options = {}) {
     // Wait for flush + session_end dispatch before closing ended_at so tes_session_is_open stays true during INSERT
     Promise.allSettled([flushPromise, endEventPromise]).finally(() => {
       sendHeartbeat({ ended: true, keepalive: true });
+    });
+  }
+
+  function recordMilestone(milestoneKey, payload = {}) {
+    if (!isEnabled() || sessionEnded) return false;
+    const key = String(milestoneKey || "");
+    if (!ALLOWED_MILESTONES.has(key)) return false;
+    if (emittedMilestones.has(key)) return false;
+    emittedMilestones.add(key);
+    const st = engine?.state;
+    return track("milestone", {
+      milestone: key,
+      game_time: Math.round(Number(payload.game_time ?? st?.stats?.gameTime ?? 0) * 10) / 10,
+      ml: Math.max(1, Math.floor(payload.ml ?? st?.computerLevel ?? 1)),
+      so: Math.max(0, Math.floor(payload.so ?? st?.facilityOptimizations ?? 0)),
+      ...payload,
     });
   }
 
@@ -21709,6 +24194,7 @@ function createTelemetryClient(engine, config = {}, options = {}) {
   return {
     init,
     track,
+    recordMilestone,
     trackStateChanges,
     flush,
     sendHeartbeat,
@@ -21743,7 +24229,8 @@ function createTelemetryClient(engine, config = {}, options = {}) {
 
 
 const TES_ICON_ROOT = "icons/";
-const tesIconPath = (name) => `${TES_ICON_ROOT}${name}.png`;
+const tesIconPath = (name) =>
+  name === "icon-info" ? `${TES_ICON_ROOT}icon-question.svg` : `${TES_ICON_ROOT}${name}.png`;
 
 function buildMeasureBodyHtml(state, config, engine) {
   const resolver = engine?.statResolver || null;
@@ -21985,7 +24472,228 @@ function createRenderer(container, engine) {
   let batchPopoverTarget = null; // target feature id or device id for batch menu
   const crcGrowthTracker = new CrcGrowthTracker();
   let activeNarrativeMilestone = null;
+  let activeTutorialArticleId = null;
   let isNarrativePreview = false;
+  let narrativeOpenedAt = 0;
+  let hotkeyHintTimer = null;
+  let mechanicsArticleId = "energy";
+  let mechanicsSearchQuery = "";
+  let mechanicsSidebarOpenMobile = false;
+  const activeHighlightTimers = new Map();
+  const studyImprovePulsedKeys = new Set();
+  const studyImprovePulseTimers = new Map();
+  let lastEnergyBarRevealed = null;
+  let lastMlEligibleLevel = null;
+  const mlEligibilityPulsedLevels = new Set();
+  let mlPulseTimer = null;
+  let isMlOffscreenListenerBound = false;
+  let mlOffscreenRafPending = false;
+
+  const STUDY_HINT_META = {
+    AImp: { key: "A", plural: "Algorithm Improvements" },
+    AUpg: { key: "U", plural: "Algorithm Upgrades" },
+    ARec: { key: "R", plural: "Algorithm Recalculations" },
+    ARed: { key: "G", plural: "Algorithm Redesigns" },
+  };
+
+  function dismissHotkeyHint() {
+    if (hotkeyHintTimer) {
+      clearTimeout(hotkeyHintTimer);
+      hotkeyHintTimer = null;
+    }
+    const hintEl = container.querySelector("#tes-hotkey-hint");
+    if (hintEl) {
+      hintEl.classList.remove("tes-hotkey-hint-toast--visible");
+      hintEl.style.display = "none";
+
+    }
+  }
+
+  function showHotkeyHint(target = "AImp") {
+    const meta = STUDY_HINT_META[target] || STUDY_HINT_META.AImp;
+    const hintEl = container.querySelector("#tes-hotkey-hint");
+    if (!hintEl) return;
+    const isMobile = (typeof window !== "undefined" && (window.innerWidth || 1280) <= 860);
+    const plural = t(`hint.plural.${target}`, null, meta.plural);
+    const msg = isMobile
+      ? t("hint.mobile", { key: meta.key, plural }, `Hint: Press and hold ${meta.key} on the bottom bar to continuously study ${meta.plural}.`)
+      : t("hint.desktop", { key: meta.key, plural }, `Hint: Hold ${meta.key} to continuously study ${meta.plural}.`);
+    const msgEl = hintEl.querySelector('[data-field="hotkey-hint-text"]');
+    if (msgEl) msgEl.textContent = msg;
+
+    hintEl.style.display = "flex";
+    hintEl.classList.add("tes-hotkey-hint-toast--visible");
+    hintEl.classList.toggle("tes-hotkey-hint-toast--mobile-top", isMobile);
+    hintEl.classList.toggle("tes-hotkey-hint-toast--anchored", !isMobile);
+
+    // Clear previous positioning before measuring
+    hintEl.style.top = "";
+    hintEl.style.left = "";
+    hintEl.style.right = "";
+    hintEl.style.bottom = "";
+
+    if (!isMobile && typeof window !== "undefined") {
+      const slug = String(target || "AImp").toLowerCase();
+      const anchorEl =
+        container.querySelector(`[data-field="${slug}-study-btn"]`) ||
+        container.querySelector(`#study-row-${slug}`);
+      if (anchorEl && typeof anchorEl.getBoundingClientRect === "function") {
+        const rect = anchorEl.getBoundingClientRect();
+        const hintRect = hintEl.getBoundingClientRect();
+        const hintW = hintRect.width || 320;
+        const hintH = hintRect.height || 44;
+        const margin = 10;
+        let top = rect.top - hintH - 10;
+        if (top < margin) {
+          top = Math.min(window.innerHeight - hintH - margin, rect.bottom + 10);
+        }
+        const left = Math.max(margin, Math.min(window.innerWidth - hintW - margin, rect.right - hintW));
+        hintEl.style.top = `${Math.round(top)}px`;
+        hintEl.style.left = `${Math.round(left)}px`;
+        hintEl.style.right = "auto";
+        hintEl.style.bottom = "auto";
+      }
+    }
+
+    if (hotkeyHintTimer) clearTimeout(hotkeyHintTimer);
+    hotkeyHintTimer = setTimeout(() => {
+      dismissHotkeyHint();
+    }, 6000);
+    engine._emitMilestone?.("hotkey_hint_shown", { target, key: meta.key, device: isMobile ? "mobile" : "desktop" });
+  }
+
+  function recordManualStudyClick(target = "AImp") {
+    const st = engine.state;
+    if (!st) return;
+    if (!st.discovery) st.discovery = createInitialDiscoveryState();
+    const d = st.discovery;
+    if (d.hotkeyHintShown || d.holdToStudyUsed) return;
+    d.manualStudyClicks = (d.manualStudyClicks ?? 0) + 1;
+    if (d.manualStudyClicks >= 5) {
+      d.hotkeyHintShown = true;
+      showHotkeyHint(target);
+      engine.save?.();
+
+    }
+  }
+
+  function triggerDiscoveryHighlight(el, badgeText = "NEW") {
+    if (!el || !el.classList) return;
+    const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    const prev = activeHighlightTimers.get(el);
+    if (prev) clearTimeout(prev);
+    el.classList.remove("tes-discovery-highlight", "tes-discovery-highlight--reduced");
+    if (!reduced && el.offsetWidth !== undefined) void el.offsetWidth;
+    el.classList.add(reduced ? "tes-discovery-highlight--reduced" : "tes-discovery-highlight");
+
+    let badge = null;
+    if (badgeText && typeof document !== "undefined") {
+      const existing = el.querySelector?.(":scope > .tes-discovery-badge");
+      if (existing) existing.remove();
+      badge = document.createElement("span");
+      badge.className = "tes-discovery-badge";
+      badge.textContent = badgeText;
+      el.appendChild(badge);
+    }
+
+    const timer = setTimeout(() => {
+      el.classList.remove("tes-discovery-highlight", "tes-discovery-highlight--reduced");
+      if (badge && badge.parentNode === el) badge.remove();
+      activeHighlightTimers.delete(el);
+    }, 2600);
+    activeHighlightTimers.set(el, timer);
+  }
+
+  function isMlCardInViewport() {
+    if (!dom?.mlCard || typeof window === "undefined") return false;
+    const rect = dom.mlCard.getBoundingClientRect?.();
+    if (!rect || (rect.width === 0 && rect.height === 0)) return false;
+    const vh = window.innerHeight || 768;
+    return rect.top < vh - 40 && rect.bottom > 40;
+  }
+
+  function updateMlOffscreenIndicators(state) {
+    if (!dom || !state) return;
+    const config = engine.config;
+    const compLevel = state.computerLevel ?? 1;
+    const currentData = calculateEffectiveAvailableData(state, config);
+    const reqData = calculateRequiredDataForNextComputerLevel(compLevel, config, state);
+    const canML = currentData >= reqData;
+    const activeTab = state.ui?.activeTab || "energy";
+    const hideForModal = Boolean(activeNarrativeMilestone || isPendingFirstMlNarrative(state));
+    const showOffscreen = canML && !hideForModal && (activeTab !== "energy" || !isMlCardInViewport());
+    const wantDesk = showOffscreen ? "inline-flex" : "none";
+    const wantMob = showOffscreen ? "inline-flex" : "none";
+    if (dom.railMlReadyBtn && dom.railMlReadyBtn.style.display !== wantDesk) {
+      dom.railMlReadyBtn.style.display = wantDesk;
+    }
+    if (dom.mobileMlReadyToast && dom.mobileMlReadyToast.style.display !== wantMob) {
+      dom.mobileMlReadyToast.style.display = wantMob;
+    }
+  }
+
+  function ensureMlOffscreenListeners() {
+    if (isMlOffscreenListenerBound || typeof window === "undefined") return;
+    isMlOffscreenListenerBound = true;
+    const scheduleCheck = () => {
+      if (mlOffscreenRafPending) return;
+      mlOffscreenRafPending = true;
+      window.requestAnimationFrame(() => {
+        mlOffscreenRafPending = false;
+        updateMlOffscreenIndicators(engine.state);
+      });
+    };
+    window.addEventListener("scroll", scheduleCheck, { passive: true });
+    window.addEventListener("resize", scheduleCheck, { passive: true });
+  }
+
+  function isPendingFirstMlNarrative(state) {
+    return Boolean(
+      state?.narrative &&
+      !state.narrative.firstMlCompleted &&
+      (state.computerLevel ?? 1) >= 2 &&
+      (state.stats?.totalMachineLearnings ?? 0) >= 1
+    );
+  }
+
+  function checkDiscoveryHighlights(state, config) {
+    if (!state) return;
+    // Wait until narrative modal (especially first-ML SYSTEM UPDATE) is dismissed so highlights are actually seen
+    if (activeNarrativeMilestone || isPendingFirstMlNarrative(state)) return;
+    if (!state.discovery) state.discovery = createInitialDiscoveryState();
+    const d = state.discovery;
+    const convCost = calculateEffectiveConversionFactor(state, config);
+    const aImpOwned = state.algorithms?.AImp?.owned ?? 0;
+    const aUpgOwned = state.algorithms?.AUpg?.owned ?? 0;
+    const aRecOwned = state.algorithms?.ARec?.owned ?? 0;
+    const compLvl = state.computerLevel ?? 1;
+    const activeTab = state.ui?.activeTab || "energy";
+    const devicesUnlocked = isDevicesUnlocked(state);
+    const aUpgUnlocked = Boolean(state.unlocks?.AUpg || compLvl >= 2 || (state.facilityOptimizations ?? 0) >= 1);
+    const aRecUnlocked = Boolean(state.unlocks?.ARec || compLvl >= 2 || (state.facilityOptimizations ?? 0) >= 1);
+    const aRedUnlocked = Boolean(state.unlocks?.ARed || (state.facilityOptimizations ?? 0) >= 2);
+    const soVisible = compLvl >= 3 || (state.facilityOptimizations ?? 0) > 0;
+    const backpropUnlocked = Boolean(state.unlocks?.backpropagator || (state.devices?.backpropagator?.owned ?? 0) > 0);
+
+    // Prevent overlapping storm of highlights by triggering at most one new highlight per frame when visible
+    let triggeredThisFrame = false;
+    const tryFire = (flagKey, condition, el, badgeText) => {
+      if (d[flagKey] || !condition) return;
+      d[flagKey] = true;
+      if (!triggeredThisFrame && el) {
+        triggerDiscoveryHighlight(el, badgeText);
+        triggeredThisFrame = true;
+      }
+    };
+
+    tryFire("aRecUnlocked", aRecUnlocked, activeTab === "energy" ? dom?.arecRow : null, "NEW");
+    tryFire("aUpgAfforded", aUpgUnlocked && aImpOwned >= convCost, activeTab === "energy" ? container.querySelector("#study-row-aupg") : null, "AVAILABLE");
+    tryFire("aRecAfforded", aRecUnlocked && aUpgOwned >= convCost, activeTab === "energy" ? dom?.arecRow : null, "AVAILABLE");
+    tryFire("soVisible", soVisible, activeTab === "energy" ? dom?.foCard : null, "NEW");
+    tryFire("aRedUnlocked", aRedUnlocked, activeTab === "energy" ? dom?.aredRow : null, "NEW");
+    tryFire("aRedAfforded", aRedUnlocked && aRecOwned >= convCost, activeTab === "energy" ? dom?.aredRow : null, "AVAILABLE");
+    tryFire("backpropUnlocked", backpropUnlocked, activeTab === "energy" ? dom?.bpStudyRow : null, "NEW");
+  }
 
   // Fallback news items if __TES_NEWS__ is missing or empty
   const defaultNews = [
@@ -22042,16 +24750,22 @@ function createRenderer(container, engine) {
   }
 
   function startNewsCarousel() {
-    if (newsTimer) clearInterval(newsTimer);
+    if (newsTimer) {
+      clearInterval(newsTimer);
+      newsTimer = null;
+    }
+    const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
     if (!currentNewsItem) {
       currentNewsItem = selectNextNews(getNewsList(), null);
-      updateNewsDisplay();
     }
-    newsTimer = setInterval(() => {
-      if (!isNewsPaused) {
-        advanceWeightedNews();
-      }
-    }, 15000);
+    updateNewsDisplay();
+    if (reduced) {
+      newsTimer = setInterval(() => {
+        if (!isNewsPaused) {
+          advanceWeightedNews();
+        }
+      }, 20000);
+    }
   }
 
   const setText = (field, val) => {
@@ -22061,11 +24775,31 @@ function createRenderer(container, engine) {
 
   function updateNewsDisplay() {
     const el = container.querySelector('[data-field="news-content"]');
+    const track = container.querySelector(".tes-news-track");
     if (!el) return;
     if (!currentNewsItem) {
       currentNewsItem = selectNextNews(getNewsList(), null);
     }
     el.textContent = currentNewsItem?.text ?? "";
+
+    const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    if (reduced || !track) {
+      el.classList.remove("tes-news-content--marquee");
+      el.style.removeProperty("--tes-marquee-from");
+      el.style.removeProperty("--tes-marquee-to");
+      el.style.removeProperty("animation-duration");
+      return;
+    }
+
+    // Restart marquee from right edge to completely past left edge over ~15s on any screen width
+    el.classList.remove("tes-news-content--marquee");
+    void el.offsetWidth;
+    const trackWidth = track.clientWidth || (typeof window !== "undefined" ? window.innerWidth : 1000);
+    const textWidth = el.scrollWidth || 400;
+    el.style.setProperty("--tes-marquee-from", `${trackWidth}px`);
+    el.style.setProperty("--tes-marquee-to", `${-textWidth - 24}px`);
+    el.style.animationDuration = "20s";
+    el.classList.add("tes-news-content--marquee");
   }
 
   function isNarrativeModalOpen() {
@@ -22076,7 +24810,16 @@ function createRenderer(container, engine) {
     if (activeNarrativeMilestone && !isPreview) return;
     activeNarrativeMilestone = milestone;
     isNarrativePreview = isPreview;
+    narrativeOpenedAt = Date.now();
+    // Clear held hotkeys so holding A/U/R/G/T/M stops immediately and never dismisses modal
+    if (!isPreview) {
+      engine.clearAllHotkeys?.();
+    }
 
+    // Narrative modals always have priority over instructional tutorial modals
+    if (activeTutorialArticleId) {
+      closeTutorialModal();
+    }
     const overlay = dom?.narrativeOverlay || container.querySelector("#narrative-overlay");
     const titleEl = dom?.narrativeTitle || container.querySelector("#narrative-title");
     const bodyEl = dom?.narrativeBody || container.querySelector("#narrative-body");
@@ -22085,8 +24828,16 @@ function createRenderer(container, engine) {
 
     switch (milestone) {
       case "intro": {
-        titleEl.textContent = "FACILITY AWAKENING";
-        bodyEl.innerHTML = `
+        titleEl.textContent = isPtBr() ? "DESPERTAR DA INSTALAÇÃO" : "FACILITY AWAKENING";
+        bodyEl.innerHTML = isPtBr() ? `
+          <p>Você não consegue se lembrar de como chegou aqui.</p>
+          <p>Está deitado em uma cama estranha, em uma sala que não reconhece.</p>
+          <p>Do outro lado da sala, um painel azul fraco projeta a única luz, iluminando a poeira suspensa no ar.</p>
+          <p>Ao se aproximar, alguns dispositivos desconhecidos piscam com o mesmo aviso:</p>
+          <p><strong style="color: var(--tes-danger); letter-spacing: 1px;">ENERGIA BAIXA</strong></p>
+          <p>No centro da maior tela, um único botão pulsa silenciosamente.</p>
+          <p>Quase como se estivesse esperando por você.</p>
+        ` : `
           <p>You can't remember how you got here.</p>
           <p>You're lying on a strange bed, in a room you don't recognize.</p>
           <p>Across the room, a dim blue panel casts the only light, its glow catching the dust drifting through the air.</p>
@@ -22096,8 +24847,38 @@ function createRenderer(container, engine) {
           <p>Almost as if it has been waiting for you.</p>
         `;
         actionsEl.innerHTML = `
-          <button class="btn-primary tes-pulse-btn" data-action="close-narrative" data-milestone="intro">Start Simulation</button>
+          <button class="btn-primary tes-pulse-btn" data-action="close-narrative" data-milestone="intro">${t("narr.intro.btn", null, "Start Simulation")}</button>
         `;
+        break;
+      }
+      case "first-ml": {
+        titleEl.textContent = t("narr.firstMl.title", null, "SYSTEM UPDATE");
+        bodyEl.innerHTML = isPtBr() ? t("narr.firstMl.body", null, "") : `
+          <p>A new progress bar appears on the screen.</p>
+          <p style="color: var(--tes-cyan); font-weight: 600;">"Total Stored Energy Required."</p>
+          <p style="font-style: italic; color: var(--tes-text-secondary);">Required for... what?</p>
+          <p>Looks like you'll have to find out.</p>
+        `;
+        actionsEl.innerHTML = `
+          <button class="btn-primary tes-pulse-btn" data-action="close-narrative" data-milestone="first-ml">${t("common.continue", null, "Continue")}</button>
+        `;
+        break;
+      }
+      case "ml2-automation": {
+        titleEl.textContent = t("narr.ml2Auto.title", null, "INCOMING TRANSMISSION");
+        bodyEl.innerHTML = isPtBr() ? t("narr.ml2Auto.body", null, "") : `
+          <p>A faint crackle interrupts the steady hum of the machinery.</p>
+          <p style="font-style: italic; color: var(--tes-cyan);">"Interesting... You're already automating things."</p>
+          <p style="font-style: italic; color: var(--tes-cyan);">"Let's see how you perform as the systems become more complex."</p>
+          <p style="font-style: italic; color: var(--tes-cyan);">"There's still quite a bit of machinery in this facility you haven't discovered yet."</p>
+          <p>The transmission abruptly ends.</p>
+        `;
+        actionsEl.innerHTML = `
+          <button class="btn-primary" data-action="close-narrative" data-milestone="ml2-automation">${t("common.continue", null, "Continue")}</button>
+        `;
+        if (!isPreview) {
+          engine._emitMilestone?.("ml2_narrative_shown", { level: engine.state?.computerLevel ?? 2 });
+        }
         break;
       }
       case "so1": {
@@ -22255,6 +25036,8 @@ function createRenderer(container, engine) {
 
     if (!isNarrativePreview && engine.state.narrative) {
       if (targetMilestone === "intro") engine.state.narrative.introCompleted = true;
+      else if (targetMilestone === "first-ml") engine.state.narrative.firstMlCompleted = true;
+      else if (targetMilestone === "ml2-automation") engine.state.narrative.ml2AutomationCompleted = true;
       else if (targetMilestone === "so1") engine.state.narrative.so1Completed = true;
       else if (targetMilestone === "so2") engine.state.narrative.so2Completed = true;
       else if (targetMilestone === "first-synthesis") engine.state.narrative.firstSynthesisCompleted = true;
@@ -22279,6 +25062,21 @@ function createRenderer(container, engine) {
       showNarrativeModal("intro");
       return;
     }
+    if (isPendingFirstMlNarrative(state) && isEnergyObjectiveRevealed(state)) {
+      showNarrativeModal("first-ml");
+      return;
+    }
+    if (
+      !state.narrative.ml2AutomationCompleted &&
+      (state.devices?.chips?.allocations?.ARec ?? 0) >= 1 &&
+      !state.devices?.chips?.freePersistent?.ARec &&
+      (state.facilityOptimizations ?? 0) === 0 &&
+      !state.science?.unlocked &&
+      (state.science?.synthesisCount ?? 0) === 0
+    ) {
+      showNarrativeModal("ml2-automation");
+      return;
+    }
     if ((state.facilityOptimizations ?? 0) === 1 && !state.narrative.so1Completed) {
       showNarrativeModal("so1");
       return;
@@ -22301,6 +25099,129 @@ function createRenderer(container, engine) {
     }
     if (big(state.energy ?? 0).gte(100e9) && !state.narrative.energy100e9Completed) {
       showNarrativeModal("energy100e9");
+      return;
+    }
+  }
+
+  function ensureTutorialMaps(state) {
+    if (!state.discovery) state.discovery = createInitialDiscoveryState();
+    if (!state.discovery.tutorialsUnlocked) {
+      state.discovery.tutorialsUnlocked = { gettingStarted: false, energyOrData: false, infrastructure: false, transistors: false };
+    }
+    if (!state.discovery.tutorialsViewed) {
+      state.discovery.tutorialsViewed = { gettingStarted: false, energyOrData: false, infrastructure: false, transistors: false };
+    }
+    if (!state.discovery.tutorialsAutoOpened) {
+      state.discovery.tutorialsAutoOpened = { gettingStarted: false, energyOrData: false, infrastructure: false, transistors: false };
+    }
+    return state.discovery;
+  }
+
+  function showTutorialModal(articleId) {
+    const meta = getTutorialArticleMeta(articleId);
+    if (!meta) return false;
+    // Never overlap narrative modals; narrative always has priority
+    if (activeNarrativeMilestone || isPendingFirstMlNarrative(engine.state)) return false;
+    const overlay = dom?.tutorialOverlay || container.querySelector("#tutorial-modal-overlay");
+    const titleEl = dom?.tutorialTitle || container.querySelector("#tutorial-modal-title");
+    const pillEl = dom?.tutorialPill || container.querySelector("#tutorial-modal-pill");
+    const bodyEl = dom?.tutorialBody || container.querySelector("#tutorial-modal-body");
+    const checkboxEl = dom?.tutorialCheckbox || container.querySelector("#tutorial-modal-checkbox");
+    const checkLabelEl = dom?.tutorialCheckboxLabel || container.querySelector("#tutorial-modal-checkbox-label");
+    const gotItEl = dom?.tutorialGotIt || container.querySelector("#tutorial-modal-got-it");
+    if (!overlay || !titleEl || !bodyEl) return false;
+
+    const disc = ensureTutorialMaps(engine.state);
+    if (meta.tutorialKey) {
+      disc.tutorialsUnlocked[meta.tutorialKey] = true;
+      disc.tutorialsViewed[meta.tutorialKey] = true;
+    }
+    syncDiscoveredMechanics(engine.state, engine.config);
+
+    if (pillEl) pillEl.textContent = t("common.tutorial", null, "TUTORIAL");
+    titleEl.textContent = meta.title;
+    bodyEl.innerHTML = renderTutorialContentHtml(articleId, engine.state, engine.config, engine.statResolver);
+    if (checkboxEl) checkboxEl.checked = engine.state.settings?.autoOpenTutorials === false;
+    if (checkLabelEl) checkLabelEl.textContent = t("mech.dontAutoOpenTutorials", null, "Don't automatically show new tutorials");
+    if (gotItEl) gotItEl.textContent = t("common.gotIt", null, "Got it");
+
+    activeTutorialArticleId = articleId;
+    overlay.classList.add("tes-tutorial-overlay--active");
+    overlay.setAttribute("aria-hidden", "false");
+    return true;
+  }
+
+  function closeTutorialModal() {
+    const overlay = dom?.tutorialOverlay || container.querySelector("#tutorial-modal-overlay");
+    if (overlay) {
+      overlay.classList.remove("tes-tutorial-overlay--active");
+      overlay.setAttribute("aria-hidden", "true");
+    }
+    activeTutorialArticleId = null;
+  }
+
+  function isTutorialModalOpen() {
+    return activeTutorialArticleId !== null;
+  }
+
+  function checkTutorialTriggers(state) {
+    if (!state || !state.narrative) return;
+    // Never overlap active or pending narrative modals, or another open tutorial modal
+    if (activeNarrativeMilestone || isPendingFirstMlNarrative(state) || activeTutorialArticleId) return;
+    const disc = ensureTutorialMaps(state);
+    const autoEnabled = state.settings?.autoOpenTutorials !== false;
+
+    const maybeOpen = (tutKey, articleId, condition) => {
+      if (!condition) return false;
+      let changed = false;
+      if (!disc.tutorialsUnlocked[tutKey]) {
+        disc.tutorialsUnlocked[tutKey] = true;
+        changed = true;
+        syncDiscoveredMechanics(state, engine.config);
+      }
+      if (!disc.tutorialsAutoOpened[tutKey] && autoEnabled && !activeDrawer) {
+        disc.tutorialsAutoOpened[tutKey] = true;
+        disc.tutorialsViewed[tutKey] = true;
+        // Dedicated lightweight tutorial modal (NEVER auto-opens Mechanics Guide)
+        const shown = showTutorialModal(articleId);
+        engine.save?.();
+        return shown;
+      }
+      if (changed) {
+        engine.save?.();
+      }
+      return false;
+    };
+
+    // Tutorial 1 — Getting Started: after dismissing initial Facility Awakening narrative
+    if (maybeOpen("gettingStarted", "tutorial-getting-started", Boolean(state.narrative.introCompleted))) {
+      return;
+    }
+    // Tutorial 2 — Energy or Data?: after first successful ML and its narrative modal is dismissed
+    if (maybeOpen(
+      "energyOrData",
+      "tutorial-energy-or-data",
+      Boolean(
+        state.narrative.firstMlCompleted &&
+        ((state.computerLevel ?? 1) >= 2 || (state.stats?.highestComputerLevel ?? 1) >= 2 || (state.stats?.totalMachineLearnings ?? 0) >= 1)
+      ),
+    )) {
+      return;
+    }
+    // Tutorial 3 — Building Your Infrastructure: upon opening Devices tab for the first time
+    if (maybeOpen(
+      "infrastructure",
+      "tutorial-infrastructure",
+      Boolean(state.ui?.activeTab === "devices" || state.discovery?.devicesVisited),
+    )) {
+      return;
+    }
+    // Tutorial 4 — Transistors: immediately after first Transistor Board purchase
+    if (maybeOpen(
+      "transistors",
+      "tutorial-transistors",
+      Boolean(state.discovery?.firstTransistorBoardGranted || state.devices?.transistorBoard?.owned),
+    )) {
       return;
     }
   }
@@ -22333,28 +25254,26 @@ function createRenderer(container, engine) {
                 <img src="${tesIconPath("icon-settings")}" alt="" class="btn-utility-icon" aria-hidden="true" />
                 <span data-field="dev-btn-label">DEV MODE</span>
               </button>
-              <button class="btn-utility" data-action="open-drawer" data-drawer="measure" title="Telemetry & Measurement">
-                <img src="${tesIconPath("icon-measure")}" alt="" class="btn-utility-icon" aria-hidden="true" />
-                <span>Measure</span>
-              </button>
-              <button class="btn-utility" id="btn-stats" data-action="open-drawer" data-drawer="stats" title="Simulation Statistics">
-                <img src="${tesIconPath("icon-statistics")}" alt="" class="btn-utility-icon" aria-hidden="true" />
-                <span>Stats</span>
+              <button class="btn-utility" id="btn-mechanics-info" data-action="open-mechanics" title="Mechanics Guide">
+                <img src="${tesIconPath("icon-info")}" alt="" class="btn-utility-icon" aria-hidden="true" />
+                <span data-i18n="nav.mechanicsGuide">Mechanics Guide</span>
               </button>
               <button class="btn-utility" data-action="open-drawer" data-drawer="settings" title="System Settings">
                 <img src="${tesIconPath("icon-power")}" alt="" class="btn-utility-icon" aria-hidden="true" />
-                <span>Config</span>
+                <span data-i18n="nav.settings">Config</span>
               </button>
             </div>
           </div>
 
           <!-- News Sub-Bar (Part 1.1) -->
           <div class="tes-news-bar" id="news-bar">
-            <div class="tes-news-ticker" id="news-ticker" title="Galactic Newsfeed">
+            <div class="tes-news-ticker" id="news-ticker" title="Galactic Newsfeed (hover to pause)">
               <img src="${tesIconPath("news")}" alt="" class="tes-news-icon" aria-hidden="true" onerror="this.style.display='none'" />
-              <span class="tes-news-content" data-field="news-content">
-                The universe keeps expanding, and somehow apartments on big cities keeps getting smaller...
-              </span>
+              <div class="tes-news-track">
+                <span class="tes-news-content" data-field="news-content">
+                  The universe keeps expanding, and somehow apartments on big cities keeps getting smaller...
+                </span>
+              </div>
             </div>
           </div>
 
@@ -22362,11 +25281,12 @@ function createRenderer(container, engine) {
           <nav class="tes-nav-bar" aria-label="Layer Navigation">
             <button class="tes-nav-tab tes-nav-tab--active" data-action="set-tab" data-tab="energy">
               <img src="${tesIconPath("nav-energy")}" alt="" class="tes-nav-icon" aria-hidden="true" />
-              <span>Energy</span>
+              <span data-i18n="nav.energy">Energy</span>
             </button>
-            <button class="tes-nav-tab" data-action="set-tab" data-tab="devices">
+            <button class="tes-nav-tab tes-nav-tab--devices" id="nav-tab-devices" data-action="set-tab" data-tab="devices">
               <img src="${tesIconPath("nav-devices")}" alt="" class="tes-nav-icon" aria-hidden="true" />
-              <span>Devices</span>
+              <span data-i18n="nav.devices">Devices</span>
+              <span class="tes-nav-indicator" data-field="devices-nav-indicator" style="display: none;" aria-hidden="true"></span>
             </button>
             <button class="tes-nav-tab tes-nav-tab--disabled" id="nav-tab-science" data-action="set-tab" data-tab="science" disabled aria-label="Unknown locked system" title="Unlock via Particle Synthesis">
               <img src="${tesIconPath("nav-science")}" alt="" class="tes-nav-icon" aria-hidden="true" />
@@ -22380,9 +25300,17 @@ function createRenderer(container, engine) {
               <img src="${tesIconPath("icon-target")}" alt="" class="tes-nav-icon" aria-hidden="true" />
               <span data-field="nav-challenges-label">???</span>
             </button>
+            <button class="tes-nav-tab" id="nav-btn-measure" data-action="open-drawer" data-drawer="measure" aria-label="Measure" title="Telemetry & Measurement">
+              <img src="${tesIconPath("icon-measure")}" alt="" class="tes-nav-icon" aria-hidden="true" />
+              <span data-i18n="nav.measure">Measure</span>
+            </button>
+            <button class="tes-nav-tab" id="btn-stats" data-action="open-drawer" data-drawer="stats" aria-label="Stats" title="Simulation Statistics">
+              <img src="${tesIconPath("icon-statistics")}" alt="" class="tes-nav-icon" aria-hidden="true" />
+              <span data-i18n="nav.stats">Stats</span>
+            </button>
             <button class="tes-nav-tab" id="nav-btn-settings" data-action="open-drawer" data-drawer="settings" aria-label="Settings" title="Settings">
               <img src="${tesIconPath("icon-settings")}" alt="" class="tes-nav-icon" aria-hidden="true" />
-              <span>Settings</span>
+              <span data-i18n="nav.settings">Settings</span>
             </button>
           </nav>
           <div class="ch-active-banner" id="ch-active-banner" style="display: none;" role="region" aria-label="Active Challenge"></div>
@@ -22396,21 +25324,25 @@ function createRenderer(container, engine) {
             <div class="tes-rail-header">
               <img src="${tesIconPath("facility-level")}" alt="" class="tes-rail-level-icon" aria-hidden="true" />
               <div>
-                <span class="eyebrow">FACILITY LEVEL</span>
+                <span class="eyebrow" data-i18n="rail.facilityLevel">FACILITY LEVEL</span>
                 <div class="tes-rail-level-title" data-field="rail-facility-level">Level 1</div>
               </div>
             </div>
 
             <!-- Machine Learning Progress -->
-            <div class="tes-rail-progress-section">
+            <div class="tes-rail-progress-section" style="cursor: pointer;" data-action="show-info" data-topic="data-xp" title="Click for Data (XP) details">
               <div class="tes-rail-progress-label">
-                <span>Data (XP)</span>
-                <span data-field="rail-data-fraction">0 / 693</span>
+                <span data-i18n="rail.dataXp">Data (XP)</span>
+                <span data-field="rail-data-fraction">0 / 100</span>
               </div>
               <div class="tes-rail-progress-bar">
                 <div class="tes-rail-progress-fill" data-field="rail-data-bar" style="width: 0%;"></div>
               </div>
             </div>
+            <button type="button" class="tes-rail-ml-ready-btn" id="rail-ml-ready-btn" data-action="scroll-to-ml" style="display: none;">
+              <span class="tes-ml-ready-dot" aria-hidden="true"></span>
+              <span data-i18n="rail.mlAvailable">Machine Learning available</span>
+            </button>
 
             <div class="tes-rail-divider"></div>
 
@@ -22419,7 +25351,7 @@ function createRenderer(container, engine) {
               <div class="tes-rail-currency-item">
                 <img src="${tesIconPath("resource-energy")}" alt="" class="tes-rail-currency-icon" aria-hidden="true" />
                 <div class="tes-rail-currency-details">
-                  <span class="tes-rail-currency-label">Stored Energy</span>
+                  <span class="tes-rail-currency-label" data-i18n="rail.storedEnergy">Stored Energy</span>
                   <span class="tes-rail-currency-val" data-field="rail-energy">0.00 pJ</span>
                 </div>
               </div>
@@ -22445,72 +25377,75 @@ function createRenderer(container, engine) {
           <div class="tes-tab-viewport">
             <!-- TAB 1: ENERGY (Section 6) -->
             <section class="tes-energy-tab" id="tab-energy">
-              <!-- A. Stored Energy Central Card (Section 6.1) -->
-              <article class="tes-stored-energy-card">
-                <div class="tes-card-top-row">
-                  <div class="tes-card-category-label">
-                    <img src="${tesIconPath("stored-energy")}" alt="" class="tes-card-icon-mini" aria-hidden="true" />
-                    <span>Stored Energy</span>
+              <!-- First Row: Stored Energy (Left) + Cosmic Radiation Condenser (Right) -->
+              <div class="tes-energy-header-row">
+                <!-- A. Stored Energy Card (Accumulated resource + progressive Era bar) -->
+                <article class="tes-stored-energy-card">
+                  <div class="tes-card-top-row">
+                    <div class="tes-card-category-label">
+                      <img src="${tesIconPath("stored-energy")}" alt="" class="tes-card-icon-mini" aria-hidden="true" />
+                      <span data-i18n="energy.storedTitle">Stored Energy</span>
+                    </div>
+                    <button class="btn-icon-only" data-action="show-info" data-topic="energy-summary" aria-label="Energy Telemetry details" title="Energy Dynamics: Learn about Gross Production, Active Drain, and Net Production">
+                      <img src="${tesIconPath("icon-info")}" alt="" />
+                    </button>
                   </div>
-                  <button class="btn-icon-only" data-action="show-info" data-topic="energy-summary" aria-label="Energy Telemetry details" title="Energy Dynamics: Learn about Gross Production, Active Drain, and Net Production">
-                    <img src="${tesIconPath("icon-info")}" alt="" />
-                  </button>
-                </div>
 
-                <div class="tes-big-energy-val tabular" data-field="stored-energy-main">0.00 pJ</div>
+                  <div class="tes-big-energy-val tabular" data-field="stored-energy-main">0.00 pJ</div>
 
-                <!-- Telemetry Row: Net, Capacity, Overflow Decay -->
-                <div class="tes-energy-telemetry-row" style="flex-wrap: wrap; gap: 8px 14px;">
-                  <div class="telemetry-item" id="energy-net-item" data-action="show-info" data-topic="energy-summary" style="cursor: pointer;" title="Net Production = Gross Production − Overflow Decay. Click for details.">
-                    <span class="telemetry-label">Net:</span>
-                    <span class="telemetry-val--net tabular" data-field="energy-net">+0.00 pJ/s</span>
+                  <!-- Energy Era Progression Bar (Progressive disclosure: hidden until first ML) -->
+                  <div class="tes-energy-era-section tes-energy-era-section--hidden">
+                    <div class="tes-energy-era-header">
+                      <span class="tes-energy-era-label" data-i18n="energy.requiredLabel">Total Stored Energy Required</span>
+                      <span class="tes-energy-era-percent tabular" data-field="energy-era-percent">0.0%</span>
+                    </div>
+                    <div class="tes-energy-era-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Total Stored Energy Required">
+                      <div class="tes-energy-era-fill" data-field="energy-era-fill" style="width: 0%;"></div>
+                    </div>
+                    <div class="tes-synth-energy-cta" id="energy-synth-cta" style="display: none; margin-top: 6px; justify-content: space-between; align-items: center; gap: 8px;">
+                      <span class="tabular" data-field="energy-synth-preview" style="font-size: 12px; color: var(--tes-purple-light);">Ready for synthesis</span>
+                      <button type="button" class="btn-primary tes-pulse-btn sci-btn-xs" data-action="activate-synth-teaser">Synthesize</button>
+                    </div>
                   </div>
-                  <div class="telemetry-item" id="energy-decay-item" data-action="set-tab" data-tab="science" style="display: none; cursor: pointer;" title="Overflow Decay is active after your first Particle Synthesis. Click to manage Power Cells in Science.">
-                    <span class="telemetry-label">Cap:</span>
-                    <span class="tabular" data-field="energy-cap">100.00 TJ</span>
-                    <span class="telemetry-label" style="margin-left: 8px;">Decay:</span>
-                    <span class="tabular" data-field="energy-decay" style="color: var(--tes-danger);">−0 J/s</span>
-                  </div>
-                </div>
+                </article>
 
-                <!-- Energy Era Progression Bar (Section 5) -->
-                <div class="tes-energy-era-section">
-                  <div class="tes-energy-era-header">
-                    <span class="tes-energy-era-label">Total Stored Energy Required</span>
-                    <span class="tes-energy-era-percent tabular" data-field="energy-era-percent">0.0%</span>
+                <!-- B. Cosmic Radiation Condenser (CRC) Card (Production & Decay telemetry) -->
+                <article class="tes-crc-row">
+                  <div class="tes-crc-top-row">
+                    <div class="tes-crc-left">
+                      <img src="${tesIconPath("crc")}" alt="" class="tes-crc-icon" aria-hidden="true" />
+                      <div class="tes-crc-meta">
+                        <div class="tes-crc-title-line">
+                          <h3 class="tes-crc-title">Cosmic Radiation Condenser</h3>
+                          <span class="badge-status badge-status--active" data-field="crc-level-mult">Level 1</span>
+                        </div>
+                        <span class="tes-crc-desc" data-i18n="energy.crcDesc">Converts algorithmic performance into Energy.</span>
+                      </div>
+                    </div>
+                    <button class="btn-icon-only" data-action="show-info" data-topic="crc" aria-label="CRC Breakdown details">
+                      <img src="${tesIconPath("icon-info")}" alt="" />
+                    </button>
                   </div>
-                  <div class="tes-energy-era-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Total Stored Energy Required">
-                    <div class="tes-energy-era-fill" data-field="energy-era-fill" style="width: 0%;"></div>
-                  </div>
-                  <div class="tes-synth-energy-cta" id="energy-synth-cta" style="display: none; margin-top: 8px; justify-content: space-between; align-items: center; gap: 8px;">
-                    <span class="tabular" data-field="energy-synth-preview" style="font-size: 12px; color: var(--tes-purple-light);">Ready for synthesis</span>
-                    <button type="button" class="btn-primary tes-pulse-btn sci-btn-xs" data-action="activate-synth-teaser">Synthesize</button>
-                  </div>
-                </div>
-              </article>
 
-              <!-- B. Cosmic Radiation Condenser (CRC) Row (Section 6.2) -->
-              <article class="tes-crc-row">
-                <div class="tes-crc-left">
-                  <img src="${tesIconPath("crc")}" alt="" class="tes-crc-icon" aria-hidden="true" />
-                  <div class="tes-crc-meta">
-                    <span class="eyebrow">ACTIVE DEVICE</span>
-                    <h3 class="tes-crc-title">Cosmic Radiation Condenser</h3>
-                    <span class="tes-crc-desc" style="font-size: 11px; color: var(--tes-text-secondary);">Converts algorithmic performance into Energy.</span>
+                  <div class="tes-crc-rates-block">
+                    <div class="tes-crc-rate-line" id="crc-gross-line">
+                      <span class="telemetry-label" data-field="crc-gross-label" style="display: none;">Gross:</span>
+                      <div class="tes-crc-production tabular" data-field="crc-rate">+0.00 pJ/s</div>
+                      <span class="tes-crc-growth tabular" data-field="crc-growth" title="Measures the percentage change in gross Energy production per second.">(+0.00%/sec)</span>
+                    </div>
+                    <div class="tes-crc-rate-line" id="energy-net-item" data-action="show-info" data-topic="energy-summary" style="display: none; cursor: pointer;" title="Net Production = Gross Production − Overflow Decay. Click for details.">
+                      <span class="telemetry-label">Net:</span>
+                      <span class="telemetry-val--net tabular" data-field="energy-net">+0.00 pJ/s</span>
+                    </div>
+                    <div class="telemetry-item tes-crc-decay-line" id="energy-decay-item" data-action="set-tab" data-tab="science" style="display: none; cursor: pointer;" title="Overflow Decay is active after your first Particle Synthesis. Click to manage Power Cells in Science.">
+                      <span class="telemetry-label">Cap:</span>
+                      <span class="tabular" data-field="energy-cap">100.00 TJ</span>
+                      <span class="telemetry-label" style="margin-left: 8px;">Decay:</span>
+                      <span class="tabular" data-field="energy-decay" style="color: var(--tes-danger);">−0 J/s</span>
+                    </div>
                   </div>
-                </div>
-
-                <div class="tes-crc-right">
-                  <div class="tes-crc-rate-container" style="display: flex; align-items: baseline; gap: 8px;">
-                    <div class="tes-crc-production" data-field="crc-rate">+0.00 pJ/s</div>
-                    <span class="tes-crc-growth" data-field="crc-growth" title="Measures the percentage change in gross Energy production per second.">(+0.00%/sec)</span>
-                  </div>
-                  <span class="badge-status badge-status--active" data-field="crc-level-mult">Level 1</span>
-                  <button class="btn-icon-only" data-action="show-info" data-topic="crc" aria-label="CRC Breakdown details">
-                    <img src="${tesIconPath("icon-info")}" alt="" />
-                  </button>
-                </div>
-              </article>
+                </article>
+              </div>
 
               <!-- C. Algorithm Features Compact Stack (Section 6.3) -->
               <div class="tes-studies-stack">
@@ -22526,20 +25461,19 @@ function createRenderer(container, engine) {
                     <div class="tes-study-left">
                       <img src="${tesIconPath("algorithm-improvement")}" alt="" class="tes-study-icon" aria-hidden="true" />
                       <div class="tes-study-info">
-                        <span class="eyebrow">BASE STUDY</span>
                         <div class="tes-study-title-line">
                           <div class="tes-study-name" data-field="aimp-title">Algorithm Improvement (0)</div>
-                          <button class="btn-study-improve btn-study-improve--disabled" data-action="claim-study-improve" data-target="AImp" data-field="aimp-improve-btn" aria-disabled="true" aria-label="Improve Algorithm Improvement study speed" title="Study Improve: Accelerate study speed">
-                            <span class="improve-arrow">▲</span>
-                            <span class="improve-level-badge" data-field="aimp-improve-badge" style="display: none;">0</span>
-                            <span class="improve-milestone-hint tabular" data-field="aimp-improve-milestone">0/33</span>
-                          </button>
                         </div>
-                        <span class="tes-study-desc" style="font-size: 11px; color: var(--tes-text-secondary);">Generates Energy through computational improvements.</span>
+                        <span class="tes-study-desc" data-i18n="study.aimp.desc">Generates Energy through computational improvements.</span>
                       </div>
                     </div>
 
                     <div class="tes-study-center">
+                      <button class="btn-study-improve btn-study-improve--disabled" data-action="claim-study-improve" data-target="AImp" data-field="aimp-improve-btn" aria-disabled="true" aria-label="Improve Algorithm Improvement study speed" title="Study Improve: Accelerate study speed">
+                        <span class="improve-arrow">▲</span>
+                        <span class="improve-level-badge" data-field="aimp-improve-badge" style="display: none;">0</span>
+                        <span class="improve-milestone-hint tabular" data-field="aimp-improve-milestone">0/21</span>
+                      </button>
                       <span class="tes-study-duration" data-field="aimp-dur">0.50s</span>
                       <div class="tes-progress-circle-wrap" title="Study Progress">
                         <svg class="tes-progress-svg" width="22" height="22" viewBox="0 0 24 24">
@@ -22571,27 +25505,25 @@ function createRenderer(container, engine) {
                   </button>
                 </div>
 
-                <!-- 2. Algorithm Upgrade (AUpg) -->
+                <!-- 2. Algorithm Upgrade (AUpg) - Visible from start, locked until ML2 -->
                 <div class="tes-study-unit" id="study-unit-aupg">
-                  <article class="tes-study-row" id="study-row-aupg">
+                  <article class="tes-study-row tes-study-row--locked" id="study-row-aupg">
                     <div class="tes-study-left">
                       <img src="${tesIconPath("algorithm-upgrade")}" alt="" class="tes-study-icon" aria-hidden="true" />
                       <div class="tes-study-info">
-                        <span class="eyebrow">UPGRADE STUDY</span>
                         <div class="tes-study-title-line">
-                          <div class="tes-study-name" data-field="aupg-title">Algorithm Upgrade (0)</div>
-                          <button class="btn-study-improve btn-study-improve--disabled" data-action="claim-study-improve" data-target="AUpg" data-field="aupg-improve-btn" aria-disabled="true" aria-label="Improve Algorithm Upgrade study speed" title="Study Improve: Accelerate study speed">
-                            <span class="improve-arrow">▲</span>
-                            <span class="improve-level-badge" data-field="aupg-improve-badge" style="display: none;">0</span>
-                            <span class="improve-milestone-hint tabular" data-field="aupg-improve-milestone">0/33</span>
-                          </button>
+                          <div class="tes-study-name" data-field="aupg-title">Algorithm Upgrade</div>
                         </div>
-                        <span class="tes-study-desc" data-field="aupg-desc" style="font-size: 11px; color: var(--tes-text-secondary);">Accelerate energy production: convert 12 Algorithm Improvements into a more powerful version!</span>
-                        <span class="tes-study-cost-hint" data-field="aupg-cost-hint">Req 12 A.Imp</span>
+                        <span class="tes-study-desc" data-field="aupg-desc">Accelerate energy production: convert <strong class="tes-conv-num">12</strong> Algorithm Improvements into a more powerful version!</span>
                       </div>
                     </div>
 
                     <div class="tes-study-center">
+                      <button class="btn-study-improve btn-study-improve--disabled" data-action="claim-study-improve" data-target="AUpg" data-field="aupg-improve-btn" aria-disabled="true" aria-label="Improve Algorithm Upgrade study speed" title="Study Improve: Accelerate study speed">
+                        <span class="improve-arrow">▲</span>
+                        <span class="improve-level-badge" data-field="aupg-improve-badge" style="display: none;">0</span>
+                        <span class="improve-milestone-hint tabular" data-field="aupg-improve-milestone">0/21</span>
+                      </button>
                       <span class="tes-study-duration" data-field="aupg-dur">0.50s</span>
                       <div class="tes-progress-circle-wrap" title="Study Progress">
                         <svg class="tes-progress-svg" width="22" height="22" viewBox="0 0 24 24">
@@ -22603,10 +25535,11 @@ function createRenderer(container, engine) {
                     </div>
 
                     <div class="tes-study-right">
-                      <button class="btn-primary" data-action="study-feature" data-target="AUpg" data-count="1" data-field="aupg-study-btn" title="Study Algorithm Upgrade (Hotkey: U)">
+                      <span class="tes-study-locked-slot" data-field="aupg-locked-hint">Requires Machine Learning</span>
+                      <button class="btn-primary" data-action="study-feature" data-target="AUpg" data-count="1" data-field="aupg-study-btn" style="display: none;" title="Study Algorithm Upgrade (Hotkey: U)">
                         Study <kbd class="tes-hotkey-hint">U</kbd>
                       </button>
-                      <div class="badge-auto" data-action="toggle-auto-study" data-target="AUpg" data-field="aupg-auto-badge">
+                      <div class="badge-auto" data-action="toggle-auto-study" data-target="AUpg" data-field="aupg-auto-badge" style="display: none;">
                         Auto: Locked
                       </div>
                       <button class="btn-icon-only" data-action="show-info" data-topic="aupg" aria-label="A.Upg info">
@@ -22622,27 +25555,25 @@ function createRenderer(container, engine) {
                   </button>
                 </div>
 
-                <!-- 3. Algorithm Recalculation (ARec) - Revealed only if unlocks.ARec -->
-                <div class="tes-study-unit" id="study-unit-arec" style="display: none;">
-                  <article class="tes-study-row" id="study-row-arec">
+                <!-- 3. Algorithm Recalculation (ARec) - Visible from start, locked until ML2 -->
+                <div class="tes-study-unit" id="study-unit-arec">
+                  <article class="tes-study-row tes-study-row--locked" id="study-row-arec">
                     <div class="tes-study-left">
                       <img src="${tesIconPath("algorithm-recalculation")}" alt="" class="tes-study-icon" aria-hidden="true" />
                       <div class="tes-study-info">
-                        <span class="eyebrow">RECALCULATION STUDY</span>
                         <div class="tes-study-title-line">
                           <div class="tes-study-name" data-field="arec-title">Algorithm Recalculation (0)</div>
-                          <button class="btn-study-improve btn-study-improve--disabled" data-action="claim-study-improve" data-target="ARec" data-field="arec-improve-btn" aria-disabled="true" aria-label="Improve Algorithm Recalculation study speed" title="Study Improve: Accelerate study speed">
-                            <span class="improve-arrow">▲</span>
-                            <span class="improve-level-badge" data-field="arec-improve-badge" style="display: none;">0</span>
-                            <span class="improve-milestone-hint tabular" data-field="arec-improve-milestone">0/33</span>
-                          </button>
                         </div>
-                        <span class="tes-study-desc" data-field="arec-desc" style="font-size: 11px; color: var(--tes-text-secondary);">Accelerate energy production: convert 12 Algorithm Upgrades into a more powerful version!</span>
-                        <span class="tes-study-cost-hint" data-field="arec-cost-hint">Req 12 A.Upg</span>
+                        <span class="tes-study-desc" data-field="arec-desc">Accelerate energy production: convert <strong class="tes-conv-num">12</strong> Algorithm Upgrades into a more powerful version!</span>
                       </div>
                     </div>
 
                     <div class="tes-study-center">
+                      <button class="btn-study-improve btn-study-improve--disabled" data-action="claim-study-improve" data-target="ARec" data-field="arec-improve-btn" aria-disabled="true" aria-label="Improve Algorithm Recalculation study speed" title="Study Improve: Accelerate study speed">
+                        <span class="improve-arrow">▲</span>
+                        <span class="improve-level-badge" data-field="arec-improve-badge" style="display: none;">0</span>
+                        <span class="improve-milestone-hint tabular" data-field="arec-improve-milestone">0/21</span>
+                      </button>
                       <span class="tes-study-duration" data-field="arec-dur">0.50s</span>
                       <div class="tes-progress-circle-wrap" title="Study Progress">
                         <svg class="tes-progress-svg" width="22" height="22" viewBox="0 0 24 24">
@@ -22654,10 +25585,11 @@ function createRenderer(container, engine) {
                     </div>
 
                     <div class="tes-study-right">
-                      <button class="btn-primary" data-action="study-feature" data-target="ARec" data-count="1" data-field="arec-study-btn" title="Study Algorithm Recalculation (Hotkey: R)">
+                      <span class="tes-study-locked-slot" data-field="arec-locked-hint">Requires Machine Learning</span>
+                      <button class="btn-primary" data-action="study-feature" data-target="ARec" data-count="1" data-field="arec-study-btn" style="display: none;" title="Study Algorithm Recalculation (Hotkey: R)">
                         Study <kbd class="tes-hotkey-hint">R</kbd>
                       </button>
-                      <div class="badge-auto" data-action="toggle-auto-study" data-target="ARec" data-field="arec-auto-badge">
+                      <div class="badge-auto" data-action="toggle-auto-study" data-target="ARec" data-field="arec-auto-badge" style="display: none;">
                         Auto: Locked
                       </div>
                       <button class="btn-icon-only" data-action="show-info" data-topic="arec" aria-label="A.Rec info">
@@ -22679,21 +25611,19 @@ function createRenderer(container, engine) {
                     <div class="tes-study-left">
                       <img src="${tesIconPath("algorithm-redesign")}" alt="" class="tes-study-icon" aria-hidden="true" />
                       <div class="tes-study-info">
-                        <span class="eyebrow">REDESIGN STUDY</span>
                         <div class="tes-study-title-line">
                           <div class="tes-study-name" data-field="ared-title">Algorithm Redesign (0)</div>
-                          <button class="btn-study-improve btn-study-improve--disabled" data-action="claim-study-improve" data-target="ARed" data-field="ared-improve-btn" aria-disabled="true" aria-label="Improve Algorithm Redesign study speed" title="Study Improve: Accelerate study speed">
-                            <span class="improve-arrow">▲</span>
-                            <span class="improve-level-badge" data-field="ared-improve-badge" style="display: none;">0</span>
-                            <span class="improve-milestone-hint tabular" data-field="ared-improve-milestone">0/33</span>
-                          </button>
                         </div>
-                        <span class="tes-study-desc" data-field="ared-desc" style="font-size: 11px; color: var(--tes-text-secondary);">Accelerate energy production: convert 12 Algorithm Recalculations into a more powerful version!</span>
-                        <span class="tes-study-cost-hint" data-field="ared-cost-hint">Req 12 A.Rec</span>
+                        <span class="tes-study-desc" data-field="ared-desc">Accelerate energy production: convert <strong class="tes-conv-num">12</strong> Algorithm Recalculations into a more powerful version!</span>
                       </div>
                     </div>
 
                     <div class="tes-study-center">
+                      <button class="btn-study-improve btn-study-improve--disabled" data-action="claim-study-improve" data-target="ARed" data-field="ared-improve-btn" aria-disabled="true" aria-label="Improve Algorithm Redesign study speed" title="Study Improve: Accelerate study speed">
+                        <span class="improve-arrow">▲</span>
+                        <span class="improve-level-badge" data-field="ared-improve-badge" style="display: none;">0</span>
+                        <span class="improve-milestone-hint tabular" data-field="ared-improve-milestone">0/21</span>
+                      </button>
                       <span class="tes-study-duration" data-field="ared-dur">0.50s</span>
                       <div class="tes-progress-circle-wrap" title="Study Progress">
                         <svg class="tes-progress-svg" width="22" height="22" viewBox="0 0 24 24">
@@ -22754,13 +25684,13 @@ function createRenderer(container, engine) {
               <!-- Prestige Actions Row (Side-by-Side: Machine Learning & Setup Optimization) -->
               <div class="tes-prestige-row">
                 <!-- D. Machine Learning (Computer Learning) Card (Section 6.4) -->
-                <article class="tes-ml-card">
+                <article class="tes-ml-card" id="ml-card">
                   <div class="tes-ml-header">
                     <div class="tes-ml-title-group">
                       <img src="${tesIconPath("run-machine-learning")}" alt="" class="tes-ml-icon" aria-hidden="true" />
                       <div>
-                        <span class="eyebrow">COMPUTER LEARNING</span>
-                        <h4 class="tes-ml-title">Machine Learning (Soft Reset)</h4>
+                        <span class="eyebrow" data-i18n="ml.eyebrow">COMPUTER LEARNING</span>
+                        <h4 class="tes-ml-title" data-i18n="ml.title">Machine Learning (Soft Reset)</h4>
                       </div>
                     </div>
                     <button class="btn-icon-only" data-action="show-info" data-topic="ml" aria-label="Machine Learning info">
@@ -22768,18 +25698,20 @@ function createRenderer(container, engine) {
                     </button>
                   </div>
 
+                  <p class="tes-ml-desc" data-i18n="ml.desc">Resets studies for making them stronger.</p>
+
                   <div class="tes-rail-progress-section">
-                    <div class="tes-rail-progress-label">
-                      <span>Available Data (XP)</span>
-                      <span data-field="ml-progress-text">0 / 693 Data</span>
+                    <div class="tes-rail-progress-label tes-ml-progress-label">
+                      <span data-i18n="ml.availableData">Available Data (XP)</span>
+                      <span class="tes-ml-data-text tabular" data-field="ml-progress-text"><span class="tes-ml-data-cur" data-field="ml-data-current">0</span> / <span data-field="ml-data-req">100</span> Data</span>
                     </div>
                     <div class="tes-rail-progress-bar">
                       <div class="tes-rail-progress-fill" data-field="ml-progress-bar" style="width: 0%;"></div>
                     </div>
                   </div>
 
-                  <button class="btn-primary" data-action="run-machine-learning" data-field="ml-action-btn" title="Run Machine Learning (Hotkey: M)">
-                    Run Machine Learning (Adv to Level 2) <kbd class="tes-hotkey-hint">M</kbd>
+                  <button class="btn-primary tes-ml-action-btn" data-action="run-machine-learning" data-field="ml-action-btn" title="Run Machine Learning (Hotkey: M)">
+                    Need 100 Data <kbd class="tes-hotkey-hint">M</kbd>
                   </button>
                 </article>
 
@@ -22797,6 +25729,8 @@ function createRenderer(container, engine) {
                       <img src="${tesIconPath("icon-info")}" alt="" />
                     </button>
                   </div>
+
+                  <p class="tes-ml-desc" data-i18n="so.shortDesc">Resets Energy and devices for a permanent device multiplier.</p>
 
                   <div class="tes-rail-progress-section">
                     <div class="tes-rail-progress-label">
@@ -22921,14 +25855,14 @@ function createRenderer(container, engine) {
                       </div>
                     </article>
 
-                    <!-- AutoCalculator ARec (Revealed only if unlocks.ARec) -->
+                    <!-- AutoCalculator ARec (Unlocked at ML2) -->
                     <article class="tes-device-row" data-device-id="autoCalculator_ARec" id="device-row-chip-arec" style="display: none;">
                       <div class="tes-device-row-left">
                         <img src="${tesIconPath("auto-calculator-rec")}" alt="" class="tes-device-icon" aria-hidden="true" />
                         <div class="tes-device-main-info">
                           <div class="tes-device-title-line">
                             <span class="tes-device-name">AutoCalculator — Recalculations</span>
-                            <span class="badge-status badge-status--off" data-field="chip-arec-badge">480.00 pJ</span>
+                            <span class="badge-status badge-status--off" data-field="chip-arec-badge">${formatEnergy(1.92e-9)}</span>
                           </div>
                           <span class="tes-device-desc">Automatically performs studies of its assigned type.</span>
                         </div>
@@ -22982,7 +25916,7 @@ function createRenderer(container, engine) {
                             <span class="tes-device-name">Transistor Board</span>
                             <span class="badge-status badge-status--off" data-field="board-badge">${formatEnergy(2e-10)}</span>
                           </div>
-                          <span class="tes-device-desc">Distributes computational resources between studies.</span>
+                          <span class="tes-device-desc" data-i18n="device.board.desc">Distributes computational resources between studies. Includes 1 Transistor installed on AImp.</span>
                         </div>
                       </div>
                       <div class="tes-device-row-right">
@@ -23198,6 +26132,11 @@ function createRenderer(container, engine) {
         </main>
 
         <!-- MOBILE HOTKEYS BAR (anchored bottom, horizontally scrollable) -->
+        <!-- Mobile contextual ML availability indicator (shown only when ML is ready & card is offscreen) -->
+        <button type="button" class="tes-mobile-ml-ready" id="mobile-ml-ready-toast" data-action="scroll-to-ml" style="display: none;">
+          <span class="tes-ml-ready-dot" aria-hidden="true"></span>
+          <span>Machine Learning available</span>
+        </button>
         <div class="tes-mobile-hotkeys-bar" id="mobile-hotkeys-bar" role="region" aria-label="Mobile Hotkeys">
           <span class="tes-mobile-hotkeys-title">Hotkeys</span>
           <div class="tes-mobile-hotkeys-row" role="group" aria-label="Quick hotkey controls">
@@ -23228,6 +26167,12 @@ function createRenderer(container, engine) {
           </div>
         </div>
 
+        <!-- CONTEXTUAL HOTKEY HINT (non-blocking, auto-dismiss) -->
+        <div class="tes-hotkey-hint-toast" id="tes-hotkey-hint" role="status" aria-live="polite" style="display: none;">
+          <span class="tes-hotkey-hint-toast-text" data-field="hotkey-hint-text"></span>
+          <button type="button" class="tes-hotkey-hint-toast-close" data-action="dismiss-hotkey-hint" aria-label="Dismiss hint">&times;</button>
+        </div>
+
         <!-- CHALLENGES MODALS HOST -->
         <div id="ch-modals-host"></div>
 
@@ -23243,23 +26188,53 @@ function createRenderer(container, engine) {
             <div class="tes-narrative-actions" id="narrative-actions"></div>
           </div>
         </div>
+
+        <!-- DEDICATED LIGHTWEIGHT TUTORIAL / INSTRUCTIONAL MODAL OVERLAY -->
+        <div class="tes-tutorial-overlay" id="tutorial-modal-overlay" data-tut-action="backdrop" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="tutorial-modal-title">
+          <div class="tes-tutorial-modal" id="tutorial-modal">
+            <div class="tes-tutorial-header">
+              <div class="tes-tutorial-head-left">
+                <div class="tes-tutorial-badge-row">
+                  <svg class="tes-tutorial-bulb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M9 18h6" />
+                    <path d="M10 22h4" />
+                    <path d="M12 2a7 7 0 0 0-4 12.74c.58.43 1 1.07 1 1.79V17h6v-.47c0-.72.42-1.36 1-1.79A7 7 0 0 0 12 2z" />
+                  </svg>
+                  <span class="tes-tutorial-pill" id="tutorial-modal-pill">TUTORIAL</span>
+                </div>
+                <h3 class="tes-tutorial-title" id="tutorial-modal-title"></h3>
+              </div>
+              <button type="button" class="tes-tutorial-close" data-tut-action="close" aria-label="Close tutorial">&times;</button>
+            </div>
+            <div class="tes-tutorial-body" id="tutorial-modal-body"></div>
+            <div class="tes-tutorial-footer">
+              <label class="tes-tutorial-checkbox">
+                <input type="checkbox" id="tutorial-modal-checkbox" data-tut-action="toggle-auto-open-tutorials" />
+                <span id="tutorial-modal-checkbox-label">Don't automatically show new tutorials</span>
+              </label>
+              <button type="button" class="btn-primary" id="tutorial-modal-got-it" data-tut-action="got-it">Got it</button>
+            </div>
+          </div>
+        </div>
       </div>
     `;
 
-    // Bind local listeners for News hover pause
+    // Bind local listeners for News hover pause & continuous marquee chaining
     const newsBox = container.querySelector("#news-ticker");
+    const newsContentEl = container.querySelector('[data-field="news-content"]');
     if (newsBox) {
-      newsBox.addEventListener("mouseenter", () => {
-        isNewsPaused = true;
-      });
-      newsBox.addEventListener("mouseleave", () => {
-        isNewsPaused = false;
-      });
-      newsBox.addEventListener("focusin", () => {
-        isNewsPaused = true;
-      });
-      newsBox.addEventListener("focusout", () => {
-        isNewsPaused = false;
+      const setPaused = (paused) => {
+        isNewsPaused = paused;
+        newsBox.classList.toggle("tes-news-ticker--paused", paused);
+      };
+      newsBox.addEventListener("mouseenter", () => setPaused(true));
+      newsBox.addEventListener("mouseleave", () => setPaused(false));
+      newsBox.addEventListener("focusin", () => setPaused(true));
+      newsBox.addEventListener("focusout", () => setPaused(false));
+    }
+    if (newsContentEl) {
+      newsContentEl.addEventListener("animationend", () => {
+        advanceWeightedNews();
       });
     }
 
@@ -23291,16 +26266,49 @@ function createRenderer(container, engine) {
     }
 
     cacheDomElements();
+    setLanguage(engine.state?.settings?.language || getLanguage());
+    applyI18nAttributes(container);
     isMounted = true;
   }
 
   let dom = null;
   let lastActiveDrawer = null;
+  const lastWrittenText = new WeakMap();
+  const lastWrittenHtml = new WeakMap();
+  const lastWrittenTitle = new WeakMap();
 
+  function clearDomWriteCaches() {
+    domCacheEpoch += 1;
+  }
+
+  let domCacheEpoch = 0;
   function setElText(el, val) {
-    if (el && el.textContent !== String(val)) {
-      el.textContent = String(val);
+    if (!el) return;
+    const str = String(val);
+    const prev = lastWrittenText.get(el);
+    if (prev && prev.epoch === domCacheEpoch && prev.val === str) return;
+    el.textContent = str;
+    lastWrittenText.set(el, { epoch: domCacheEpoch, val: str });
+  }
+
+  function setElHtml(el, html) {
+    if (!el) return;
+    const str = String(html);
+    const prev = lastWrittenHtml.get(el);
+    if (prev && prev.epoch === domCacheEpoch && prev.val === str) return;
+    el.innerHTML = str;
+    lastWrittenHtml.set(el, { epoch: domCacheEpoch, val: str });
+  }
+
+  function setElTitle(el, title) {
+    if (!el) return;
+    const str = String(title ?? "");
+    const prev = lastWrittenTitle.get(el);
+    if (prev && prev.epoch === domCacheEpoch && prev.val === str) return;
+    if (el.getAttribute?.("title") !== str) {
+      el.title = str;
     }
+    lastWrittenTitle.set(el, { epoch: domCacheEpoch, val: str });
   }
 
   function cacheDomElements() {
@@ -23312,6 +26320,8 @@ function createRenderer(container, engine) {
       tabParticles: container.querySelector("#tab-particles"),
       tabChallenges: container.querySelector("#tab-challenges"),
       navTabScience: container.querySelector("#nav-tab-science"),
+      navTabDevices: container.querySelector("#nav-tab-devices"),
+      devicesNavIndicator: container.querySelector('[data-field="devices-nav-indicator"]'),
       navScienceLabel: container.querySelector('[data-field="nav-science-label"]'),
       navTabParticles: container.querySelector("#nav-tab-particles"),
       navParticlesLabel: container.querySelector('[data-field="nav-particles-label"]'),
@@ -23347,16 +26357,25 @@ function createRenderer(container, engine) {
       ),
       energyNetItem: container.querySelector("#energy-net-item"),
       energyNet: container.querySelector('[data-field="energy-net"]'),
+      crcGrossLabel: container.querySelector('[data-field="crc-gross-label"]'),
       crcRate: container.querySelector('[data-field="crc-rate"]'),
       crcGrowth: container.querySelector('[data-field="crc-growth"]'),
       crcLevelMult: container.querySelector('[data-field="crc-level-mult"]'),
       btnStats: container.querySelector("#btn-stats"),
       synthTeaserCard: container.querySelector("#synth-teaser-card"),
       narrativeOverlay: container.querySelector("#narrative-overlay"),
+      tutorialOverlay: container.querySelector("#tutorial-modal-overlay"),
+      tutorialPill: container.querySelector("#tutorial-modal-pill"),
+      tutorialTitle: container.querySelector("#tutorial-modal-title"),
+      tutorialBody: container.querySelector("#tutorial-modal-body"),
+      tutorialCheckbox: container.querySelector("#tutorial-modal-checkbox"),
+      tutorialCheckboxLabel: container.querySelector("#tutorial-modal-checkbox-label"),
+      tutorialGotIt: container.querySelector("#tutorial-modal-got-it"),
       narrativeTitle: container.querySelector("#narrative-title"),
       narrativeBody: container.querySelector("#narrative-body"),
       narrativeActions: container.querySelector("#narrative-actions"),
 
+      energyEraSection: container.querySelector('.tes-energy-era-section'),
       energyEraPercent: container.querySelector('[data-field="energy-era-percent"]'),
       energyEraFill: container.querySelector('[data-field="energy-era-fill"]'),
       energyEraTrack: container.querySelector('.tes-energy-era-track'),
@@ -23371,10 +26390,11 @@ function createRenderer(container, engine) {
       aimpInstallTransistor: container.querySelector('[data-field="aimp-install-transistor"]'),
       aimpTransistorCost: container.querySelector('[data-field="aimp-transistor-cost"]'),
 
+      aupgRow: container.querySelector("#study-row-aupg"),
       aupgTitle: container.querySelector('[data-field="aupg-title"]'),
       aupgDur: container.querySelector('[data-field="aupg-dur"]'),
       aupgDesc: container.querySelector('[data-field="aupg-desc"]'),
-      aupgCostHint: container.querySelector('[data-field="aupg-cost-hint"]'),
+      aupgLockedHint: container.querySelector('[data-field="aupg-locked-hint"]'),
       aupgRing: container.querySelector('[data-field="aupg-progress-ring"]'),
       aupgAutoBadge: container.querySelector('[data-field="aupg-auto-badge"]'),
       aupgBtn: container.querySelector('[data-field="aupg-study-btn"]'),
@@ -23389,7 +26409,7 @@ function createRenderer(container, engine) {
       arecTitle: container.querySelector('[data-field="arec-title"]'),
       arecDur: container.querySelector('[data-field="arec-dur"]'),
       arecDesc: container.querySelector('[data-field="arec-desc"]'),
-      arecCostHint: container.querySelector('[data-field="arec-cost-hint"]'),
+      arecLockedHint: container.querySelector('[data-field="arec-locked-hint"]'),
       arecRing: container.querySelector('[data-field="arec-progress-ring"]'),
       arecAutoBadge: container.querySelector('[data-field="arec-auto-badge"]'),
       arecBtn: container.querySelector('[data-field="arec-study-btn"]'),
@@ -23404,7 +26424,6 @@ function createRenderer(container, engine) {
       aredTitle: container.querySelector('[data-field="ared-title"]'),
       aredDur: container.querySelector('[data-field="ared-dur"]'),
       aredDesc: container.querySelector('[data-field="ared-desc"]'),
-      aredCostHint: container.querySelector('[data-field="ared-cost-hint"]'),
       aredRing: container.querySelector('[data-field="ared-progress-ring"]'),
       aredAutoBadge: container.querySelector('[data-field="ared-auto-badge"]'),
       aredBtn: container.querySelector('[data-field="ared-study-btn"]'),
@@ -23421,9 +26440,12 @@ function createRenderer(container, engine) {
       bpStudyCostHint: container.querySelector('[data-field="bp-study-cost-hint"]'),
       bpStudyBtn: container.querySelector('[data-field="bp-study-btn"]'),
 
+      mlCard: container.querySelector(".tes-ml-card"),
       mlProgressText: container.querySelector(
         '[data-field="ml-progress-text"]',
       ),
+      mlDataCurrent: container.querySelector('[data-field="ml-data-current"]'),
+      mlDataReq: container.querySelector('[data-field="ml-data-req"]'),
       mlProgressBar: container.querySelector('[data-field="ml-progress-bar"]'),
       mlBtn: container.querySelector('[data-field="ml-action-btn"]'),
 
@@ -23466,6 +26488,8 @@ function createRenderer(container, engine) {
       drawersContainer: container.querySelector("#tes-drawers-container"),
       popoverContainer: container.querySelector("#tes-popover-container"),
       mobileHotkeysBar: container.querySelector("#mobile-hotkeys-bar"),
+      railMlReadyBtn: container.querySelector("#rail-ml-ready-btn"),
+      mobileMlReadyToast: container.querySelector("#mobile-ml-ready-toast"),
       shellEl: container.querySelector(".tes-shell"),
       mobileHotkeyBtns: Array.from(container.querySelectorAll(".tes-mobile-hotkey-btn")),
     };
@@ -23593,7 +26617,7 @@ function createRenderer(container, engine) {
 
     // 1. Facility Rail Values (Always visible on all screens)
     const compLevel = state.computerLevel ?? 1;
-    setElText(dom.railFacilityLevel, `Level ${compLevel}`);
+    setElText(dom.railFacilityLevel, t("rail.level", { level: compLevel }, `Level ${compLevel}`));
     const currentData = calculateEffectiveAvailableData(state, config);
     const reqData = calculateRequiredDataForNextComputerLevel(
       compLevel,
@@ -23610,6 +26634,8 @@ function createRenderer(container, engine) {
       if (dom.railDataBar.style.width !== ratioStr)
         dom.railDataBar.style.width = ratioStr;
     }
+    ensureMlOffscreenListeners();
+    updateMlOffscreenIndicators(state);
     setElText(dom.railEnergy, formatEnergy(state.energy));
 
     // Science Points rail row if unlocked
@@ -23639,17 +26665,18 @@ function createRenderer(container, engine) {
       const statsUnlocked = Boolean(isOwned || state.devMode);
       if (statsUnlocked) {
         dom.btnStats.disabled = false;
-        dom.btnStats.title = "Simulation Statistics";
-        dom.btnStats.classList.remove("btn-utility--disabled");
+        setElTitle(dom.btnStats, isPtBr() ? "Estatísticas da Simulação" : "Simulation Statistics");
+        dom.btnStats.classList.remove("btn-utility--disabled", "tes-nav-tab--disabled");
       } else {
         dom.btnStats.disabled = true;
-        dom.btnStats.title = "Requires Statistics Display";
-        dom.btnStats.classList.add("btn-utility--disabled");
+        setElTitle(dom.btnStats, isPtBr() ? "Requer Painel de Estatísticas" : "Requires Statistics Display");
+        dom.btnStats.classList.add("btn-utility--disabled", "tes-nav-tab--disabled");
       }
     }
 
-    // Narrative Milestone Triggers Check (Part 2)
+    // Narrative Milestone Triggers Check (Part 2) & Progressive Tutorials
     checkNarrativeTriggers(state);
+    checkTutorialTriggers(state);
 
     // Update Mobile Hotkeys bar visibility & live unlocked states (no DOM rebuild)
     if (dom.mobileHotkeysBar) {
@@ -23678,7 +26705,101 @@ function createRenderer(container, engine) {
       }
     }
 
-    // Tab Switching Display
+    // Keep discovery encyclopedia list synced monotonically
+    syncDiscoveredMechanics(state, config);
+
+    // Tab Switching Display (enforce Devices unlock consistently)
+    const devicesUnlocked = isDevicesUnlocked(state);
+    const canVisitDevices = devicesUnlocked || Boolean(state.devMode);
+    if (dom.navTabDevices) {
+      dom.navTabDevices.disabled = !canVisitDevices;
+      dom.navTabDevices.classList.toggle("tes-nav-tab--disabled", !canVisitDevices);
+      setElTitle(
+        dom.navTabDevices,
+        canVisitDevices
+          ? t("nav.devicesTitleUnlocked", null, "Devices & Hardware")
+          : t("nav.devicesTitleLocked", null, "Unlocks after your first Machine Learning."),
+      );
+      dom.navTabDevices.setAttribute(
+        "aria-label",
+        canVisitDevices
+          ? t("nav.devices", null, "Devices")
+          : t("nav.devicesAriaLocked", null, "Devices locked. Unlocks after your first Machine Learning."),
+      );
+      // Persistent highlight on Devices once unlocked until the player clicks it for the first time
+      // Defer while narrative modal (especially first-ML SYSTEM UPDATE) is pending/open so the player sees it
+      const deferDevicesHighlight = Boolean(activeNarrativeMilestone || isPendingFirstMlNarrative(state));
+      const needsFirstDevicesVisit = devicesUnlocked && !state.discovery?.devicesVisited && !deferDevicesHighlight;
+      dom.navTabDevices.classList.toggle("tes-nav-tab--first-unlock", needsFirstDevicesVisit);
+      let newBadge = dom.navTabDevices.querySelector(".tes-discovery-badge--devices");
+      if (needsFirstDevicesVisit) {
+        if (!newBadge && typeof document !== "undefined") {
+          newBadge = document.createElement("span");
+          newBadge.className = "tes-discovery-badge tes-discovery-badge--devices";
+          dom.navTabDevices.appendChild(newBadge);
+        }
+        if (newBadge) setElText(newBadge, t("nav.new", null, "NEW"));
+      } else if (newBadge) {
+        newBadge.remove();
+      }
+    }
+    if (dom.devicesNavIndicator) {
+      if (!devicesUnlocked) {
+        dom.devicesNavIndicator.style.display = "none";
+        dom.devicesNavIndicator.className = "tes-nav-indicator";
+      } else {
+        const indicatorIds = [
+          "autoCalculator_AImp",
+          "autoCalculator_AUpg",
+          "autoCalculator_ARec",
+          "autoCalculator_ARed",
+          "transistorBoard",
+          "transistor",
+          "microprocessor",
+          "overclocker",
+          "crcGadget",
+          "capacitor",
+          "processor",
+          "ram",
+          "statisticsDisplay",
+        ];
+        let hasUnownedAffordable = false;
+        let hasRepeatableAffordable = false;
+        for (const id of indicatorIds) {
+          const el = getElement(id);
+          if (!el) continue;
+          const ev = evaluateElement(el, state, config, 1);
+          if (!ev || !ev.isRevealed || !ev.strictUnlocked || ev.challengeBlocked || !ev.canAfford) continue;
+          if (!ev.naturallyEligible) continue;
+          if (ev.owned === 0) {
+            hasUnownedAffordable = true;
+            break;
+          }
+          if (!ev.unique) {
+            hasRepeatableAffordable = true;
+          }
+        }
+        if (hasUnownedAffordable) {
+          dom.devicesNavIndicator.style.display = "inline-block";
+          const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+          dom.devicesNavIndicator.className = reduced
+            ? "tes-nav-indicator tes-nav-indicator--static"
+            : "tes-nav-indicator tes-nav-indicator--pulse";
+          setElTitle(dom.devicesNavIndicator, "New affordable device available");
+        } else if (hasRepeatableAffordable) {
+          dom.devicesNavIndicator.style.display = "inline-block";
+          dom.devicesNavIndicator.className = "tes-nav-indicator tes-nav-indicator--static";
+          setElTitle(dom.devicesNavIndicator, "Upgrade affordable");
+        } else {
+          dom.devicesNavIndicator.style.display = "none";
+          dom.devicesNavIndicator.className = "tes-nav-indicator";
+        }
+      }
+    }
+
+    if ((state.ui?.activeTab || "energy") === "devices" && !canVisitDevices) {
+      state.ui.activeTab = "energy";
+    }
     const activeTab = state.ui?.activeTab || "energy";
     if (dom.tabEnergy) {
       const showEnergy = activeTab === "energy";
@@ -23710,14 +26831,14 @@ function createRenderer(container, engine) {
       dom.navTabScience.disabled = !sciUnlocked;
       dom.navTabScience.classList.toggle("tes-nav-tab--disabled", !sciUnlocked);
       if (dom.navScienceLabel) setElText(dom.navScienceLabel, sciUnlocked ? "Science" : "???");
-      dom.navTabScience.title = sciUnlocked ? "Science Tree & Automation" : "Unlock via Particle Synthesis (100e9 J)";
+      setElTitle(dom.navTabScience, sciUnlocked ? "Science Tree & Automation" : "Unlock via Particle Synthesis (100e9 J)");
     }
     const partUnlocked = Boolean(state.science?.particlesUnlocked);
     if (dom.navTabParticles) {
       dom.navTabParticles.disabled = !partUnlocked;
       dom.navTabParticles.classList.toggle("tes-nav-tab--disabled", !partUnlocked);
       if (dom.navParticlesLabel) setElText(dom.navParticlesLabel, partUnlocked ? "Particles" : "???");
-      dom.navTabParticles.title = partUnlocked ? "Particles Era" : "Locked";
+      setElTitle(dom.navTabParticles, partUnlocked ? "Particles Era" : "Locked");
     }
     if (dom.railRowSp) {
       dom.railRowSp.style.display = state.science?.unlocked ? "flex" : "none";
@@ -23753,7 +26874,7 @@ function createRenderer(container, engine) {
       dom.navTabChallenges.disabled = !chUnlocked;
       dom.navTabChallenges.classList.toggle("tes-nav-tab--disabled", !chUnlocked);
       if (dom.navChallengesLabel) setElText(dom.navChallengesLabel, chUnlocked ? "Challenges" : "???");
-      dom.navTabChallenges.title = chUnlocked ? "Energy Challenges" : "Unlock via Particle Synthesis";
+      setElTitle(dom.navTabChallenges, chUnlocked ? "Energy Challenges" : "Unlock via Particle Synthesis");
     }
     if (!challengesController) challengesController = createChallengesController(engine, container);
     challengesController.bindEvents();
@@ -23835,6 +26956,9 @@ function createRenderer(container, engine) {
       }
     }
 
+    // First-Discovery Highlights (one at a time, persisted across saves & resets)
+    checkDiscoveryHighlights(state, config);
+
     // 3. Render Active Drawers / Modals (only if open or closed)
     renderDrawersAndModals(state, config);
   }
@@ -23857,7 +26981,40 @@ function createRenderer(container, engine) {
 
     // Cosmic Radiation Condenser (CRC) displays GROSS Production
     setElText(dom.crcRate, formatRate(prodRate));
-    setElText(dom.crcLevelMult, `Level ${compLevel}`);
+    // Pop-highlight CRC production the first time each Study tier is ever completed in this save
+    if (dom.crcRate && state.discovery) {
+      if (!state.discovery.firstStudiesPurchased || typeof state.discovery.firstStudiesPurchased !== "object") {
+        state.discovery.firstStudiesPurchased = { AImp: false, AUpg: false, ARec: false, ARed: false };
+      }
+      const fsp = state.discovery.firstStudiesPurchased;
+      let triggeredNewStudyPop = false;
+      for (const tier of ["AImp", "AUpg", "ARec", "ARed"]) {
+        const hasAny = Boolean(
+          (state.algorithms?.[tier]?.produced ?? 0) > 0 ||
+          (state.algorithms?.[tier]?.owned ?? 0) > 0 ||
+          (state.stats?.studiesCompleted?.[tier] ?? 0) > 0
+        );
+        if (hasAny && !fsp[tier]) {
+          fsp[tier] = true;
+          triggeredNewStudyPop = true;
+        }
+      }
+      if (triggeredNewStudyPop) {
+        const popTarget = dom.crcRate.closest?.("#crc-gross-line") || dom.crcRate;
+        const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+        if (!reduced) {
+          if (dom._crcPopTimer) clearTimeout(dom._crcPopTimer);
+          popTarget.classList.remove("tes-crc-production--pop");
+          if (popTarget.offsetWidth !== undefined) void popTarget.offsetWidth;
+          popTarget.classList.add("tes-crc-production--pop");
+          dom._crcPopTimer = setTimeout(() => {
+            popTarget?.classList?.remove("tes-crc-production--pop");
+            dom._crcPopTimer = null;
+          }, 820);
+        }
+      }
+    }
+    setElText(dom.crcLevelMult, t("rail.level", { level: compLevel }, `Level ${compLevel}`));
 
     // CRC Growth Indicator (Part 4)
     if (dom.crcGrowth) {
@@ -23877,11 +27034,21 @@ function createRenderer(container, engine) {
       }
     }
 
-    // Stored Energy displays NET Production: Gross - Overflow Decay
+    // Consolidated CRC Production: Gross, Net (only when different from Gross), Growth %, and Decay/Cap
     const decayActive = Boolean(state.science?.decayActive);
     const cellCap = calculatePowerCellCapacity(state.science?.powerCells ?? 0, config);
     const decayRate = decayActive ? calculateOverflowDecayRate(state.energy, cellCap, config) : big(0);
     const netRate = prodRate.sub(decayRate);
+    const ratesDiffer = !netRate.eq(prodRate);
+
+    if (dom.crcGrossLabel) {
+      const wantGrossLabel = ratesDiffer ? "inline" : "none";
+      if (dom.crcGrossLabel.style.display !== wantGrossLabel) dom.crcGrossLabel.style.display = wantGrossLabel;
+    }
+    if (dom.energyNetItem) {
+      const wantNetDisp = ratesDiffer ? "flex" : "none";
+      if (dom.energyNetItem.style.display !== wantNetDisp) dom.energyNetItem.style.display = wantNetDisp;
+    }
     setElText(dom.energyNet, formatRate(netRate));
 
     const decayItem = container.querySelector("#energy-decay-item");
@@ -23916,8 +27083,26 @@ function createRenderer(container, engine) {
       }
     }
 
-    // Energy Era Progression Bar (Section 5)
-    if (dom.energyEraPercent) {
+    // Energy Era Progression Bar (Progressive disclosure: hidden until first Machine Learning)
+    const energyBarRevealed = isEnergyObjectiveRevealed(state);
+    if (energyBarRevealed && state.discovery && !state.discovery.energyBarRevealed) {
+      state.discovery.energyBarRevealed = true;
+    }
+    if (dom.energyEraSection) {
+      const wasHidden = dom.energyEraSection.classList.contains("tes-energy-era-section--hidden");
+      dom.energyEraSection.classList.toggle("tes-energy-era-section--hidden", !energyBarRevealed);
+      if (energyBarRevealed && lastEnergyBarRevealed === false && wasHidden) {
+        const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+        if (!reduced) {
+          dom.energyEraSection.classList.remove("tes-energy-era-section--fade-in");
+          if (dom.energyEraSection.offsetWidth !== undefined) void dom.energyEraSection.offsetWidth;
+          dom.energyEraSection.classList.add("tes-energy-era-section--fade-in");
+        }
+      }
+    }
+    lastEnergyBarRevealed = energyBarRevealed;
+
+    if (dom.energyEraPercent && energyBarRevealed) {
       const preview = calculateSynthesisPreview(state, config);
       let eraProgress;
       let eraPercent;
@@ -23956,7 +27141,7 @@ function createRenderer(container, engine) {
         } else if (state.science?.milestone1e62Reached) {
           setElText(dom.energyEraLabel, "100e60 J Milestone Reached");
         } else {
-          setElText(dom.energyEraLabel, "Total Stored Energy Required");
+          setElText(dom.energyEraLabel, t("energy.requiredLabel", null, "Total Stored Energy Required"));
         }
       }
       if (dom.energySynthCta) {
@@ -23977,13 +27162,47 @@ function createRenderer(container, engine) {
       const currentStudies = state.algorithms?.[target]?.owned ?? 0;
       const canImprove = currentStudies >= nextMilestone;
       if (btnImprove) {
+        const wasAvailable = btnImprove.classList.contains("btn-study-improve--available");
         btnImprove.disabled = !canImprove;
         btnImprove.setAttribute("aria-disabled", String(!canImprove));
         btnImprove.classList.toggle("btn-study-improve--available", canImprove);
         btnImprove.classList.toggle("btn-study-improve--disabled", !canImprove);
-        btnImprove.title = canImprove
-          ? `Click to claim Level ${curImprove.claimed + 1} Improve (${calculateStudyImproveMultiplier(curImprove.claimed + 1, config).toFixed(3)}x study speed)`
-          : `Study Improve: ${curImprove.claimed > 0 ? `Level ${curImprove.claimed} | ` : ""}${formatInteger(currentStudies)} / ${formatInteger(nextMilestone)} current studies`;
+        const pulseKey = `${target}:${curImprove.claimed}`;
+        // Reset pulsed keys when claimed count goes back to 0 on prestige resets
+        if (curImprove.claimed === 0) {
+          for (const k of Array.from(studyImprovePulsedKeys)) {
+            if (k.startsWith(`${target}:`) && k !== pulseKey) studyImprovePulsedKeys.delete(k);
+          }
+        }
+        if (canImprove && !wasAvailable && !studyImprovePulsedKeys.has(pulseKey)) {
+          studyImprovePulsedKeys.add(pulseKey);
+          const isFirstEverStudyLevel = !state.discovery?.firstStudyLevelAvailable;
+          if (isFirstEverStudyLevel) {
+            if (!state.discovery) state.discovery = createInitialDiscoveryState();
+            state.discovery.firstStudyLevelAvailable = true;
+          }
+          const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+          if (!reduced) {
+            const prevTimer = studyImprovePulseTimers.get(btnImprove);
+            if (prevTimer) clearTimeout(prevTimer);
+            btnImprove.classList.remove("btn-study-improve--just-available", "btn-study-improve--first-discovery");
+            if (btnImprove.offsetWidth !== undefined) void btnImprove.offsetWidth;
+            btnImprove.classList.add(isFirstEverStudyLevel ? "btn-study-improve--first-discovery" : "btn-study-improve--just-available");
+            const t = setTimeout(() => {
+              btnImprove.classList.remove("btn-study-improve--just-available", "btn-study-improve--first-discovery");
+              studyImprovePulseTimers.delete(btnImprove);
+            }, isFirstEverStudyLevel ? 3200 : 2200);
+            studyImprovePulseTimers.set(btnImprove, t);
+          }
+        } else if (!canImprove && (btnImprove.classList.contains("btn-study-improve--just-available") || btnImprove.classList.contains("btn-study-improve--first-discovery"))) {
+          btnImprove.classList.remove("btn-study-improve--just-available", "btn-study-improve--first-discovery");
+        }
+        setElTitle(
+          btnImprove,
+          canImprove
+            ? `Click to claim Level ${curImprove.claimed + 1} Improve (${calculateStudyImproveMultiplier(curImprove.claimed + 1, config).toFixed(3)}x study speed)`
+            : `Study Improve: ${curImprove.claimed > 0 ? `Level ${curImprove.claimed} | ` : ""}${formatInteger(currentStudies)} / ${formatInteger(nextMilestone)} current studies`,
+        );
       }
       if (milestoneImprove) {
         setElText(milestoneImprove, `${formatInteger(currentStudies)}/${formatInteger(nextMilestone)}`);
@@ -24020,14 +27239,14 @@ function createRenderer(container, engine) {
         cardInstall.classList.toggle("tes-install-transistor-card--available", isEligible);
         cardInstall.classList.toggle("tes-install-transistor-card--disabled", !isEligible);
         if (!boardOwned) {
-          cardInstall.title = "Requires Transistor Board";
+          setElTitle(cardInstall, "Requires Transistor Board");
         } else if (!studyUnlocked) {
-          cardInstall.title = "Study locked";
+          setElTitle(cardInstall, "Study locked");
         } else if (!canAfford) {
-          cardInstall.title = `Insufficient Energy (${formatEnergy(tCost)} required)`;
+          setElTitle(cardInstall, `Insufficient Energy (${formatEnergy(tCost)} required)`);
         } else {
           const alloc = state.devices?.transistorAllocations?.[target] ?? 0;
-          cardInstall.title = `Install 1 Transistor into ${target} (currently ${alloc} installed)`;
+          setElTitle(cardInstall, `Install 1 Transistor into ${target} (currently ${alloc} installed)`);
         }
       }
     };
@@ -24076,8 +27295,8 @@ function createRenderer(container, engine) {
       if (!hasChip) {
         if (dom.aimpAutoBadge.className !== "badge-auto badge-auto--locked") {
           dom.aimpAutoBadge.className = "badge-auto badge-auto--locked";
-          dom.aimpAutoBadge.textContent = "Auto: Locked";
-          dom.aimpAutoBadge.title = "Requires AutoCalculator — Improvements";
+          setElText(dom.aimpAutoBadge, "Auto: Locked");
+          setElTitle(dom.aimpAutoBadge, "Requires AutoCalculator — Improvements");
         }
       } else {
         const isEnabled = state.devices?.chips?.enabled?.AImp !== false;
@@ -24085,75 +27304,173 @@ function createRenderer(container, engine) {
         const targetText = isEnabled ? "Auto: ON" : "Auto: OFF";
         if (dom.aimpAutoBadge.className !== targetClass) {
           dom.aimpAutoBadge.className = targetClass;
-          dom.aimpAutoBadge.textContent = targetText;
-          dom.aimpAutoBadge.title = "Click to toggle automated studying";
+          setElText(dom.aimpAutoBadge, targetText);
+          setElTitle(dom.aimpAutoBadge, "Click to toggle automated studying");
         }
       }
     }
 
-    // Algorithm Upgrade
-    const aUpgOwned = state.algorithms?.AUpg?.owned ?? 0;
-    setElText(dom.aupgTitle, `Algorithm Upgrade (${formatInteger(aUpgOwned)})`);
-    const aUpgDur = calculateEffectiveStudyDuration(
-      "AUpg",
-      state,
-      config,
-      engine.statResolver,
-    );
+    // Algorithm Upgrade (always visible from start; locked until ML2, gray until first affordable this SO)
+    if (!state.studyAffordedThisSo || typeof state.studyAffordedThisSo !== "object") {
+      state.studyAffordedThisSo = { AUpg: false, ARec: false, ARed: false };
+    }
     const convCost = calculateEffectiveConversionFactor(state, config);
-    setElText(dom.aupgDesc, `Accelerate energy production: convert ${formatInteger(convCost)} Algorithm Improvements into a more powerful version!`);
-    setElText(dom.aupgCostHint, `Req ${formatInteger(convCost)} A.Imp`);
-    setElText(dom.aupgDur, formatStudyDuration(aUpgDur));
+    const isAupgUnlocked = Boolean(
+      state.unlocks?.AUpg ||
+      (state.computerLevel ?? 1) >= 2 ||
+      (state.facilityOptimizations ?? 0) >= 1
+    );
+    const showAupgStudyBtn = isAupgUnlocked || Boolean(state.devMode);
     const aUpgCanAfford = (state.algorithms?.AImp?.owned ?? 0) >= convCost;
+    if (isAupgUnlocked && aUpgCanAfford && !state.studyAffordedThisSo.AUpg) {
+      state.studyAffordedThisSo.AUpg = true;
+    }
+    if (dom.aupgRow) {
+      dom.aupgRow.classList.toggle("tes-study-row--locked", !isAupgUnlocked);
+      dom.aupgRow.classList.toggle("tes-study-row--unreached", isAupgUnlocked && !state.studyAffordedThisSo.AUpg && !state.devMode);
+    }
+    if (dom.aupgLockedHint) {
+      const wantDisp = showAupgStudyBtn ? "none" : "inline-flex";
+      if (dom.aupgLockedHint.style.display !== wantDisp) dom.aupgLockedHint.style.display = wantDisp;
+    }
     if (dom.aupgBtn) {
-      const disabled = !aUpgCanAfford && !state.devMode;
-      if (dom.aupgBtn.disabled !== disabled) dom.aupgBtn.disabled = disabled;
+      const wantBtnDisp = showAupgStudyBtn ? "" : "none";
+      if (dom.aupgBtn.style.display !== wantBtnDisp) dom.aupgBtn.style.display = wantBtnDisp;
     }
     if (dom.aupgRing) {
-      const aUpgStudy = state.manualStudies?.AUpg ?? (state.manualStudy?.target === "AUpg" ? state.manualStudy : null);
-      const isAUpgActive = Boolean(aUpgStudy?.active);
-      if (isAUpgActive && aUpgDur > 0) {
-        if (aUpgDur < 0.05) {
-          dom.aupgRing.setAttribute("stroke-dashoffset", "0");
-        } else {
-          const progress = Math.min(
-            1,
-            (aUpgStudy?.elapsed ?? 0) / aUpgDur,
-          );
-          const offset = (56.5 * (1 - progress)).toFixed(1);
-          if (dom.aupgRing.getAttribute("stroke-dashoffset") !== offset) {
-            dom.aupgRing.setAttribute("stroke-dashoffset", offset);
-          }
-        }
-      } else if (dom.aupgRing.getAttribute("stroke-dashoffset") !== "56.5") {
-        dom.aupgRing.setAttribute("stroke-dashoffset", "56.5");
+      const centerEl = dom.aupgRing.closest?.(".tes-study-center");
+      if (centerEl) {
+        const wantCenterDisp = showAupgStudyBtn ? "" : "none";
+        if (centerEl.style.display !== wantCenterDisp) centerEl.style.display = wantCenterDisp;
       }
     }
     if (dom.aupgAutoBadge) {
-      const hasChip = (state.devices?.chips?.allocations?.AUpg ?? 0) > 0;
-      if (!hasChip) {
-        if (dom.aupgAutoBadge.className !== "badge-auto badge-auto--locked") {
-          dom.aupgAutoBadge.className = "badge-auto badge-auto--locked";
-          dom.aupgAutoBadge.textContent = "Auto: Locked";
+      const wantAutoDisp = showAupgStudyBtn ? "" : "none";
+      if (dom.aupgAutoBadge.style.display !== wantAutoDisp) dom.aupgAutoBadge.style.display = wantAutoDisp;
+    }
+    if (dom.aupgImproveBtn) {
+      const wantImpDisp = isAupgUnlocked ? "" : "none";
+      if (dom.aupgImproveBtn.style.display !== wantImpDisp) dom.aupgImproveBtn.style.display = wantImpDisp;
+    }
+    if (isAupgUnlocked) {
+      const aUpgOwned = state.algorithms?.AUpg?.owned ?? 0;
+      setElText(dom.aupgTitle, `Algorithm Upgrade (${formatInteger(aUpgOwned)})`);
+      const aUpgDur = calculateEffectiveStudyDuration(
+        "AUpg",
+        state,
+        config,
+        engine.statResolver,
+      );
+      const aupgHtml = isPtBr()
+        ? t("study.aupg.desc", { cost: `<strong class="tes-conv-num">${formatInteger(convCost)}</strong>` }, "")
+        : `Accelerate energy production: convert <strong class="tes-conv-num">${formatInteger(convCost)}</strong> Algorithm Improvements into a more powerful version!`;
+      setElHtml(dom.aupgDesc, aupgHtml);
+      setElText(dom.aupgDur, formatStudyDuration(aUpgDur));
+      if (dom.aupgBtn) {
+        const disabled = !aUpgCanAfford && !state.devMode;
+        if (dom.aupgBtn.disabled !== disabled) dom.aupgBtn.disabled = disabled;
+        setElTitle(dom.aupgBtn, t("study.aupg.title", null, "Study Algorithm Upgrade (Hotkey: U)"));
+      }
+      if (dom.aupgRing) {
+        const aUpgStudy = state.manualStudies?.AUpg ?? (state.manualStudy?.target === "AUpg" ? state.manualStudy : null);
+        const isAUpgActive = Boolean(aUpgStudy?.active);
+        if (isAUpgActive && aUpgDur > 0) {
+          if (aUpgDur < 0.05) {
+            dom.aupgRing.setAttribute("stroke-dashoffset", "0");
+          } else {
+            const progress = Math.min(1, (aUpgStudy?.elapsed ?? 0) / aUpgDur);
+            const offset = (56.5 * (1 - progress)).toFixed(1);
+            if (dom.aupgRing.getAttribute("stroke-dashoffset") !== offset) {
+              dom.aupgRing.setAttribute("stroke-dashoffset", offset);
+            }
+          }
+        } else if (dom.aupgRing.getAttribute("stroke-dashoffset") !== "56.5") {
+          dom.aupgRing.setAttribute("stroke-dashoffset", "56.5");
         }
-      } else {
-        const isEnabled = state.devices?.chips?.enabled?.AUpg !== false;
-        const targetClass = `badge-auto ${isEnabled ? "badge-auto--on" : "badge-auto--off"}`;
-        const targetText = isEnabled ? "Auto: ON" : "Auto: OFF";
-        if (dom.aupgAutoBadge.className !== targetClass) {
-          dom.aupgAutoBadge.className = targetClass;
-          dom.aupgAutoBadge.textContent = targetText;
+      }
+      if (dom.aupgAutoBadge) {
+        const hasChip = (state.devices?.chips?.allocations?.AUpg ?? 0) > 0;
+        if (!hasChip) {
+          if (dom.aupgAutoBadge.className !== "badge-auto badge-auto--locked") {
+            dom.aupgAutoBadge.className = "badge-auto badge-auto--locked";
+            dom.aupgAutoBadge.textContent = "Auto: Locked";
+          }
+        } else {
+          const isEnabled = state.devices?.chips?.enabled?.AUpg !== false;
+          const targetClass = `badge-auto ${isEnabled ? "badge-auto--on" : "badge-auto--off"}`;
+          const targetText = isEnabled ? "Auto: ON" : "Auto: OFF";
+          if (dom.aupgAutoBadge.className !== targetClass) {
+            dom.aupgAutoBadge.className = targetClass;
+            dom.aupgAutoBadge.textContent = targetText;
+          }
         }
+      }
+    } else {
+      setElText(dom.aupgTitle, "Algorithm Upgrade");
+      setElText(dom.aupgDesc, t("study.aupg.lockedDesc", null, "Converts Algorithm Improvements into a more powerful algorithm."));
+      setElText(dom.aupgDur, "");
+      if (dom.aupgBtn) {
+        dom.aupgBtn.disabled = !state.devMode;
+        setElTitle(dom.aupgBtn, t("study.requiresMl", null, "Requires Machine Learning"));
+      }
+      if (dom.aupgAutoBadge) {
+        dom.aupgAutoBadge.className = "badge-auto badge-auto--locked";
+        setElText(dom.aupgAutoBadge, t("study.autoLocked", null, "Auto: Locked"));
       }
     }
 
-    // Algorithm Recalculation
+    // Algorithm Recalculation (always visible from start; locked until ML2)
     if (dom.arecRow) {
-      if (state.unlocks?.ARec) {
-        if (dom.arecUnit && dom.arecUnit.style.display !== "flex")
-          dom.arecUnit.style.display = "flex";
-        if (dom.arecRow.style.display !== "flex")
-          dom.arecRow.style.display = "flex";
+      if (dom.arecUnit && dom.arecUnit.style.display !== "flex")
+        dom.arecUnit.style.display = "flex";
+      if (dom.arecRow.style.display !== "flex")
+        dom.arecRow.style.display = "flex";
+
+      const isArecUnlocked = Boolean(
+        state.unlocks?.ARec ||
+        (state.computerLevel ?? 1) >= 2 ||
+        (state.facilityOptimizations ?? 0) >= 1
+      );
+      const showArecStudyBtn = isArecUnlocked || Boolean(state.devMode);
+      const aRecCanAffordNow = (state.algorithms?.AUpg?.owned ?? 0) >= convCost;
+      if (isArecUnlocked && aRecCanAffordNow && !state.studyAffordedThisSo.ARec) {
+        state.studyAffordedThisSo.ARec = true;
+      }
+      dom.arecRow.classList.toggle("tes-study-row--locked", !isArecUnlocked);
+      dom.arecRow.classList.toggle("tes-study-row--unreached", isArecUnlocked && !state.studyAffordedThisSo.ARec && !state.devMode);
+      if (dom.arecLockedHint) {
+        const wantDisp = showArecStudyBtn ? "none" : "inline-flex";
+        if (dom.arecLockedHint.style.display !== wantDisp) {
+          dom.arecLockedHint.style.display = wantDisp;
+        }
+      }
+      if (dom.arecBtn) {
+        const wantBtnDisp = showArecStudyBtn ? "" : "none";
+        if (dom.arecBtn.style.display !== wantBtnDisp) {
+          dom.arecBtn.style.display = wantBtnDisp;
+        }
+      }
+      if (dom.arecRing) {
+        const centerEl = dom.arecRing.closest?.(".tes-study-center");
+        if (centerEl) {
+          const wantCenterDisp = showArecStudyBtn ? "" : "none";
+          if (centerEl.style.display !== wantCenterDisp) centerEl.style.display = wantCenterDisp;
+        }
+      }
+      if (dom.arecAutoBadge) {
+        const wantAutoDisp = showArecStudyBtn ? "" : "none";
+        if (dom.arecAutoBadge.style.display !== wantAutoDisp) {
+          dom.arecAutoBadge.style.display = wantAutoDisp;
+        }
+      }
+      if (dom.arecImproveBtn) {
+        const wantImpDisp = isArecUnlocked ? "" : "none";
+        if (dom.arecImproveBtn.style.display !== wantImpDisp) {
+          dom.arecImproveBtn.style.display = wantImpDisp;
+        }
+      }
+
+      if (isArecUnlocked) {
         const aRecOwned = state.algorithms?.ARec?.owned ?? 0;
         setElText(
           dom.arecTitle,
@@ -24165,14 +27482,17 @@ function createRenderer(container, engine) {
           config,
           engine.statResolver,
         );
-        setElText(dom.arecDesc, `Accelerate energy production: convert ${formatInteger(convCost)} Algorithm Upgrades into a more powerful version!`);
-        setElText(dom.arecCostHint, `Req ${formatInteger(convCost)} A.Upg`);
+        const arecHtml = isPtBr()
+          ? t("study.arec.desc", { cost: `<strong class="tes-conv-num">${formatInteger(convCost)}</strong>` }, "")
+          : `Accelerate energy production: convert <strong class="tes-conv-num">${formatInteger(convCost)}</strong> Algorithm Upgrades into a more powerful version!`;
+        setElHtml(dom.arecDesc, arecHtml);
         setElText(dom.arecDur, formatStudyDuration(aRecDur));
         const aRecCanAfford = (state.algorithms?.AUpg?.owned ?? 0) >= convCost;
         if (dom.arecBtn) {
           const disabled = !aRecCanAfford && !state.devMode;
           if (dom.arecBtn.disabled !== disabled)
             dom.arecBtn.disabled = disabled;
+          setElTitle(dom.arecBtn, t("study.arec.title", null, "Study Algorithm Recalculation (Hotkey: R)"));
         }
         if (dom.arecRing) {
           const aRecStudy = state.manualStudies?.ARec ?? (state.manualStudy?.target === "ARec" ? state.manualStudy : null);
@@ -24214,11 +27534,16 @@ function createRenderer(container, engine) {
           }
         }
       } else {
-        if (dom.arecUnit && dom.arecUnit.style.display !== "none") {
-          dom.arecUnit.style.display = "none";
+        setElText(dom.arecTitle, "Algorithm Recalculation");
+        setElText(dom.arecDesc, "Converts Algorithm Upgrades into a much stronger computation tier.");
+        setElText(dom.arecDur, "");
+        if (dom.arecBtn) {
+          dom.arecBtn.disabled = !state.devMode;
+          setElTitle(dom.arecBtn, "Requires Machine Learning");
         }
-        if (dom.arecRow.style.display !== "none") {
-          dom.arecRow.style.display = "none";
+        if (dom.arecAutoBadge) {
+          dom.arecAutoBadge.className = "badge-auto badge-auto--locked";
+          setElText(dom.arecAutoBadge, "Auto: Locked");
         }
       }
     }
@@ -24241,10 +27566,16 @@ function createRenderer(container, engine) {
           config,
           engine.statResolver,
         );
-        setElText(dom.aredDesc, `Accelerate energy production: convert ${formatInteger(convCost)} Algorithm Recalculations into a more powerful version!`);
-        setElText(dom.aredCostHint, `Req ${formatInteger(convCost)} A.Rec`);
+        const aredHtml = isPtBr()
+          ? t("study.ared.desc", { cost: `<strong class="tes-conv-num">${formatInteger(convCost)}</strong>` }, "")
+          : `Accelerate energy production: convert <strong class="tes-conv-num">${formatInteger(convCost)}</strong> Algorithm Recalculations into a more powerful version!`;
+        setElHtml(dom.aredDesc, aredHtml);
         setElText(dom.aredDur, formatStudyDuration(aRedDur));
         const aRedCanAfford = (state.algorithms?.ARec?.owned ?? 0) >= convCost;
+        if (aRedCanAfford && !state.studyAffordedThisSo.ARed) {
+          state.studyAffordedThisSo.ARed = true;
+        }
+        dom.aredRow.classList.toggle("tes-study-row--unreached", !state.studyAffordedThisSo.ARed && !state.devMode);
         if (dom.aredBtn) {
           const disabled = !aRedCanAfford && !state.devMode;
           if (dom.aredBtn.disabled !== disabled)
@@ -24337,32 +27668,62 @@ function createRenderer(container, engine) {
     }
 
     // Machine Learning Card
-    setElText(
-      dom.mlProgressText,
-      `${formatInteger(currentData)} / ${formatInteger(reqData)} Data`,
-    );
+    if (dom.mlDataCurrent && dom.mlDataReq) {
+      setElText(dom.mlDataCurrent, formatInteger(currentData));
+      setElText(dom.mlDataReq, formatInteger(reqData));
+    } else {
+      setElText(
+        dom.mlProgressText,
+        `${formatInteger(currentData)} / ${formatInteger(reqData)} Data`,
+      );
+    }
     if (dom.mlProgressBar) {
       const ratioStr = `${dataRatio.toFixed(1)}%`;
       if (dom.mlProgressBar.style.width !== ratioStr)
         dom.mlProgressBar.style.width = ratioStr;
     }
+    const canML = currentData >= reqData;
+    // Clear pulsed levels when starting back at Level 1 (SO / Synthesis / Challenge reset)
+    if (compLevel === 1 && mlEligibilityPulsedLevels.size > 1) {
+      mlEligibilityPulsedLevels.clear();
+    }
+    if (dom.mlCard) {
+      dom.mlCard.classList.toggle("tes-ml-card--eligible", canML);
+      const justReached = canML && lastMlEligibleLevel !== compLevel && !mlEligibilityPulsedLevels.has(compLevel);
+      if (justReached) {
+        mlEligibilityPulsedLevels.add(compLevel);
+        const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+        if (!reduced) {
+          if (mlPulseTimer) clearTimeout(mlPulseTimer);
+          dom.mlCard.classList.remove("tes-ml-card--just-eligible");
+          if (dom.mlCard.offsetWidth !== undefined) void dom.mlCard.offsetWidth;
+          dom.mlCard.classList.add("tes-ml-card--just-eligible");
+          mlPulseTimer = setTimeout(() => {
+            dom.mlCard?.classList.remove("tes-ml-card--just-eligible");
+            mlPulseTimer = null;
+          }, 2200);
+        }
+      } else if (!canML) {
+        dom.mlCard.classList.remove("tes-ml-card--just-eligible");
+      }
+    }
+    lastMlEligibleLevel = canML ? compLevel : null;
     if (dom.mlBtn) {
-      const canML = currentData >= reqData;
       if (canML) {
         if (dom.mlBtn.disabled) dom.mlBtn.disabled = false;
-        if (dom.mlBtn.className !== "btn-primary")
-          dom.mlBtn.className = "btn-primary";
-        dom.mlBtn.innerHTML = `Run Machine Learning (Adv to Level ${compLevel + 1}) <kbd class="tes-hotkey-hint">M</kbd>`;
+        if (dom.mlBtn.className !== "btn-primary tes-ml-action-btn tes-ml-action-btn--eligible")
+          dom.mlBtn.className = "btn-primary tes-ml-action-btn tes-ml-action-btn--eligible";
+        setElHtml(dom.mlBtn, `${t("ml.btnRun", { level: compLevel + 1 }, `Run Machine Learning (Adv to Level ${compLevel + 1})`)} <kbd class="tes-hotkey-hint">M</kbd>`);
       } else if (state.devMode) {
         if (dom.mlBtn.disabled) dom.mlBtn.disabled = false;
-        if (dom.mlBtn.className !== "btn-primary btn-utility--active")
-          dom.mlBtn.className = "btn-primary btn-utility--active";
-        dom.mlBtn.innerHTML = `[DEV BYPASS] Advance to Level ${compLevel + 1} <kbd class="tes-hotkey-hint">M</kbd>`;
+        if (dom.mlBtn.className !== "btn-primary tes-ml-action-btn btn-utility--active")
+          dom.mlBtn.className = "btn-primary tes-ml-action-btn btn-utility--active";
+        setElHtml(dom.mlBtn, `${t("ml.btnDev", { level: compLevel + 1 }, `[DEV BYPASS] Advance to Level ${compLevel + 1}`)} <kbd class="tes-hotkey-hint">M</kbd>`);
       } else {
         if (!dom.mlBtn.disabled) dom.mlBtn.disabled = true;
-        if (dom.mlBtn.className !== "btn-primary")
-          dom.mlBtn.className = "btn-primary";
-        dom.mlBtn.innerHTML = `Need ${formatInteger(reqData)} Data <kbd class="tes-hotkey-hint">M</kbd>`;
+        if (dom.mlBtn.className !== "btn-primary tes-ml-action-btn")
+          dom.mlBtn.className = "btn-primary tes-ml-action-btn";
+        setElHtml(dom.mlBtn, `${t("ml.btnNeed", { req: formatInteger(reqData) }, `Need ${formatInteger(reqData)} Data`)} <kbd class="tes-hotkey-hint">M</kbd>`);
       }
     }
 
@@ -24386,25 +27747,26 @@ function createRenderer(container, engine) {
         dom.foCard.classList.toggle("tes-fo-card--eligible", isEligible);
 
         const levelPct = Math.min(100, Math.max(0, (curLevel / reqFoLevel) * 100));
-        setElText(dom.foProgressText, `Level ${curLevel} / ${reqFoLevel}`);
+        setElText(dom.foProgressText, t("so.levelProgress", { cur: curLevel, req: reqFoLevel }, `Level ${curLevel} / ${reqFoLevel}`));
         if (dom.foProgressBar) {
           dom.foProgressBar.style.width = `${levelPct.toFixed(1)}%`;
         }
 
-        if (dom.foReqLevel) setElText(dom.foReqLevel, `Level ${reqFoLevel}`);
+        if (dom.foReqLevel) setElText(dom.foReqLevel, t("rail.level", { level: reqFoLevel }, `Level ${reqFoLevel}`));
         if (dom.foCurBonus) setElText(dom.foCurBonus, `${curBonus.toFixed(2)}×`);
         if (dom.foNextBonus) setElText(dom.foNextBonus, `${nextBonus.toFixed(2)}×`);
 
         if (dom.foBtn) {
           if (isEligible) {
-            dom.foBtn.disabled = false;
-            dom.foBtn.innerHTML = `Perform Setup Optimization (Lv. ${curLevel})`;
+            if (dom.foBtn.disabled) dom.foBtn.disabled = false;
+            setElText(dom.foBtn, t("so.btnRun", { level: curLevel }, `Perform Setup Optimization (Lv. ${curLevel})`));
           } else {
-            dom.foBtn.disabled = true;
-            dom.foBtn.innerHTML = `Requires Computer Level ${reqFoLevel} (Current: Lv. ${curLevel})`;
+            if (!dom.foBtn.disabled) dom.foBtn.disabled = true;
+            setElText(dom.foBtn, t("so.btnNeed", { req: reqFoLevel, cur: curLevel }, `Requires Computer Level ${reqFoLevel} (Current: Lv. ${curLevel})`));
           }
         }
       }
+
     }
   }
 
@@ -24543,6 +27905,7 @@ function createRenderer(container, engine) {
           group.style.display = grpVal;
         }
       }
+
     }
   }
 
@@ -25139,6 +28502,7 @@ function createRenderer(container, engine) {
         }
         break;
       }
+
     }
   }
 
@@ -25633,6 +28997,7 @@ function createRenderer(container, engine) {
         }
         break;
       }
+
     }
   }
 
@@ -26210,6 +29575,7 @@ function createRenderer(container, engine) {
                 </div>
                 <div class="tes-cheats-grid" style="margin-bottom: 18px;">
                   <button class="btn-secondary" data-action="preview-narrative" data-milestone="intro">Preview Intro</button>
+                  <button class="btn-secondary" data-action="preview-narrative" data-milestone="ml2-automation">Preview ML2 Trans</button>
                   <button class="btn-secondary" data-action="preview-narrative" data-milestone="so1">Preview SO1</button>
                   <button class="btn-secondary" data-action="preview-narrative" data-milestone="so2">Preview SO2</button>
                   <button class="btn-secondary" data-action="preview-narrative" data-milestone="energy100e9">Preview 100e9 J</button>
@@ -26265,19 +29631,36 @@ function createRenderer(container, engine) {
       // 6. Settings Modal
       case "settings": {
         const curNotation = state.settings?.notation || "engineering_num";
+        const curLang = state.settings?.language || getLanguage() || "en";
+        const curAutoTut = state.settings?.autoOpenTutorials !== false;
         containerEl.innerHTML = `
           <div class="tes-modal-overlay" data-action="close-drawer">
             <div class="tes-modal" style="max-width: 520px; width: 100%;">
               <div class="tes-modal-header">
-                <h3 class="tes-modal-title">System Settings</h3>
+                <h3 class="tes-modal-title">${isPtBr() ? "Configurações do Sistema" : "System Settings"}</h3>
                 <button class="btn-icon-only" data-action="close-drawer" aria-label="Close modal">&times;</button>
               </div>
               <div style="display: flex; flex-direction: column; gap: 16px;">
-                <p class="muted" style="margin: 0; font-size: 13px;">Configure simulation visual formatting, notation, and data storage.</p>
+                <p class="muted" style="margin: 0; font-size: 13px;">${isPtBr() ? "Configure idioma, aparência, notação numérica e armazenamento de dados." : "Configure simulation language, visual formatting, notation, and data storage."}</p>
+
+                <!-- Language Setting -->
+                <div style="display: flex; flex-direction: column; gap: 6px;">
+                  <label for="setting-language" style="font-size: 13px; font-weight: 600; color: var(--tes-text); text-transform: uppercase; letter-spacing: 0.5px;">${t("settings.language", null, "Language")}</label>
+                  <select id="setting-language" data-action="set-language" class="tes-input" style="padding: 8px 10px; border-radius: 6px; border: 1px solid var(--tes-border); background: rgba(255,255,255,0.04); color: var(--tes-text); font-size: 13.5px; cursor: pointer;">
+                    ${SUPPORTED_LANGUAGES.map((l) => `<option value="${l.code}"${curLang === l.code ? " selected" : ""} style="background: #0b1220; color: #e2e8f0;">${l.label}</option>`).join("")}
+                  </select>
+                  <span style="font-size: 11.5px; color: var(--tes-text-dim);">${t("settings.languageDesc", null, "Choose your display language. Applied immediately.")}</span>
+                  <label class="tes-mech-tutorial-checkbox" style="margin-top: 4px;">
+                    <input type="checkbox" id="setting-auto-open-tutorials" data-action="toggle-auto-open-tutorials"${curAutoTut ? " checked" : ""} />
+                    <span>${t("settings.autoOpenTutorials", null, "Automatically open new tutorials")}</span>
+                  </label>
+                </div>
+
+                <div class="tes-rail-divider"></div>
 
                 <!-- Visual Theme Setting -->
                 <div style="display: flex; flex-direction: column; gap: 8px;">
-                  <span style="font-size: 13px; font-weight: 600; color: var(--tes-text); text-transform: uppercase; letter-spacing: 0.5px;">Theme</span>
+                  <span style="font-size: 13px; font-weight: 600; color: var(--tes-text); text-transform: uppercase; letter-spacing: 0.5px;">${t("settings.theme", null, "Theme")}</span>
                   <div class="tes-theme-grid" role="radiogroup" aria-label="Visual Theme">
                     ${[
                       { id: "default", name: "Cosmic Blue", desc: "Default deep space palette", swatches: ["#050b15", "#8764ff", "#36d5fa"] },
@@ -26306,7 +29689,7 @@ function createRenderer(container, engine) {
 
                 <!-- Number Notation Setting -->
                 <div style="display: flex; flex-direction: column; gap: 8px;">
-                  <span style="font-size: 13px; font-weight: 600; color: var(--tes-text); text-transform: uppercase; letter-spacing: 0.5px;">Engineering Notation</span>
+                  <span style="font-size: 13px; font-weight: 600; color: var(--tes-text); text-transform: uppercase; letter-spacing: 0.5px;">${t("settings.notation", null, "Engineering Notation")}</span>
                   <div style="display: flex; flex-direction: column; gap: 8px;" role="radiogroup" aria-label="Engineering Notation">
                     
                     <label class="tes-setting-option${curNotation === 'engineering' ? ' tes-setting-option--active' : ''}" style="display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 6px; cursor: pointer; transition: all 0.15s ease;">
@@ -26755,7 +30138,7 @@ function createRenderer(container, engine) {
                     <strong style="color: var(--tes-purple-light);">+${formatInteger(aUpgDiff)}</strong>
                   </div>
                   <div style="display: flex; justify-content: space-between; padding: 6px 10px; background: rgba(255, 255, 255, 0.02); border-radius: 4px; border: 1px solid var(--tes-border);">
-                    <span style="color: var(--tes-text);">Algorithm Refactorings (A.Rec):</span>
+                    <span style="color: var(--tes-text);">Algorithm Recalculations (A.Rec):</span>
                     <strong style="color: var(--tes-yellow);">+${formatInteger(aRecDiff)}</strong>
                   </div>
                 </div>
@@ -26798,10 +30181,10 @@ function createRenderer(container, engine) {
                   isFirstTime
                     ? `
                   <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: rgba(168, 85, 247, 0.12); border: 1px solid rgba(168, 85, 247, 0.4); border-radius: 8px;">
-                    <img src="${tesIconPath("algorithm-recalculation")}" alt="" style="width: 28px; height: 28px;" />
+                    <img src="${tesIconPath("hard-disk")}" alt="" style="width: 28px; height: 28px;" />
                     <div style="font-size: 13px; line-height: 1.4;">
-                      <strong style="color: #e9d5ff; display: block; margin-bottom: 2px;">New Scientific Discovery (SO1)!</strong>
-                      <span style="color: #f3e8ff;">A new algorithm improvement tier has been discovered: <strong>Algorithm Recalculation (ARec)</strong>!</span>
+                      <strong style="color: #e9d5ff; display: block; margin-bottom: 2px;">New Infrastructure Unlocked (SO1)!</strong>
+                      <span style="color: #f3e8ff;">Unlocks <strong>RAM</strong> (passive A.Imp Data multiplier) and permanently boosts your device effectiveness multiplier!</span>
                     </div>
                   </div>
                 `
@@ -26870,6 +30253,76 @@ function createRenderer(container, engine) {
         `;
         break;
       }
+      // 11. Mechanics Guide Encyclopedia & Tutorials Modal
+      case "mechanics": {
+        syncDiscoveredMechanics(state, config);
+        const discState = ensureTutorialMaps(state);
+        const discovered = getDiscoveredMechanicsArticles(state, config);
+        if (!discovered.some((a) => a.id === mechanicsArticleId)) {
+          mechanicsArticleId = discovered[0]?.id || "energy";
+        }
+        const activeArtObj = discovered.find((a) => a.id === mechanicsArticleId);
+        if (activeArtObj?.isTutorial && activeArtObj.tutorialKey) {
+          discState.tutorialsViewed[activeArtObj.tutorialKey] = true;
+        }
+        const q = String(mechanicsSearchQuery || "").trim().toLowerCase();
+        const filtered = q
+          ? discovered.filter((a) => {
+              const locTitle = getMechanicsArticleTitle(a).toLowerCase();
+              return a.title.toLowerCase().includes(q) || locTitle.includes(q) || (a.keywords || "").toLowerCase().includes(q);
+            })
+          : discovered;
+
+        const sidebarHtml = MECHANICS_CATEGORIES.map((cat) => {
+          const items = filtered.filter((a) => a.category === cat.id);
+          if (items.length === 0) return "";
+          return `
+            <details class="tes-mech-cat" open>
+              <summary class="tes-mech-cat-title">${getMechanicsCategoryLabel(cat)} <span class="tes-mech-cat-count">${items.length}</span></summary>
+              <div class="tes-mech-cat-items">
+                ${items.map((item) => {
+                  const isNewTut = Boolean(item.isTutorial && item.tutorialKey && !discState.tutorialsViewed[item.tutorialKey]);
+                  const titleText = getMechanicsArticleTitle(item);
+                  return `
+                    <button type="button" class="tes-mech-nav-item${item.id === mechanicsArticleId ? " tes-mech-nav-item--active" : ""}" data-mech-action="select" data-article="${item.id}">
+                      <span>${titleText}</span>
+                      ${isNewTut ? `<span class="tes-mech-nav-new">${t("common.new", null, "NEW")}</span>` : ""}
+                    </button>
+                  `;
+                }).join("")}
+              </div>
+            </details>
+          `;
+        }).join("") || `<div class="muted" style="font-size: 12px; padding: 8px;">${t("mech.noMatches", { q: q.replace(/[<>&"]/g, "") }, `No discovered mechanics match "${q.replace(/[<>&"]/g, "")}".`)}</div>`;
+
+        containerEl.innerHTML = `
+          <div class="tes-modal-overlay" data-action="close-drawer">
+            <div class="tes-modal tes-modal--mechanics" role="dialog" aria-modal="true" aria-label="${t("mech.title", null, "Mechanics Guide")}">
+              <div class="tes-modal-header">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <img src="${tesIconPath("icon-info")}" alt="" style="width: 22px; height: 22px;" />
+                  <h3 class="tes-modal-title">${t("mech.title", null, "Mechanics Guide")}</h3>
+                  <span class="tes-mech-disc-pill">${t("common.discovered", { count: discovered.length }, `${discovered.length} Discovered`)}</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px;">
+                  <button type="button" class="btn-secondary tes-mech-mobile-toggle" data-mech-action="toggle-sidebar">${t("common.topics", null, "Topics")}</button>
+                  <button class="btn-icon-only" data-action="close-drawer" aria-label="Close Mechanics Guide">&times;</button>
+                </div>
+              </div>
+              <div class="tes-mech-layout${mechanicsSidebarOpenMobile ? " tes-mech-layout--sidebar-open" : ""}">
+                <aside class="tes-mech-sidebar" aria-label="Mechanics Navigation">
+                  <input type="search" id="mech-search-input" class="tes-mech-search" placeholder="${t("mech.searchPlaceholder", null, "Search discovered mechanics...")}" value="${String(mechanicsSearchQuery || "").replace(/"/g, "&quot;")}" autocomplete="off" />
+                  <nav class="tes-mech-nav-list">${sidebarHtml}</nav>
+                </aside>
+                <article class="tes-mech-content" id="tes-mech-article-content">
+                  ${renderMechanicsArticleHtml(mechanicsArticleId, state, config, engine.statResolver)}
+                </article>
+              </div>
+            </div>
+          </div>
+        `;
+        break;
+      }
     }
   }
 
@@ -26878,6 +30331,7 @@ function createRenderer(container, engine) {
     if (popoverContainer && activePopover?.isHover) {
       activePopover = null;
       popoverContainer.innerHTML = "";
+
     }
   }
 
@@ -26963,12 +30417,14 @@ function createRenderer(container, engine) {
       activeDrawer = drawerName;
       lastActiveDrawer = null;
       render();
+
     }
   };
   render.closeDrawer = () => {
     if (activeDrawer !== null) {
       activeDrawer = null;
       render();
+
     }
   };
   render.refreshDrawer = () => {
@@ -26976,7 +30432,109 @@ function createRenderer(container, engine) {
     render();
   };
   render.showInfo = showInfoPopover;
+  render.openMechanics = (articleId = null) => {
+    syncDiscoveredMechanics(engine.state, engine.config);
+    if (articleId) {
+      mechanicsArticleId = articleId;
+    } else if (!mechanicsArticleId) {
+      mechanicsArticleId = "energy";
+    }
+    mechanicsSidebarOpenMobile = false;
+    activeDrawer = "mechanics";
+    lastActiveDrawer = null;
+    if (!engine.state.discovery) engine.state.discovery = createInitialDiscoveryState();
+    engine.state.discovery.mechanicsVisited = true;
+    engine._emitMilestone?.("first_mechanics_visit", { article: mechanicsArticleId });
+    // Close any open tooltip popover
+    const pop = container.querySelector("#tes-popover-container");
+    if (pop) {
+      activePopover = null;
+      pop.innerHTML = "";
+    }
+    render();
+  };
+  render.selectMechanicsArticle = (articleId) => {
+    if (!articleId) return;
+    mechanicsArticleId = articleId;
+    const discState = ensureTutorialMaps(engine.state);
+    const art = getDiscoveredMechanicsArticles(engine.state, engine.config).find((a) => a.id === articleId);
+    if (art?.isTutorial && art.tutorialKey) {
+      discState.tutorialsViewed[art.tutorialKey] = true;
+    }
+    mechanicsSidebarOpenMobile = false;
+    lastActiveDrawer = null;
+    render();
+  };
+  render.setLanguage = (lang) => {
+    const safe = setLanguage(lang);
+    if (!engine.state.settings) engine.state.settings = {};
+    engine.state.settings.language = safe;
+    engine.save?.();
+    clearDomWriteCaches();
+    applyI18nAttributes(container);
+    if (activeTutorialArticleId) {
+      showTutorialModal(activeTutorialArticleId);
+    }
+    lastActiveDrawer = null;
+    render();
+    return safe;
+  };
+  render.setAutoOpenTutorials = (enabled) => {
+    if (!engine.state.settings) engine.state.settings = {};
+    engine.state.settings.autoOpenTutorials = Boolean(enabled);
+    engine.save?.();
+  };
+  render.setMechanicsSearch = (query) => {
+    mechanicsSearchQuery = String(query ?? "");
+    const navList = container.querySelector(".tes-mech-nav-list");
+    if (!navList) {
+      lastActiveDrawer = null;
+      render();
+      return;
+    }
+    const discState = ensureTutorialMaps(engine.state);
+    const discovered = getDiscoveredMechanicsArticles(engine.state, engine.config);
+    const q = mechanicsSearchQuery.trim().toLowerCase();
+    const filtered = q
+      ? discovered.filter((a) => {
+          const locTitle = getMechanicsArticleTitle(a).toLowerCase();
+          return a.title.toLowerCase().includes(q) || locTitle.includes(q) || (a.keywords || "").toLowerCase().includes(q);
+        })
+      : discovered;
+    navList.innerHTML = MECHANICS_CATEGORIES.map((cat) => {
+      const items = filtered.filter((a) => a.category === cat.id);
+      if (items.length === 0) return "";
+      return `
+        <details class="tes-mech-cat" open>
+          <summary class="tes-mech-cat-title">${getMechanicsCategoryLabel(cat)} <span class="tes-mech-cat-count">${items.length}</span></summary>
+          <div class="tes-mech-cat-items">
+            ${items.map((item) => {
+              const isNewTut = Boolean(item.isTutorial && item.tutorialKey && !discState.tutorialsViewed[item.tutorialKey]);
+              const titleText = getMechanicsArticleTitle(item);
+              return `
+                <button type="button" class="tes-mech-nav-item${item.id === mechanicsArticleId ? " tes-mech-nav-item--active" : ""}" data-mech-action="select" data-article="${item.id}">
+                  <span>${titleText}</span>
+                  ${isNewTut ? `<span class="tes-mech-nav-new">${t("common.new", null, "NEW")}</span>` : ""}
+                </button>
+              `;
+            }).join("")}
+          </div>
+        </details>
+      `;
+    }).join("") || `<div class="muted" style="font-size: 12px; padding: 8px;">${t("mech.noMatches", { q: q.replace(/[<>&"]/g, "") }, `No discovered mechanics match "${q.replace(/[<>&"]/g, "")}".`)}</div>`;
+  };
+  render.toggleMechanicsSidebar = () => {
+    mechanicsSidebarOpenMobile = !mechanicsSidebarOpenMobile;
+    const layout = container.querySelector(".tes-mech-layout");
+    if (layout) layout.classList.toggle("tes-mech-layout--sidebar-open", mechanicsSidebarOpenMobile);
+  };
+  render.recordManualStudyClick = recordManualStudyClick;
+  render.dismissHotkeyHint = dismissHotkeyHint;
   render.isNarrativeModalOpen = isNarrativeModalOpen;
+  render.isTutorialModalOpen = isTutorialModalOpen;
+  render.showTutorialModal = showTutorialModal;
+  render.closeTutorialModal = closeTutorialModal;
+  render.getNarrativeOpenedAt = () => narrativeOpenedAt;
   render.getActiveNarrativeMilestone = () => activeNarrativeMilestone;
   render.showNarrativeModal = showNarrativeModal;
   render.transitionNarrativeComingSoon = transitionNarrativeComingSoon;
@@ -26993,6 +30551,7 @@ function createRenderer(container, engine) {
     } else {
       advanceWeightedNews();
       startNewsCarousel();
+
     }
   };
 
@@ -27048,6 +30607,12 @@ function bindHotkeys(engine, renderer) {
     }
 
     if (renderer?.isNarrativeModalOpen?.()) {
+      // Prevent held hotkeys or key repeat from accidentally dismissing a newly opened transmission
+      const msSinceOpen = Date.now() - (renderer.getNarrativeOpenedAt?.() ?? 0);
+      if (event.repeat || msSinceOpen < 350) {
+        event.preventDefault();
+        return;
+      }
       if (event.key === "Escape") {
         const milestone = renderer.getActiveNarrativeMilestone?.();
         if (milestone !== "intro") {
@@ -27065,6 +30630,12 @@ function bindHotkeys(engine, renderer) {
         }
         return;
       }
+      return;
+    }
+
+    if (event.key === "Escape" && renderer?.isTutorialModalOpen?.()) {
+      event.preventDefault();
+      renderer.closeTutorialModal?.();
       return;
     }
 
@@ -27142,12 +30713,41 @@ function bindActions(app, engine, saveActions, config, renderer) {
   // Handle click actions
   app.addEventListener("click", (event) => {
     if (event.target && event.target.id === "narrative-overlay") {
+      const msSinceOpen = Date.now() - (renderer?.getNarrativeOpenedAt?.() ?? 0);
       const milestone = renderer?.getActiveNarrativeMilestone?.();
-      if (milestone && milestone !== "intro") {
+      if (milestone && milestone !== "intro" && msSinceOpen >= 350) {
         if (renderer?.closeNarrativeModal) renderer.closeNarrativeModal(milestone);
         if (renderer?.render) renderer.render();
         return;
       }
+    }
+
+    const tutBtn = event.target.closest?.("[data-tut-action]");
+    if (tutBtn) {
+      const tAction = tutBtn.dataset.tutAction;
+      if (tAction === "got-it" || tAction === "close") {
+        renderer?.closeTutorialModal?.();
+      } else if (tAction === "backdrop" && event.target === tutBtn) {
+        renderer?.closeTutorialModal?.();
+      } else if (tAction === "toggle-auto-open-tutorials") {
+        return; // handled by change event below
+      }
+      return;
+    }
+
+    const mechBtn = event.target.closest?.("[data-mech-action]");
+    if (mechBtn) {
+      const mAction = mechBtn.dataset.mechAction;
+      if (mAction === "select") {
+        renderer?.selectMechanicsArticle?.(mechBtn.dataset.article);
+      } else if (mAction === "toggle-sidebar") {
+        renderer?.toggleMechanicsSidebar?.();
+      } else if (mAction === "got-it") {
+        renderer?.closeDrawer?.();
+      } else if (mAction === "toggle-auto-open-tutorials") {
+        return; // handled by change event below
+      }
+      return;
     }
 
     const target = event.target.closest("[data-action]");
@@ -27159,14 +30759,37 @@ function bindActions(app, engine, saveActions, config, renderer) {
       // 1. Navigation / Tabs
       case "set-tab": {
         const tab = target.dataset.tab || "energy";
+        if (tab === "devices" && !isDevicesUnlocked(engine.state) && !engine.state.devMode) {
+          break;
+        }
         if (engine.state.ui.activeTab !== tab) {
           engine.state.ui.activeTab = tab;
+          if (tab === "devices") {
+            if (engine.state.discovery && !engine.state.discovery.devicesVisited) {
+              engine.state.discovery.devicesVisited = true;
+              engine.state.discovery.devicesUnlocked = true;
+              engine.save?.();
+            }
+            engine._emitMilestone?.("first_devices_visit", {});
+          }
           try {
             renderer.render();
           } catch (err) {
             console.error("[Main] Error during tab switch render:", err);
           }
         }
+        break;
+      }
+
+      // 1B. Mechanics Info Encyclopedia & Hint Controls
+      case "open-mechanics": {
+        const articleId = target.dataset.article || null;
+        if (renderer?.openMechanics) renderer.openMechanics(articleId);
+        window.__TES_TELEMETRY__?.track?.("drawer_open", { drawer: "mechanics", article: articleId || "" });
+        break;
+      }
+      case "dismiss-hotkey-hint": {
+        renderer?.dismissHotkeyHint?.();
         break;
       }
 
@@ -27260,6 +30883,18 @@ function bindActions(app, engine, saveActions, config, renderer) {
       }
 
       // 4. Info Popovers
+      case "scroll-to-ml": {
+        if ((engine.state.ui?.activeTab || "energy") !== "energy") {
+          engine.state.ui.activeTab = "energy";
+          if (renderer?.render) renderer.render();
+        }
+        const mlCard = document.querySelector("#ml-card") || document.querySelector(".tes-ml-card");
+        if (mlCard?.scrollIntoView) {
+          const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+          mlCard.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
+        }
+        break;
+      }
       case "show-info": {
         if (renderer?.showInfo) renderer.showInfo(target.dataset.topic, target);
         break;
@@ -27269,7 +30904,10 @@ function bindActions(app, engine, saveActions, config, renderer) {
       case "study-feature": {
         const feat = target.dataset.target;
         const count = parseInt(target.dataset.count || "1", 10);
-        engine.startManualStudy(feat, count);
+        const started = engine.startManualStudy(feat, count);
+        if (started && event.isTrusted !== false) {
+          renderer?.recordManualStudyClick?.(feat);
+        }
         break;
       }
       case "toggle-auto-study": {
@@ -27700,8 +31338,25 @@ function bindActions(app, engine, saveActions, config, renderer) {
     }
   });
 
-  // Handle change actions (checkboxes)
+  // Handle live search input inside Mechanics Info encyclopedia
+  app.addEventListener("input", (event) => {
+    if (event.target?.id === "mech-search-input") {
+      renderer?.setMechanicsSearch?.(event.target.value ?? "");
+    }
+  });
+
+  // Handle change actions (checkboxes & selects)
   app.addEventListener("change", (event) => {
+    const tutToggle = event.target.closest?.('[data-tut-action="toggle-auto-open-tutorials"]');
+    if (tutToggle) {
+      renderer?.setAutoOpenTutorials?.(!tutToggle.checked);
+      return;
+    }
+    const mechToggle = event.target.closest?.('[data-mech-action="toggle-auto-open-tutorials"]');
+    if (mechToggle) {
+      renderer?.setAutoOpenTutorials?.(!mechToggle.checked);
+      return;
+    }
     const target = event.target.closest("[data-action]");
     if (!target) return;
 
@@ -27712,6 +31367,13 @@ function bindActions(app, engine, saveActions, config, renderer) {
     } else if (action === "toggle-filter-unavailable") {
       engine.state.ui.showUnavailable = target.checked;
       engine.notify();
+    } else if (action === "set-language") {
+      const lang = target.value;
+      if (lang && renderer?.setLanguage) {
+        renderer.setLanguage(lang);
+      }
+    } else if (action === "toggle-auto-open-tutorials") {
+      renderer?.setAutoOpenTutorials?.(Boolean(target.checked));
     } else if (action === "set-notation") {
       const notation = target.value;
       if (notation && engine.getNotation?.() !== notation) {
@@ -27967,9 +31629,10 @@ async function start() {
       console.error("[Main] Error during initial render:", err);
     }
 
+    const minOfflineModalSeconds = Number(config.offlineProgress?.minModalSeconds ?? 90);
     if (initialDrawer && renderer?.openDrawer) {
       renderer.openDrawer(initialDrawer);
-    } else if (offlineSummary && offlineSummary.simulatedSeconds >= 5 && renderer?.openDrawer) {
+    } else if (offlineSummary && offlineSummary.simulatedSeconds >= minOfflineModalSeconds && renderer?.openDrawer) {
       renderer.openDrawer("offline");
     }
 
@@ -27997,7 +31660,7 @@ async function start() {
 
       if (rawDelta > 3.0) {
         const bgSummary = simulateOfflineProgress(engine.state, config, { developmentMode, now: Date.now() });
-        if (bgSummary && bgSummary.simulatedSeconds >= 5 && !renderer.getActiveDrawer?.()) {
+        if (bgSummary && bgSummary.simulatedSeconds >= minOfflineModalSeconds && !renderer.getActiveDrawer?.()) {
           renderer.openDrawer("offline");
         }
         try {
@@ -28053,7 +31716,7 @@ async function start() {
         if (elapsed >= 3.0) {
           const bgSummary = simulateOfflineProgress(engine.state, config, { developmentMode, now });
           previousTime = performance.now();
-          if (bgSummary && bgSummary.simulatedSeconds >= 5 && !renderer.getActiveDrawer?.()) {
+          if (bgSummary && bgSummary.simulatedSeconds >= minOfflineModalSeconds && !renderer.getActiveDrawer?.()) {
             renderer.openDrawer("offline");
           }
           renderer.render();
