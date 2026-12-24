@@ -1231,7 +1231,7 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
         : ["engineering", "engineering_num", "alpha"].includes(raw.ui?.notation)
           ? raw.ui.notation
           : "engineering_num",
-      theme: ["default", "obsidian", "matrix"].includes(raw.settings?.theme)
+      theme: ["default", "obsidian", "matrix", "lillia"].includes(raw.settings?.theme)
         ? raw.settings.theme
         : "default",
       autosaveIntervalSeconds: (() => {

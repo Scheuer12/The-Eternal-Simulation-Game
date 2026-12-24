@@ -5207,3 +5207,242 @@ button:disabled {
 .tes-achievement-toast-flavor { color:var(--tes-text-tertiary); font-size:13px; font-style:italic; }
 @keyframes tes-achievement-enter { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
 @media (prefers-reduced-motion:reduce) { .tes-achievement-toast { animation:none; } }
+
+/* Lillia's Request — reference implementation, scoped to the existing theme.
+   Adapt the data-theme value if the registered ID differs. Load after game.css.
+   Apply .lr-light/.lr-dark to additional component surfaces during the audit.
+   URLs are relative to this stylesheet; keep assets/ adjacent or update URLs. */
+:root[data-theme="lillia"] {
+  color-scheme: dark;
+  --lr-chocolate: #26150f;
+  --lr-chocolate-top: #42271a;
+  --lr-chocolate-raised: #3b2318;
+  --lr-cream-top: #fff0d5;
+  --lr-cream-bottom: #f2d6a4;
+  --lr-gold: #bd813b;
+  --lr-gold-light: #f0bb6e;
+  --lr-ink: #352116;
+  --lr-ink-muted: #725039;
+  --lr-ivory: #fff0d5;
+  --lr-ivory-muted: #d7b58c;
+  --lr-locked: #624635;
+  --lr-locked-ink: #f5dfbf;
+  --lr-plum: #7532bf;
+  --lr-forest: #11665c;
+  --lr-light-card: linear-gradient(150deg, var(--lr-cream-top), var(--lr-cream-bottom));
+  --lr-card-shadow: inset 0 0 0 1px #fff1d5, 0 2px 0 #805124, 0 5px 12px #1a0d0860;
+
+  /* Default to DARK surface tokens. Light cards override them locally. */
+  --tes-bg: var(--lr-chocolate);
+  --tes-bg-deep: #20110c;
+  --tes-surface: var(--lr-chocolate-raised);
+  --tes-surface-elevated: #4b2e1e;
+  --tes-text: var(--lr-ivory);
+  --tes-text-secondary: var(--lr-ivory-muted);
+  --tes-text-tertiary: #cba77d;
+  --tes-border: #98663b;
+  --tes-border-active: var(--lr-gold-light);
+  --tes-purple: #a976ee;
+  --tes-purple-light: #dbbaff;
+  --tes-cyan: #85ded1;
+  --tes-teal: #77d5b3;
+  --tes-blue: #b6ccec;
+  --tes-amber: var(--lr-gold-light);
+  --tes-danger: #ffb7a6;
+  --lr-icon-color: #f0bb6e;
+}
+:root[data-theme="lillia"] body {
+  background: #2d1108 url('../assets/themes/lillia/wallpaper.png') no-repeat center bottom / 100% auto fixed;
+  color: var(--tes-text);
+}
+:root[data-theme="lillia"] :is(.tes-header,.tes-news-bar,.tes-nav-bar,.lr-dark) {
+  color: var(--lr-ivory);
+}
+:root[data-theme="lillia"] .tes-news-bar {
+  background: #3a2318;
+  border-color: #956336;
+}
+:root[data-theme="lillia"] :is(.tes-brand-title,.tes-news-content,.tes-nav-tab,.btn-utility) {
+  color: var(--lr-ivory);
+}
+:root[data-theme="lillia"] .tes-beta-tag { color: #85ded1; }
+:root[data-theme="lillia"] .tes-nav-tab {
+  background: transparent;
+  border-color: transparent;
+}
+:root[data-theme="lillia"] .tes-nav-tab--active {
+  background: linear-gradient(150deg,#75451b,#503016);
+  border-color: #e5a951;
+  color: #fff0d5;
+  box-shadow: inset 0 0 0 1px #ad7333;
+}
+:root[data-theme="lillia"] .tes-nav-tab--disabled {
+  opacity: 1;
+  color: #cba77d;
+  background: transparent;
+  border-color: transparent;
+}
+:root[data-theme="lillia"] :is(.tes-rail,.tes-stored-energy-card,.tes-crc-row,.tes-study-row,.tes-ml-card,.tes-fo-card,.tes-device-row,.tes-install-transistor-card,.tes-modal,.tes-tutorial-modal,.lr-light) {
+  color-scheme: light;
+  --tes-bg: #f4dbb4;
+  --tes-bg-deep: #ead0a6;
+  --tes-surface: #fae4bd;
+  --tes-surface-elevated: #ffedcf;
+  --tes-text: var(--lr-ink);
+  --tes-text-secondary: var(--lr-ink-muted);
+  --tes-text-tertiary: #795438;
+  --tes-border: #bc914f;
+  --tes-border-active: #975310;
+  --tes-purple: #7532bf;
+  --tes-purple-light: #662da2;
+  --tes-cyan: #125d70;
+  --tes-teal: #11665c;
+  --tes-blue: #2f597c;
+  --tes-amber: #805019;
+  --tes-danger: #9e302d;
+  --lr-icon-color: #805019;
+  color: var(--tes-text);
+  background: var(--lr-light-card);
+  border: 1px solid var(--lr-gold);
+  box-shadow: var(--lr-card-shadow);
+}
+:root[data-theme="lillia"] :is(.tes-big-energy-val,.tes-rail-level-title,.tes-study-name,.tes-device-name,.tes-crc-title,.tes-ml-title) {
+  color: var(--tes-text);
+  text-shadow: none;
+}
+:root[data-theme="lillia"] :is(.tes-crc-production,.tes-rail-currency-val[data-field="rail-energy"]) {
+  color: var(--tes-teal);
+}
+:root[data-theme="lillia"] :is(.tes-study-row--locked,.tes-study-row--unreached,.tes-device-row--locked,.tes-install-transistor-card--disabled) {
+  color-scheme: dark;
+  --tes-bg: #543a2b;
+  --tes-bg-deep: #4d3427;
+  --tes-surface: var(--lr-locked);
+  --tes-surface-elevated: #6b4c39;
+  --tes-text: var(--lr-locked-ink);
+  --tes-text-secondary: #e2c6a0;
+  --tes-text-tertiary: #d8b88f;
+  --tes-border: #896144;
+  --tes-purple-light: #e0bbff;
+  --tes-cyan: #9ae3d6;
+  --tes-teal: #9ae3d6;
+  --lr-icon-color: #e2c6a0;
+  color: var(--tes-text);
+  background: var(--lr-locked);
+  border: 1px solid #97704a;
+  opacity: 1;
+  box-shadow: none;
+}
+:root[data-theme="lillia"] :is(.tes-narrative-modal,.lr-dark) {
+  color-scheme: dark;
+  --tes-bg: #25150e;
+  --tes-bg-deep: #20110c;
+  --tes-surface: #362016;
+  --tes-surface-elevated: #4b2e1e;
+  --tes-text: var(--lr-ivory);
+  --tes-text-secondary: var(--lr-ivory-muted);
+  --tes-text-tertiary: #cba77d;
+  --tes-border: #98663b;
+  --tes-purple-light: #dbbaff;
+  --tes-cyan: #85ded1;
+  --tes-teal: #77d5b3;
+  --lr-icon-color: #f0bb6e;
+  color: var(--tes-text);
+  background: linear-gradient(145deg,#352016,#23130e);
+  border-color: #a47140;
+}
+:root[data-theme="lillia"] .btn-primary:not(:disabled) {
+  color: #fff;
+  background: #7532bf;
+  border-color: #59228e;
+}
+:root[data-theme="lillia"] :is(.btn-primary,.btn-secondary):disabled {
+  opacity: 1;
+  color: #49301f;
+  background: #d4b991;
+  border-color: #aa8559;
+}
+:root[data-theme="lillia"] :is(button,a,input,select):focus-visible {
+  outline: 2px solid var(--tes-border-active);
+  outline-offset: 2px;
+}
+
+/* Decorative assets only. Insert these in static theme-owned slots.
+   Never add them to a per-tick rendering path. */
+:root:not([data-theme="lillia"]) .lr-decoration { display: none !important; }
+:root[data-theme="lillia"] .lr-decoration {
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  object-fit: contain;
+}
+:root[data-theme="lillia"] .lr-companions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 12px;
+  padding: 14px 0 0;
+}
+:root[data-theme="lillia"] .lr-cat-sleeping { width: min(100%, 156px); height: auto; }
+:root[data-theme="lillia"] .lr-corgi { width: min(100%, 142px); height: auto; }
+:root[data-theme="lillia"] .lr-crc-art {
+  flex: 0 0 clamp(56px, 6.5vw, 112px);
+  width: clamp(56px, 6.5vw, 112px);
+  max-width: 100%;
+  align-self: flex-end;
+  height: auto;
+}
+/* Reusable tintable raster glyphs; mask alpha retains silhouette.
+   Add these classes to owned visual icon elements, retaining accessible labels. */
+:root[data-theme="lillia"] .lr-icon {
+  display: inline-block;
+  width: 1.15em;
+  height: 1.15em;
+  flex-shrink: 0;
+  background-color: var(--lr-icon-color);
+  -webkit-mask: var(--lr-glyph) center / contain no-repeat;
+  mask: var(--lr-glyph) center / contain no-repeat;
+}
+.lr-icon--paw { --lr-glyph: url("../assets/themes/lillia/paw.png"); }
+.lr-icon--energy { --lr-glyph: url("../assets/themes/lillia/energy.png"); }
+.lr-icon--study { --lr-glyph: url("../assets/themes/lillia/study.png"); }
+.lr-icon--achievement { --lr-glyph: url("../assets/themes/lillia/achievement.png"); }
+.lr-icon--help { --lr-glyph: url("../assets/themes/lillia/help.png"); }
+:root[data-theme="lillia"] .lr-paw-watermark {
+  opacity: .12;
+  width: 30px;
+  height: 30px;
+  pointer-events: none;
+}
+@media (max-width: 1000px) {
+  :root[data-theme="lillia"] .lr-companions { display: none; }
+  :root[data-theme="lillia"] .lr-crc-art { width: 56px; flex-basis: 56px; }
+}
+@media (max-width: 620px) {
+  :root[data-theme="lillia"] .lr-crc-art { display: none; }
+}
+/* Theme-specific iconography and reserved decorative areas */
+:root:not([data-theme="lillia"]) .lr-companions { display:none; }
+:root[data-theme="lillia"] .lr-companions { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; pointer-events:none; }
+:root[data-theme="lillia"] .lr-cat-sleeping, :root[data-theme="lillia"] .lr-corgi { display:block; width:130px; aspect-ratio:1.4; background:center bottom / contain no-repeat; }
+:root[data-theme="lillia"] .lr-cat-sleeping { background-image:url('../assets/themes/lillia/cat-sleeping.webp'); }
+:root[data-theme="lillia"] .lr-corgi { background-image:url('../assets/themes/lillia/corgi.webp'); }
+:root[data-theme="lillia"] .tes-crc-rates-block { position:relative; padding-right:105px; min-height:62px; }
+:root[data-theme="lillia"] .tes-crc-rates-block::after { content:""; position:absolute; right:0; bottom:0; width:90px; height:60px; background:url('../assets/themes/lillia/cat-peeking.webp') center bottom / contain no-repeat; pointer-events:none; }
+:root[data-theme="lillia"] .tes-brand-icon, :root[data-theme="lillia"] #nav-btn-devices .tes-nav-icon { content:url('../assets/themes/lillia/paw.png'); }
+:root[data-theme="lillia"] :is(.tes-rail-currency-icon[src*="energy"],.tes-card-icon-mini[src*="energy"],#nav-btn-energy .tes-nav-icon) { content:url('../assets/themes/lillia/energy.png'); }
+:root[data-theme="lillia"] .tes-study-icon { content:url('../assets/themes/lillia/study.png'); }
+:root[data-theme="lillia"] .btn-icon-only[data-action="show-info"] img { content:url('../assets/themes/lillia/help.png'); }
+:root[data-theme="lillia"] .tes-achievements-button > span:first-child { font-size:0; display:inline-block; width:18px; height:18px; background:url('../assets/themes/lillia/achievement.png') center / contain no-repeat; }
+:root[data-theme="lillia"] :is(.tes-popover,.tes-stat-box,.tes-achievement,.tes-achievement-toast,.ch-modal) { --tes-text:#352116; --tes-text-secondary:#725039; --tes-text-tertiary:#795438; --tes-cyan:#125d70; --tes-teal:#11665c; color:var(--tes-text); background:var(--lr-light-card); border-color:var(--lr-gold); }
+:root[data-theme="lillia"] .tes-narrative-modal { --tes-text:var(--lr-ivory); --tes-purple-light:#dbbaff; }
+:root[data-theme="lillia"] .tes-narrative-modal p[style] { color:#dbbaff !important; }
+:root[data-theme="lillia"] .tes-narrative-modal p[style*="border-left"] { color:var(--lr-ivory) !important; }
+:root[data-theme="lillia"] .tes-study-row--unreached { filter:none; }
+:root[data-theme="lillia"] .tes-crc-row { container-type:inline-size; }
+@container (max-width: 360px) { :root[data-theme="lillia"] .tes-crc-rates-block { padding-right:0; } :root[data-theme="lillia"] .tes-crc-rates-block::after { display:none; } }
+@media (max-width:1000px) { :root[data-theme="lillia"] .lr-companions { display:none; } }
+@media (max-width:620px) { :root[data-theme="lillia"] .tes-crc-rates-block { padding-right:0; } :root[data-theme="lillia"] .tes-crc-rates-block::after { display:none; } :root[data-theme="lillia"] .tes-narrative-modal { box-sizing:border-box; max-width:calc(100vw - 24px); overflow-wrap:anywhere; } }
+:root[data-theme="lillia"] :is(.tes-news-icon,.tes-nav-tab[data-tab="devices"] .tes-nav-icon) { content:url('../assets/themes/lillia/paw.png'); }
+:root[data-theme="lillia"] .tes-nav-tab[data-tab="energy"] .tes-nav-icon { content:url('../assets/themes/lillia/energy.png'); }

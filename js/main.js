@@ -857,7 +857,7 @@ function bindActions(app, engine, saveActions, config, renderer) {
 
 function applyDocumentTheme(theme) {
   if (typeof document === "undefined" || !document.documentElement) return;
-  const safe = ["default", "obsidian", "matrix"].includes(theme) ? theme : "default";
+  const safe = ["default", "obsidian", "matrix", "lillia"].includes(theme) ? theme : "default";
   if (safe === "default") {
     document.documentElement.removeAttribute("data-theme");
   } else {
