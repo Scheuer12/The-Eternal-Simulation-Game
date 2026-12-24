@@ -11,6 +11,7 @@
  */
 
 import { big, bigMax, bigMin, toFiniteNumber, setGlobalNotation } from "./numeric.js";
+import { evaluateAchievements } from "./achievements.js";
 import { createInitialState, normalizeState, serializeState, serializeSnapshot, isDevicesUnlocked, hasAnyOwnedDevice, createInitialDiscoveryState } from "./state.js";
 import { getElement, evaluateElement } from "./component-registry.js";
 import { defaultStatResolver } from "./stat-resolver.js";
@@ -219,6 +220,7 @@ export class GameEngine {
     registerStandardEffects(this.effectRegistry, this.config);
 
     this.state = state ? normalizeState(state, this.config) : createInitialState(this.config);
+    this.achievementNotifications = evaluateAchievements(this.state);
     if (!this.devUnlocked) {
       this.state.devMode = false;
     } else if (developmentMode && state === null) {
@@ -395,6 +397,10 @@ export class GameEngine {
       }
       if (energyAfter.gt(this.state.stats.highestStoredEnergy ?? 0)) {
         this.state.stats.highestStoredEnergy = energyAfter;
+        if ((!this.state.achievements?.powerhouse && energyAfter.gte("1e-12")) ||
+            (!this.state.achievements?.flea_jump && energyAfter.gte("3e-6"))) {
+          this.achievementNotifications.push(...evaluateAchievements(this.state));
+        }
       }
       if (production.gt(this.state.stats.highestGrossEnergyRate ?? 0)) {
         this.state.stats.highestGrossEnergyRate = production;
@@ -1326,6 +1332,7 @@ export class GameEngine {
       });
     }
 
+    this.achievementNotifications.push(...evaluateAchievements(this.state));
     if (!options.skipSave) this.save();
     if (!options.skipNotify) this.notify();
     return true;
@@ -1610,6 +1617,7 @@ export class GameEngine {
 
       // Build fresh Energy Era state with explicit persistence policy
       const fresh = createInitialState(this.config);
+      fresh.achievements = { ...this.state.achievements };
 
       // Persistent Science state (Power Cells & decayActive persist permanently!)
       fresh.science = {
@@ -1965,6 +1973,7 @@ export class GameEngine {
       // Build clean Energy Era run reusing same persistence policy as Synthesis,
       // but awarding ZERO SP, Quarks, Synthesis count, or Synthesis records!
       const fresh = createInitialState(this.config);
+      fresh.achievements = { ...this.state.achievements };
       fresh.science = {
         ...this.state.science,
         peakEnergySinceSynthesis: big(0),
@@ -2669,6 +2678,7 @@ export class GameEngine {
     const restored = loadQuicksaveState(this.config);
     if (!restored) return false;
     this.state = restored;
+    this.achievementNotifications.push(...evaluateAchievements(this.state));
     this.chipTimers = {
       AImp: Number(this.state.devices?.chips?.timers?.AImp ?? 0),
       AUpg: Number(this.state.devices?.chips?.timers?.AUpg ?? 0),
@@ -2687,6 +2697,7 @@ export class GameEngine {
 
   resetCurrentRun() {
     const initial = createInitialState(this.config);
+    initial.achievements = { ...this.state.achievements };
     initial.facilityOptimizations = this.state.facilityOptimizations;
     initial.computerLevel = this.state.computerLevel;
     initial.unlocks = { ...this.state.unlocks };
@@ -2716,7 +2727,9 @@ export class GameEngine {
   resetAllProgress() {
     const prevLang = this.state?.settings?.language;
     const prevAutoTut = this.state?.settings?.autoOpenTutorials;
+    const achievements = { ...this.state.achievements };
     this.state = createInitialState(this.config);
+    this.state.achievements = achievements;
     if (prevLang && ["en", "pt-BR"].includes(prevLang)) {
       this.state.settings.language = prevLang;
     }

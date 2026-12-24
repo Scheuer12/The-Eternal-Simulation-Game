@@ -6,6 +6,12 @@
  */
 
 export const PT_BR = Object.freeze({
+  "achievements.button": "Conquistas",
+  "mech.title.tutorial-beyond-ml": "Além do Machine Learning",
+  "tut.beyond.p1": "A esta altura, você já percebeu que atingir a meta de energia armazenada não será uma tarefa fácil. Você precisa melhorar seu sistema e escolher boas estratégias. Isto é TES: diferente de um idle clicável em que você apenas segue o roteiro, aqui você tem o poder de criar o roteiro.",
+  "tut.beyond.p2": "Para ajudar nesse caminho, você pode fazer Otimizações de Setup (SOs). A primeira requer nível 6, e cada SO seguinte exigirá três níveis adicionais.",
+  "tut.beyond.p3": "Uma SO reseta todo o seu progresso atual, exceto seu nível, mas oferece um boost gigantesco para a performance de seus devices, te permitindo alcançar muito mais longe.",
+  "tut.beyond.p4": "<strong>Seu próximo objetivo: Realize um SO.</strong>",
   // Navigation & Header
   "nav.energy": "Energia",
   "nav.devices": "Dispositivos",
@@ -233,6 +239,7 @@ export const PT_BR = Object.freeze({
   "narr.comingSoon.body": `<p>O Sintetizador de Partículas está respondendo.</p><p>Mas o próximo experimento ainda não está pronto.</p><p>A simulação continuará.</p>`,
 
   // Introductory Tooltips (PT-BR)
+  "devices.production": "Produção de energia",
   "tip.energy.title": "Energia",
   "tip.energy.p1": "Energia é a primeira camada de The Eternal Simulation.",
   "tip.energy.p2": "Estudos geram Energia. Dispositivos automatizam tarefas e melhoram a eficiência.",

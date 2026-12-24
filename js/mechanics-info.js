@@ -231,6 +231,24 @@ function createArticleDefinitions() {
       `,
     },
     {
+      id: "tutorial-beyond-ml",
+      tutorialKey: "beyondMl",
+      isTutorial: true,
+      category: "tutorials",
+      title: "Beyond Machine Learning",
+      keywords: "tutorial setup optimization facility level",
+      isDiscovered: (state) => Boolean(state?.discovery?.tutorialsUnlocked?.beyondMl),
+      render: (state) => `
+        <div class="tes-mech-tutorial-body">
+          <p>${t("tut.beyond.p1", null, "By now, you've realized that reaching the stored Energy target won't be an easy task. You need to improve your system and choose good strategies. This is TES: unlike a clicker idle game where you simply follow the script, here you have the power to create the script.")}</p>
+          <p>${t("tut.beyond.p2", null, "To help you along the way, you can perform Setup Optimizations (SOs). The first requires level 6, and each subsequent SO will require three additional levels.")}</p>
+          <p>${t("tut.beyond.p3", null, "An SO resets all your current progress except your level, but provides a huge boost to your Devices' performance, allowing you to reach much further.")}</p>
+          <p>${t("tut.beyond.p4", null, "<strong>Your next objective: Perform an SO.</strong>")}</p>
+        </div>
+        ${renderTutorialFooter(state)}
+      `,
+    },
+    {
       id: "tutorial-transistors",
       tutorialKey: "transistors",
       isTutorial: true,

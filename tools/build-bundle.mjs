@@ -5,6 +5,7 @@ import path from "node:path";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const sources = [
   "js/numeric.js",
+  "js/achievements.js",
   "js/locales/pt-BR.js",
   "js/i18n.js",
   "js/science-tree.js",

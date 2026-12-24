@@ -127,6 +127,10 @@ registerElement({
     }
     state.devices.chips.owned = (state.devices.chips.owned ?? 0) + 1;
     state.devices.chips.allocations.AImp = (state.devices.chips.allocations.AImp ?? 0) + 1;
+    if (state.discovery) {
+      state.discovery.autoCalculatorHighlights ??= {};
+      if (!state.discovery.autoCalculatorHighlights.AImp) state.discovery.autoCalculatorHighlights.AImp = 1;
+    }
     if (!state.devices.chips.enabled) state.devices.chips.enabled = { AImp: true, AUpg: true, ARec: true, ARed: true };
     state.devices.chips.enabled.AImp = true;
     state.unlocks.chips = true;
@@ -177,6 +181,10 @@ registerElement({
     }
     state.devices.chips.owned = (state.devices.chips.owned ?? 0) + 1;
     state.devices.chips.allocations.AUpg = (state.devices.chips.allocations.AUpg ?? 0) + 1;
+    if (state.discovery) {
+      state.discovery.autoCalculatorHighlights ??= {};
+      if (!state.discovery.autoCalculatorHighlights.AUpg) state.discovery.autoCalculatorHighlights.AUpg = 1;
+    }
     if (!state.devices.chips.enabled) state.devices.chips.enabled = { AImp: true, AUpg: true, ARec: true, ARed: true };
     state.devices.chips.enabled.AUpg = true;
     state.unlocks.chips = true;
@@ -227,6 +235,10 @@ registerElement({
     }
     state.devices.chips.owned = (state.devices.chips.owned ?? 0) + 1;
     state.devices.chips.allocations.ARec = (state.devices.chips.allocations.ARec ?? 0) + 1;
+    if (state.discovery) {
+      state.discovery.autoCalculatorHighlights ??= {};
+      if (!state.discovery.autoCalculatorHighlights.ARec) state.discovery.autoCalculatorHighlights.ARec = 1;
+    }
     if (!state.devices.chips.enabled) state.devices.chips.enabled = { AImp: true, AUpg: true, ARec: true, ARed: true };
     state.devices.chips.enabled.ARec = true;
     state.unlocks.chips = true;
@@ -277,6 +289,10 @@ registerElement({
     state.devices.chips.owned = (state.devices.chips.owned ?? 0) + 1;
     if (!state.devices.chips.allocations) state.devices.chips.allocations = { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 };
     state.devices.chips.allocations.ARed = (state.devices.chips.allocations.ARed ?? 0) + 1;
+    if (state.discovery) {
+      state.discovery.autoCalculatorHighlights ??= {};
+      if (!state.discovery.autoCalculatorHighlights.ARed) state.discovery.autoCalculatorHighlights.ARed = 1;
+    }
     if (!state.devices.chips.enabled) state.devices.chips.enabled = { AImp: true, AUpg: true, ARec: true, ARed: true };
     state.devices.chips.enabled.ARed = true;
     state.unlocks.chips = true;
