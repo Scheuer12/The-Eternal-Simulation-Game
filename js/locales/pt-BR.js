@@ -202,9 +202,8 @@ export const PT_BR = Object.freeze({
 
   "tut.energyOrData.p1": "O Machine Learning reseta seus Estudos, mas torna seus algoritmos mais poderosos.",
   "tut.energyOrData.p2": "Cada {conv} estudos de um tipo podem ser convertidos em um estudo de nível superior (ou seja, cada Estudo de nível superior <em>custa</em> {conv} algoritmos do nível anterior). Um estudo superior é muito melhor para a produção de Energia. O quanto melhor depende do seu Nível da Instalação (MLs).",
-  "tut.energyOrData.p3": "Porém, converter algoritmos também reduz seus Dados disponíveis (a menos que modificadores desbloqueados alterem isso). <strong>Mais Energia significa Dispositivos melhores. Mais Dados significa subir de nível mais rápido.</strong> Encontrar o equilíbrio certo em cada momento cabe a você.",
-  "tut.energyOrData.p4": "Uma última dica: ao acumular uma certa quantidade de um estudo, você pode subir o nível dele, tornando seus próximos estudos mais rápidos.",
-  "tut.energyOrData.p5": "Use os ícones \"?\" para saber mais.",
+  "tut.energyOrData.p3": "Porém, converter algoritmos pode reduzir seus Dados disponíveis. <strong>Mais Energia significa Dispositivos melhores. Mais Dados significa subir de nível mais rápido.</strong> Encontrar o equilíbrio certo em cada momento cabe a você.",
+  "tut.energyOrData.p4": "Use os ícones \"?\" para saber mais.",
 
   "tut.infrastructure.p1": "Gaste Energia em Dispositivos para acelerar pesquisas, aumentar a produção e automatizar tarefas.",
   "tut.infrastructure.p2": "<strong>AutoCalculators</strong> — Realizam Estudos automaticamente, mesmo enquanto você está ausente.",

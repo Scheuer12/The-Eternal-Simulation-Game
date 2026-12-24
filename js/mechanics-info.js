@@ -199,21 +199,12 @@ function createArticleDefinitions() {
       isDiscovered: (state) => Boolean(state?.discovery?.tutorialsUnlocked?.energyOrData),
       render: (state, config) => {
         const conv = formatInteger(calculateEffectiveConversionFactor(state, config));
-        const convNum = calculateEffectiveConversionFactor(state, config);
-        const s3Mult = hasSciencePerk(state, "s3") ? (config.science?.perks?.s3ConversionDataMult ?? 1.5) : 1;
-        const ramBonus = calculateRamAImpBonus(state, config);
-        const aImpData = (config.dataXP?.aImpData ?? 1) * (1 + ramBonus) * s3Mult;
-        const aUpgData = (config.dataXP?.aUpgData ?? 9) * s3Mult;
-        const dataNoteEn = aUpgData > convNum * aImpData + 1e-6
-          ? "With your current modifiers, converting algorithms can actually <strong>increase</strong> your available Data."
-          : "However, converting algorithms also reduces your available Data.";
         return `
           <div class="tes-mech-tutorial-body">
             <p>${t("tut.energyOrData.p1", null, "Machine Learning resets your Studies but makes your algorithms more powerful.")}</p>
             <p>${t("tut.energyOrData.p2", { conv }, `Each ${conv} studies of one type can be converted into a higher tier study (or in other words, each higher-tier Study <em>costs</em> ${conv} algorithms from the previous tier). A higher tier study is way better for energy production. How much better, depends on your facility level (MLs).`)}</p>
-            <p>${t("tut.energyOrData.p3", null, `${dataNoteEn} <strong>More Energy means better Devices. More Data means faster leveling.</strong> Finding the right balance at each moment is up to you.`)}</p>
-            <p>${t("tut.energyOrData.p4", null, "A last tip: when you accumulate a certain study, you can level it up, making its next studies quicker.")}</p>
-            <p>${t("tut.energyOrData.p5", null, "Use \"?\" icons to learn more.")}</p>
+            <p>${t("tut.energyOrData.p3", null, "However, converting algorithms can reduce your available Data. <strong>More Energy means better Devices. More Data means faster leveling.</strong> Finding the right balance at each moment is up to you.")}</p>
+            <p>${t("tut.energyOrData.p4", null, "Use \"?\" icons to learn more.")}</p>
           </div>
           ${renderTutorialFooter(state)}
         `;

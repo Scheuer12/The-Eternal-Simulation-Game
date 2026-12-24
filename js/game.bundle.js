@@ -7746,9 +7746,8 @@ const PT_BR = Object.freeze({
 
   "tut.energyOrData.p1": "O Machine Learning reseta seus Estudos, mas torna seus algoritmos mais poderosos.",
   "tut.energyOrData.p2": "Cada {conv} estudos de um tipo podem ser convertidos em um estudo de nível superior (ou seja, cada Estudo de nível superior <em>custa</em> {conv} algoritmos do nível anterior). Um estudo superior é muito melhor para a produção de Energia. O quanto melhor depende do seu Nível da Instalação (MLs).",
-  "tut.energyOrData.p3": "Porém, converter algoritmos também reduz seus Dados disponíveis (a menos que modificadores desbloqueados alterem isso). <strong>Mais Energia significa Dispositivos melhores. Mais Dados significa subir de nível mais rápido.</strong> Encontrar o equilíbrio certo em cada momento cabe a você.",
-  "tut.energyOrData.p4": "Uma última dica: ao acumular uma certa quantidade de um estudo, você pode subir o nível dele, tornando seus próximos estudos mais rápidos.",
-  "tut.energyOrData.p5": "Use os ícones \"?\" para saber mais.",
+  "tut.energyOrData.p3": "Porém, converter algoritmos pode reduzir seus Dados disponíveis. <strong>Mais Energia significa Dispositivos melhores. Mais Dados significa subir de nível mais rápido.</strong> Encontrar o equilíbrio certo em cada momento cabe a você.",
+  "tut.energyOrData.p4": "Use os ícones \"?\" para saber mais.",
 
   "tut.infrastructure.p1": "Gaste Energia em Dispositivos para acelerar pesquisas, aumentar a produção e automatizar tarefas.",
   "tut.infrastructure.p2": "<strong>AutoCalculators</strong> — Realizam Estudos automaticamente, mesmo enquanto você está ausente.",
@@ -19160,21 +19159,12 @@ function createArticleDefinitions() {
       isDiscovered: (state) => Boolean(state?.discovery?.tutorialsUnlocked?.energyOrData),
       render: (state, config) => {
         const conv = formatInteger(calculateEffectiveConversionFactor(state, config));
-        const convNum = calculateEffectiveConversionFactor(state, config);
-        const s3Mult = hasSciencePerk(state, "s3") ? (config.science?.perks?.s3ConversionDataMult ?? 1.5) : 1;
-        const ramBonus = calculateRamAImpBonus(state, config);
-        const aImpData = (config.dataXP?.aImpData ?? 1) * (1 + ramBonus) * s3Mult;
-        const aUpgData = (config.dataXP?.aUpgData ?? 9) * s3Mult;
-        const dataNoteEn = aUpgData > convNum * aImpData + 1e-6
-          ? "With your current modifiers, converting algorithms can actually <strong>increase</strong> your available Data."
-          : "However, converting algorithms also reduces your available Data.";
         return `
           <div class="tes-mech-tutorial-body">
             <p>${t("tut.energyOrData.p1", null, "Machine Learning resets your Studies but makes your algorithms more powerful.")}</p>
             <p>${t("tut.energyOrData.p2", { conv }, `Each ${conv} studies of one type can be converted into a higher tier study (or in other words, each higher-tier Study <em>costs</em> ${conv} algorithms from the previous tier). A higher tier study is way better for energy production. How much better, depends on your facility level (MLs).`)}</p>
-            <p>${t("tut.energyOrData.p3", null, `${dataNoteEn} <strong>More Energy means better Devices. More Data means faster leveling.</strong> Finding the right balance at each moment is up to you.`)}</p>
-            <p>${t("tut.energyOrData.p4", null, "A last tip: when you accumulate a certain study, you can level it up, making its next studies quicker.")}</p>
-            <p>${t("tut.energyOrData.p5", null, "Use \"?\" icons to learn more.")}</p>
+            <p>${t("tut.energyOrData.p3", null, "However, converting algorithms can reduce your available Data. <strong>More Energy means better Devices. More Data means faster leveling.</strong> Finding the right balance at each moment is up to you.")}</p>
+            <p>${t("tut.energyOrData.p4", null, "Use \"?\" icons to learn more.")}</p>
           </div>
           ${renderTutorialFooter(state)}
         `;
