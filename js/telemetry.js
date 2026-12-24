@@ -40,6 +40,7 @@ const ALLOWED_EVENT_TYPES = new Set([
 
 const ALLOWED_MILESTONES = new Set([
   "first_manual_study",
+  "achievement_unlock",
   "first_aupg",
   "first_study_level",
   "first_continuous_study",

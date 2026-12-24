@@ -116,24 +116,28 @@ export function createInitialDiscoveryState() {
     energyBarRevealed: false,
     firstStudyLevelAvailable: false,
     firstTransistorBoardGranted: false,
+    autoCalculatorHighlights: { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 },
     manualStudyClicks: 0,
     holdToStudyUsed: false,
     hotkeyHintShown: false,
     mechanicsVisited: false,
     devicesVisited: false,
     tutorialsUnlocked: {
+      beyondMl: false,
       gettingStarted: false,
       energyOrData: false,
       infrastructure: false,
       transistors: false,
     },
     tutorialsViewed: {
+      beyondMl: false,
       gettingStarted: false,
       energyOrData: false,
       infrastructure: false,
       transistors: false,
     },
     tutorialsAutoOpened: {
+      beyondMl: false,
       gettingStarted: false,
       energyOrData: false,
       infrastructure: false,
@@ -186,6 +190,7 @@ export function createInitialScienceState(config = {}) {
 export function createInitialState(config = {}) {
   return {
     saveVersion: SAVE_VERSION,
+    achievements: {},
 
     // Core Currencies
     energy: big(config.economy?.initialEnergy ?? 0),
@@ -324,6 +329,7 @@ export function createInitialState(config = {}) {
       introCompleted: false,
       firstMlCompleted: false,
       ml2AutomationCompleted: false,
+      ml3NarrativeCompleted: false,
       so1Completed: false,
       so2Completed: false,
       energy100e9Completed: false,
@@ -682,6 +688,7 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
   const state = {
     ...initial,
     saveVersion: SAVE_VERSION,
+    achievements: raw.achievements && typeof raw.achievements === "object" && !Array.isArray(raw.achievements) ? { ...raw.achievements } : {},
     energy: energyBig,
     peakEnergy: peakBig,
     computerLevel: Math.max(1, Number(raw.computerLevel ?? initial.computerLevel)),
@@ -972,6 +979,7 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
         science.synthesisCount > 0
       );
       const normTutMap = (src, fallback = {}) => ({
+        beyondMl: Boolean(src?.beyondMl ?? (compLvl >= 3 || highestLvl >= 3 || soCount > 0)),
         gettingStarted: Boolean(src?.gettingStarted ?? fallback.gettingStarted),
         energyOrData: Boolean(src?.energyOrData ?? fallback.energyOrData),
         infrastructure: Boolean(src?.infrastructure ?? fallback.infrastructure),
@@ -1004,6 +1012,7 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
           energyBarRevealed: Boolean(rawDisc.energyBarRevealed || hadEnergyBar),
           firstStudyLevelAvailable: Boolean(rawDisc.firstStudyLevelAvailable),
           firstTransistorBoardGranted: Boolean(rawDisc.firstTransistorBoardGranted || hadBoardOwned),
+          autoCalculatorHighlights: Object.fromEntries(["AImp", "AUpg", "ARec", "ARed"].map((tier) => [tier, Number(rawDisc.autoCalculatorHighlights?.[tier] ?? ((raw.devices?.chips?.allocations?.[tier] ?? 0) > 0 ? 2 : 0))])),
           manualStudyClicks: Math.max(0, Math.floor(Number(rawDisc.manualStudyClicks ?? 0) || 0)),
           holdToStudyUsed: Boolean(rawDisc.holdToStudyUsed),
           hotkeyHintShown: Boolean(rawDisc.hotkeyHintShown),
@@ -1042,24 +1051,28 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
         energyBarRevealed: hadEnergyBar,
         firstStudyLevelAvailable: Boolean(isReturning || (raw.studyImproves?.AImp?.claimed ?? 0) > 0),
         firstTransistorBoardGranted: hadBoardOwned,
+        autoCalculatorHighlights: Object.fromEntries(["AImp", "AUpg", "ARec", "ARed"].map((tier) => [tier, (raw.devices?.chips?.allocations?.[tier] ?? 0) > 0 ? 2 : 0])),
         manualStudyClicks: 0,
         holdToStudyUsed: isReturning,
         hotkeyHintShown: isReturning,
         mechanicsVisited: false,
         devicesVisited: hadDevicesSeen,
         tutorialsUnlocked: {
+          beyondMl: compLvl >= 3 || highestLvl >= 3 || soCount > 0,
           gettingStarted: hadIntroDone,
           energyOrData: hadFirstMlDone,
           infrastructure: hadDevicesSeen,
           transistors: hadBoardOwned,
         },
         tutorialsViewed: {
+          beyondMl: compLvl >= 3 || highestLvl >= 3 || soCount > 0,
           gettingStarted: hadIntroDone,
           energyOrData: hadFirstMlDone,
           infrastructure: hadDevicesSeen,
           transistors: hadBoardOwned,
         },
         tutorialsAutoOpened: {
+          beyondMl: compLvl >= 3 || highestLvl >= 3 || soCount > 0,
           gettingStarted: hadIntroDone,
           energyOrData: hadFirstMlDone,
           infrastructure: hadDevicesSeen,
@@ -1116,6 +1129,7 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
     challenges: normalizeChallengesState(raw.challenges, science.unlocked),
 
     narrative: {
+      ml3NarrativeCompleted: Boolean(raw.narrative?.ml3NarrativeCompleted ?? (Number(raw.computerLevel ?? 1) >= 3 || Number(raw.stats?.highestComputerLevel ?? 1) >= 3 || soCount > 0)),
       introCompleted: raw.narrative?.introCompleted !== undefined
         ? Boolean(raw.narrative.introCompleted)
         : (Number(raw.stats?.gameTime ?? 0) > 0 || energyBig.gt(0) || Number(raw.computerLevel ?? 1) > 1),

@@ -12,6 +12,7 @@ import {
 import { serializeState, isDevicesUnlocked } from "./state.js";
 import { simulateOfflineProgress } from "./offline-progress.js";
 import { createTelemetryClient } from "./telemetry.js";
+import { evaluateAchievements } from "./achievements.js";
 import { createRenderer } from "./ui.js";
 
 async function loadConfig() {
@@ -533,6 +534,8 @@ function bindActions(app, engine, saveActions, config, renderer) {
                 return;
               }
               engine.state = res.state;
+              engine.achievementNotifications.push(...evaluateAchievements(engine.state));
+              engine.save();
               engine.chipTimers = {
                 AImp: Number(res.state.devices?.chips?.timers?.AImp ?? 0),
                 AUpg: Number(res.state.devices?.chips?.timers?.AUpg ?? 0),
@@ -731,6 +734,8 @@ function bindActions(app, engine, saveActions, config, renderer) {
           break;
         }
         engine.state = res.state;
+        engine.achievementNotifications.push(...evaluateAchievements(engine.state));
+        engine.save();
         engine.chipTimers = {
           AImp: Number(res.state.devices?.chips?.timers?.AImp ?? 0),
           AUpg: Number(res.state.devices?.chips?.timers?.AUpg ?? 0),

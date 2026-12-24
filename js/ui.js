@@ -12,6 +12,7 @@
 import { formatEnergy, formatRate, formatInteger, formatNumber, formatDuration, formatStudyDuration, getEnergyEquivalenceText, big } from "./numeric.js";
 import { t, getLanguage, setLanguage, SUPPORTED_LANGUAGES, applyI18nAttributes, isPtBr } from "./i18n.js";
 import { selectNextNews } from "./news.js";
+import { ACHIEVEMENTS } from "./achievements.js";
 import { isDevicesUnlocked, isEnergyObjectiveRevealed, createInitialDiscoveryState } from "./state.js";
 import {
   MECHANICS_CATEGORIES,
@@ -318,6 +319,8 @@ export function createRenderer(container, engine) {
   let batchPopoverTarget = null; // target feature id or device id for batch menu
   const crcGrowthTracker = new CrcGrowthTracker();
   let activeNarrativeMilestone = null;
+  let achievementToastActive = false;
+  let achievementCount = -1;
   let activeTutorialArticleId = null;
   let isNarrativePreview = false;
   let narrativeOpenedAt = 0;
@@ -505,7 +508,7 @@ export function createRenderer(container, engine) {
   function checkDiscoveryHighlights(state, config) {
     if (!state) return;
     // Wait until narrative modal (especially first-ML SYSTEM UPDATE) is dismissed so highlights are actually seen
-    if (activeNarrativeMilestone || isPendingFirstMlNarrative(state)) return;
+    if (activeNarrativeMilestone || activeTutorialArticleId || isPendingFirstMlNarrative(state) || ((state.computerLevel ?? 1) >= 3 && !state.narrative?.ml3NarrativeCompleted)) return;
     if (!state.discovery) state.discovery = createInitialDiscoveryState();
     const d = state.discovery;
     const convCost = calculateEffectiveConversionFactor(state, config);
@@ -520,6 +523,16 @@ export function createRenderer(container, engine) {
     const aRedUnlocked = Boolean(state.unlocks?.ARed || (state.facilityOptimizations ?? 0) >= 2);
     const soVisible = compLvl >= 3 || (state.facilityOptimizations ?? 0) > 0;
     const backpropUnlocked = Boolean(state.unlocks?.backpropagator || (state.devices?.backpropagator?.owned ?? 0) > 0);
+
+    if (activeTab === "energy" && !activeTutorialArticleId && !activeDrawer) {
+      for (const [tier, badge] of [["AImp", dom?.aimpAutoBadge], ["AUpg", dom?.aupgAutoBadge], ["ARec", dom?.arecAutoBadge], ["ARed", dom?.aredAutoBadge]]) {
+        if (d.autoCalculatorHighlights?.[tier] === 1 && (state.devices?.chips?.allocations?.[tier] ?? 0) > 0 && badge) {
+          d.autoCalculatorHighlights[tier] = 2;
+          triggerDiscoveryHighlight(badge, "");
+          engine.save?.();
+        }
+      }
+    }
 
     // Prevent overlapping storm of highlights by triggering at most one new highlight per frame when visible
     let triggeredThisFrame = false;
@@ -673,6 +686,24 @@ export function createRenderer(container, engine) {
     if (!overlay || !titleEl || !bodyEl || !actionsEl) return;
 
     switch (milestone) {
+      case "ml3-reveal": {
+        titleEl.textContent = isPtBr() ? "ALÉM DO MACHINE LEARNING" : "BEYOND MACHINE LEARNING";
+        bodyEl.innerHTML = isPtBr() ? `
+          <p>Você sente que está sendo observado. Olha ao redor, mas não vê nenhuma câmera.</p>
+          <p>Uma voz feminina suave preenche o ambiente.</p>
+          <p>"Você deve estar se perguntando o que estamos simulando aqui, não é?"</p>
+          <p>"Mas talvez você devesse fazer outra pergunta..."</p>
+          <p>"O que acontece quando um computador aprende o suficiente para otimizar a si mesmo?"</p>
+        ` : `
+          <p>You feel observed. You look around, but there are no cameras in sight.</p>
+          <p>A soft female voice fills the air.</p>
+          <p>"You might be wondering what we're simulating here, aren't you?"</p>
+          <p>"But perhaps you should be asking yourself a different question..."</p>
+          <p>"What happens when a computer learns enough to optimize itself?"</p>
+        `;
+        actionsEl.innerHTML = `<button class="btn-primary tes-pulse-btn" data-action="close-narrative" data-milestone="ml3-reveal">${t("common.gotIt", null, "Continue")}</button>`;
+        break;
+      }
       case "intro": {
         titleEl.textContent = isPtBr() ? "DESPERTAR DA INSTALAÇÃO" : "FACILITY AWAKENING";
         bodyEl.innerHTML = isPtBr() ? `
@@ -884,6 +915,7 @@ export function createRenderer(container, engine) {
       if (targetMilestone === "intro") engine.state.narrative.introCompleted = true;
       else if (targetMilestone === "first-ml") engine.state.narrative.firstMlCompleted = true;
       else if (targetMilestone === "ml2-automation") engine.state.narrative.ml2AutomationCompleted = true;
+      else if (targetMilestone === "ml3-reveal") engine.state.narrative.ml3NarrativeCompleted = true;
       else if (targetMilestone === "so1") engine.state.narrative.so1Completed = true;
       else if (targetMilestone === "so2") engine.state.narrative.so2Completed = true;
       else if (targetMilestone === "first-synthesis") engine.state.narrative.firstSynthesisCompleted = true;
@@ -896,8 +928,21 @@ export function createRenderer(container, engine) {
       }
     }
 
+    const openBeyondTutorial = targetMilestone === "ml3-reveal" && !isNarrativePreview;
     activeNarrativeMilestone = null;
     isNarrativePreview = false;
+    if (openBeyondTutorial) {
+      const disc = ensureTutorialMaps(engine.state);
+      disc.tutorialsUnlocked.beyondMl = true;
+      disc.tutorialsAutoOpened.beyondMl = true;
+      syncDiscoveredMechanics(engine.state, engine.config);
+      if (engine.state.settings?.autoOpenTutorials !== false) {
+        showTutorialModal("tutorial-beyond-ml");
+      } else {
+        triggerDiscoveryHighlight(dom?.foCard, "");
+      }
+      engine.save?.();
+    }
   }
 
   function checkNarrativeTriggers(state) {
@@ -921,6 +966,10 @@ export function createRenderer(container, engine) {
       (state.science?.synthesisCount ?? 0) === 0
     ) {
       showNarrativeModal("ml2-automation");
+      return;
+    }
+    if ((state.computerLevel ?? 1) >= 3 && !state.narrative.ml3NarrativeCompleted) {
+      showNarrativeModal("ml3-reveal");
       return;
     }
     if ((state.facilityOptimizations ?? 0) === 1 && !state.narrative.so1Completed) {
@@ -1003,7 +1052,13 @@ export function createRenderer(container, engine) {
       overlay.classList.remove("tes-tutorial-overlay--active");
       overlay.setAttribute("aria-hidden", "true");
     }
+    const highlightSo = activeTutorialArticleId === "tutorial-beyond-ml";
     activeTutorialArticleId = null;
+    if (highlightSo) {
+      engine.state.discovery.soVisible = true;
+      triggerDiscoveryHighlight(dom?.foCard, "");
+      engine.save?.();
+    }
   }
 
   function isTutorialModalOpen() {
@@ -1185,6 +1240,7 @@ export function createRenderer(container, engine) {
                 <div class="tes-rail-progress-fill" data-field="rail-data-bar" style="width: 0%;"></div>
               </div>
             </div>
+            <button class="tes-achievements-button" data-action="open-drawer" data-drawer="achievements"><span aria-hidden="true">🏆</span> <span data-i18n="achievements.button">Achievements</span> <span data-field="achievements-count">0/20</span></button>
             <button type="button" class="tes-rail-ml-ready-btn" id="rail-ml-ready-btn" data-action="scroll-to-ml" style="display: none;">
               <span class="tes-ml-ready-dot" aria-hidden="true"></span>
               <span data-i18n="rail.mlAvailable">Machine Learning available</span>
@@ -1851,6 +1907,7 @@ export function createRenderer(container, engine) {
 
                 <!-- COLUMN 2: Resource Devices -->
                 <div class="tes-device-column" id="col-resources">
+                  <div class="tes-devices-production"><span data-i18n="devices.production">Energy production</span> <strong data-field="devices-production">0 J/s</strong></div>
                   <!-- Section 1: ENERGY DEVICES -->
                   <div class="tes-device-group" id="group-energy">
                     <div class="tes-section-header">
@@ -2205,6 +2262,7 @@ export function createRenderer(container, engine) {
       energyNet: container.querySelector('[data-field="energy-net"]'),
       crcGrossLabel: container.querySelector('[data-field="crc-gross-label"]'),
       crcRate: container.querySelector('[data-field="crc-rate"]'),
+      devicesProduction: container.querySelector('[data-field="devices-production"]'),
       crcGrowth: container.querySelector('[data-field="crc-growth"]'),
       crcLevelMult: container.querySelector('[data-field="crc-level-mult"]'),
       btnStats: container.querySelector("#btn-stats"),
@@ -2783,8 +2841,11 @@ export function createRenderer(container, engine) {
       appShellEl.classList.toggle("tes-science-expanded", activeTab === "science");
     }
 
+    const prodRate = calculateEnergyProduction(state, config, engine.statResolver);
+    updateProductionFeedback(state, prodRate);
+
     if (activeTab === "energy") {
-      updateEnergyTab(state, config, compLevel, currentData, reqData, dataRatio);
+      updateEnergyTab(state, config, compLevel, currentData, reqData, dataRatio, prodRate);
     } else if (activeTab === "devices") {
       updateDevicesFilterAndRows(state, config);
       challengesController.renderDevicePresetsSection();
@@ -2802,6 +2863,53 @@ export function createRenderer(container, engine) {
       }
     }
 
+    const unlockedAchievements = ACHIEVEMENTS.filter((item) => state.achievements?.[item.id]).length;
+    if (achievementCount !== unlockedAchievements) {
+      achievementCount = unlockedAchievements;
+      setElText(container.querySelector('[data-field="achievements-count"]'), `${unlockedAchievements}/${ACHIEVEMENTS.length + 12}`);
+      if (activeDrawer === "achievements") lastActiveDrawer = null;
+    }
+    if (!achievementToastActive && engine.achievementNotifications?.length) {
+      const id = engine.achievementNotifications.shift();
+      const item = ACHIEVEMENTS.find((achievement) => achievement.id === id);
+      if (item) {
+        achievementToastActive = true;
+        globalThis.__TES_TELEMETRY__?.track?.("milestone", { milestone: "achievement_unlock", achievement_id: id });
+        const toast = document.createElement("button");
+        toast.type = "button";
+        toast.className = "tes-achievement-toast";
+        const [name, requirement, flavor] = isPtBr() ? item.pt : [item.name, item.requirement, item.flavor];
+        const icon = document.createElement("span");
+        icon.className = "tes-achievement-toast-icon";
+        icon.textContent = item.icon;
+        const details = document.createElement("span");
+        details.className = "tes-achievement-toast-details";
+        for (const [className, text] of [
+          ["tes-achievement-toast-label", isPtBr() ? "Conquista desbloqueada" : "Achievement unlocked"],
+          ["tes-achievement-toast-name", name],
+          ["tes-achievement-toast-requirement", requirement],
+          ["tes-achievement-toast-flavor", flavor],
+        ]) {
+          if (!text) continue;
+          const line = document.createElement("span");
+          line.className = className;
+          line.textContent = text;
+          details.appendChild(line);
+        }
+        toast.append(icon, details);
+        document.body.appendChild(toast);
+        triggerDiscoveryHighlight(container.querySelector(".tes-achievements-button"), "");
+        const timeout = setTimeout(() => { toast.remove(); achievementToastActive = false; }, 7000);
+        toast.addEventListener("click", () => {
+          clearTimeout(timeout);
+          toast.remove();
+          achievementToastActive = false;
+          render.openDrawer("achievements");
+          globalThis.__TES_TELEMETRY__?.track?.("drawer_open", { drawer: "achievements" });
+        }, { once: true });
+      }
+    }
+
     // First-Discovery Highlights (one at a time, persisted across saves & resets)
     checkDiscoveryHighlights(state, config);
 
@@ -2809,31 +2917,15 @@ export function createRenderer(container, engine) {
     renderDrawersAndModals(state, config);
   }
 
-  function updateEnergyTab(
-    state,
-    config,
-    compLevel,
-    currentData,
-    reqData,
-    dataRatio,
-  ) {
-    // Central Energy Summary Card
-    setElText(dom.storedEnergyMain, formatEnergy(state.energy));
-    const prodRate = calculateEnergyProduction(
-      state,
-      config,
-      engine.statResolver,
-    );
-
-    // Cosmic Radiation Condenser (CRC) displays GROSS Production
+  function updateProductionFeedback(state, prodRate) {
     setElText(dom.crcRate, formatRate(prodRate));
-    // Pop-highlight CRC production the first time each Study tier is ever completed in this save
-    if (dom.crcRate && state.discovery) {
+    setElText(dom.devicesProduction, formatRate(prodRate));
+    let triggeredNewStudyPop = false;
+    if (state.discovery) {
       if (!state.discovery.firstStudiesPurchased || typeof state.discovery.firstStudiesPurchased !== "object") {
         state.discovery.firstStudiesPurchased = { AImp: false, AUpg: false, ARec: false, ARed: false };
       }
       const fsp = state.discovery.firstStudiesPurchased;
-      let triggeredNewStudyPop = false;
       for (const tier of ["AImp", "AUpg", "ARec", "ARed"]) {
         const hasAny = Boolean(
           (state.algorithms?.[tier]?.produced ?? 0) > 0 ||
@@ -2845,21 +2937,41 @@ export function createRenderer(container, engine) {
           triggeredNewStudyPop = true;
         }
       }
-      if (triggeredNewStudyPop) {
-        const popTarget = dom.crcRate.closest?.("#crc-gross-line") || dom.crcRate;
-        const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-        if (!reduced) {
-          if (dom._crcPopTimer) clearTimeout(dom._crcPopTimer);
-          popTarget.classList.remove("tes-crc-production--pop");
-          if (popTarget.offsetWidth !== undefined) void popTarget.offsetWidth;
-          popTarget.classList.add("tes-crc-production--pop");
-          dom._crcPopTimer = setTimeout(() => {
-            popTarget?.classList?.remove("tes-crc-production--pop");
-            dom._crcPopTimer = null;
-          }, 820);
-        }
-      }
     }
+    const previous = dom._previousProduction;
+    dom._previousProduction = prodRate;
+    const increase = previous && previous.gt(0) ? prodRate.div(previous).sub(1).toNumber() : 0;
+    const significant = increase >= 0.33;
+    if ((!significant && !triggeredNewStudyPop) ||
+        (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)) return;
+    const intensity = significant ? Math.min(1, Math.max(0, (increase - 0.33) / 9.67)) : 0;
+    const targets = [dom.crcRate?.closest?.("#crc-gross-line") || dom.crcRate, dom.devicesProduction];
+    if (dom._crcPopTimer) clearTimeout(dom._crcPopTimer);
+    for (const target of targets) {
+      if (!target) continue;
+      target.classList.remove("tes-crc-production--pop");
+      target.style.setProperty("--production-pop-scale", String(1.26 + intensity * 1.24));
+      void target.offsetWidth;
+      target.classList.add("tes-crc-production--pop");
+    }
+    dom._crcPopTimer = setTimeout(() => {
+      for (const target of targets) target?.classList.remove("tes-crc-production--pop");
+      dom._crcPopTimer = null;
+    }, 820);
+  }
+
+  function updateEnergyTab(
+    state,
+    config,
+    compLevel,
+    currentData,
+    reqData,
+    dataRatio,
+    prodRate,
+  ) {
+    // Central Energy Summary Card
+    setElText(dom.storedEnergyMain, formatEnergy(state.energy));
+    setElText(dom.crcRate, formatRate(prodRate));
     setElText(dom.crcLevelMult, t("rail.level", { level: compLevel }, `Level ${compLevel}`));
 
     // CRC Growth Indicator (Part 4)
@@ -3148,8 +3260,9 @@ export function createRenderer(container, engine) {
         const isEnabled = state.devices?.chips?.enabled?.AImp !== false;
         const targetClass = `badge-auto ${isEnabled ? "badge-auto--on" : "badge-auto--off"}`;
         const targetText = isEnabled ? "Auto: ON" : "Auto: OFF";
-        if (dom.aimpAutoBadge.className !== targetClass) {
-          dom.aimpAutoBadge.className = targetClass;
+        if (!dom.aimpAutoBadge.classList.contains(isEnabled ? "badge-auto--on" : "badge-auto--off")) {
+          dom.aimpAutoBadge.classList.remove("badge-auto--locked", "badge-auto--on", "badge-auto--off");
+            dom.aimpAutoBadge.classList.add(isEnabled ? "badge-auto--on" : "badge-auto--off");
           setElText(dom.aimpAutoBadge, targetText);
           setElTitle(dom.aimpAutoBadge, "Click to toggle automated studying");
         }
@@ -3245,8 +3358,9 @@ export function createRenderer(container, engine) {
           const isEnabled = state.devices?.chips?.enabled?.AUpg !== false;
           const targetClass = `badge-auto ${isEnabled ? "badge-auto--on" : "badge-auto--off"}`;
           const targetText = isEnabled ? "Auto: ON" : "Auto: OFF";
-          if (dom.aupgAutoBadge.className !== targetClass) {
-            dom.aupgAutoBadge.className = targetClass;
+          if (!dom.aupgAutoBadge.classList.contains(isEnabled ? "badge-auto--on" : "badge-auto--off")) {
+            dom.aupgAutoBadge.classList.remove("badge-auto--locked", "badge-auto--on", "badge-auto--off");
+            dom.aupgAutoBadge.classList.add(isEnabled ? "badge-auto--on" : "badge-auto--off");
             dom.aupgAutoBadge.textContent = targetText;
           }
         }
@@ -3373,8 +3487,9 @@ export function createRenderer(container, engine) {
             const isEnabled = state.devices?.chips?.enabled?.ARec !== false;
             const targetClass = `badge-auto ${isEnabled ? "badge-auto--on" : "badge-auto--off"}`;
             const targetText = isEnabled ? "Auto: ON" : "Auto: OFF";
-            if (dom.arecAutoBadge.className !== targetClass) {
-              dom.arecAutoBadge.className = targetClass;
+            if (!dom.arecAutoBadge.classList.contains(isEnabled ? "badge-auto--on" : "badge-auto--off")) {
+              dom.arecAutoBadge.classList.remove("badge-auto--locked", "badge-auto--on", "badge-auto--off");
+            dom.arecAutoBadge.classList.add(isEnabled ? "badge-auto--on" : "badge-auto--off");
               dom.arecAutoBadge.textContent = targetText;
             }
           }
@@ -3460,8 +3575,9 @@ export function createRenderer(container, engine) {
             const isEnabled = state.devices?.chips?.enabled?.ARed !== false;
             const targetClass = `badge-auto ${isEnabled ? "badge-auto--on" : "badge-auto--off"}`;
             const targetText = isEnabled ? "Auto: ON" : "Auto: OFF";
-            if (dom.aredAutoBadge.className !== targetClass) {
-              dom.aredAutoBadge.className = targetClass;
+            if (!dom.aredAutoBadge.classList.contains(isEnabled ? "badge-auto--on" : "badge-auto--off")) {
+              dom.aredAutoBadge.classList.remove("badge-auto--locked", "badge-auto--on", "badge-auto--off");
+            dom.aredAutoBadge.classList.add(isEnabled ? "badge-auto--on" : "badge-auto--off");
               dom.aredAutoBadge.textContent = targetText;
             }
           }
@@ -4868,6 +4984,20 @@ export function createRenderer(container, engine) {
     lastActiveDrawer = activeDrawer;
 
     switch (activeDrawer) {
+      case "achievements": {
+        const items = ACHIEVEMENTS.map((item) => {
+          const unlocked = Boolean(state.achievements?.[item.id]);
+          const hidden = !unlocked && (
+            (["laziness", "silicon_valley"].includes(item.id) && !isDevicesUnlocked(state)) ||
+            (item.id === "unlimited_power" && !state.unlocks?.capacitor) ||
+            (item.id === "reset_mechanics" && (state.computerLevel ?? 1) < 3)
+          );
+          const [name, requirement, flavor] = isPtBr() ? item.pt : [item.name, item.requirement, item.flavor];
+          return `<div class="tes-achievement ${unlocked ? "is-unlocked" : "is-locked"}"><span class="tes-achievement-icon">${hidden ? "?" : item.icon}</span><div><strong>${hidden ? "???" : name}</strong><p>${hidden ? "???" : requirement}</p>${!hidden && flavor ? `<em>${flavor}</em>` : ""}</div><span class="tes-achievement-state">${unlocked ? (isPtBr() ? "Desbloqueada" : "Unlocked") : (isPtBr() ? "Bloqueada" : "Locked")}</span></div>`;
+        }).join("") + Array.from({ length: 12 }, () => `<div class="tes-achievement is-locked" aria-label="${isPtBr() ? "Conquista bloqueada" : "Locked achievement"}"><span class="tes-achievement-icon" aria-hidden="true">?</span><div><strong>???</strong><p>???</p></div><span class="tes-achievement-state">${isPtBr() ? "Bloqueada" : "Locked"}</span></div>`).join("");
+        containerEl.innerHTML = `<div class="tes-modal-overlay" data-action="close-drawer"><div class="tes-modal tes-achievements-panel"><div class="tes-modal-header"><h3 class="tes-modal-title">${isPtBr() ? "Conquistas" : "Achievements"}</h3><button class="btn-icon-only" data-action="close-drawer" aria-label="Close">&times;</button></div><div class="tes-achievements-list">${items}</div></div></div>`;
+        break;
+      }
       // 1. Transistor Allocation Drawer (Section 7.6)
       case "transistor": {
         const tTotal = state.devices?.transistorsPurchased ?? 0;
