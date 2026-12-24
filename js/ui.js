@@ -3533,7 +3533,7 @@ export function createRenderer(container, engine) {
         setElHtml(dom.aredDesc, aredHtml);
         setElText(dom.aredDur, formatStudyDuration(aRedDur));
         const aRedCanAfford = (state.algorithms?.ARec?.owned ?? 0) >= convCost;
-        if (aRedCanAfford && !state.studyAffordedThisSo.ARed) {
+        if ((aRedCanAfford || aRedOwned > 0 || (state.algorithms?.ARed?.produced ?? 0) > 0) && !state.studyAffordedThisSo.ARed) {
           state.studyAffordedThisSo.ARed = true;
         }
         dom.aredRow.classList.toggle("tes-study-row--unreached", !state.studyAffordedThisSo.ARed && !state.devMode);

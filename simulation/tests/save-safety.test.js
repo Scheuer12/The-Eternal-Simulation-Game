@@ -91,6 +91,8 @@ test("§SAFE.3: Explicit resetAllProgress stays reset and does NOT resurrect old
   engine.state.computerLevel = 8;
   engine.state.science.unlocked = true;
   engine.state.science.totalSp = 5;
+  engine.state.achievements = { smart_computers: "2026-01-01T00:00:00.000Z" };
+  engine.quicksave();
   engine.save();
   engine.save(); // rotate into backup
 
@@ -99,6 +101,8 @@ test("§SAFE.3: Explicit resetAllProgress stays reset and does NOT resurrect old
   assert.equal(loaded.computerLevel, 1);
   assert.equal(loaded.science.unlocked, false);
   assert.equal(loaded.science.totalSp, 0);
+  assert.deepEqual(loaded.achievements, {});
+  assert.equal(engine.hasQuicksave(), false);
 });
 
 test("§SAFE.4: saveState rejects invalid/NaN energy and preserves valid primary & backup", () => {

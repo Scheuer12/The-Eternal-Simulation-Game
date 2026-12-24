@@ -373,14 +373,23 @@ export function saveState(state, developmentMode) {
 export function deleteState(developmentMode) {
   const storage = getStorage();
   try {
-    for (const key of getSaveKeysForMode(developmentMode)) {
+    const prefix = `${getSavePrefix(developmentMode)}.pre-migration.`;
+    const keys = getSaveKeysForMode(developmentMode);
+    for (let index = 0; index < storage.length; index += 1) {
+      const key = storage.key(index);
+      if (key?.startsWith(prefix)) keys.push(key);
+    }
+    for (const key of keys) {
       storage.removeItem(key);
     }
     storage.removeItem(getSaveBackupKey(developmentMode));
+    storage.removeItem(QUICKSAVE_KEY);
     markExplicitReset(developmentMode);
+    return { ok: true };
   } catch (error) {
     lastSaveError = error?.message || String(error);
     console.warn("The save could not be deleted.", error);
+    return { ok: false, error: lastSaveError };
   }
 }
 
