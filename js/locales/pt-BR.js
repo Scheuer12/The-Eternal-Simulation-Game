@@ -76,6 +76,7 @@ export const PT_BR = Object.freeze({
   "study.improveClaimTitle": "Clique para obter Melhoria Nível {level} ({mult}x velocidade de estudo)",
   "study.improveLockedTitle": "Melhoria de Estudo: {lvlPrefix}{cur} / {req} estudos atuais",
   "study.improveLevelPrefix": "Nível {level} | ",
+  "study.firstLevelTip": "Quando você acumula o suficiente de um estudo, pode subir seu nível para acelerá-lo!",
 
   "study.aimp.name": "Algorithm Improvement",
   "study.aimp.desc": "Gera Energia por meio de melhorias computacionais.",
@@ -93,6 +94,8 @@ export const PT_BR = Object.freeze({
   // Prestige Cards
   "ml.eyebrow": "APRENDIZADO DE MÁQUINA",
   "ml.title": "Machine Learning (Reset Suave)",
+  "ml.levelUp": "Subir de nível:",
+  "ml.levelRange": "Nível {current} → {next}",
   "ml.desc": "Reseta estudos para torná-los mais fortes.",
   "ml.availableData": "Dados Disponíveis (XP)",
   "ml.btnRun": "Executar Machine Learning (Avançar para Nível {level})",
@@ -260,34 +263,25 @@ export const PT_BR = Object.freeze({
   "tip.data.colOwned": "Qtd.",
 
   "tip.crc.title": "Cosmic Radiation Condenser",
-  "tip.crc.p1": "Capta radiação cósmica de fundo, convertendo Desempenho Algorítmico (AP) diretamente em Energia.",
-  "tip.crc.activeAp": "AP Ativo:",
-  "tip.crc.activeApDesc": "Soma das contribuições dos algoritmos que você possui.",
-  "tip.crc.mult": "Multiplicador de Produção:",
+  "tip.crc.p1": "Produz energia com base nos algoritmos estudados.",
 
+  "tip.study.energy": "Fornece energia com base no nível da instalação (machine learnings);",
   "tip.aimp.title": "Algorithm Improvement",
-  "tip.aimp.p1": "A base do seu sistema computacional.",
-  "tip.aimp.p2": "Cada Improvement gera Energia e fornece {data} {label}.",
-  "tip.aimp.baseData": "Dados base",
-  "tip.aimp.modData": "Dados (com modificadores ativos)",
-  "tip.aimp.p3": "Acumule Improvements para executar o Machine Learning ou converta-os em Upgrades para maior produção de Energia.",
-  "tip.aimp.p4": "Aumente seu Nível de Estudo para pesquisar mais rápido.",
+  "tip.aimp.data": "Cada Algorithm Improvement fornece {data} Dados (XP).",
 
   "tip.aupg.title": "Algorithm Upgrade",
   "tip.aupg.locked": "Requer Machine Learning (Nível da Instalação 2).",
-  "tip.aupg.p1": "Converta {conv} Algorithm Improvements em um algoritmo mais poderoso.",
-  "tip.aupg.p2": "Cada Upgrade gera mais Energia do que os Improvements usados para criá-lo, enquanto {dataLine}.",
-  "tip.aupg.p3": "Upgrades podem posteriormente ser convertidos em Algorithm Recalculations.",
+  "tip.aupg.requires": "Requer {conv} Algorithm Improvements (estudo anterior);",
+  "tip.aupg.data": "Cada Algorithm Upgrade fornece {data} Dados (XP).",
 
   "tip.arec.title": "Algorithm Recalculation",
   "tip.arec.locked": "Requer Machine Learning (Nível da Instalação 2).",
-  "tip.arec.p1": "Converta {conv} Algorithm Upgrades em um algoritmo ainda mais poderoso.",
-  "tip.arec.p2": "Cada Recalculation aumenta significativamente a produção de Energia e {dataLine}.",
-  "tip.arec.p3": "Use Recalculations para acelerar seu desenvolvimento tecnológico.",
+  "tip.arec.requires": "Requer {conv} Algorithm Upgrades (estudo anterior);",
+  "tip.arec.data": "Cada Algorithm Recalculation fornece {data} Dados (XP).",
 
   "tip.ared.title": "Algorithm Redesign",
-  "tip.ared.p1": "Converta {conv} Algorithm Recalculations em um algoritmo mais avançado.",
-  "tip.ared.p2": "Cada Redesign oferece um aumento substancial na produção de Energia e {dataLine}.",
+  "tip.ared.requires": "Requer {conv} Algorithm Recalculations (estudo anterior);",
+  "tip.ared.data": "Cada Algorithm Redesign fornece {data} Dados (XP).",
 
   "tip.studyImprove.title": "Níveis de Estudo",
   "tip.studyImprove.p1": "Acumule algoritmos suficientes do mesmo tipo para melhorar seu Nível de Estudo.",
@@ -305,7 +299,4 @@ export const PT_BR = Object.freeze({
   "tip.fo.p1": "Reestrutura sua instalação para conceder um multiplicador permanente aos dispositivos operacionais.",
   "tip.fo.p2": "Reseta Energia, algoritmos, Níveis de Estudo e hardware convencional, preservando Nível da Instalação e conquistas permanentes.",
 
-  "tip.conv.gain": "fornece <strong>{out}</strong> Dados em vez de <strong>{in}</strong> (<span style=\"color: var(--tes-teal);\">+{diff} Dados</span> a partir de {count} {label})",
-  "tip.conv.loss": "fornece <strong>{out}</strong> Dados em vez de <strong>{in}</strong> ({diff} Dados)",
-  "tip.conv.equal": "fornece <strong>{out}</strong> Dados (igual a {count} {label})",
 });

@@ -190,7 +190,7 @@ test("§EGU.5: EC05 counts ARec produced only from SO1 onward; higher-order rese
   assert.equal(engine.state.challenges.active.aRecProducedSinceSo1, 50);
 });
 
-test("§EGU.6: Reworked tooltips reflect dynamic Data gain/loss & accurate SO1/ARec copy", () => {
+test("§EGU.6: Study tooltips reflect effective conversion costs and Data per algorithm", () => {
   const fresh = createInitialState(config);
   const energyTip = getTooltipContent("energy-summary", { state: fresh, config });
   assert.ok(energyTip.body.includes("first layer of The Eternal Simulation"));
@@ -209,12 +209,19 @@ test("§EGU.6: Reworked tooltips reflect dynamic Data gain/loss & accurate SO1/A
   assert.ok(foTip.body.includes("RAM"));
   assert.ok(!foTip.body.includes("SO1 &rarr; A.Rec"));
 
-  // With s10 + q3 discount (convFactor=8) and 1 AUpg = 9 Data vs 8 * 1 = 8 Data -> GAIN!
   const sci = createInitialState(config);
   sci.science.activePerks = ["root", "s1", "s2", "s3", "s10", "q3"];
   sci.science.quarks = big("1e20");
-  const aupgGainTip = getTooltipContent("aupg", { state: sci, config });
-  assert.ok(aupgGainTip.body.includes("Data gain"), `Expected dynamic Data gain message, got: ${aupgGainTip.body}`);
+  const aupgTip = getTooltipContent("aupg", { state: sci, config });
+  assert.ok(aupgTip.body.includes("<div>Requires 8 Algorithm Improvements (previous study);</div>"));
+  assert.ok(aupgTip.body.includes("<div>Provides energy based on facility level (machine learnings);</div>"));
+  assert.ok(aupgTip.body.includes("<div>Each Algorithm Upgrade provides 13.50 Data (XP).</div>"));
+  assert.ok(aupgTip.body.includes('data-article="aupg"'));
+  assert.ok(!aupgTip.body.includes("Data gain"));
+
+  const crcTip = getTooltipContent("crc", { state: sci, config });
+  assert.ok(crcTip.body.includes("<div>Produces energy based on algorithms studied.</div>"));
+  assert.ok(!crcTip.body.includes("Production Multiplier"));
 });
 
 test("§EGU.7: Mechanics Info encyclopedia hides undiscovered systems & persists history across resets", () => {

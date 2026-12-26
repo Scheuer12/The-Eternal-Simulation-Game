@@ -825,8 +825,8 @@ button:focus-visible {
 }
 
 .tes-rail-level-title {
-  font-size: 13.5px;
-  font-weight: 700;
+  font-size: 16.2px;
+  font-weight: 750;
   color: var(--tes-text);
   letter-spacing: 0.02em;
 }
@@ -1818,7 +1818,7 @@ button:focus-visible {
   padding: 16px 20px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 7px;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
   transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
@@ -1890,6 +1890,40 @@ button:focus-visible {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+.tes-ml-header .tes-ml-title-group {
+  flex: 1;
+  min-width: 0;
+}
+
+.tes-ml-heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.tes-ml-heading-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.tes-ml-level {
+  color: var(--tes-text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+@media (max-width: 430px) {
+  .tes-ml-header .tes-ml-title-group {
+    gap: 6px;
+  }
+
+  .tes-ml-heading-meta .eyebrow {
+    font-size: 8.5px;
+    letter-spacing: 0.03em;
+  }
 }
 
 .tes-ml-icon {
@@ -2469,6 +2503,13 @@ button:disabled {
   max-width: min(380px, 92vw);
   line-height: 1.45;
   animation: fade-in var(--tes-motion-fast) ease;
+}
+
+.tes-first-study-level-tip {
+  position: fixed;
+  pointer-events: none;
+  width: min(290px, calc(100vw - 16px));
+  color: var(--tes-text);
 }
 
 /* Transistor Allocation Table */

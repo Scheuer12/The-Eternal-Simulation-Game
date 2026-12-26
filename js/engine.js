@@ -1377,6 +1377,9 @@ export class GameEngine {
     if (currentStudies < nextMilestone) return false;
 
     current.claimed += 1;
+    if (!this.state.telemetryMilestones?.first_study_level) {
+      this.firstStudyLevelClaim = { state: this.state, target };
+    }
     this._emitMilestone("first_study_level", { target, level: current.claimed });
     const activeCh = getActiveChallenge(this.state);
     if (activeCh && activeCh.id === "ec06") {
