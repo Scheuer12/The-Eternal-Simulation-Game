@@ -7654,6 +7654,7 @@ const PT_BR = Object.freeze({
   "study.improveClaimTitle": "Clique para obter Melhoria Nível {level} ({mult}x velocidade de estudo)",
   "study.improveLockedTitle": "Melhoria de Estudo: {lvlPrefix}{cur} / {req} estudos atuais",
   "study.improveLevelPrefix": "Nível {level} | ",
+  "study.firstLevelTip": "Quando você acumula o suficiente de um estudo, pode subir seu nível para acelerá-lo!",
 
   "study.aimp.name": "Algorithm Improvement",
   "study.aimp.desc": "Gera Energia por meio de melhorias computacionais.",
@@ -7671,6 +7672,8 @@ const PT_BR = Object.freeze({
   // Prestige Cards
   "ml.eyebrow": "APRENDIZADO DE MÁQUINA",
   "ml.title": "Machine Learning (Reset Suave)",
+  "ml.levelUp": "Subir de nível:",
+  "ml.levelRange": "Nível {current} → {next}",
   "ml.desc": "Reseta estudos para torná-los mais fortes.",
   "ml.availableData": "Dados Disponíveis (XP)",
   "ml.btnRun": "Executar Machine Learning (Avançar para Nível {level})",
@@ -7838,34 +7841,25 @@ const PT_BR = Object.freeze({
   "tip.data.colOwned": "Qtd.",
 
   "tip.crc.title": "Cosmic Radiation Condenser",
-  "tip.crc.p1": "Capta radiação cósmica de fundo, convertendo Desempenho Algorítmico (AP) diretamente em Energia.",
-  "tip.crc.activeAp": "AP Ativo:",
-  "tip.crc.activeApDesc": "Soma das contribuições dos algoritmos que você possui.",
-  "tip.crc.mult": "Multiplicador de Produção:",
+  "tip.crc.p1": "Produz energia com base nos algoritmos estudados.",
 
+  "tip.study.energy": "Fornece energia com base no nível da instalação (machine learnings);",
   "tip.aimp.title": "Algorithm Improvement",
-  "tip.aimp.p1": "A base do seu sistema computacional.",
-  "tip.aimp.p2": "Cada Improvement gera Energia e fornece {data} {label}.",
-  "tip.aimp.baseData": "Dados base",
-  "tip.aimp.modData": "Dados (com modificadores ativos)",
-  "tip.aimp.p3": "Acumule Improvements para executar o Machine Learning ou converta-os em Upgrades para maior produção de Energia.",
-  "tip.aimp.p4": "Aumente seu Nível de Estudo para pesquisar mais rápido.",
+  "tip.aimp.data": "Cada Algorithm Improvement fornece {data} Dados (XP).",
 
   "tip.aupg.title": "Algorithm Upgrade",
   "tip.aupg.locked": "Requer Machine Learning (Nível da Instalação 2).",
-  "tip.aupg.p1": "Converta {conv} Algorithm Improvements em um algoritmo mais poderoso.",
-  "tip.aupg.p2": "Cada Upgrade gera mais Energia do que os Improvements usados para criá-lo, enquanto {dataLine}.",
-  "tip.aupg.p3": "Upgrades podem posteriormente ser convertidos em Algorithm Recalculations.",
+  "tip.aupg.requires": "Requer {conv} Algorithm Improvements (estudo anterior);",
+  "tip.aupg.data": "Cada Algorithm Upgrade fornece {data} Dados (XP).",
 
   "tip.arec.title": "Algorithm Recalculation",
   "tip.arec.locked": "Requer Machine Learning (Nível da Instalação 2).",
-  "tip.arec.p1": "Converta {conv} Algorithm Upgrades em um algoritmo ainda mais poderoso.",
-  "tip.arec.p2": "Cada Recalculation aumenta significativamente a produção de Energia e {dataLine}.",
-  "tip.arec.p3": "Use Recalculations para acelerar seu desenvolvimento tecnológico.",
+  "tip.arec.requires": "Requer {conv} Algorithm Upgrades (estudo anterior);",
+  "tip.arec.data": "Cada Algorithm Recalculation fornece {data} Dados (XP).",
 
   "tip.ared.title": "Algorithm Redesign",
-  "tip.ared.p1": "Converta {conv} Algorithm Recalculations em um algoritmo mais avançado.",
-  "tip.ared.p2": "Cada Redesign oferece um aumento substancial na produção de Energia e {dataLine}.",
+  "tip.ared.requires": "Requer {conv} Algorithm Recalculations (estudo anterior);",
+  "tip.ared.data": "Cada Algorithm Redesign fornece {data} Dados (XP).",
 
   "tip.studyImprove.title": "Níveis de Estudo",
   "tip.studyImprove.p1": "Acumule algoritmos suficientes do mesmo tipo para melhorar seu Nível de Estudo.",
@@ -7883,9 +7877,6 @@ const PT_BR = Object.freeze({
   "tip.fo.p1": "Reestrutura sua instalação para conceder um multiplicador permanente aos dispositivos operacionais.",
   "tip.fo.p2": "Reseta Energia, algoritmos, Níveis de Estudo e hardware convencional, preservando Nível da Instalação e conquistas permanentes.",
 
-  "tip.conv.gain": "fornece <strong>{out}</strong> Dados em vez de <strong>{in}</strong> (<span style=\"color: var(--tes-teal);\">+{diff} Dados</span> a partir de {count} {label})",
-  "tip.conv.loss": "fornece <strong>{out}</strong> Dados em vez de <strong>{in}</strong> ({diff} Dados)",
-  "tip.conv.equal": "fornece <strong>{out}</strong> Dados (igual a {count} {label})",
 });
 
 
@@ -17398,6 +17389,9 @@ class GameEngine {
     if (currentStudies < nextMilestone) return false;
 
     current.claimed += 1;
+    if (!this.state.telemetryMilestones?.first_study_level) {
+      this.firstStudyLevelClaim = { state: this.state, target };
+    }
     this._emitMilestone("first_study_level", { target, level: current.claimed });
     const activeCh = getActiveChallenge(this.state);
     if (activeCh && activeCh.id === "ec06") {
@@ -20525,20 +20519,20 @@ function fmtDataVal(val) {
   return Math.abs(n - Math.round(n)) < 1e-6 ? formatInteger(Math.round(n)) : formatNumber(n, 2);
 }
 
-function formatConversionDataLine(inputCount, inputLabel, inputUnitData, outputUnitData) {
-  const totalIn = inputCount * inputUnitData;
-  const diff = outputUnitData - totalIn;
-  const inStr = fmtDataVal(totalIn);
-  const outStr = fmtDataVal(outputUnitData);
-  if (diff > 1e-6) {
-    return t("tip.conv.gain", { out: outStr, in: inStr, diff: fmtDataVal(diff), count: inputCount, label: inputLabel }, `provides <strong>${outStr}</strong> Data instead of <strong>${inStr}</strong> (<span style="color: var(--tes-teal);">+${fmtDataVal(diff)} Data gain</span> from ${inputCount} ${inputLabel})`);
-  }
-  if (diff < -1e-6) {
-    return t("tip.conv.loss", { out: outStr, in: inStr, diff: fmtDataVal(diff) }, `provides <strong>${outStr}</strong> Data instead of <strong>${inStr}</strong> (${fmtDataVal(diff)} Data)`);
-  }
-  return t("tip.conv.equal", { out: outStr, count: inputCount, label: inputLabel }, `provides <strong>${outStr}</strong> Data (equal to ${inputCount} ${inputLabel})`);
+function studyTooltip(topic, title, dataLine, { requirement, locked } = {}) {
+  return {
+    title,
+    body: `
+      <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45;">
+        ${locked ? `<div style="color: var(--tes-cyan); font-weight: 600;">${locked}</div>` : ""}
+        ${requirement ? `<div>${requirement}</div>` : ""}
+        <div>${t("tip.study.energy", null, "Provides energy based on facility level (machine learnings);")}</div>
+        <div>${dataLine}</div>
+        ${infoFooter(topic)}
+      </div>
+    `,
+  };
 }
-
 
 /**
  * Generates structured tooltip content for a given topic or device id.
@@ -20551,7 +20545,6 @@ function getTooltipContent(topic, context = {}) {
 
   const resolver = statResolver || engine?.statResolver || null;
   const compLevel = state.computerLevel ?? 1;
-  const baseStrength = config.economy?.algorithmBaseStrength ?? 1e-15;
   const conversionFactor = calculateEffectiveConversionFactor(state, config);
   const deviceMult = resolver
     ? resolver.resolve("devices.globalMultiplier", { state, config })
@@ -20570,14 +20563,17 @@ function getTooltipContent(topic, context = {}) {
     ? resolver.resolve("algorithms.AImp.capacitorMultiplier", { state, config })
     : calculateCapacitorMultiplier(caps, config, deviceMult, state);
 
-  const strengths = calculateAlgorithmStrengths(compLevel, config, capacitorMult);
-  const baseStrengths = calculateAlgorithmStrengths(compLevel, config, 1.0);
   const ramBonus = calculateRamAImpBonus(state, config);
   const s3Mult = hasSciencePerk(state, "s3") ? (config.science?.perks?.s3ConversionDataMult ?? 1.5) : 1;
   const aImpUnitData = (config.dataXP?.aImpData ?? 1) * (1 + ramBonus) * s3Mult;
   const aUpgUnitData = (config.dataXP?.aUpgData ?? 9) * s3Mult;
   const aRecUnitData = (config.dataXP?.aRecData ?? 81) * s3Mult;
   const aRedUnitData = (config.dataXP?.aRedData ?? 729) * s3Mult;
+
+  const unitData = (tier) => calculateDataFromAlgorithms({
+    ...state,
+    algorithms: { [tier]: { owned: 1 } },
+  }, config);
 
   switch (topic) {
     // ------------------------------------------------------------------------
@@ -20650,121 +20646,55 @@ function getTooltipContent(topic, context = {}) {
     // 2. Cosmic Radiation Condenser (CRC)
     // ------------------------------------------------------------------------
     case "crc":
-    case "crc_production": {
-      const hasGadget = (state.devices?.crcGadget?.owned ?? 0) > 0;
-      const crcMult = calculateCrcMultiplier(state, config, deviceMult);
-      const hasPrestigeBonus = deviceMult > 1.0001;
-
+    case "crc_production":
       return {
         title: t("tip.crc.title", null, "Cosmic Radiation Condenser"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>${t("tip.crc.p1", null, "Harvests background cosmic radiation, converting Algorithm Performance (AP) directly into Energy.")}</div>
-            <div><strong>${t("tip.crc.activeAp", null, "Active AP:")}</strong> ${t("tip.crc.activeApDesc", null, "Sum of owned algorithm feature contributions.")}</div>
-            <div><strong>${t("tip.crc.mult", null, "Production Multiplier:")}</strong> ${hasGadget ? `${crcMult.toFixed(2)}x (CRC Gadget active${hasPrestigeBonus ? ` · ${deviceMult.toFixed(2)}x SO bonus` : ""})` : (isPtBr() ? "1.00x (Padrão)" : "1.00x (Standard)")}</div>
+            <div>${t("tip.crc.p1", null, "Produces energy based on algorithms studied.")}</div>
             ${infoFooter("crc")}
           </div>
         `,
       };
-    }
 
     // ------------------------------------------------------------------------
     // 3. Algorithm Features (AImp, AUpg, ARec, ARed)
     // ------------------------------------------------------------------------
     case "aimp":
     case "algorithmImprovement":
-    case "aimp_study": {
-      const owned = state.algorithms?.AImp?.owned ?? 0;
-      const unitStrength = strengths.AImp;
-      const totalContrib = big(unitStrength).mul(owned);
-      const dataStr = fmtDataVal(aImpUnitData);
-      const dataLabel = ramBonus > 0 || s3Mult !== 1
-        ? t("tip.aimp.modData", null, "Data (with active modifiers)")
-        : t("tip.aimp.baseData", null, "base Data");
-
-      return {
-        title: t("tip.aimp.title", null, "Algorithm Improvement"),
-        body: `
-          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45;">
-            <div>${t("tip.aimp.p1", null, "The foundation of your computational system.")}</div>
-            <div>${t("tip.aimp.p2", { data: dataStr, label: dataLabel }, `Each Improvement generates Energy and provides ${dataStr} ${dataLabel}.`)}</div>
-            <div>${t("tip.aimp.p3", null, "Accumulate Improvements to perform Machine Learning, or convert them into Upgrades for greater Energy production.")}</div>
-            <div>${t("tip.aimp.p4", null, "Increase your Study Level to research faster.")}</div>
-            <div style="font-size: 11.5px; color: var(--tes-text-secondary);"><strong>${isPtBr() ? "Ao vivo:" : "Live:"}</strong> ${formatEnergy(unitStrength)}/s · ${formatInteger(owned)} (${formatEnergy(totalContrib)}/s)${caps > 0 ? ` · Capacitor ${formatNumber(capacitorMult, 2)}x${foMult > 1.0001 ? ` (${foMult.toFixed(2)}x SO bonus)` : ""}` : ""}</div>
-            ${infoFooter("aimp")}
-          </div>
-        `,
-      };
-    }
+    case "aimp_study":
+      return studyTooltip("aimp", t("tip.aimp.title", null, "Algorithm Improvement"),
+        t("tip.aimp.data", { data: fmtDataVal(unitData("AImp")) }, "Each Algorithm Improvement provides {data} Data (XP)."));
 
     case "aupg":
     case "algorithmUpgrade":
     case "aupg_study": {
-      const owned = state.algorithms?.AUpg?.owned ?? 0;
-      const unitStrength = strengths.AUpg;
-      const totalContrib = big(unitStrength).mul(owned);
-      const dataLine = formatConversionDataLine(conversionFactor, "Improvements", aImpUnitData, aUpgUnitData);
-      const locked = !state.unlocks?.AUpg && (state.computerLevel ?? 1) < 2 && (state.facilityOptimizations ?? 0) < 1;
-
-      return {
-        title: t("tip.aupg.title", null, "Algorithm Upgrade"),
-        body: `
-          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45;">
-            ${locked ? `<div style="color: var(--tes-cyan); font-weight: 600;">${t("tip.aupg.locked", null, "Requires Machine Learning (Facility Level 2).")}</div>` : ""}
-            <div>${t("tip.aupg.p1", { conv: formatInteger(conversionFactor) }, `Convert ${formatInteger(conversionFactor)} Algorithm Improvements into a more powerful algorithm.`)}</div>
-            <div>${t("tip.aupg.p2", { dataLine }, `Each Upgrade generates more Energy than the Improvements used to create it, while ${dataLine}.`)}</div>
-            <div>${t("tip.aupg.p3", null, "Upgrades can later be converted into Algorithm Recalculations.")}</div>
-            ${locked ? "" : `<div style="font-size: 11.5px; color: var(--tes-text-secondary);"><strong>${isPtBr() ? "Ao vivo:" : "Live:"}</strong> ${formatEnergy(unitStrength)}/s · ${formatInteger(owned)} (${formatEnergy(totalContrib)}/s)</div>`}
-            ${infoFooter("aupg")}
-          </div>
-        `,
-      };
+      const locked = !state.unlocks?.AUpg && compLevel < 2 && (state.facilityOptimizations ?? 0) < 1;
+      return studyTooltip("aupg", t("tip.aupg.title", null, "Algorithm Upgrade"),
+        t("tip.aupg.data", { data: fmtDataVal(unitData("AUpg")) }, "Each Algorithm Upgrade provides {data} Data (XP)."), {
+          requirement: t("tip.aupg.requires", { conv: formatInteger(conversionFactor) }, "Requires {conv} Algorithm Improvements (previous study);"),
+          locked: locked ? t("tip.aupg.locked", null, "Requires Machine Learning (Facility Level 2).") : null,
+        });
     }
 
     case "arec":
     case "algorithmRecalculation":
     case "arec_study": {
-      const owned = state.algorithms?.ARec?.owned ?? 0;
-      const unitStrength = strengths.ARec;
-      const totalContrib = big(unitStrength).mul(owned);
-      const dataLine = formatConversionDataLine(conversionFactor, "Upgrades", aUpgUnitData, aRecUnitData);
-      const locked = !state.unlocks?.ARec && (state.computerLevel ?? 1) < 2 && (state.facilityOptimizations ?? 0) < 1;
-
-      return {
-        title: t("tip.arec.title", null, "Algorithm Recalculation"),
-        body: `
-          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45;">
-            ${locked ? `<div style="color: var(--tes-cyan); font-weight: 600;">${t("tip.arec.locked", null, "Requires Machine Learning (Facility Level 2).")}</div>` : ""}
-            <div>${t("tip.arec.p1", { conv: formatInteger(conversionFactor) }, `Convert ${formatInteger(conversionFactor)} Algorithm Upgrades into an even more powerful algorithm.`)}</div>
-            <div>${t("tip.arec.p2", { dataLine }, `Each Recalculation significantly increases Energy production and ${dataLine}.`)}</div>
-            <div>${t("tip.arec.p3", null, "Use Recalculations to accelerate your technological development.")}</div>
-            ${locked ? "" : `<div style="font-size: 11.5px; color: var(--tes-text-secondary);"><strong>${isPtBr() ? "Ao vivo:" : "Live:"}</strong> ${formatEnergy(unitStrength)}/s · ${formatInteger(owned)} (${formatEnergy(totalContrib)}/s)</div>`}
-            ${infoFooter("arec")}
-          </div>
-        `,
-      };
+      const locked = !state.unlocks?.ARec && compLevel < 2 && (state.facilityOptimizations ?? 0) < 1;
+      return studyTooltip("arec", t("tip.arec.title", null, "Algorithm Recalculation"),
+        t("tip.arec.data", { data: fmtDataVal(unitData("ARec")) }, "Each Algorithm Recalculation provides {data} Data (XP)."), {
+          requirement: t("tip.arec.requires", { conv: formatInteger(conversionFactor) }, "Requires {conv} Algorithm Upgrades (previous study);"),
+          locked: locked ? t("tip.arec.locked", null, "Requires Machine Learning (Facility Level 2).") : null,
+        });
     }
 
     case "ared":
     case "algorithmRedesign":
-    case "ared_study": {
-      const owned = state.algorithms?.ARed?.owned ?? 0;
-      const unitStrength = strengths.ARed ?? 0;
-      const totalContrib = big(unitStrength).mul(owned);
-      const dataLine = formatConversionDataLine(conversionFactor, "Recalculations", aRecUnitData, aRedUnitData);
-
-      return {
-        title: t("tip.ared.title", null, "Algorithm Redesign"),
-        body: `
-          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45;">
-            <div>${t("tip.ared.p1", { conv: formatInteger(conversionFactor) }, `Convert ${formatInteger(conversionFactor)} Algorithm Recalculations into a more advanced algorithm.`)}</div>
-            <div>${t("tip.ared.p2", { dataLine }, `Each Redesign provides a substantial increase in Energy production and ${dataLine}.`)}</div>
-            <div style="font-size: 11.5px; color: var(--tes-text-secondary);"><strong>${isPtBr() ? "Ao vivo:" : "Live:"}</strong> ${formatEnergy(unitStrength)}/s · ${formatInteger(owned)} (${formatEnergy(totalContrib)}/s)</div>
-            ${infoFooter("ared")}
-          </div>
-        `,
-      };
-    }
+    case "ared_study":
+      return studyTooltip("ared", t("tip.ared.title", null, "Algorithm Redesign"),
+        t("tip.ared.data", { data: fmtDataVal(unitData("ARed")) }, "Each Algorithm Redesign provides {data} Data (XP)."), {
+          requirement: t("tip.ared.requires", { conv: formatInteger(conversionFactor) }, "Requires {conv} Algorithm Recalculations (previous study);"),
+        });
 
     // ------------------------------------------------------------------------
     // 4. Machine Learning (Soft Reset)
@@ -24598,6 +24528,9 @@ function createRenderer(container, engine) {
   const activeHighlightTimers = new Map();
   const studyImprovePulsedKeys = new Set();
   const studyImprovePulseTimers = new Map();
+  const productionPopTimers = new WeakMap();
+  let firstStudyLevelTip = null;
+  let firstStudyLevelTipTimer = null;
   let lastEnergyBarRevealed = null;
   let lastMlEligibleLevel = null;
   const mlEligibilityPulsedLevels = new Set();
@@ -24611,6 +24544,7 @@ function createRenderer(container, engine) {
     ARec: { key: "R", plural: "Algorithm Recalculations" },
     ARed: { key: "G", plural: "Algorithm Redesigns" },
   };
+  const studyInfoTopics = new Set(["aimp", "aupg", "arec", "ared"]);
 
   function dismissHotkeyHint() {
     if (hotkeyHintTimer) {
@@ -25400,6 +25334,7 @@ function createRenderer(container, engine) {
       startNewsCarousel();
     }
     updateDynamicValues(engine.state);
+    updateFirstStudyLevelTip(engine.state);
   }
 
   function mountStructure() {
@@ -25857,8 +25792,11 @@ function createRenderer(container, engine) {
                   <div class="tes-ml-header">
                     <div class="tes-ml-title-group">
                       <img src="${tesIconPath("run-machine-learning")}" alt="" class="tes-ml-icon" aria-hidden="true" />
-                      <div>
-                        <span class="eyebrow" data-i18n="ml.eyebrow">COMPUTER LEARNING</span>
+                      <div class="tes-ml-heading">
+                        <div class="tes-ml-heading-meta">
+                          <span class="eyebrow" data-i18n="ml.eyebrow">COMPUTER LEARNING</span>
+                          <span class="tes-ml-level tabular" data-field="ml-level-range"></span>
+                        </div>
                         <h4 class="tes-ml-title" data-i18n="ml.title">Machine Learning (Soft Reset)</h4>
                       </div>
                     </div>
@@ -25867,7 +25805,7 @@ function createRenderer(container, engine) {
                     </button>
                   </div>
 
-                  <p class="tes-ml-desc" data-i18n="ml.desc">Resets studies for making them stronger.</p>
+                  <p class="tes-ml-desc"><strong data-i18n="ml.levelUp">Level up:</strong> <span data-i18n="ml.desc">Resets studies for making them stronger.</span></p>
 
                   <div class="tes-rail-progress-section">
                     <div class="tes-rail-progress-label tes-ml-progress-label">
@@ -26349,6 +26287,7 @@ function createRenderer(container, engine) {
         <!-- DRAWERS & MODALS CONTAINER -->
         <div id="tes-drawers-container"></div>
         <div id="tes-popover-container"></div>
+        <div class="tes-popover tes-first-study-level-tip" data-field="first-study-level-tip" role="status" hidden></div>
 
         <!-- NARRATIVE MILESTONE MODAL OVERLAY -->
         <div class="tes-narrative-overlay" id="narrative-overlay" aria-hidden="true" role="dialog" aria-modal="true">
@@ -26612,6 +26551,9 @@ function createRenderer(container, engine) {
       bpStudyBtn: container.querySelector('[data-field="bp-study-btn"]'),
 
       mlCard: container.querySelector(".tes-ml-card"),
+      mlLevelRange: container.querySelector('[data-field="ml-level-range"]'),
+      firstStudyLevelTip: container.querySelector('[data-field="first-study-level-tip"]'),
+      previousStudyDurations: {},
       mlProgressText: container.querySelector(
         '[data-field="ml-progress-text"]',
       ),
@@ -26789,6 +26731,7 @@ function createRenderer(container, engine) {
     // 1. Facility Rail Values (Always visible on all screens)
     const compLevel = state.computerLevel ?? 1;
     setElText(dom.railFacilityLevel, t("rail.level", { level: compLevel }, `Level ${compLevel}`));
+    setElText(dom.mlLevelRange, t("ml.levelRange", { current: compLevel, next: compLevel + 1 }, "Level {current} → {next}"));
     const currentData = calculateEffectiveAvailableData(state, config);
     const reqData = calculateRequiredDataForNextComputerLevel(
       compLevel,
@@ -27110,9 +27053,18 @@ function createRenderer(container, engine) {
 
     const prodRate = calculateEnergyProduction(state, config, engine.statResolver);
     updateProductionFeedback(state, prodRate);
+    const studyDurations = updateStudySpeedFeedback(state, config);
+
+    if (studyInfoTopics.has(activePopover?.topic)) {
+      const { body } = getTooltipContent(activePopover.topic, { state, config, engine });
+      if (body !== activePopover.body) {
+        setElHtml(dom.popoverContainer.querySelector(".tes-popover-body"), body);
+        activePopover.body = body;
+      }
+    }
 
     if (activeTab === "energy") {
-      updateEnergyTab(state, config, compLevel, currentData, reqData, dataRatio, prodRate);
+      updateEnergyTab(state, config, compLevel, currentData, reqData, dataRatio, prodRate, studyDurations);
     } else if (activeTab === "devices") {
       updateDevicesFilterAndRows(state, config);
       challengesController.renderDevicePresetsSection();
@@ -27184,6 +27136,19 @@ function createRenderer(container, engine) {
     renderDrawersAndModals(state, config);
   }
 
+  function restartProductionPop(target, intensity) {
+    if (!target) return;
+    clearTimeout(productionPopTimers.get(target));
+    target.classList.remove("tes-crc-production--pop");
+    target.style.setProperty("--production-pop-scale", String(1.26 + intensity * 1.24));
+    void target.offsetWidth;
+    target.classList.add("tes-crc-production--pop");
+    productionPopTimers.set(target, setTimeout(() => {
+      target.classList.remove("tes-crc-production--pop");
+      productionPopTimers.delete(target);
+    }, 820));
+  }
+
   function updateProductionFeedback(state, prodRate) {
     setElText(dom.crcRate, formatRate(prodRate));
     setElText(dom.devicesProduction, formatRate(prodRate));
@@ -27213,18 +27178,70 @@ function createRenderer(container, engine) {
         (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)) return;
     const intensity = significant ? Math.min(1, Math.max(0, (increase - 0.33) / 9.67)) : 0;
     const targets = [dom.crcRate?.closest?.("#crc-gross-line") || dom.crcRate, dom.devicesProduction];
-    if (dom._crcPopTimer) clearTimeout(dom._crcPopTimer);
-    for (const target of targets) {
-      if (!target) continue;
-      target.classList.remove("tes-crc-production--pop");
-      target.style.setProperty("--production-pop-scale", String(1.26 + intensity * 1.24));
-      void target.offsetWidth;
-      target.classList.add("tes-crc-production--pop");
+    for (const target of targets) restartProductionPop(target, intensity);
+  }
+
+  function updateStudySpeedFeedback(state, config) {
+    const previousDurations = dom.previousStudyDurations;
+    const durations = {};
+    const minGain = 0.15;
+    const maxGain = 1;
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    for (const tier of Object.keys(STUDY_HINT_META)) {
+      const duration = calculateEffectiveStudyDuration(tier, state, config, engine.statResolver);
+      durations[tier] = duration;
+      const previous = previousDurations[tier];
+      if (reduced || !(previous > 0) || !(duration > 0)) continue;
+      const speedGain = previous / duration - 1;
+      if (!(speedGain >= minGain - Number.EPSILON)) continue;
+      const intensity = Math.min(1, Math.max(0, (speedGain - minGain) / (maxGain - minGain)));
+      restartProductionPop(dom[`${tier.toLowerCase()}Dur`], intensity);
     }
-    dom._crcPopTimer = setTimeout(() => {
-      for (const target of targets) target?.classList.remove("tes-crc-production--pop");
-      dom._crcPopTimer = null;
-    }, 820);
+    dom.previousStudyDurations = durations;
+    return durations;
+  }
+
+  function closeFirstStudyLevelTip() {
+    clearTimeout(firstStudyLevelTipTimer);
+    firstStudyLevelTipTimer = null;
+    firstStudyLevelTip = null;
+    dom.firstStudyLevelTip.hidden = true;
+  }
+
+  function updateFirstStudyLevelTip(state) {
+    if (engine.firstStudyLevelClaim) {
+      const claim = engine.firstStudyLevelClaim;
+      engine.firstStudyLevelClaim = null;
+      if (claim.state === state) {
+        if (firstStudyLevelTip) closeFirstStudyLevelTip();
+        firstStudyLevelTip = claim;
+        firstStudyLevelTipTimer = setTimeout(closeFirstStudyLevelTip, 7000);
+      }
+    }
+    if (!firstStudyLevelTip) return;
+    if (firstStudyLevelTip.state !== state) {
+      closeFirstStudyLevelTip();
+      return;
+    }
+    const anchor = dom[`${firstStudyLevelTip.target.toLowerCase()}ImproveBtn`];
+    const tip = dom.firstStudyLevelTip;
+    const rect = anchor?.getBoundingClientRect();
+    tip.hidden = !rect?.width || rect.bottom <= 0 || rect.top >= window.innerHeight;
+    if (tip.hidden) return;
+    setElText(tip, t("study.firstLevelTip", null, "When you accumulate enough of a Study, you can level it up to make it faster!"));
+    positionStudyPopover(tip, rect);
+  }
+
+  function positionStudyPopover(popover, rect, { scrollX = 0, scrollY = 0 } = {}) {
+    const gap = 8;
+    const width = popover.offsetWidth;
+    const height = popover.offsetHeight;
+    const left = Math.max(gap, Math.min(rect.left, window.innerWidth - width - gap));
+    const top = rect.bottom + height + 2 * gap <= window.innerHeight
+      ? rect.bottom + gap
+      : Math.max(gap, rect.top - height - gap);
+    popover.style.left = `${left + scrollX}px`;
+    popover.style.top = `${top + scrollY}px`;
   }
 
   function updateEnergyTab(
@@ -27235,6 +27252,7 @@ function createRenderer(container, engine) {
     reqData,
     dataRatio,
     prodRate,
+    studyDurations,
   ) {
     // Central Energy Summary Card
     setElText(dom.storedEnergyMain, formatEnergy(state.energy));
@@ -27487,12 +27505,7 @@ function createRenderer(container, engine) {
       dom.aimpTitle,
       `Algorithm Improvement (${formatInteger(aImpOwned)})`,
     );
-    const aImpDur = calculateEffectiveStudyDuration(
-      "AImp",
-      state,
-      config,
-      engine.statResolver,
-    );
+    const aImpDur = studyDurations.AImp;
     setElText(dom.aimpDur, formatStudyDuration(aImpDur));
     if (dom.aimpRing) {
       const aImpStudy = state.manualStudies?.AImp ?? (state.manualStudy?.target === "AImp" ? state.manualStudy : null);
@@ -27581,12 +27594,7 @@ function createRenderer(container, engine) {
     if (isAupgUnlocked) {
       const aUpgOwned = state.algorithms?.AUpg?.owned ?? 0;
       setElText(dom.aupgTitle, `Algorithm Upgrade (${formatInteger(aUpgOwned)})`);
-      const aUpgDur = calculateEffectiveStudyDuration(
-        "AUpg",
-        state,
-        config,
-        engine.statResolver,
-      );
+      const aUpgDur = studyDurations.AUpg;
       const aupgHtml = isPtBr()
         ? t("study.aupg.desc", { cost: `<strong class="tes-conv-num">${formatInteger(convCost)}</strong>` }, "")
         : `Accelerate energy production: convert <strong class="tes-conv-num">${formatInteger(convCost)}</strong> Algorithm Improvements into a more powerful version!`;
@@ -27703,12 +27711,7 @@ function createRenderer(container, engine) {
           dom.arecTitle,
           `Algorithm Recalculation (${formatInteger(aRecOwned)})`,
         );
-        const aRecDur = calculateEffectiveStudyDuration(
-          "ARec",
-          state,
-          config,
-          engine.statResolver,
-        );
+        const aRecDur = studyDurations.ARec;
         const arecHtml = isPtBr()
           ? t("study.arec.desc", { cost: `<strong class="tes-conv-num">${formatInteger(convCost)}</strong>` }, "")
           : `Accelerate energy production: convert <strong class="tes-conv-num">${formatInteger(convCost)}</strong> Algorithm Upgrades into a more powerful version!`;
@@ -27788,12 +27791,7 @@ function createRenderer(container, engine) {
           dom.aredTitle,
           `Algorithm Redesign (${formatInteger(aRedOwned)})`,
         );
-        const aRedDur = calculateEffectiveStudyDuration(
-          "ARed",
-          state,
-          config,
-          engine.statResolver,
-        );
+        const aRedDur = studyDurations.ARed;
         const aredHtml = isPtBr()
           ? t("study.ared.desc", { cost: `<strong class="tes-conv-num">${formatInteger(convCost)}</strong>` }, "")
           : `Accelerate energy production: convert <strong class="tes-conv-num">${formatInteger(convCost)}</strong> Algorithm Recalculations into a more powerful version!`;
@@ -30595,7 +30593,7 @@ function createRenderer(container, engine) {
     }
 
     const config = engine?.config || globalThis.__TES_GAME_CONFIG__ || {};
-    const rect = triggerEl ? triggerEl.getBoundingClientRect() : { bottom: 100, left: 100 };
+    const rect = triggerEl ? triggerEl.getBoundingClientRect() : { top: 100, bottom: 100, left: 100 };
     const data = getTooltipContent(topic, {
       state: engine.state,
       config,
@@ -30622,6 +30620,9 @@ function createRenderer(container, engine) {
     `;
 
     const popoverEl = popoverContainer.querySelector(".tes-popover");
+    if (popoverEl && (studyInfoTopics.has(topic) || topic === "crc")) {
+      positionStudyPopover(popoverEl, rect, { scrollX: window.scrollX, scrollY: window.scrollY });
+    }
     if (popoverEl && isHover) {
       popoverEl.addEventListener("mouseleave", () => {
         closeHoverPopover();
@@ -30644,6 +30645,16 @@ function createRenderer(container, engine) {
 
   // Public methods on renderer
   render.render = render;
+  render.resetStudySpeedFeedback = () => {
+    if (!dom) return;
+    dom.previousStudyDurations = {};
+    for (const tier of Object.keys(STUDY_HINT_META)) {
+      const target = dom[`${tier.toLowerCase()}Dur`];
+      clearTimeout(productionPopTimers.get(target));
+      productionPopTimers.delete(target);
+      target?.classList.remove("tes-crc-production--pop");
+    }
+  };
   render.getActiveDrawer = () => activeDrawer;
   render.openSynthesisPlanning = () => {
     if (!scienceController) scienceController = createScienceController(engine, container);
@@ -31322,6 +31333,7 @@ function bindActions(app, engine, saveActions, config, renderer) {
                 }
                 return;
               }
+              renderer?.resetStudySpeedFeedback();
               engine.state = res.state;
               engine.achievementNotifications.push(...evaluateAchievements(engine.state));
               engine.save();
@@ -31460,6 +31472,7 @@ function bindActions(app, engine, saveActions, config, renderer) {
         break;
       }
       case "restore-quicksave": {
+        renderer?.resetStudySpeedFeedback();
         engine.restoreQuicksave();
         break;
       }
@@ -31522,6 +31535,7 @@ function bindActions(app, engine, saveActions, config, renderer) {
           }
           break;
         }
+        renderer?.resetStudySpeedFeedback();
         engine.state = res.state;
         engine.achievementNotifications.push(...evaluateAchievements(engine.state));
         engine.save();
@@ -31913,6 +31927,8 @@ async function start() {
 
       if (rawDelta > 3.0) {
         const bgSummary = simulateOfflineProgress(engine.state, config, { developmentMode, now: Date.now() });
+        engine.statResolver.invalidateCache();
+        renderer.resetStudySpeedFeedback();
         if (bgSummary && bgSummary.simulatedSeconds >= minOfflineModalSeconds && !renderer.getActiveDrawer?.()) {
           renderer.openDrawer("offline");
         }
@@ -31968,6 +31984,8 @@ async function start() {
         const elapsed = (now - (engine.state.lastSavedAt ?? now)) / 1000;
         if (elapsed >= 3.0) {
           const bgSummary = simulateOfflineProgress(engine.state, config, { developmentMode, now });
+          engine.statResolver.invalidateCache();
+          renderer.resetStudySpeedFeedback();
           previousTime = performance.now();
           if (bgSummary && bgSummary.simulatedSeconds >= minOfflineModalSeconds && !renderer.getActiveDrawer?.()) {
             renderer.openDrawer("offline");

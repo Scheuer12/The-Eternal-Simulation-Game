@@ -331,6 +331,9 @@ export function createRenderer(container, engine) {
   const activeHighlightTimers = new Map();
   const studyImprovePulsedKeys = new Set();
   const studyImprovePulseTimers = new Map();
+  const productionPopTimers = new WeakMap();
+  let firstStudyLevelTip = null;
+  let firstStudyLevelTipTimer = null;
   let lastEnergyBarRevealed = null;
   let lastMlEligibleLevel = null;
   const mlEligibilityPulsedLevels = new Set();
@@ -344,6 +347,7 @@ export function createRenderer(container, engine) {
     ARec: { key: "R", plural: "Algorithm Recalculations" },
     ARed: { key: "G", plural: "Algorithm Redesigns" },
   };
+  const studyInfoTopics = new Set(["aimp", "aupg", "arec", "ared"]);
 
   function dismissHotkeyHint() {
     if (hotkeyHintTimer) {
@@ -1133,6 +1137,7 @@ export function createRenderer(container, engine) {
       startNewsCarousel();
     }
     updateDynamicValues(engine.state);
+    updateFirstStudyLevelTip(engine.state);
   }
 
   function mountStructure() {
@@ -1590,8 +1595,11 @@ export function createRenderer(container, engine) {
                   <div class="tes-ml-header">
                     <div class="tes-ml-title-group">
                       <img src="${tesIconPath("run-machine-learning")}" alt="" class="tes-ml-icon" aria-hidden="true" />
-                      <div>
-                        <span class="eyebrow" data-i18n="ml.eyebrow">COMPUTER LEARNING</span>
+                      <div class="tes-ml-heading">
+                        <div class="tes-ml-heading-meta">
+                          <span class="eyebrow" data-i18n="ml.eyebrow">COMPUTER LEARNING</span>
+                          <span class="tes-ml-level tabular" data-field="ml-level-range"></span>
+                        </div>
                         <h4 class="tes-ml-title" data-i18n="ml.title">Machine Learning (Soft Reset)</h4>
                       </div>
                     </div>
@@ -1600,7 +1608,7 @@ export function createRenderer(container, engine) {
                     </button>
                   </div>
 
-                  <p class="tes-ml-desc" data-i18n="ml.desc">Resets studies for making them stronger.</p>
+                  <p class="tes-ml-desc"><strong data-i18n="ml.levelUp">Level up:</strong> <span data-i18n="ml.desc">Resets studies for making them stronger.</span></p>
 
                   <div class="tes-rail-progress-section">
                     <div class="tes-rail-progress-label tes-ml-progress-label">
@@ -2082,6 +2090,7 @@ export function createRenderer(container, engine) {
         <!-- DRAWERS & MODALS CONTAINER -->
         <div id="tes-drawers-container"></div>
         <div id="tes-popover-container"></div>
+        <div class="tes-popover tes-first-study-level-tip" data-field="first-study-level-tip" role="status" hidden></div>
 
         <!-- NARRATIVE MILESTONE MODAL OVERLAY -->
         <div class="tes-narrative-overlay" id="narrative-overlay" aria-hidden="true" role="dialog" aria-modal="true">
@@ -2345,6 +2354,9 @@ export function createRenderer(container, engine) {
       bpStudyBtn: container.querySelector('[data-field="bp-study-btn"]'),
 
       mlCard: container.querySelector(".tes-ml-card"),
+      mlLevelRange: container.querySelector('[data-field="ml-level-range"]'),
+      firstStudyLevelTip: container.querySelector('[data-field="first-study-level-tip"]'),
+      previousStudyDurations: {},
       mlProgressText: container.querySelector(
         '[data-field="ml-progress-text"]',
       ),
@@ -2522,6 +2534,7 @@ export function createRenderer(container, engine) {
     // 1. Facility Rail Values (Always visible on all screens)
     const compLevel = state.computerLevel ?? 1;
     setElText(dom.railFacilityLevel, t("rail.level", { level: compLevel }, `Level ${compLevel}`));
+    setElText(dom.mlLevelRange, t("ml.levelRange", { current: compLevel, next: compLevel + 1 }, "Level {current} → {next}"));
     const currentData = calculateEffectiveAvailableData(state, config);
     const reqData = calculateRequiredDataForNextComputerLevel(
       compLevel,
@@ -2843,9 +2856,18 @@ export function createRenderer(container, engine) {
 
     const prodRate = calculateEnergyProduction(state, config, engine.statResolver);
     updateProductionFeedback(state, prodRate);
+    const studyDurations = updateStudySpeedFeedback(state, config);
+
+    if (studyInfoTopics.has(activePopover?.topic)) {
+      const { body } = getTooltipContent(activePopover.topic, { state, config, engine });
+      if (body !== activePopover.body) {
+        setElHtml(dom.popoverContainer.querySelector(".tes-popover-body"), body);
+        activePopover.body = body;
+      }
+    }
 
     if (activeTab === "energy") {
-      updateEnergyTab(state, config, compLevel, currentData, reqData, dataRatio, prodRate);
+      updateEnergyTab(state, config, compLevel, currentData, reqData, dataRatio, prodRate, studyDurations);
     } else if (activeTab === "devices") {
       updateDevicesFilterAndRows(state, config);
       challengesController.renderDevicePresetsSection();
@@ -2917,6 +2939,19 @@ export function createRenderer(container, engine) {
     renderDrawersAndModals(state, config);
   }
 
+  function restartProductionPop(target, intensity) {
+    if (!target) return;
+    clearTimeout(productionPopTimers.get(target));
+    target.classList.remove("tes-crc-production--pop");
+    target.style.setProperty("--production-pop-scale", String(1.26 + intensity * 1.24));
+    void target.offsetWidth;
+    target.classList.add("tes-crc-production--pop");
+    productionPopTimers.set(target, setTimeout(() => {
+      target.classList.remove("tes-crc-production--pop");
+      productionPopTimers.delete(target);
+    }, 820));
+  }
+
   function updateProductionFeedback(state, prodRate) {
     setElText(dom.crcRate, formatRate(prodRate));
     setElText(dom.devicesProduction, formatRate(prodRate));
@@ -2946,18 +2981,70 @@ export function createRenderer(container, engine) {
         (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)) return;
     const intensity = significant ? Math.min(1, Math.max(0, (increase - 0.33) / 9.67)) : 0;
     const targets = [dom.crcRate?.closest?.("#crc-gross-line") || dom.crcRate, dom.devicesProduction];
-    if (dom._crcPopTimer) clearTimeout(dom._crcPopTimer);
-    for (const target of targets) {
-      if (!target) continue;
-      target.classList.remove("tes-crc-production--pop");
-      target.style.setProperty("--production-pop-scale", String(1.26 + intensity * 1.24));
-      void target.offsetWidth;
-      target.classList.add("tes-crc-production--pop");
+    for (const target of targets) restartProductionPop(target, intensity);
+  }
+
+  function updateStudySpeedFeedback(state, config) {
+    const previousDurations = dom.previousStudyDurations;
+    const durations = {};
+    const minGain = 0.15;
+    const maxGain = 1;
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    for (const tier of Object.keys(STUDY_HINT_META)) {
+      const duration = calculateEffectiveStudyDuration(tier, state, config, engine.statResolver);
+      durations[tier] = duration;
+      const previous = previousDurations[tier];
+      if (reduced || !(previous > 0) || !(duration > 0)) continue;
+      const speedGain = previous / duration - 1;
+      if (!(speedGain >= minGain - Number.EPSILON)) continue;
+      const intensity = Math.min(1, Math.max(0, (speedGain - minGain) / (maxGain - minGain)));
+      restartProductionPop(dom[`${tier.toLowerCase()}Dur`], intensity);
     }
-    dom._crcPopTimer = setTimeout(() => {
-      for (const target of targets) target?.classList.remove("tes-crc-production--pop");
-      dom._crcPopTimer = null;
-    }, 820);
+    dom.previousStudyDurations = durations;
+    return durations;
+  }
+
+  function closeFirstStudyLevelTip() {
+    clearTimeout(firstStudyLevelTipTimer);
+    firstStudyLevelTipTimer = null;
+    firstStudyLevelTip = null;
+    dom.firstStudyLevelTip.hidden = true;
+  }
+
+  function updateFirstStudyLevelTip(state) {
+    if (engine.firstStudyLevelClaim) {
+      const claim = engine.firstStudyLevelClaim;
+      engine.firstStudyLevelClaim = null;
+      if (claim.state === state) {
+        if (firstStudyLevelTip) closeFirstStudyLevelTip();
+        firstStudyLevelTip = claim;
+        firstStudyLevelTipTimer = setTimeout(closeFirstStudyLevelTip, 7000);
+      }
+    }
+    if (!firstStudyLevelTip) return;
+    if (firstStudyLevelTip.state !== state) {
+      closeFirstStudyLevelTip();
+      return;
+    }
+    const anchor = dom[`${firstStudyLevelTip.target.toLowerCase()}ImproveBtn`];
+    const tip = dom.firstStudyLevelTip;
+    const rect = anchor?.getBoundingClientRect();
+    tip.hidden = !rect?.width || rect.bottom <= 0 || rect.top >= window.innerHeight;
+    if (tip.hidden) return;
+    setElText(tip, t("study.firstLevelTip", null, "When you accumulate enough of a Study, you can level it up to make it faster!"));
+    positionStudyPopover(tip, rect);
+  }
+
+  function positionStudyPopover(popover, rect, { scrollX = 0, scrollY = 0 } = {}) {
+    const gap = 8;
+    const width = popover.offsetWidth;
+    const height = popover.offsetHeight;
+    const left = Math.max(gap, Math.min(rect.left, window.innerWidth - width - gap));
+    const top = rect.bottom + height + 2 * gap <= window.innerHeight
+      ? rect.bottom + gap
+      : Math.max(gap, rect.top - height - gap);
+    popover.style.left = `${left + scrollX}px`;
+    popover.style.top = `${top + scrollY}px`;
   }
 
   function updateEnergyTab(
@@ -2968,6 +3055,7 @@ export function createRenderer(container, engine) {
     reqData,
     dataRatio,
     prodRate,
+    studyDurations,
   ) {
     // Central Energy Summary Card
     setElText(dom.storedEnergyMain, formatEnergy(state.energy));
@@ -3220,12 +3308,7 @@ export function createRenderer(container, engine) {
       dom.aimpTitle,
       `Algorithm Improvement (${formatInteger(aImpOwned)})`,
     );
-    const aImpDur = calculateEffectiveStudyDuration(
-      "AImp",
-      state,
-      config,
-      engine.statResolver,
-    );
+    const aImpDur = studyDurations.AImp;
     setElText(dom.aimpDur, formatStudyDuration(aImpDur));
     if (dom.aimpRing) {
       const aImpStudy = state.manualStudies?.AImp ?? (state.manualStudy?.target === "AImp" ? state.manualStudy : null);
@@ -3314,12 +3397,7 @@ export function createRenderer(container, engine) {
     if (isAupgUnlocked) {
       const aUpgOwned = state.algorithms?.AUpg?.owned ?? 0;
       setElText(dom.aupgTitle, `Algorithm Upgrade (${formatInteger(aUpgOwned)})`);
-      const aUpgDur = calculateEffectiveStudyDuration(
-        "AUpg",
-        state,
-        config,
-        engine.statResolver,
-      );
+      const aUpgDur = studyDurations.AUpg;
       const aupgHtml = isPtBr()
         ? t("study.aupg.desc", { cost: `<strong class="tes-conv-num">${formatInteger(convCost)}</strong>` }, "")
         : `Accelerate energy production: convert <strong class="tes-conv-num">${formatInteger(convCost)}</strong> Algorithm Improvements into a more powerful version!`;
@@ -3436,12 +3514,7 @@ export function createRenderer(container, engine) {
           dom.arecTitle,
           `Algorithm Recalculation (${formatInteger(aRecOwned)})`,
         );
-        const aRecDur = calculateEffectiveStudyDuration(
-          "ARec",
-          state,
-          config,
-          engine.statResolver,
-        );
+        const aRecDur = studyDurations.ARec;
         const arecHtml = isPtBr()
           ? t("study.arec.desc", { cost: `<strong class="tes-conv-num">${formatInteger(convCost)}</strong>` }, "")
           : `Accelerate energy production: convert <strong class="tes-conv-num">${formatInteger(convCost)}</strong> Algorithm Upgrades into a more powerful version!`;
@@ -3521,12 +3594,7 @@ export function createRenderer(container, engine) {
           dom.aredTitle,
           `Algorithm Redesign (${formatInteger(aRedOwned)})`,
         );
-        const aRedDur = calculateEffectiveStudyDuration(
-          "ARed",
-          state,
-          config,
-          engine.statResolver,
-        );
+        const aRedDur = studyDurations.ARed;
         const aredHtml = isPtBr()
           ? t("study.ared.desc", { cost: `<strong class="tes-conv-num">${formatInteger(convCost)}</strong>` }, "")
           : `Accelerate energy production: convert <strong class="tes-conv-num">${formatInteger(convCost)}</strong> Algorithm Recalculations into a more powerful version!`;
@@ -6328,7 +6396,7 @@ export function createRenderer(container, engine) {
     }
 
     const config = engine?.config || globalThis.__TES_GAME_CONFIG__ || {};
-    const rect = triggerEl ? triggerEl.getBoundingClientRect() : { bottom: 100, left: 100 };
+    const rect = triggerEl ? triggerEl.getBoundingClientRect() : { top: 100, bottom: 100, left: 100 };
     const data = getTooltipContent(topic, {
       state: engine.state,
       config,
@@ -6355,6 +6423,9 @@ export function createRenderer(container, engine) {
     `;
 
     const popoverEl = popoverContainer.querySelector(".tes-popover");
+    if (popoverEl && (studyInfoTopics.has(topic) || topic === "crc")) {
+      positionStudyPopover(popoverEl, rect, { scrollX: window.scrollX, scrollY: window.scrollY });
+    }
     if (popoverEl && isHover) {
       popoverEl.addEventListener("mouseleave", () => {
         closeHoverPopover();
@@ -6377,6 +6448,16 @@ export function createRenderer(container, engine) {
 
   // Public methods on renderer
   render.render = render;
+  render.resetStudySpeedFeedback = () => {
+    if (!dom) return;
+    dom.previousStudyDurations = {};
+    for (const tier of Object.keys(STUDY_HINT_META)) {
+      const target = dom[`${tier.toLowerCase()}Dur`];
+      clearTimeout(productionPopTimers.get(target));
+      productionPopTimers.delete(target);
+      target?.classList.remove("tes-crc-production--pop");
+    }
+  };
   render.getActiveDrawer = () => activeDrawer;
   render.openSynthesisPlanning = () => {
     if (!scienceController) scienceController = createScienceController(engine, container);

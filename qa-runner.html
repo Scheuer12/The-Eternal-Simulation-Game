@@ -498,7 +498,12 @@
           if (!milestoneHint || !milestoneHint.textContent.includes(String(m1))) {
             throw new Error(`Discreet milestone hint missing or invalid: '${milestoneHint?.textContent}'`);
           }
+          const firstLevelTip = document.querySelector('[data-field="first-study-level-tip"]');
+          if (!firstLevelTip?.hidden) {
+            throw new Error("First Study Level tooltip appeared before a successful claim");
+          }
 
+          improveBtnAImp.scrollIntoView({ block: "center" });
           improveBtnAImp.click();
           await wait(60);
 
@@ -508,7 +513,14 @@
           if (improveBtnAImp.getAttribute("aria-disabled") !== "true") {
             throw new Error(`Study Improve button should be disabled after claim until next milestone (${m2})`);
           }
-          pass("QA-25: Study Improve Button Claims Milestone & Updates Speed Multiplier");
+          if (firstLevelTip.hidden || firstLevelTip.textContent !== "When you accumulate enough of a Study, you can level it up to make it faster!") {
+            throw new Error("First successful claim did not show the Study Level tooltip");
+          }
+          const pulsingDurations = document.querySelectorAll(".tes-study-duration.tes-crc-production--pop");
+          if (pulsingDurations.length !== 1 || pulsingDurations[0].dataset.field !== "aimp-dur") {
+            throw new Error("Expected only the upgraded Study duration to pulse");
+          }
+          pass("QA-25: First Study Level Claim Shows Tooltip & Pulses the Upgraded Study Duration");
 
           // QA-26: Install Transistor Card
           const installCardAImp = document.querySelector('.tes-install-transistor-card[data-target="AImp"]');

@@ -12,7 +12,7 @@ import { formatEnergy, formatRate, formatInteger, formatNumber, big } from "./nu
 import { t, isPtBr } from "./i18n.js";
 import { SCIENCE_NODE_MAP, hasSciencePerk } from "./science-tree.js";
 import {
-  calculateAlgorithmStrengths,
+  calculateDataFromAlgorithms,
   calculateDeviceCost,
   calculateEffectiveStudySpeed,
   calculateEffectiveStudyDuration,
@@ -53,20 +53,20 @@ function fmtDataVal(val) {
   return Math.abs(n - Math.round(n)) < 1e-6 ? formatInteger(Math.round(n)) : formatNumber(n, 2);
 }
 
-function formatConversionDataLine(inputCount, inputLabel, inputUnitData, outputUnitData) {
-  const totalIn = inputCount * inputUnitData;
-  const diff = outputUnitData - totalIn;
-  const inStr = fmtDataVal(totalIn);
-  const outStr = fmtDataVal(outputUnitData);
-  if (diff > 1e-6) {
-    return t("tip.conv.gain", { out: outStr, in: inStr, diff: fmtDataVal(diff), count: inputCount, label: inputLabel }, `provides <strong>${outStr}</strong> Data instead of <strong>${inStr}</strong> (<span style="color: var(--tes-teal);">+${fmtDataVal(diff)} Data gain</span> from ${inputCount} ${inputLabel})`);
-  }
-  if (diff < -1e-6) {
-    return t("tip.conv.loss", { out: outStr, in: inStr, diff: fmtDataVal(diff) }, `provides <strong>${outStr}</strong> Data instead of <strong>${inStr}</strong> (${fmtDataVal(diff)} Data)`);
-  }
-  return t("tip.conv.equal", { out: outStr, count: inputCount, label: inputLabel }, `provides <strong>${outStr}</strong> Data (equal to ${inputCount} ${inputLabel})`);
+function studyTooltip(topic, title, dataLine, { requirement, locked } = {}) {
+  return {
+    title,
+    body: `
+      <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45;">
+        ${locked ? `<div style="color: var(--tes-cyan); font-weight: 600;">${locked}</div>` : ""}
+        ${requirement ? `<div>${requirement}</div>` : ""}
+        <div>${t("tip.study.energy", null, "Provides energy based on facility level (machine learnings);")}</div>
+        <div>${dataLine}</div>
+        ${infoFooter(topic)}
+      </div>
+    `,
+  };
 }
-
 
 /**
  * Generates structured tooltip content for a given topic or device id.
@@ -79,7 +79,6 @@ export function getTooltipContent(topic, context = {}) {
 
   const resolver = statResolver || engine?.statResolver || null;
   const compLevel = state.computerLevel ?? 1;
-  const baseStrength = config.economy?.algorithmBaseStrength ?? 1e-15;
   const conversionFactor = calculateEffectiveConversionFactor(state, config);
   const deviceMult = resolver
     ? resolver.resolve("devices.globalMultiplier", { state, config })
@@ -98,14 +97,17 @@ export function getTooltipContent(topic, context = {}) {
     ? resolver.resolve("algorithms.AImp.capacitorMultiplier", { state, config })
     : calculateCapacitorMultiplier(caps, config, deviceMult, state);
 
-  const strengths = calculateAlgorithmStrengths(compLevel, config, capacitorMult);
-  const baseStrengths = calculateAlgorithmStrengths(compLevel, config, 1.0);
   const ramBonus = calculateRamAImpBonus(state, config);
   const s3Mult = hasSciencePerk(state, "s3") ? (config.science?.perks?.s3ConversionDataMult ?? 1.5) : 1;
   const aImpUnitData = (config.dataXP?.aImpData ?? 1) * (1 + ramBonus) * s3Mult;
   const aUpgUnitData = (config.dataXP?.aUpgData ?? 9) * s3Mult;
   const aRecUnitData = (config.dataXP?.aRecData ?? 81) * s3Mult;
   const aRedUnitData = (config.dataXP?.aRedData ?? 729) * s3Mult;
+
+  const unitData = (tier) => calculateDataFromAlgorithms({
+    ...state,
+    algorithms: { [tier]: { owned: 1 } },
+  }, config);
 
   switch (topic) {
     // ------------------------------------------------------------------------
@@ -178,121 +180,55 @@ export function getTooltipContent(topic, context = {}) {
     // 2. Cosmic Radiation Condenser (CRC)
     // ------------------------------------------------------------------------
     case "crc":
-    case "crc_production": {
-      const hasGadget = (state.devices?.crcGadget?.owned ?? 0) > 0;
-      const crcMult = calculateCrcMultiplier(state, config, deviceMult);
-      const hasPrestigeBonus = deviceMult > 1.0001;
-
+    case "crc_production":
       return {
         title: t("tip.crc.title", null, "Cosmic Radiation Condenser"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>${t("tip.crc.p1", null, "Harvests background cosmic radiation, converting Algorithm Performance (AP) directly into Energy.")}</div>
-            <div><strong>${t("tip.crc.activeAp", null, "Active AP:")}</strong> ${t("tip.crc.activeApDesc", null, "Sum of owned algorithm feature contributions.")}</div>
-            <div><strong>${t("tip.crc.mult", null, "Production Multiplier:")}</strong> ${hasGadget ? `${crcMult.toFixed(2)}x (CRC Gadget active${hasPrestigeBonus ? ` · ${deviceMult.toFixed(2)}x SO bonus` : ""})` : (isPtBr() ? "1.00x (Padrão)" : "1.00x (Standard)")}</div>
+            <div>${t("tip.crc.p1", null, "Produces energy based on algorithms studied.")}</div>
             ${infoFooter("crc")}
           </div>
         `,
       };
-    }
 
     // ------------------------------------------------------------------------
     // 3. Algorithm Features (AImp, AUpg, ARec, ARed)
     // ------------------------------------------------------------------------
     case "aimp":
     case "algorithmImprovement":
-    case "aimp_study": {
-      const owned = state.algorithms?.AImp?.owned ?? 0;
-      const unitStrength = strengths.AImp;
-      const totalContrib = big(unitStrength).mul(owned);
-      const dataStr = fmtDataVal(aImpUnitData);
-      const dataLabel = ramBonus > 0 || s3Mult !== 1
-        ? t("tip.aimp.modData", null, "Data (with active modifiers)")
-        : t("tip.aimp.baseData", null, "base Data");
-
-      return {
-        title: t("tip.aimp.title", null, "Algorithm Improvement"),
-        body: `
-          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45;">
-            <div>${t("tip.aimp.p1", null, "The foundation of your computational system.")}</div>
-            <div>${t("tip.aimp.p2", { data: dataStr, label: dataLabel }, `Each Improvement generates Energy and provides ${dataStr} ${dataLabel}.`)}</div>
-            <div>${t("tip.aimp.p3", null, "Accumulate Improvements to perform Machine Learning, or convert them into Upgrades for greater Energy production.")}</div>
-            <div>${t("tip.aimp.p4", null, "Increase your Study Level to research faster.")}</div>
-            <div style="font-size: 11.5px; color: var(--tes-text-secondary);"><strong>${isPtBr() ? "Ao vivo:" : "Live:"}</strong> ${formatEnergy(unitStrength)}/s · ${formatInteger(owned)} (${formatEnergy(totalContrib)}/s)${caps > 0 ? ` · Capacitor ${formatNumber(capacitorMult, 2)}x${foMult > 1.0001 ? ` (${foMult.toFixed(2)}x SO bonus)` : ""}` : ""}</div>
-            ${infoFooter("aimp")}
-          </div>
-        `,
-      };
-    }
+    case "aimp_study":
+      return studyTooltip("aimp", t("tip.aimp.title", null, "Algorithm Improvement"),
+        t("tip.aimp.data", { data: fmtDataVal(unitData("AImp")) }, "Each Algorithm Improvement provides {data} Data (XP)."));
 
     case "aupg":
     case "algorithmUpgrade":
     case "aupg_study": {
-      const owned = state.algorithms?.AUpg?.owned ?? 0;
-      const unitStrength = strengths.AUpg;
-      const totalContrib = big(unitStrength).mul(owned);
-      const dataLine = formatConversionDataLine(conversionFactor, "Improvements", aImpUnitData, aUpgUnitData);
-      const locked = !state.unlocks?.AUpg && (state.computerLevel ?? 1) < 2 && (state.facilityOptimizations ?? 0) < 1;
-
-      return {
-        title: t("tip.aupg.title", null, "Algorithm Upgrade"),
-        body: `
-          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45;">
-            ${locked ? `<div style="color: var(--tes-cyan); font-weight: 600;">${t("tip.aupg.locked", null, "Requires Machine Learning (Facility Level 2).")}</div>` : ""}
-            <div>${t("tip.aupg.p1", { conv: formatInteger(conversionFactor) }, `Convert ${formatInteger(conversionFactor)} Algorithm Improvements into a more powerful algorithm.`)}</div>
-            <div>${t("tip.aupg.p2", { dataLine }, `Each Upgrade generates more Energy than the Improvements used to create it, while ${dataLine}.`)}</div>
-            <div>${t("tip.aupg.p3", null, "Upgrades can later be converted into Algorithm Recalculations.")}</div>
-            ${locked ? "" : `<div style="font-size: 11.5px; color: var(--tes-text-secondary);"><strong>${isPtBr() ? "Ao vivo:" : "Live:"}</strong> ${formatEnergy(unitStrength)}/s · ${formatInteger(owned)} (${formatEnergy(totalContrib)}/s)</div>`}
-            ${infoFooter("aupg")}
-          </div>
-        `,
-      };
+      const locked = !state.unlocks?.AUpg && compLevel < 2 && (state.facilityOptimizations ?? 0) < 1;
+      return studyTooltip("aupg", t("tip.aupg.title", null, "Algorithm Upgrade"),
+        t("tip.aupg.data", { data: fmtDataVal(unitData("AUpg")) }, "Each Algorithm Upgrade provides {data} Data (XP)."), {
+          requirement: t("tip.aupg.requires", { conv: formatInteger(conversionFactor) }, "Requires {conv} Algorithm Improvements (previous study);"),
+          locked: locked ? t("tip.aupg.locked", null, "Requires Machine Learning (Facility Level 2).") : null,
+        });
     }
 
     case "arec":
     case "algorithmRecalculation":
     case "arec_study": {
-      const owned = state.algorithms?.ARec?.owned ?? 0;
-      const unitStrength = strengths.ARec;
-      const totalContrib = big(unitStrength).mul(owned);
-      const dataLine = formatConversionDataLine(conversionFactor, "Upgrades", aUpgUnitData, aRecUnitData);
-      const locked = !state.unlocks?.ARec && (state.computerLevel ?? 1) < 2 && (state.facilityOptimizations ?? 0) < 1;
-
-      return {
-        title: t("tip.arec.title", null, "Algorithm Recalculation"),
-        body: `
-          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45;">
-            ${locked ? `<div style="color: var(--tes-cyan); font-weight: 600;">${t("tip.arec.locked", null, "Requires Machine Learning (Facility Level 2).")}</div>` : ""}
-            <div>${t("tip.arec.p1", { conv: formatInteger(conversionFactor) }, `Convert ${formatInteger(conversionFactor)} Algorithm Upgrades into an even more powerful algorithm.`)}</div>
-            <div>${t("tip.arec.p2", { dataLine }, `Each Recalculation significantly increases Energy production and ${dataLine}.`)}</div>
-            <div>${t("tip.arec.p3", null, "Use Recalculations to accelerate your technological development.")}</div>
-            ${locked ? "" : `<div style="font-size: 11.5px; color: var(--tes-text-secondary);"><strong>${isPtBr() ? "Ao vivo:" : "Live:"}</strong> ${formatEnergy(unitStrength)}/s · ${formatInteger(owned)} (${formatEnergy(totalContrib)}/s)</div>`}
-            ${infoFooter("arec")}
-          </div>
-        `,
-      };
+      const locked = !state.unlocks?.ARec && compLevel < 2 && (state.facilityOptimizations ?? 0) < 1;
+      return studyTooltip("arec", t("tip.arec.title", null, "Algorithm Recalculation"),
+        t("tip.arec.data", { data: fmtDataVal(unitData("ARec")) }, "Each Algorithm Recalculation provides {data} Data (XP)."), {
+          requirement: t("tip.arec.requires", { conv: formatInteger(conversionFactor) }, "Requires {conv} Algorithm Upgrades (previous study);"),
+          locked: locked ? t("tip.arec.locked", null, "Requires Machine Learning (Facility Level 2).") : null,
+        });
     }
 
     case "ared":
     case "algorithmRedesign":
-    case "ared_study": {
-      const owned = state.algorithms?.ARed?.owned ?? 0;
-      const unitStrength = strengths.ARed ?? 0;
-      const totalContrib = big(unitStrength).mul(owned);
-      const dataLine = formatConversionDataLine(conversionFactor, "Recalculations", aRecUnitData, aRedUnitData);
-
-      return {
-        title: t("tip.ared.title", null, "Algorithm Redesign"),
-        body: `
-          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45;">
-            <div>${t("tip.ared.p1", { conv: formatInteger(conversionFactor) }, `Convert ${formatInteger(conversionFactor)} Algorithm Recalculations into a more advanced algorithm.`)}</div>
-            <div>${t("tip.ared.p2", { dataLine }, `Each Redesign provides a substantial increase in Energy production and ${dataLine}.`)}</div>
-            <div style="font-size: 11.5px; color: var(--tes-text-secondary);"><strong>${isPtBr() ? "Ao vivo:" : "Live:"}</strong> ${formatEnergy(unitStrength)}/s · ${formatInteger(owned)} (${formatEnergy(totalContrib)}/s)</div>
-            ${infoFooter("ared")}
-          </div>
-        `,
-      };
-    }
+    case "ared_study":
+      return studyTooltip("ared", t("tip.ared.title", null, "Algorithm Redesign"),
+        t("tip.ared.data", { data: fmtDataVal(unitData("ARed")) }, "Each Algorithm Redesign provides {data} Data (XP)."), {
+          requirement: t("tip.ared.requires", { conv: formatInteger(conversionFactor) }, "Requires {conv} Algorithm Recalculations (previous study);"),
+        });
 
     // ------------------------------------------------------------------------
     // 4. Machine Learning (Soft Reset)

@@ -2389,9 +2389,11 @@ test("§45.4: Devices and tooltips dynamically display post-bonus metrics when S
   const ramBoostedTooltip = getTooltipContent("ram", { state: engine.state, config, engine });
   assert.ok(ramBoostedTooltip.body.includes("Per Unit (×SO):"));
 
-  // AImp tooltip with capacitor and SO cascade
+  // AImp tooltip shows the effective Data contribution from RAM and SO.
   const aImpBoostedTooltip = getTooltipContent("aimp", { state: engine.state, config, engine });
-  assert.ok(aImpBoostedTooltip.body.includes(`${foStr}x SO bonus`));
+  const aImpData = 1 + 2 * config.devices.ram.bonusPerUnit * foMult;
+  assert.ok(aImpBoostedTooltip.body.includes(`Each Algorithm Improvement provides ${formatNumber(aImpData, 2)} Data (XP).`));
+  assert.ok(!aImpBoostedTooltip.body.includes("SO bonus"));
 });
 
 // -------------------------------------------------------------

@@ -533,6 +533,7 @@ function bindActions(app, engine, saveActions, config, renderer) {
                 }
                 return;
               }
+              renderer?.resetStudySpeedFeedback();
               engine.state = res.state;
               engine.achievementNotifications.push(...evaluateAchievements(engine.state));
               engine.save();
@@ -671,6 +672,7 @@ function bindActions(app, engine, saveActions, config, renderer) {
         break;
       }
       case "restore-quicksave": {
+        renderer?.resetStudySpeedFeedback();
         engine.restoreQuicksave();
         break;
       }
@@ -733,6 +735,7 @@ function bindActions(app, engine, saveActions, config, renderer) {
           }
           break;
         }
+        renderer?.resetStudySpeedFeedback();
         engine.state = res.state;
         engine.achievementNotifications.push(...evaluateAchievements(engine.state));
         engine.save();
@@ -1124,6 +1127,8 @@ async function start() {
 
       if (rawDelta > 3.0) {
         const bgSummary = simulateOfflineProgress(engine.state, config, { developmentMode, now: Date.now() });
+        engine.statResolver.invalidateCache();
+        renderer.resetStudySpeedFeedback();
         if (bgSummary && bgSummary.simulatedSeconds >= minOfflineModalSeconds && !renderer.getActiveDrawer?.()) {
           renderer.openDrawer("offline");
         }
@@ -1179,6 +1184,8 @@ async function start() {
         const elapsed = (now - (engine.state.lastSavedAt ?? now)) / 1000;
         if (elapsed >= 3.0) {
           const bgSummary = simulateOfflineProgress(engine.state, config, { developmentMode, now });
+          engine.statResolver.invalidateCache();
+          renderer.resetStudySpeedFeedback();
           previousTime = performance.now();
           if (bgSummary && bgSummary.simulatedSeconds >= minOfflineModalSeconds && !renderer.getActiveDrawer?.()) {
             renderer.openDrawer("offline");
