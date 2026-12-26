@@ -2629,7 +2629,7 @@ export class GameEngine {
   }
 
   setTheme(theme) {
-    if (!["default", "obsidian", "matrix"].includes(theme)) return false;
+    if (!["default", "obsidian", "matrix", "lillia"].includes(theme)) return false;
     if (!this.state.settings) this.state.settings = {};
     if (this.state.settings.theme === theme) return false;
     this.state.settings.theme = theme;
@@ -2640,7 +2640,7 @@ export class GameEngine {
 
   getTheme() {
     const t = this.state.settings?.theme;
-    return ["default", "obsidian", "matrix"].includes(t) ? t : "default";
+    return ["default", "obsidian", "matrix", "lillia"].includes(t) ? t : "default";
   }
 
   setShowMobileHotkeys(show) {
