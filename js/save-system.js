@@ -134,7 +134,7 @@ export function getPreMigrationSaveRaw(developmentMode = false) {
   return latestKey ? storage.getItem(latestKey) : null;
 }
 
-export function loadState(config, developmentMode) {
+export function loadState(config, developmentMode, { fallbackLanguage = "en" } = {}) {
   const storage = getStorage();
   const saveKey = getSaveKey(developmentMode);
   lastSaveError = null;
@@ -178,7 +178,7 @@ export function loadState(config, developmentMode) {
       try {
         const candidate = JSON.parse(raw);
         if (candidate?.saveVersion === SAVE_VERSION) {
-          const state = normalizeState(candidate, config);
+          const state = normalizeState(candidate, config, { fallbackLanguage });
           if (primaryAccidentallyEmpty && !hasMeaningfulProgress(candidate) && !isBackup) {
             emptyPrimaryFallback = state;
             continue;
@@ -216,7 +216,7 @@ export function loadState(config, developmentMode) {
         try {
           candidate = JSON.parse(raw);
           if (!candidate?.saveVersion || candidate.saveVersion >= SAVE_VERSION) continue;
-          state = normalizeState(candidate, config, { isLegacyMigration: true, legacyKey });
+          state = normalizeState(candidate, config, { isLegacyMigration: true, fallbackLanguage });
         } catch (error) {
           lastSaveError = error?.message || String(error);
           console.warn(`Legacy save ${key} could not be parsed.`, error);
@@ -274,11 +274,11 @@ export function loadState(config, developmentMode) {
       return emptyPrimaryFallback;
     }
 
-    return normalizeState(null, config);
+    return normalizeState(null, config, { fallbackLanguage });
   } catch (error) {
     lastSaveError = error?.message || String(error);
     console.warn("The save could not be accessed.", error);
-    return normalizeState(null, config);
+    return normalizeState(null, config, { fallbackLanguage });
   }
 }
 

@@ -14,6 +14,7 @@ import { simulateOfflineProgress } from "./offline-progress.js";
 import { createTelemetryClient } from "./telemetry.js";
 import { collectStartupAchievementNotifications, evaluateAchievements } from "./achievements.js";
 import { createRenderer } from "./ui.js";
+import { applyI18nAttributes, getLanguage, setLanguage, translateCopy, translateMessage } from "./i18n.js";
 
 async function loadConfig() {
   if (globalThis.__TES_GAME_CONFIG__) {
@@ -527,7 +528,7 @@ function bindActions(app, engine, saveActions, config, renderer) {
               const res = importSaveJson(text, engine.config, engine.developmentMode);
               if (!res.ok) {
                 if (statusEl) {
-                  statusEl.textContent = `Import failed: ${res.error}`;
+                  statusEl.textContent = translateCopy`Import failed: ${translateMessage(res.error)}`;
                   statusEl.style.color = "var(--tes-danger)";
                   statusEl.style.display = "block";
                 }
@@ -549,7 +550,7 @@ function bindActions(app, engine, saveActions, config, renderer) {
               if (renderer?.render) renderer.render();
             } catch (err) {
               if (statusEl) {
-                statusEl.textContent = `Import error: ${err?.message || err}`;
+                statusEl.textContent = translateCopy`Import error: ${translateMessage(err?.message || err)}`;
                 statusEl.style.color = "var(--tes-danger)";
                 statusEl.style.display = "block";
               }
@@ -693,14 +694,14 @@ function bindActions(app, engine, saveActions, config, renderer) {
           if (navigator.clipboard?.writeText) {
             navigator.clipboard.writeText(code).then(() => {
               if (statusEl) {
-                statusEl.textContent = `Save code copied (${(code.length / 1024).toFixed(1)} KB).`;
+                statusEl.textContent = translateCopy`Save code copied (${(code.length / 1024).toFixed(1)} KB).`;
                 statusEl.style.color = "var(--tes-teal)";
                 statusEl.style.display = "block";
               }
             }).catch(() => {
               if (codeInput) { codeInput.focus(); codeInput.select(); }
               if (statusEl) {
-                statusEl.textContent = "Save code generated in the box below — press Ctrl+C to copy.";
+                statusEl.textContent = translateCopy("Save code generated in the box below — press Ctrl+C to copy.");
                 statusEl.style.color = "var(--tes-cyan)";
                 statusEl.style.display = "block";
               }
@@ -708,14 +709,14 @@ function bindActions(app, engine, saveActions, config, renderer) {
           } else {
             if (codeInput) { codeInput.focus(); codeInput.select(); }
             if (statusEl) {
-              statusEl.textContent = "Save code generated in the box below — press Ctrl+C to copy.";
+              statusEl.textContent = translateCopy("Save code generated in the box below — press Ctrl+C to copy.");
               statusEl.style.color = "var(--tes-cyan)";
               statusEl.style.display = "block";
             }
           }
         } catch (err) {
           if (statusEl) {
-            statusEl.textContent = `Save code export failed: ${err?.message || err}`;
+            statusEl.textContent = translateCopy`Save code export failed: ${translateMessage(err?.message || err)}`;
             statusEl.style.color = "var(--tes-danger)";
             statusEl.style.display = "block";
           }
@@ -729,7 +730,7 @@ function bindActions(app, engine, saveActions, config, renderer) {
         const res = importSaveCode(rawCode, config, engine.developmentMode);
         if (!res.ok) {
           if (statusEl) {
-            statusEl.textContent = `Import failed: ${res.error}`;
+            statusEl.textContent = translateCopy`Import failed: ${translateMessage(res.error)}`;
             statusEl.style.color = "var(--tes-danger)";
             statusEl.style.display = "block";
           }
@@ -770,12 +771,12 @@ function bindActions(app, engine, saveActions, config, renderer) {
       }
       case "reset-all": {
         const confirmed = window.confirm(
-          "Delete all simulation progress? This cannot be undone."
+          translateCopy("Delete all simulation progress? This cannot be undone.")
         );
         if (confirmed) {
           const result = engine.resetAllProgress();
           if (!result?.ok) {
-            window.alert(`Could not wipe progress: ${result?.error || "storage error"}`);
+            window.alert(translateCopy`Could not wipe progress: ${translateMessage(result?.error) || "storage error"}`);
           } else if (renderer?.closeDrawer) renderer.closeDrawer();
         }
         break;
@@ -877,9 +878,19 @@ async function start() {
   const initialTab = query.get("tab");
   const initialDrawer = query.get("drawer");
 
+  function applyBootLanguage(language) {
+    setLanguage(language);
+    applyI18nAttributes(app);
+    window.__TES_BOOT_DELAY_MESSAGE__ = translateCopy(
+      "Boot is taking longer than expected. Verify that all project files are present, then reload.",
+    );
+  }
+  applyBootLanguage(getLanguage());
+
   try {
     const config = await loadConfig();
-    const state = loadState(config, developmentMode);
+    const state = loadState(config, developmentMode, { fallbackLanguage: getLanguage() });
+    applyBootLanguage(state.settings.language);
     if (initialTab && ["energy", "devices", "science", "particles"].includes(initialTab)) {
       state.ui.activeTab = initialTab;
     }
@@ -1216,9 +1227,9 @@ async function start() {
       app.innerHTML = `
         <section class="screen screen--centered">
           <div class="panel panel--narrative">
-            <p class="eyebrow eyebrow--warning">BOOT FAILURE</p>
-            <h1>The facility did not respond.</h1>
-            <p>${error.message || "An error occurred while loading the game."}</p>
+            <p class="eyebrow eyebrow--warning">${translateCopy("BOOT FAILURE")}</p>
+            <h1>${translateCopy("The facility did not respond.")}</h1>
+            <p>${translateMessage(error.message) || translateCopy("An error occurred while loading the game.")}</p>
             <pre>${error.stack || ""}</pre>
           </div>
         </section>

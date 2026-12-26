@@ -17,12 +17,12 @@
     <main id="app" class="app-shell" aria-live="polite">
       <section id="loading-screen" class="screen screen--centered">
         <div class="boot-screen">
-          <p class="eyebrow">SYSTEM BOOT</p>
+          <p class="eyebrow" data-i18n-text>SYSTEM BOOT</p>
           <h1>The Eternal Simulation</h1>
-          <div class="boot-indicator" aria-label="Loading">
+          <div class="boot-indicator" aria-label="Loading" data-i18n-aria-label>
             <span></span><span></span><span></span><span></span><span></span>
           </div>
-          <p id="boot-status" class="muted">Recovering dormant systems…</p>
+          <p id="boot-status" class="muted" data-i18n-text>Recovering dormant systems…</p>
         </div>
       </section>
     </main>
@@ -31,7 +31,7 @@
       window.__TES_BOOT_TIMEOUT__ = window.setTimeout(function () {
         var status = document.getElementById("boot-status");
         if (!status) return;
-        status.textContent =
+        status.textContent = window.__TES_BOOT_DELAY_MESSAGE__ ||
           "Boot is taking longer than expected. Verify that all project files are present, then reload.";
         status.classList.add("boot-status--error");
       }, 4000);

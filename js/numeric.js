@@ -1,4 +1,5 @@
 import Decimal from "break_eternity.js";
+import { isPtBr, t, translateCopy } from "./i18n.js";
 
 export const BigNum = Decimal;
 if (typeof globalThis !== "undefined") {
@@ -463,20 +464,20 @@ function tesDefaultEnergyView(L){
 }
 
 function tesScaleAtLog(L,view=0) {
-  if(!Number.isFinite(L))return L===-Infinity?'The flea is on the starting line.':'Energy reading unavailable.';
-  if(L < tesEnergyRefs[0][0])return 'Less energy than one photon from a 1 GHz radio signal.';
+  if(!Number.isFinite(L))return L===-Infinity?translateCopy('The flea is on the starting line.'):translateCopy('Energy reading unavailable.');
+  if(L < tesEnergyRefs[0][0])return translateCopy('Less energy than one photon from a 1 GHz radio signal.');
   const digits=Math.floor(L)+1;
   const fmt=v=>v.toLocaleString('en-US',{maximumFractionDigits:2});
   if(L>=70 && view===1){
-    if(digits===33336)return '33,336 digits. Print the whole joules at 3 mm per digit and you’ll need 100.008 meters of paper. Bring a second roll.';
+    if(digits===33336)return translateCopy('33,336 digits. Print the whole joules at 3 mm per digit and you’ll need 100.008 meters of paper. Bring a second roll.');
     const alternatives=[
-      'At 3 mm per digit, the whole joules would stretch '+fmt(digits*.003)+' m in print.',
-      'Read one digit per second and the whole joules would take '+fmt(digits/3600)+' hours to read.',
-      'At 80 digits per line, the whole joules would fill '+fmt(Math.ceil(digits/80))+' lines, counting the last partial line.',
-      'Give each digit a 10 cm tile and the whole joules would cover '+fmt(digits/10)+' m of floor.',
-      'One key per digit at 5 keys a second. Typing the whole joules would take '+fmt(digits/300)+' minutes.'
+      translateCopy`At 3 mm per digit, the whole joules would stretch ${fmt(digits*.003)} m in print.`,
+      translateCopy`Read one digit per second and the whole joules would take ${fmt(digits/3600)} hours to read.`,
+      translateCopy`At 80 digits per line, the whole joules would fill ${fmt(Math.ceil(digits/80))} lines, counting the last partial line.`,
+      translateCopy`Give each digit a 10 cm tile and the whole joules would cover ${fmt(digits/10)} m of floor.`,
+      translateCopy`One key per digit at 5 keys a second. Typing the whole joules would take ${fmt(digits/300)} minutes.`
     ];
-    return fmt(digits)+' digits. '+alternatives[Math.floor(L/7)%5];
+    return translateCopy`${fmt(digits)} digits.`+' '+alternatives[Math.floor(L/7)%5];
   }
   // A fictional thought experiment: each level splits the total into 10^80 equal shares.
   // Endgame 333e33333 = 3.33e33335 J -> 416 levels -> 3.33e55 J per share.
@@ -508,17 +509,30 @@ function tesScaleAtLog(L,view=0) {
     .replace(/\b1 (seconds|hours|days|years|minutes|kilowatt-hours|meters|millimeters|electrons|photons|protons|grams|kilograms|mugs|Moons|Earths|Jupiters|Suns|nanoseconds|trillionths)\b/g,(_,u)=>'one '+u.slice(0,-1));
   }
   if(n===1)sentence=sentence.replace('1 typical supernova blasts','one typical supernova blast').replace(' each.','.');
+  if (isPtBr()) {
+    const key = pattern.replace("#", "{0}");
+    sentence = t(key, { 0: fmt(n) });
+    if (n === 1) {
+      sentence = sentence.replace(/\b1 vezes\b/g, "uma vez")
+        .replace(/\b1 (segundos|minutos|dias|anos|microssegundos|nanossegundos|metros|milímetros|elétrons|fótons|prótons|gramas|quilogramas)\b/g, (_, unit) => "1 " + unit.slice(0, -1))
+        .replace(/\b1 (horas|toneladas|xícaras|piscinas|estrelas|cópias|bolas|canecas)\b/g, (_, unit) => "1 " + unit.slice(0, -1));
+    }
+  }
   if(depth && view===2){
     const doubles=Math.floor(L/Math.log10(2));
-    return 'Start with 1 joule. Double it every second. You’d pass this total after '+fmt(doubles+1)+' seconds ('+fmt((doubles+1)/3600)+' hours).';
+    return translateCopy`Start with 1 joule. Double it every second. You’d pass this total after ${fmt(doubles+1)} seconds (${fmt((doubles+1)/3600)} hours).`;
   }
-  if(depth)return 'Thought experiment: split the energy into 10⁸⁰ equal shares'+(depth===1?'':', '+depth+' levels deep')+'. Each final share: '+sentence;
+  if(depth) {
+    return depth === 1
+      ? translateCopy`Thought experiment: split the energy into 10⁸⁰ equal shares. Each final share: ${sentence}`
+      : translateCopy`Thought experiment: split the energy into 10⁸⁰ equal shares, ${depth} levels deep. Each final share: ${sentence}`;
+  }
   return sentence;
 }
 
 export function getEnergyEquivalenceText(value, notation = currentNotation, view = null) {
   const e = typeof big === "function" ? big(value ?? 0) : value;
-  if (!e.isFinite() || e.lt(0)) return "Energy reading unavailable.";
+  if (!e.isFinite() || e.lt(0)) return translateCopy("Energy reading unavailable.");
   const L = e.eq(0) ? -Infinity : e.log10().toNumber();
   return tesScaleAtLog(L, view ?? tesDefaultEnergyView(L));
 }

@@ -11,7 +11,7 @@
  */
 
 import { formatEnergy, formatRate, formatInteger, formatNumber, formatDuration, big } from "./numeric.js";
-import { t, isPtBr } from "./i18n.js";
+import { t, isPtBr, translateCopy, translateMessage } from "./i18n.js";
 import { SCIENCE_NODES, SCIENCE_NODE_MAP, hasSciencePerk, computeBuildCost } from "./science-tree.js";
 import {
   calculateQuantumBonuses,
@@ -132,7 +132,7 @@ function kvGrid(rows) {
 }
 
 function linkTo(id, label) {
-  return `<button type="button" class="tes-mech-inline-link" data-mech-action="select" data-article="${esc(id)}">${esc(label)}</button>`;
+  return `<button type="button" class="tes-mech-inline-link" data-mech-action="select" data-article="${esc(id)}">${esc(translateCopy(label))}</button>`;
 }
 
 export const MECHANICS_CATEGORIES = Object.freeze([
@@ -1173,7 +1173,7 @@ function createArticleDefinitions() {
             ? `<p>Aloque Pontos de Ciência em vantagens permanentes distribuídas em ramos especializados.</p>`
             : `<p>Allocate Science Points into permanent perks across specialized branches.</p>`),
           section(`Active Perks (${active.length})`, active.length > 0
-            ? `<ul class="tes-mech-list">${active.map((n) => `<li><strong>${esc(n.name)}</strong> (${n.cost} SP): ${esc(n.description || n.summary || "")}</li>`).join("")}</ul>`
+            ? `<ul class="tes-mech-list">${active.map((n) => `<li><strong>${esc(translateCopy(n.name))}</strong> ${translateCopy`(${n.cost} SP): ${esc(n.description || n.summary || "")}`}</li>`).join("")}</ul>`
             : `<p class="muted">${pt ? "Nenhuma vantagem alocada ainda." : "No perks allocated yet."}</p>`),
         ].join("");
       },
@@ -1286,7 +1286,7 @@ function createArticleDefinitions() {
           section("Purpose", pt
             ? `<p>Modelos reutilizáveis de distribuição de Transistores usando alocação inteira de maior resto, respeitando bloqueios do Overclocker.</p>`
             : `<p>Reusable Transistor distribution templates using largest-remainder integer allocation, respecting Overclocker locks.</p>`),
-          section("Configured Slots", kvGrid(slots.map((p, i) => [`Slot ${i + 1}: ${esc(p.name)}`, `${p.weights?.AImp ?? 0}/${p.weights?.AUpg ?? 0}/${p.weights?.ARec ?? 0}/${p.weights?.ARed ?? 0}`]))),
+          section("Configured Slots", kvGrid(slots.map((p, i) => [translateCopy`Slot ${i + 1}: ${esc(p.name)}`, `${p.weights?.AImp ?? 0}/${p.weights?.AUpg ?? 0}/${p.weights?.ARec ?? 0}/${p.weights?.ARed ?? 0}`]))),
         ].join("");
       },
     },
@@ -1306,7 +1306,7 @@ function createArticleDefinitions() {
             ? `<p>Execuções opcionais com restrições que concedem recompensas permanentes como Predefinições de Dispositivos, AutoCalculators persistentes, Níveis de Estudo automáticos e desbloqueios avançados de Automação.</p>`
             : `<p>Optional restriction runs that grant permanent rewards such as Device Presets, persistent AutoCalculators, Automatic Study Levels, and advanced Automation unlocks.</p>`),
           section("Discovered Challenges", visible.length > 0
-            ? `<ul class="tes-mech-list">${visible.map((ch) => `<li><strong>${ch.code}: ${esc(ch.name)}</strong>${isChallengeCompleted(state, ch.id) ? " ✓" : ""} — ${esc(getChallengeGoalText(ch, config))}</li>`).join("")}</ul>`
+            ? `<ul class="tes-mech-list">${visible.map((ch) => `<li><strong>${ch.code}: ${esc(translateMessage(ch.name))}</strong>${isChallengeCompleted(state, ch.id) ? " ✓" : ""} — ${esc(translateMessage(getChallengeGoalText(ch, config)))}</li>`).join("")}</ul>`
             : `<p class="muted">${pt ? "Ganhe mais Pontos de Ciência para desbloquear níveis de desafio." : "Earn more Science Points to unlock challenge tiers."}</p>`),
         ].join("");
       },
