@@ -295,12 +295,13 @@ test("§EGU.8: Telemetry records new first-occurrence milestones with dedup & co
 
 test("§EGU.9: UI source reflects locked ARec card, Mechanics button, and updated placeholders", async () => {
   const uiSrc = await readFile(path.join(root, "js/ui.js"), "utf8");
+  const narrativeSrc = await readFile(path.join(root, "js/narratives.js"), "utf8");
   assert.ok(uiSrc.includes("Requires Machine Learning"), "ARec card must display locked text");
   assert.ok(uiSrc.includes('class="tes-study-locked-slot" data-field="arec-locked-hint"'), "Requires Machine Learning must occupy the Study button slot");
   assert.ok(uiSrc.includes("Resets studies for making them stronger."), "ML card must show the requested description");
   assert.ok(uiSrc.includes("Unlocks after your first Machine Learning."), "Devices tab tooltip must match spec");
-  assert.ok(uiSrc.includes("INCOMING TRANSMISSION"), "New ML2 narrative title must be present");
-  assert.ok(uiSrc.includes("Interesting... You're already automating things."), "New ML2 narrative body must be present");
+  assert.ok(narrativeSrc.includes("INCOMING TRANSMISSION"), "New ML2 narrative title must be present");
+  assert.ok(narrativeSrc.includes("Interesting... You're already automating things."), "New ML2 narrative body must be present");
   assert.ok(uiSrc.includes('id="btn-mechanics-info"'), "Mechanics Info main menu button must exist");
   assert.ok(!uiSrc.includes(">0 / 693<"), "Stale rail 0 / 693 placeholder must be removed");
   assert.ok(!uiSrc.includes(">0 / 693 Data<"), "Stale ML card 0 / 693 Data placeholder must be removed");
@@ -333,11 +334,12 @@ test("§EGU.10: Restored vertical Energy layout, progressive disclosure, first-M
 
   // Layout structure & narrative copy verification
   const uiSrc = await readFile(path.join(root, "js/ui.js"), "utf8");
+  const narrativeSrc = await readFile(path.join(root, "js/narratives.js"), "utf8");
   assert.ok(!uiSrc.includes('class="tes-energy-top-row"'), "Original vertical hierarchy must NOT use top-row wrapper");
   assert.ok(uiSrc.includes('class="tes-prestige-row"'), "ML and SO must live side by side in bottom prestige row");
   assert.ok(uiSrc.includes("tes-energy-era-section--hidden"), "Energy bar must start hidden in template before first ML");
-  assert.ok(uiSrc.includes("SYSTEM UPDATE"), "First ML narrative title must be SYSTEM UPDATE");
-  assert.ok(uiSrc.includes("Total Stored Energy Required."), "Narrative must quote exact Energy bar label");
+  assert.ok(narrativeSrc.includes("SYSTEM UPDATE"), "First ML narrative title must be SYSTEM UPDATE");
+  assert.ok(narrativeSrc.includes("Total Stored Energy Required."), "Narrative must quote exact Energy bar label");
   assert.ok(uiSrc.includes("rail-ml-ready-btn"), "Desktop offscreen ML indicator must exist");
   assert.ok(uiSrc.includes("mobile-ml-ready-toast"), "Mobile offscreen ML indicator must exist");
   assert.equal(config.telemetry.gameVersion, "beta-v0-ui2", "Telemetry gameVersion must identify UI refinement");

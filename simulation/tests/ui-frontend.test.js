@@ -369,6 +369,7 @@ test("§UI.11: Header and Navigation BETA V0 polish markup", async () => {
 
 test("§UI.12: Narrative Milestone System structure, trigger conditions, and Dev Mode preview", async () => {
   const uiSource = await readFile(path.join(root, "js/ui.js"), "utf8");
+  const narrativeSource = await readFile(path.join(root, "js/narratives.js"), "utf8");
 
   // Narrative overlay and modal elements
   assert.ok(uiSource.includes('id="narrative-overlay"'), "Must have #narrative-overlay");
@@ -378,11 +379,11 @@ test("§UI.12: Narrative Milestone System structure, trigger conditions, and Dev
   assert.ok(uiSource.includes('id="narrative-actions"'), "Must have #narrative-actions");
 
   // All 4 milestones present
-  assert.ok(uiSource.includes("FACILITY AWAKENING"), "Must include Intro narrative text");
-  assert.ok(uiSource.includes("333.33 billion years"), "Must include SO1 record narrative text");
-  assert.ok(uiSource.includes("PARTICLE SYNTHESIZER"), "Must include SO2 narrative text");
-  assert.ok(uiSource.includes("CAPACITY ACHIEVED"), "Must include 100e9 J milestone text");
-  assert.ok(uiSource.includes("COMING SOON..."), "Must include Coming Soon transition text");
+  assert.ok(narrativeSource.includes("FACILITY AWAKENING"), "Must include Intro narrative text");
+  assert.ok(narrativeSource.includes("333.33 billion years"), "Must include SO1 record narrative text");
+  assert.ok(narrativeSource.includes("PARTICLE SYNTHESIZER"), "Must include SO2 narrative text");
+  assert.ok(narrativeSource.includes("CAPACITY ACHIEVED"), "Must include 100e9 J milestone text");
+  assert.ok(narrativeSource.includes("COMING SOON..."), "Must include Coming Soon transition text");
 
   // Dev Mode preview buttons
   assert.ok(uiSource.includes('data-action="preview-narrative" data-milestone="intro"'), "Dev drawer has Intro preview");

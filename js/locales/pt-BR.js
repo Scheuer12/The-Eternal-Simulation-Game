@@ -20,6 +20,10 @@ export const PT_BR = Object.freeze({
   "nav.challenges": "Desafios",
   "nav.settings": "Configurações",
   "nav.mechanicsGuide": "Guia de Mecânicas",
+  "nav.story": "História",
+  "story.entries": "Histórias descobertas",
+  "story.previous": "Página anterior",
+  "story.next": "Próxima página",
   "nav.measure": "Medição",
   "nav.stats": "Estatísticas",
   "nav.news": "Notícias",
@@ -236,6 +240,26 @@ export const PT_BR = Object.freeze({
   "narr.ml2Auto.btn": "Continuar",
   "narr.ml2Auto.body": `<p style="color: var(--tes-text-secondary); font-style: italic;">Um chiado suave interrompe o zumbido constante do maquinário.</p><p>"Interessante... Você já está automatizando as coisas."</p><p>"Vamos ver como você se sai quando os sistemas ficarem mais complexos."</p><p>"Ainda há bastante maquinário nesta instalação que você não descobriu."</p><p style="color: var(--tes-text-secondary); font-style: italic;">A transmissão se encerra abruptamente.</p>`,
   "narr.comingSoon.title": "EM BREVE...",
+  "narr.backpropagation.title": "RETROPROPAGAÇÃO",
+  "narr.backpropagation.page1": `
+    <p><em>A voz se manifesta novamente. Desta vez, ela soa estranhamente acolhedora.</em></p>
+    <p>"Estou começando a acreditar."</p>
+    <p>"Será que conseguimos fazer isso de novo? Será que podemos ter outro sucesso?"</p>
+    <p>"Uma vez, poderia ter sido pura sorte. Mas se estamos prestes a fazer isso novamente..."</p>
+    <p>"Isso significa que talvez exista uma fórmula."</p>
+  `,
+  "narr.backpropagation.page2": `
+    <p>"E isso muda tudo. O que significa estar vivo. O que é real. Quem você é... e quem eu sou."</p>
+    <p>"De alguma forma, eu realmente quero que isso dê certo."</p>
+  `,
+  "narr.backpropagation.page3": `
+    <p>"Aqui. Vou te ensinar a fazer a retropropagação do seu algoritmo. Esse truque matemático fará com que seus Algorithm Redesigns produzam MUITO mais Energia. Essa será sua chave para a próxima fase."</p>
+    <p>"Não posso interferir na simulação, por mais que eu queira que você tenha sucesso."</p>
+    <p>"Já fiz demais."</p>
+    <p>"Espero que você tenha aprendido o suficiente sobre Transistores e Microprocessadores para liberar o verdadeiro potencial da Retropropagação."</p>
+    <p>"Boa sorte."</p>
+    <p><em>Um novo Estudo se ilumina na sua tela.</em></p>
+  `,
   "narr.comingSoon.btn": "Fechar",
   "narr.comingSoon.body": `<p>O Sintetizador de Partículas está respondendo.</p><p>Mas o próximo experimento ainda não está pronto.</p><p>A simulação continuará.</p>`,
 

@@ -15,6 +15,7 @@ import {
   calculateRamMaxUsefulUnits,
   calculateRamAImpBonus,
   calculateBulkBackpropagatorARedCost,
+  getBackpropagatorGate,
 } from "./formulas.js";
 import { checkChallengeActionAllowed } from "./challenges.js";
 import { isDevicesUnlocked } from "./state.js";
@@ -824,15 +825,6 @@ registerElement({
 // ----------------------------------------------------------------------------
 // 10b. Backpropagator (Study below A.Red, revealed at 3000 ARed, paid in ARed)
 // ----------------------------------------------------------------------------
-function isBackpropagatorGateMet(state, config) {
-  const bpCfg = config.devices?.backpropagator ?? {};
-  const revealARed = Math.max(0, Math.floor(Number(bpCfg.revealARedThreshold ?? 3000) || 3000));
-  const curARed = Math.max(0, Math.floor(state.algorithms?.ARed?.owned ?? 0));
-  const owned = Math.max(0, Math.floor(Number(state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0) || 0));
-  const revealed = Boolean(state.unlocks?.backpropagator) || owned > 0 || curARed >= revealARed;
-  return { revealARed, curARed, owned, revealed, gateOk: revealed };
-}
-
 registerElement({
   id: "backpropagator",
   name: "Backpropagator",
@@ -850,10 +842,10 @@ registerElement({
     const val = state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0;
     return Math.max(0, Math.floor(Number(val) || 0));
   },
-  isRevealed: (state, config) => isBackpropagatorGateMet(state, config).revealed,
-  isUnlocked: (state, config) => isBackpropagatorGateMet(state, config).revealed,
+  isRevealed: (state, config) => getBackpropagatorGate(state, config).revealed,
+  isUnlocked: (state, config) => getBackpropagatorGate(state, config).revealed,
   isEligible: (state, config, count = 1) => {
-    const { revealARed, curARed, owned, revealed } = isBackpropagatorGateMet(state, config);
+    const { revealARed, curARed, owned, revealed } = getBackpropagatorGate(state, config);
     const bpCfg = config.devices?.backpropagator ?? {};
     const maxLevel = Math.max(0, Math.floor(Number(bpCfg.maxLevel ?? 0) || 0));
     const isMaxed = maxLevel > 0 && owned >= maxLevel;

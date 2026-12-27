@@ -42,6 +42,10 @@ function bindHotkeys(engine, renderer) {
   if (typeof window === "undefined") return;
 
   window.addEventListener("keydown", (event) => {
+    if (renderer?.isStoryOpen?.()) {
+      renderer.handleStoryKey(event);
+      return;
+    }
     if (event.target?.id === "dev-password-input" && event.key === "Enter") {
       event.preventDefault();
       const input = event.target;
@@ -211,6 +215,21 @@ function bindActions(app, engine, saveActions, config, renderer) {
     const action = target.dataset.action;
 
     switch (action) {
+      case "open-story":
+        renderer?.openStory();
+        break;
+      case "close-story":
+        if (target.id !== "story-overlay" || event.target === target) renderer?.closeStory();
+        break;
+      case "select-story":
+        renderer?.selectStory(target.dataset.storyId);
+        break;
+      case "story-previous":
+        renderer?.changeStoryPage(-1);
+        break;
+      case "story-next":
+        renderer?.changeStoryPage(1);
+        break;
       // 1. Navigation / Tabs
       case "set-tab": {
         const tab = target.dataset.tab || "energy";
@@ -278,6 +297,9 @@ function bindActions(app, engine, saveActions, config, renderer) {
       }
 
       // Narrative Milestones
+      case "advance-narrative":
+        renderer?.advanceNarrativePage();
+        break;
       case "close-narrative": {
         const milestone = target.dataset.milestone;
         if (renderer?.closeNarrativeModal) renderer.closeNarrativeModal(milestone);
@@ -1163,6 +1185,7 @@ async function start() {
             !saveSuppressed &&
             engine.state.narrative?.introCompleted &&
             !renderer.isNarrativeModalOpen?.() &&
+            !renderer.isStoryOpen?.() &&
             !telemetry.isModalOpen() &&
             telemetry.getConsentStatus() === "undecided"
           ) {

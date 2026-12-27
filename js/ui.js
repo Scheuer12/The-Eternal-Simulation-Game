@@ -26,6 +26,7 @@ import {
   mapTooltipTopicToArticleId,
 } from "./mechanics-info.js";
 import { getTooltipContent } from "./ui-tooltip-content.js";
+import { getNarrative, getDiscoveredNarratives, recordStoryDiscovery } from "./narratives.js";
 import { createScienceController } from "./ui-science.js";
 import { createChallengesController } from "./ui-challenges.js";
 import { ENERGY_CHALLENGES, formatChallengeClock } from "./challenges.js";
@@ -319,6 +320,8 @@ export function createRenderer(container, engine) {
   let batchPopoverTarget = null; // target feature id or device id for batch menu
   const crcGrowthTracker = new CrcGrowthTracker();
   let activeNarrativeMilestone = null;
+  let narrativePage = 0;
+  let storySelection = null;
   let achievementToastActive = false;
   let achievementCount = -1;
   let activeTutorialArticleId = null;
@@ -431,13 +434,14 @@ export function createRenderer(container, engine) {
     }
   }
 
-  function triggerDiscoveryHighlight(el, badgeText = "NEW") {
+  function triggerDiscoveryHighlight(el, badgeText = "NEW", duration = 2600) {
     if (!el || !el.classList) return;
     const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
     const prev = activeHighlightTimers.get(el);
     if (prev) clearTimeout(prev);
     el.classList.remove("tes-discovery-highlight", "tes-discovery-highlight--reduced");
     if (!reduced && el.offsetWidth !== undefined) void el.offsetWidth;
+    if (duration !== 2600) el.style.setProperty("--tes-discovery-duration", `${duration}ms`);
     el.classList.add(reduced ? "tes-discovery-highlight--reduced" : "tes-discovery-highlight");
 
     let badge = null;
@@ -452,9 +456,10 @@ export function createRenderer(container, engine) {
 
     const timer = setTimeout(() => {
       el.classList.remove("tes-discovery-highlight", "tes-discovery-highlight--reduced");
+      if (duration !== 2600) el.style.removeProperty("--tes-discovery-duration");
       if (badge && badge.parentNode === el) badge.remove();
       activeHighlightTimers.delete(el);
-    }, 2600);
+    }, duration);
     activeHighlightTimers.set(el, timer);
   }
 
@@ -527,8 +532,6 @@ export function createRenderer(container, engine) {
     const aRecUnlocked = Boolean(state.unlocks?.ARec || compLvl >= 2 || (state.facilityOptimizations ?? 0) >= 1);
     const aRedUnlocked = Boolean(state.unlocks?.ARed || (state.facilityOptimizations ?? 0) >= 2);
     const soVisible = compLvl >= 3 || (state.facilityOptimizations ?? 0) > 0;
-    const backpropUnlocked = Boolean(state.unlocks?.backpropagator || (state.devices?.backpropagator?.owned ?? 0) > 0);
-
     if (activeTab === "energy" && !activeTutorialArticleId && !activeDrawer) {
       for (const [tier, badge] of [["AImp", dom?.aimpAutoBadge], ["AUpg", dom?.aupgAutoBadge], ["ARec", dom?.arecAutoBadge], ["ARed", dom?.aredAutoBadge]]) {
         if (d.autoCalculatorHighlights?.[tier] === 1 && (state.devices?.chips?.allocations?.[tier] ?? 0) > 0 && badge) {
@@ -556,7 +559,23 @@ export function createRenderer(container, engine) {
     tryFire("soVisible", soVisible, activeTab === "energy" ? dom?.foCard : null, "NEW");
     tryFire("aRedUnlocked", aRedUnlocked, activeTab === "energy" ? dom?.aredRow : null, "NEW");
     tryFire("aRedAfforded", aRedUnlocked && aRecOwned >= convCost, activeTab === "energy" ? dom?.aredRow : null, "AVAILABLE");
-    tryFire("backpropUnlocked", backpropUnlocked, activeTab === "energy" ? dom?.bpStudyRow : null, "NEW");
+  }
+
+  function showPendingBackpropagationHighlight(state) {
+    if (!state.narrative.backpropagationHighlightPending || activeNarrativeMilestone ||
+        storySelection || activeTutorialArticleId || activeDrawer ||
+        (state.ui?.activeTab ?? "energy") !== "energy") return;
+    const row = dom.bpStudyRow;
+    if (!row?.getClientRects().length) return;
+
+    const bounds = row.getBoundingClientRect();
+    if (bounds.top < 0 || bounds.bottom > window.innerHeight) {
+      const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      row.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
+    }
+    triggerDiscoveryHighlight(row, t("common.new", null, "NEW"), 5000);
+    state.narrative.backpropagationHighlightPending = false;
+    engine.save();
   }
 
   // Fallback news items if __TES_NEWS__ is missing or empty
@@ -671,14 +690,19 @@ export function createRenderer(container, engine) {
   }
 
   function showNarrativeModal(milestone, isPreview = false) {
-    if (activeNarrativeMilestone && !isPreview) return;
+    if (!getNarrative(milestone) || storySelection || (activeNarrativeMilestone && !isPreview)) return;
     activeNarrativeMilestone = milestone;
+    narrativePage = 0;
     isNarrativePreview = isPreview;
     showingNarrativeEpilogue = false;
     narrativeOpenedAt = Date.now();
     // Clear held hotkeys so holding A/U/R/G/T/M stops immediately and never dismisses modal
     if (!isPreview) {
       engine.clearAllHotkeys?.();
+      if (milestone === "backpropagation") {
+        engine.state.narrative.backpropagationPending = false;
+        engine.save();
+      }
     }
 
     // Narrative modals always have priority over instructional tutorial modals
@@ -689,6 +713,7 @@ export function createRenderer(container, engine) {
       engine._emitMilestone?.("ml2_narrative_shown", { level: engine.state?.computerLevel ?? 2 });
     }
     renderNarrativeModal(milestone);
+    dom.narrativeModal.scrollTop = 0;
   }
 
   function renderNarrativeModal(milestone) {
@@ -698,195 +723,36 @@ export function createRenderer(container, engine) {
     const actionsEl = dom?.narrativeActions || container.querySelector("#narrative-actions");
     if (!overlay || !titleEl || !bodyEl || !actionsEl) return;
 
-    switch (milestone) {
-      case "ml3-reveal": {
-        titleEl.textContent = isPtBr() ? "ALÉM DO MACHINE LEARNING" : "BEYOND MACHINE LEARNING";
-        bodyEl.innerHTML = isPtBr() ? `
-          <p>Você sente que está sendo observado. Olha ao redor, mas não vê nenhuma câmera.</p>
-          <p>Uma voz feminina suave preenche o ambiente.</p>
-          <p>"Você deve estar se perguntando o que estamos simulando aqui, não é?"</p>
-          <p>"Mas talvez você devesse fazer outra pergunta..."</p>
-          <p>"O que acontece quando um computador aprende o suficiente para otimizar a si mesmo?"</p>
-        ` : `
-          <p>You feel observed. You look around, but there are no cameras in sight.</p>
-          <p>A soft female voice fills the air.</p>
-          <p>"You might be wondering what we're simulating here, aren't you?"</p>
-          <p>"But perhaps you should be asking yourself a different question..."</p>
-          <p>"What happens when a computer learns enough to optimize itself?"</p>
-        `;
-        actionsEl.innerHTML = `<button class="btn-primary tes-pulse-btn" data-action="close-narrative" data-milestone="ml3-reveal">${t("common.gotIt", null, "Continue")}</button>`;
-        break;
-      }
-      case "intro": {
-        titleEl.textContent = isPtBr() ? "DESPERTAR DA INSTALAÇÃO" : "FACILITY AWAKENING";
-        bodyEl.innerHTML = isPtBr() ? `
-          <p>Você não consegue se lembrar de como chegou aqui.</p>
-          <p>Está deitado em uma cama estranha, em uma sala que não reconhece.</p>
-          <p>Do outro lado da sala, um painel azul fraco projeta a única luz, iluminando a poeira suspensa no ar.</p>
-          <p>Ao se aproximar, alguns dispositivos desconhecidos piscam com o mesmo aviso:</p>
-          <p><strong style="color: var(--tes-danger); letter-spacing: 1px;">ENERGIA BAIXA</strong></p>
-          <p>No centro da maior tela, um único botão pulsa silenciosamente.</p>
-          <p>Quase como se estivesse esperando por você.</p>
-        ` : `
-          <p>You can't remember how you got here.</p>
-          <p>You're lying on a strange bed, in a room you don't recognize.</p>
-          <p>Across the room, a dim blue panel casts the only light, its glow catching the dust drifting through the air.</p>
-          <p>As you approach, a handful of unfamiliar devices blink with the same warning:</p>
-          <p><strong style="color: var(--tes-danger); letter-spacing: 1px;">LOW POWER</strong></p>
-          <p>At the center of the largest screen, a single button pulses quietly.</p>
-          <p>Almost as if it has been waiting for you.</p>
-        `;
-        actionsEl.innerHTML = `
-          <button class="btn-primary tes-pulse-btn" data-action="close-narrative" data-milestone="intro">${t("narr.intro.btn", null, "Start Simulation")}</button>
-        `;
-        break;
-      }
-      case "first-ml": {
-        titleEl.textContent = t("narr.firstMl.title", null, "SYSTEM UPDATE");
-        bodyEl.innerHTML = isPtBr() ? t("narr.firstMl.body", null, "") : `
-          <p>A new progress bar appears on the screen.</p>
-          <p style="color: var(--tes-cyan); font-weight: 600;">"Total Stored Energy Required."</p>
-          <p style="font-style: italic; color: var(--tes-text-secondary);">Required for... what?</p>
-          <p>Looks like you'll have to find out.</p>
-        `;
-        actionsEl.innerHTML = `
-          <button class="btn-primary tes-pulse-btn" data-action="close-narrative" data-milestone="first-ml">${t("common.continue", null, "Continue")}</button>
-        `;
-        break;
-      }
-      case "ml2-automation": {
-        titleEl.textContent = t("narr.ml2Auto.title", null, "INCOMING TRANSMISSION");
-        bodyEl.innerHTML = isPtBr() ? t("narr.ml2Auto.body", null, "") : `
-          <p>A faint crackle interrupts the steady hum of the machinery.</p>
-          <p style="font-style: italic; color: var(--tes-cyan);">"Interesting... You're already automating things."</p>
-          <p style="font-style: italic; color: var(--tes-cyan);">"Let's see how you perform as the systems become more complex."</p>
-          <p style="font-style: italic; color: var(--tes-cyan);">"There's still quite a bit of machinery in this facility you haven't discovered yet."</p>
-          <p>The transmission abruptly ends.</p>
-        `;
-        actionsEl.innerHTML = `
-          <button class="btn-primary" data-action="close-narrative" data-milestone="ml2-automation">${t("common.continue", null, "Continue")}</button>
-        `;
-        break;
-      }
-      case "so1": {
-        titleEl.textContent = translateCopy("TRANSMISSION RECEIVED");
-        bodyEl.innerHTML = `
-          <p>${translateCopy("Out of nowhere, a gentle, strangely captivating voice fills the silence.")}</p>
-          <p>${translateCopy("\"Congratulations.")}</p>
-          <p>${translateCopy("It seems you're making progress.")}</p>
-          <p>${translateCopy("You've already gone further than a few others. But there's still a very long way to go.")}</p>
-          <p>${translateCopy("Current record:")}</p>
-          <p><strong style="color: var(--tes-cyan); letter-spacing: 1px;">${translateCopy("333.33 billion years.")}</strong></p>
-          <p>${translateCopy("Good luck.\"")}</p>
-          <p>${translateCopy("The voice disappears as suddenly as it arrived.")}</p>
-        `;
-        actionsEl.innerHTML = `
-          <button class="btn-primary" data-action="close-narrative" data-milestone="so1">${translateCopy("Continue")}</button>
-        `;
-        break;
-      }
-      case "so2": {
-        titleEl.textContent = translateCopy("FACILITY SECTOR UNLOCKED");
-        bodyEl.innerHTML = `
-          <p>${translateCopy("A dry click sounds somewhere behind you.")}</p>
-          <p>${translateCopy("You turn.")}</p>
-          <p>${translateCopy("A heavy iron double door, previously hidden in the darkness, begins to glow faintly around its edges.")}</p>
-          <p>${translateCopy("Above it, an old display flickers to life:")}</p>
-          <p><strong style="color: var(--tes-cyan); letter-spacing: 1px;">${translateCopy("PARTICLE SYNTHESIZER")}</strong></p>
-          <p><strong style="color: var(--tes-danger); letter-spacing: 1px;">${translateCopy("LOW POWER")}</strong></p>
-          <p>${translateCopy("The doors remain shut.")}</p>
-          <p>${translateCopy("For now.")}</p>
-        `;
-        actionsEl.innerHTML = `
-          <button class="btn-primary" data-action="close-narrative" data-milestone="so2">${translateCopy("Continue")}</button>
-        `;
-        break;
-      }
-      case "energy100e9": {
-        titleEl.textContent = translateCopy("CAPACITY ACHIEVED");
-        bodyEl.innerHTML = `
-          <p>${translateCopy("An oddly familiar startup chime fills the room as the Stored Energy indicator reaches 100%.")}</p>
-          <p>${translateCopy("Behind you, the iron double doors begin to open.")}</p>
-          <p>${translateCopy("The sound of ancient machinery echoes through the facility.")}</p>
-          <p>${translateCopy("A new section illuminates on the control panel.")}</p>
-          <p>${translateCopy("In the Devices interface, a new control pulses softly.")}</p>
-          <p>${translateCopy("Its design looks promising.")}</p>
-          <p>${translateCopy("And just a little dangerous.")}</p>
-        `;
-        actionsEl.innerHTML = `
+    const entry = getNarrative(milestone);
+    const canContinue = narrativePage < entry.pages.length - 1;
+    titleEl.textContent = entry.title();
+    bodyEl.innerHTML = entry.pages[narrativePage](engine.state);
+    if (milestone === "energy100e9") {
+      actionsEl.innerHTML = `
           <button class="btn-primary tes-pulse-btn" data-action="open-synthesis-from-modal">${translateCopy("Activate Synthesizer")}</button>
           <button class="btn-secondary" data-action="close-narrative" data-milestone="energy100e9">${translateCopy("Later")}</button>
         `;
-        break;
-      }
-      case "first-synthesis": {
-        titleEl.textContent = translateCopy("SCIENCE TREE UNLOCKED");
-        bodyEl.innerHTML = `
-          <p>${translateCopy("A soft female voice fills the air.")}</p>
-          <p style="font-style: italic; color: var(--tes-purple-light);">${translateCopy("\"You're making progress, aren't you?")}<br />${translateCopy("Even crafted your own fundamental particle: a Quark. What are you going to do when you have enough of them?")}<br />${translateCopy("But even on energy terms you're still crawling.")}</p>
-          <p style="font-style: italic; color: var(--tes-purple-light);">${translateCopy("Come, I will leave you a hand. Welcome to the Science Tree. I hope you will learn more on every new try until you're ready for what comes next.\"")}</p>
-          <p>${translateCopy("A huge screen lights up and reveals technology and knowledge to be obtained.")}</p>
-          <p style="border-left: 2px solid var(--tes-cyan); padding-left: 10px; color: var(--tes-text);">${translateCopy("This is the Science Tree. Every time you finish a run, you will be granted Science Points (SP) and Quarks (Q) according to your progress. Quarks are granted for each 100e9 J you produce, as SP costs scale for each SP you get. Spend them on the Science tab for boosts for your next push.")}</p>
-        `;
-        actionsEl.innerHTML = `
-          <button class="btn-primary tes-pulse-btn" data-action="close-narrative" data-milestone="first-synthesis">${translateCopy("Continue")}</button>
-        `;
-        break;
-      }
-      case "quantum-reveal": {
-        titleEl.textContent = translateCopy("A NEW BRANCH REVEALS ITSELF");
-        bodyEl.innerHTML = `
-          <p>${translateCopy("The soft voice echoes again.")}</p>
-          <p style="font-style: italic; color: var(--tes-purple-light);">${translateCopy("\"Keep going, Sample #0333.")}<br />${translateCopy("Here. Let's give your quarks some use until you reach their real purpose.\"")}</p>
-          <p>${translateCopy("On the Science Tree, a new branch reveals itself.")}</p>
-        `;
-        actionsEl.innerHTML = `
-          <button class="btn-primary tes-pulse-btn" data-action="close-narrative" data-milestone="quantum-reveal">${translateCopy("Continue")}</button>
-        `;
-        break;
-      }
-      case "particle-generator": {
-        titleEl.textContent = translateCopy("PARTICLE GENERATOR ONLINE");
-        bodyEl.innerHTML = `
-          <p>${translateCopy("A deep hum resonates through the floor as the Particle Generator synchronizes with your research.")}</p>
-          <p>${translateCopy("Beyond the heavy doors, a new chamber illuminates on the main terminal.")}</p>
-          <p><strong style="color: var(--tes-cyan); letter-spacing: 1px;">${translateCopy("PARTICLES ERA UNLOCKED")}</strong></p>
-          <p>${translateCopy("This marks the current playable boundary of the Science Era. Industrial Particle production, Matter, and Entropy systems are not yet ready.")}</p>
-        `;
-        actionsEl.innerHTML = `
-          <button class="btn-primary" data-action="close-narrative" data-milestone="particle-generator">${translateCopy("Continue")}</button>
-        `;
-        break;
-      }
-      case "i-am-speed": {
-        titleEl.textContent = translateCopy("ACHIEVEMENT UNLOCKED: I AM SPEED");
-        bodyEl.innerHTML = `
-          <p>${translateCopy("Stored Energy crossed")} <strong>${translateCopy("100 GJ (1e11 J)")}</strong> ${translateCopy("in under")} <strong>${translateCopy("1.000 second")}</strong> ${translateCopy("of a single run.")}</p>
-          <p>${translateCopy("Recorded time:")} <strong style="color: var(--tes-teal);">${(engine.state.science?.records?.iAmSpeedTime ?? 0).toFixed(3)}s</strong></p>
-        `;
-        actionsEl.innerHTML = `
-          <button class="btn-primary" data-action="close-narrative" data-milestone="i-am-speed">${translateCopy("Awesome")}</button>
-        `;
-        break;
-      }
-      case "coming-soon": {
-        titleEl.textContent = translateCopy("COMING SOON...");
-        bodyEl.innerHTML = `
-          <p>${translateCopy("The Particle Synthesizer is responding.")}</p>
-          <p>${translateCopy("But the next experiment is not ready.")}</p>
-          <p>${translateCopy("The simulation will continue.")}</p>
-        `;
-        actionsEl.innerHTML = `
-          <button class="btn-primary" data-action="close-narrative" data-milestone="coming-soon">${translateCopy("Close")}</button>
-        `;
-        break;
-      }
+    } else {
+      const label = canContinue ? t("common.continue", null, "Continue")
+        : entry.closeLabel?.() ?? t("common.continue", null, "Continue");
+      const action = canContinue ? "advance-narrative" : "close-narrative";
+      const target = showingNarrativeEpilogue ? "energy100e9" : milestone;
+      actionsEl.innerHTML = `<button class="btn-primary${entry.pulseButton ? " tes-pulse-btn" : ""}" data-action="${action}" data-milestone="${target}">${label}</button>`;
     }
 
     overlay.classList.add("tes-narrative-overlay--active");
     overlay.setAttribute("aria-hidden", "false");
     const primaryBtn = actionsEl.querySelector("button");
-    if (primaryBtn) primaryBtn.focus();
+    if (primaryBtn) primaryBtn.focus({ preventScroll: entry.pages.length > 1 });
+  }
+
+  function advanceNarrativePage() {
+    const entry = getNarrative(activeNarrativeMilestone);
+    if (!entry || narrativePage >= entry.pages.length - 1) return;
+    narrativePage += 1;
+    narrativeOpenedAt = Date.now();
+    renderNarrativeModal(activeNarrativeMilestone);
+    dom.narrativeModal.scrollTop = 0;
   }
 
   function transitionNarrativeComingSoon() {
@@ -895,30 +761,12 @@ export function createRenderer(container, engine) {
       engine.state.narrative.synthTeaserUnlocked = true;
     }
     showingNarrativeEpilogue = true;
-    renderNarrativeEpilogue();
-  }
-
-  function renderNarrativeEpilogue() {
-    const titleEl = dom?.narrativeTitle || container.querySelector("#narrative-title");
-    const bodyEl = dom?.narrativeBody || container.querySelector("#narrative-body");
-    const actionsEl = dom?.narrativeActions || container.querySelector("#narrative-actions");
-    if (!titleEl || !bodyEl || !actionsEl) return;
-
-    titleEl.textContent = translateCopy("COMING SOON...");
-    bodyEl.innerHTML = `
-      <p>${translateCopy("The Particle Synthesizer is responding.")}</p>
-      <p>${translateCopy("But the next experiment is not ready.")}</p>
-      <p>${translateCopy("The simulation will continue.")}</p>
-    `;
-    actionsEl.innerHTML = `
-      <button class="btn-primary" data-action="close-narrative" data-milestone="energy100e9">${translateCopy("Close")}</button>
-    `;
-    const btn = actionsEl.querySelector("button");
-    if (btn) btn.focus();
+    renderNarrativeModal("coming-soon");
   }
 
   function closeNarrativeModal(milestone) {
     const targetMilestone = milestone || activeNarrativeMilestone;
+    if (narrativePage < (getNarrative(activeNarrativeMilestone)?.pages.length ?? 1) - 1) return;
     const overlay = dom?.narrativeOverlay || container.querySelector("#narrative-overlay");
     if (overlay) {
       overlay.classList.remove("tes-narrative-overlay--active");
@@ -926,24 +774,25 @@ export function createRenderer(container, engine) {
     }
 
     if (!isNarrativePreview && engine.state.narrative) {
-      if (targetMilestone === "intro") engine.state.narrative.introCompleted = true;
-      else if (targetMilestone === "first-ml") engine.state.narrative.firstMlCompleted = true;
-      else if (targetMilestone === "ml2-automation") engine.state.narrative.ml2AutomationCompleted = true;
-      else if (targetMilestone === "ml3-reveal") engine.state.narrative.ml3NarrativeCompleted = true;
-      else if (targetMilestone === "so1") engine.state.narrative.so1Completed = true;
-      else if (targetMilestone === "so2") engine.state.narrative.so2Completed = true;
-      else if (targetMilestone === "first-synthesis") engine.state.narrative.firstSynthesisCompleted = true;
-      else if (targetMilestone === "quantum-reveal") engine.state.narrative.quantumRevealCompleted = true;
-      else if (targetMilestone === "particle-generator") engine.state.narrative.particleGeneratorCompleted = true;
-      else if (targetMilestone === "i-am-speed") engine.state.narrative.iAmSpeedNotified = true;
-      else if (targetMilestone === "energy100e9" || targetMilestone === "coming-soon") {
+      const completedFlag = getNarrative(targetMilestone)?.completedFlag;
+      if (completedFlag) engine.state.narrative[completedFlag] = true;
+      if (targetMilestone === "energy100e9" || targetMilestone === "coming-soon") {
         engine.state.narrative.energy100e9Completed = true;
         engine.state.narrative.synthTeaserUnlocked = true;
+      }
+      const completedStory = recordStoryDiscovery(
+        engine.state,
+        showingNarrativeEpilogue ? "coming-soon" : activeNarrativeMilestone,
+      );
+      if (targetMilestone === "backpropagation") engine.state.narrative.backpropagationHighlightPending = true;
+      if (completedStory || targetMilestone === "backpropagation") {
+        engine.save();
       }
     }
 
     const openBeyondTutorial = targetMilestone === "ml3-reveal" && !isNarrativePreview;
     activeNarrativeMilestone = null;
+    narrativePage = 0;
     isNarrativePreview = false;
     if (openBeyondTutorial) {
       const disc = ensureTutorialMaps(engine.state);
@@ -960,7 +809,7 @@ export function createRenderer(container, engine) {
   }
 
   function checkNarrativeTriggers(state) {
-    if (activeNarrativeMilestone) return;
+    if (activeNarrativeMilestone || storySelection) return;
     if (!state.narrative) return;
 
     if (!state.narrative.introCompleted) {
@@ -994,6 +843,12 @@ export function createRenderer(container, engine) {
       showNarrativeModal("so2");
       return;
     }
+    if (state.narrative.backpropagationPending && !activeTutorialArticleId && !activeDrawer &&
+        !scienceController?.isPlanning() && !challengesController?.hasOpenModal() &&
+        !globalThis.__TES_TELEMETRY__?.isModalOpen?.()) {
+      showNarrativeModal("backpropagation");
+      return;
+    }
     if (state.science?.records?.iAmSpeedUnlocked && !state.narrative.iAmSpeedNotified) {
       showNarrativeModal("i-am-speed");
       return;
@@ -1009,6 +864,86 @@ export function createRenderer(container, engine) {
     if (big(state.energy ?? 0).gte(100e9) && !state.narrative.energy100e9Completed) {
       showNarrativeModal("energy100e9");
       return;
+    }
+  }
+
+  function renderStory() {
+    const state = engine.state;
+    const history = state.narrative.storyHistory;
+    const selectedId = storySelection.id;
+    if (!history.includes(selectedId)) {
+      storySelection.id = history.at(-1) ?? null;
+      storySelection.page = 0;
+    }
+    storySelection.historyKey = history.join(",");
+    const entry = getNarrative(storySelection.id);
+    const page = storySelection.page;
+    setElHtml(dom.storyEntries, getDiscoveredNarratives(state).map((scene) => `
+      <button type="button" class="btn-secondary tes-story-entry" data-action="select-story"
+        data-story-id="${scene.id}" aria-current="${scene === entry}">${scene.title()}</button>
+    `).join(""));
+    dom.storyTitle.hidden = !entry;
+    setElText(dom.storyTitle, entry?.title() ?? "");
+    setElHtml(dom.storyBody, entry?.pages[page](state) ?? "");
+    dom.storyPagination.hidden = (entry?.pages.length ?? 0) < 2;
+    dom.storyPagination.querySelector('[data-action="story-previous"]').disabled = page === 0;
+    dom.storyPagination.querySelector('[data-action="story-next"]').disabled = page >= (entry?.pages.length ?? 1) - 1;
+  }
+
+  function openStory() {
+    if (storySelection || activeNarrativeMilestone || activeTutorialArticleId || activeDrawer ||
+        scienceController?.isPlanning() || challengesController?.hasOpenModal() ||
+        globalThis.__TES_TELEMETRY__?.isModalOpen?.()) return;
+
+    storySelection = { id: engine.state.narrative.storyHistory.at(-1) ?? null, page: 0 };
+    renderStory();
+    dom.storyOverlay.classList.add("tes-narrative-overlay--active");
+    dom.storyOverlay.setAttribute("aria-hidden", "false");
+    dom.storyReader.scrollTop = 0;
+    dom.storyOverlay.querySelector('.tes-story-header button').focus({ preventScroll: true });
+  }
+
+  function closeStory() {
+    if (!storySelection) return;
+    storySelection = null;
+    dom.storyOverlay.classList.remove("tes-narrative-overlay--active");
+    dom.storyOverlay.setAttribute("aria-hidden", "true");
+    dom.storyButton.focus({ preventScroll: true });
+  }
+
+  function selectStory(id) {
+    if (!storySelection || !engine.state.narrative.storyHistory.includes(id)) return;
+    storySelection.id = id;
+    storySelection.page = 0;
+    renderStory();
+    dom.storyReader.scrollTop = 0;
+    dom.storyEntries.querySelector('[aria-current="true"]')?.focus({ preventScroll: true });
+  }
+
+  function changeStoryPage(direction) {
+    if (!storySelection) return;
+    const entry = getNarrative(storySelection.id);
+    const page = storySelection.page + direction;
+    if (!entry || page < 0 || page >= entry.pages.length) return;
+    storySelection.page = page;
+    renderStory();
+    dom.storyReader.scrollTop = 0;
+    if (document.activeElement?.disabled) dom.storyReader.focus({ preventScroll: true });
+  }
+
+  function handleStoryKey(event) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeStory();
+    } else if (event.key === "Tab") {
+      const focusable = Array.from(dom.storyOverlay.querySelectorAll('button:not(:disabled), [tabindex="0"]'))
+        .filter((el) => el.getClientRects().length);
+      const first = focusable[0];
+      const last = focusable.at(-1);
+      if (!focusable.includes(document.activeElement) || document.activeElement === (event.shiftKey ? first : last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+      }
     }
   }
 
@@ -1030,7 +965,7 @@ export function createRenderer(container, engine) {
     const meta = getTutorialArticleMeta(articleId);
     if (!meta) return false;
     // Never overlap narrative modals; narrative always has priority
-    if (activeNarrativeMilestone || isPendingFirstMlNarrative(engine.state)) return false;
+    if (activeNarrativeMilestone || storySelection || isPendingFirstMlNarrative(engine.state)) return false;
     const overlay = dom?.tutorialOverlay || container.querySelector("#tutorial-modal-overlay");
     const titleEl = dom?.tutorialTitle || container.querySelector("#tutorial-modal-title");
     const pillEl = dom?.tutorialPill || container.querySelector("#tutorial-modal-pill");
@@ -1082,7 +1017,7 @@ export function createRenderer(container, engine) {
   function checkTutorialTriggers(state) {
     if (!state || !state.narrative) return;
     // Never overlap active or pending narrative modals, or another open tutorial modal
-    if (activeNarrativeMilestone || isPendingFirstMlNarrative(state) || activeTutorialArticleId) return;
+    if (activeNarrativeMilestone || storySelection || isPendingFirstMlNarrative(state) || activeTutorialArticleId) return;
     const disc = ensureTutorialMaps(state);
     const autoEnabled = state.settings?.autoOpenTutorials !== false;
 
@@ -1152,8 +1087,7 @@ export function createRenderer(container, engine) {
     } else if (languageChanged) {
       applyI18nAttributes(container);
       if (activeNarrativeMilestone) {
-        if (showingNarrativeEpilogue) renderNarrativeEpilogue();
-        else renderNarrativeModal(activeNarrativeMilestone);
+        renderNarrativeModal(showingNarrativeEpilogue ? "coming-soon" : activeNarrativeMilestone);
       } else if (activeTutorialArticleId) {
         showTutorialModal(activeTutorialArticleId);
       }
@@ -1174,6 +1108,10 @@ export function createRenderer(container, engine) {
     }
     updateDynamicValues(state);
     updateFirstStudyLevelTip(state);
+    showPendingBackpropagationHighlight(state);
+    if (storySelection && (languageChanged || storySelection.historyKey !== state.narrative.storyHistory.join(","))) {
+      renderStory();
+    }
   }
 
   function mountStructure() {
@@ -1195,6 +1133,10 @@ export function createRenderer(container, engine) {
               <button class="btn-utility btn-utility--active" data-action="open-drawer" data-drawer="dev" data-field="dev-mode-btn" title="Developer SandBox & Cheats">
                 <img src="${tesIconPath("icon-settings")}" alt="" class="btn-utility-icon" aria-hidden="true" />
                 <span data-field="dev-btn-label">DEV MODE</span>
+              </button>
+              <button type="button" class="btn-utility" id="btn-story" data-action="open-story" aria-haspopup="dialog">
+                <img src="${TES_ICON_ROOT}icon-book.svg" alt="" class="btn-utility-icon" aria-hidden="true" />
+                <span data-i18n="nav.story">Story</span>
               </button>
               <button data-i18n-title class="btn-utility" id="btn-mechanics-info" data-action="open-mechanics" title="Mechanics Guide">
                 <img src="${tesIconPath("icon-info")}" alt="" class="btn-utility-icon" aria-hidden="true" />
@@ -2137,6 +2079,26 @@ export function createRenderer(container, engine) {
           </div>
         </div>
 
+        <div class="tes-narrative-overlay" id="story-overlay" aria-hidden="true" data-action="close-story">
+          <div class="tes-narrative-modal tes-story-modal" role="dialog" aria-modal="true" aria-labelledby="story-title">
+            <div class="tes-story-header">
+              <h3 class="tes-narrative-title" id="story-title" data-i18n="nav.story">Story</h3>
+              <button type="button" class="btn-icon-only" data-action="close-story" data-i18n-aria-label="common.close" aria-label="Close">&times;</button>
+            </div>
+            <div class="tes-story-layout">
+              <nav class="tes-story-sidebar" id="story-entries" data-i18n-aria-label="story.entries" aria-label="Discovered stories"></nav>
+              <div class="tes-story-reader" id="story-reader" tabindex="0">
+                <h4 class="tes-narrative-title" id="story-entry-title" hidden></h4>
+                <div class="tes-narrative-body" id="story-body"></div>
+                <div class="tes-narrative-actions" id="story-pagination" hidden>
+                  <button type="button" class="btn-secondary" data-action="story-previous" data-i18n="story.previous">Previous page</button>
+                  <button type="button" class="btn-secondary" data-action="story-next" data-i18n="story.next">Next page</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- DEDICATED LIGHTWEIGHT TUTORIAL / INSTRUCTIONAL MODAL OVERLAY -->
         <div class="tes-tutorial-overlay" id="tutorial-modal-overlay" data-tut-action="backdrop" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="tutorial-modal-title">
           <div class="tes-tutorial-modal" id="tutorial-modal">
@@ -2316,6 +2278,14 @@ export function createRenderer(container, engine) {
       btnStats: container.querySelector("#btn-stats"),
       synthTeaserCard: container.querySelector("#synth-teaser-card"),
       narrativeOverlay: container.querySelector("#narrative-overlay"),
+      narrativeModal: container.querySelector("#narrative-modal"),
+      storyOverlay: container.querySelector("#story-overlay"),
+      storyButton: container.querySelector("#btn-story"),
+      storyEntries: container.querySelector("#story-entries"),
+      storyReader: container.querySelector("#story-reader"),
+      storyTitle: container.querySelector("#story-entry-title"),
+      storyBody: container.querySelector("#story-body"),
+      storyPagination: container.querySelector("#story-pagination"),
       tutorialOverlay: container.querySelector("#tutorial-modal-overlay"),
       tutorialPill: container.querySelector("#tutorial-modal-pill"),
       tutorialTitle: container.querySelector("#tutorial-modal-title"),
@@ -6632,8 +6602,15 @@ export function createRenderer(container, engine) {
   render.getNarrativeOpenedAt = () => narrativeOpenedAt;
   render.getActiveNarrativeMilestone = () => activeNarrativeMilestone;
   render.showNarrativeModal = showNarrativeModal;
+  render.advanceNarrativePage = advanceNarrativePage;
   render.transitionNarrativeComingSoon = transitionNarrativeComingSoon;
   render.closeNarrativeModal = closeNarrativeModal;
+  render.isStoryOpen = () => Boolean(storySelection);
+  render.openStory = openStory;
+  render.closeStory = closeStory;
+  render.selectStory = selectStory;
+  render.changeStoryPage = changeStoryPage;
+  render.handleStoryKey = handleStoryKey;
   render.nextNews = () => {
     advanceWeightedNews();
     startNewsCarousel();

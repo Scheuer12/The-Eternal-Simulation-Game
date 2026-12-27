@@ -101,6 +101,14 @@ export function calculateCrcMultiplier(state = {}, config = {}, deviceMultiplier
   return 1.0 + (baseMult - 1.0) * deviceMultiplier;
 }
 
+export function getBackpropagatorGate(state, config) {
+  const revealARed = Math.max(0, Math.floor(Number(config.devices?.backpropagator?.revealARedThreshold ?? 3000) || 3000));
+  const curARed = Math.max(0, Math.floor(state.algorithms?.ARed?.owned ?? 0));
+  const owned = Math.max(0, Math.floor(Number(state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0) || 0));
+  const revealed = Boolean(state.unlocks?.backpropagator) || owned > 0 || curARed >= revealARed;
+  return { revealARed, curARed, owned, revealed };
+}
+
 export function calculateBackpropagatorDetails(stateOrCount = 0, config = {}, isOwnedOrResolver = null) {
   let level = 0;
   let aRed = 0;

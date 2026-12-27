@@ -21,6 +21,7 @@ const sources = [
   "js/component-registry.js",
   "js/challenges.js",
   "js/automation-controller.js",
+  "js/narratives.js",
   "js/state.js",
   "js/save-system.js",
   "js/engine.js",

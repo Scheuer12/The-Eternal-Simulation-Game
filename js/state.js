@@ -11,6 +11,7 @@
 
 import { big, BigNum } from "./numeric.js";
 import { SCIENCE_NODE_MAP } from "./science-tree.js";
+import { normalizeStoryHistory } from "./narratives.js";
 import {
   createDefaultScienceAutomation,
   normalizeScienceAutomation,
@@ -326,6 +327,9 @@ export function createInitialState(config = {}) {
 
     // Narrative Milestone Progression
     narrative: {
+      storyHistory: [],
+      backpropagationPending: false,
+      backpropagationHighlightPending: false,
       introCompleted: false,
       firstMlCompleted: false,
       ml2AutomationCompleted: false,
@@ -1262,6 +1266,11 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
     migrationNotice,
   };
 
+  state.narrative.storyHistory = normalizeStoryHistory(raw, state, config);
+  const discoveredBackpropagation = state.narrative.storyHistory.includes("backpropagation");
+  state.narrative.backpropagationPending = discoveredBackpropagation && raw.narrative?.backpropagationPending === true;
+  state.narrative.backpropagationHighlightPending = discoveredBackpropagation &&
+    !state.narrative.backpropagationPending && raw.narrative?.backpropagationHighlightPending === true;
   return state;
 }
 

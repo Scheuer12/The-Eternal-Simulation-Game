@@ -19,6 +19,7 @@ import { defaultEffectRegistry } from "./effect-registry.js";
 import { registerStandardEffects } from "./effect-system.js";
 import { recordPurchaseAudit, exportAuditLogsAsJSON, exportAuditLogsAsCSV } from "./audit-logger.js";
 import { quicksaveState, loadQuicksaveState, hasQuicksaveState, saveState, getPreMigrationSaveRaw, deleteState } from "./save-system.js";
+import { recordStoryDiscovery } from "./narratives.js";
 import {
   calculateEnergyProduction,
   calculateEffectiveStudyDuration,
@@ -35,6 +36,7 @@ import {
   calculateStudyImproveMultiplier,
   calculateBulkDeviceCost,
   calculateEffectiveConversionFactor,
+  getBackpropagatorGate,
 } from "./formulas.js";
 import {
   SCIENCE_NODE_MAP,
@@ -740,7 +742,6 @@ export class GameEngine {
   }
 
   _evaluateUnlocks() {
-    const a = this.state.algorithms;
     const d = this.state.devices;
     const u = this.state.unlocks;
 
@@ -784,10 +785,17 @@ export class GameEngine {
     if (!u.ARed && (this.state.facilityOptimizations ?? 0) >= 2) {
       u.ARed = true;
     }
-    const bpCfg = this.config.devices?.backpropagator ?? {};
-    const revealARed = Math.max(0, Math.floor(Number(bpCfg.revealARedThreshold ?? 3000) || 3000));
-    if (!u.backpropagator && (a.ARed?.owned ?? 0) >= revealARed) {
-      u.backpropagator = true;
+    if (!u.backpropagator) {
+      const { curARed, revealARed } = getBackpropagatorGate(this.state, this.config);
+      if (curARed >= revealARed) u.backpropagator = true;
+    }
+    if (u.backpropagator) this._recordBackpropagationDiscovery();
+  }
+
+  _recordBackpropagationDiscovery() {
+    if (recordStoryDiscovery(this.state, "backpropagation")) {
+      this.state.narrative.backpropagationPending = true;
+      this.state.discovery.backpropUnlocked = true;
     }
   }
 
@@ -1294,6 +1302,7 @@ export class GameEngine {
 
     // First-occurrence telemetry milestones
     if (purchasedQty > 0) {
+      if (elementId === "backpropagator") this._recordBackpropagationDiscovery();
       if (elementId === "chip" || elementId.startsWith("autoCalculator_")) {
         this._emitMilestone("first_autocalc_purchase", { device_id: elementId });
       }
@@ -2702,6 +2711,7 @@ export class GameEngine {
 
   resetCurrentRun() {
     const initial = createInitialState(this.config);
+    initial.narrative = { ...this.state.narrative };
     initial.achievements = { ...this.state.achievements };
     initial.facilityOptimizations = this.state.facilityOptimizations;
     initial.computerLevel = this.state.computerLevel;
