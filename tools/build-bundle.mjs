@@ -22,6 +22,7 @@ const sources = [
   "js/challenges.js",
   "js/automation-controller.js",
   "js/narratives.js",
+  "js/offline-settings.js",
   "js/state.js",
   "js/save-system.js",
   "js/engine.js",

@@ -23,6 +23,7 @@ import {
 import { ENERGY_CHALLENGES, getChallengeGoalText, getChallengeConfig, isChallengeCompleted } from "./challenges.js";
 import { getAutomationIntervalSeconds, isAnyAutomationPerkOwned } from "./automation-controller.js";
 import { isDevicesUnlocked } from "./state.js";
+import { OFFLINE_ACCURACIES, DEFAULT_OFFLINE_ACCURACY, getOfflineMaxSeconds } from "./offline-settings.js";
 import {
   calculateAlgorithmStrengths,
   calculateCapacitorMultiplier,
@@ -93,7 +94,7 @@ function section(title, bodyHtml) {
     "Exact Formulas": "Fórmulas Exatas",
     "Related Systems": "Sistemas Relacionados",
     "Strategy": "Estratégia",
-    "Reset & Persistence": "Reset e Persistência",
+    "Reset & Persistence": "O que reinicia e o que é mantido",
     "Controls": "Controles",
     "Save Management": "Gerenciamento de Saves",
     "Status": "Status",
@@ -365,7 +366,7 @@ function createArticleDefinitions() {
           ])),
           section("Related Systems", `<p>${related.join(" · ")}</p>`),
           section("Reset & Persistence", pt
-            ? `<p>O CRC está sempre ativo permanentemente. Seu AP de entrada é resetado sempre que os algoritmos são resetados (Machine Learning e Setup Optimization).</p>`
+            ? `<p>O CRC fica sempre ativo. O AP que o alimenta é zerado quando Machine Learning ou Setup Optimization reinicia os algoritmos.</p>`
             : `<p>The CRC itself is permanently active. Its input AP resets whenever algorithms reset (Machine Learning and Setup Optimization).</p>`),
         ].join("");
       },
@@ -437,7 +438,7 @@ function createArticleDefinitions() {
             ? `<p>Ao buscar Energia para Dispositivos, converta para algoritmos de nível superior. Quando estiver perto de executar o Machine Learning, pause as conversões para que seus Dados disponíveis preencham a barra mais rápido.</p>`
             : `<p>When pushing Energy for devices, convert upward into higher-tier algorithms. When preparing to Machine Learn, pause upward conversions near the target so your available Data fills efficiently.</p>`),
           section("Reset & Persistence", pt
-            ? `<p>Os Dados atuais voltam a 0 sempre que seus algoritmos são resetados. Seu Nível da Instalação persiste através do Machine Learning e do Setup Optimization.</p>`
+            ? `<p>Os Dados voltam a zero sempre que os algoritmos são reiniciados. Machine Learning e Setup Optimization mantêm o nível da instalação.</p>`
             : `<p>Current Data resets to 0 whenever your algorithms reset. Your Facility Level persists across Machine Learning and Setup Optimization.</p>`),
         ].join("");
       },
@@ -446,30 +447,37 @@ function createArticleDefinitions() {
       id: "offline-progression",
       category: "core",
       title: "Offline Progression",
-      keywords: "offline away recovery simulation cap time",
+      keywords: "offline away recovery simulation cap time accuracy precisão",
       isDiscovered: () => true,
       render: (_state, config) => {
-        const op = config.offlineProgress ?? {};
-        const maxHrs = Math.round(((op.maxOfflineSeconds ?? 86400) / 3600) * 10) / 10;
+        const maxSeconds = getOfflineMaxSeconds(config);
         const pt = isPtBr();
+        const number = new Intl.NumberFormat(pt ? "pt-BR" : "en", { maximumFractionDigits: 2 });
+        const seconds = (ms) => `${number.format(ms / 1000)} s`;
         return [
           section("Purpose", pt
             ? `<p>Sua instalação continua operando de forma determinística enquanto a aba está fechada, concedendo Energia e conclusões automáticas de Estudos quando você retorna.</p>`
             : `<p>Your facility continues operating deterministically while the game tab is closed, awarding Energy and automated study completions when you return.</p>`),
           section("How It Works", pt
-            ? `<p>Ao recarregar, o simulador compara o horário atual com o carimbo <code>lastSavedAt</code> do seu save e avança a engine com passos adaptativos até o limite configurado.</p>`
-            : `<p>On reload, the simulator compares the current clock to your save's <code>lastSavedAt</code> timestamp and advances the game engine using adaptive step sizes up to the configured cap.</p>`),
+            ? `<p>Ao voltar ao jogo, a simulação recupera o tempo de ausência com 100% de eficiência, até o limite de 7 dias (168 horas). A precisão pode ser alterada nas Configurações. Intervalos menores podem aumentar o tempo de carregamento. Quando a produção é constante, a simulação pode avançar diretamente para o resultado.</p>`
+            : `<p>When you return, offline progression runs at 100% efficiency for up to 7 days (168 hours). You can choose the accuracy in Settings. Smaller intervals may increase loading time. When production is steady, the simulation can calculate the result directly.</p>`),
           section("Current Parameters", kvGrid([
-            [pt ? "Janela Máxima Offline" : "Maximum Offline Window", `${maxHrs} ${pt ? "horas" : "hours"}`],
-            [pt ? "Tamanho Base do Passo" : "Base Step Size", `${op.stepSeconds ?? 0.25}s`],
-            [pt ? "Passos Máx. da Simulação" : "Max Simulation Steps", formatInteger(op.maxSteps ?? 345600)],
+            [pt ? "Janela máxima offline" : "Maximum offline window", `${number.format(maxSeconds / 3600)} h`],
+            ...Object.entries(OFFLINE_ACCURACIES).map(([id, profile]) => {
+              const label = t(`settings.offlineAccuracy.${id}`, null, profile.label);
+              const defaultLabel = id === DEFAULT_OFFLINE_ACCURACY ? (pt ? " (padrão)" : " (default)") : "";
+              const interval = profile.firstDayMs === profile.laterMs
+                ? `${seconds(profile.firstDayMs)} ${pt ? "durante toda a simulação" : "throughout"}`
+                : `${seconds(profile.firstDayMs)} ${pt ? "nas primeiras 24 h" : "for the first 24 h"} · ${seconds(profile.laterMs)} ${pt ? "depois" : "afterward"}`;
+              return [label + defaultLabel, interval];
+            }),
           ])),
           section("Exact Formulas", formulaBlock([
             "SimulatedTime = min(max(0, (now − lastSavedAt) / 1000), maxOfflineSeconds)",
           ])),
           section("Reset & Persistence", pt
-            ? `<p>A simulação offline preserva com precisão os temporizadores dos AutoCalculators, a duração do Overclock ativo e os cronômetros de desafios.</p>`
-            : `<p>Offline simulation preserves AutoCalculator phase timers, active Overclock duration, and active challenge timers accurately.</p>`),
+            ? `<p>A opção de precisão é salva entre sessões e mantida ao reiniciar o progresso. A simulação continua processando a automação, os ciclos dos AutoCalculators, o Overclock, os cronômetros dos desafios, os reinícios de progressão e o Decaimento por Excedente.</p>`
+            : `<p>Your accuracy setting is saved across sessions and resets. The simulation continues to process automation, AutoCalculator cycles, Overclock, challenge timers, progression resets, and Overflow Decay.</p>`),
         ].join("");
       },
     },
@@ -552,7 +560,7 @@ function createArticleDefinitions() {
             `Data_AImp = ${config.dataXP?.aImpData ?? 1}${hasRam ? " × (1 + RAM_Bonus)" : ""}${s3Mult !== 1 ? ` × ${s3Mult}` : ""}`,
           ])),
           section("Reset & Persistence", pt
-            ? `<p>AImp e seu Nível de Estudo são resetados no Machine Learning, Setup Optimization${hasDisc(state, "particle-synthesis") ? " e Síntese de Partículas" : ""}.</p>`
+            ? `<p>AImp e seu Nível de Estudo voltam a zero após Machine Learning, Setup Optimization${hasDisc(state, "particle-synthesis") ? " e Síntese de Partículas" : ""}.</p>`
             : `<p>Owned A.Imp and Study Levels reset on Machine Learning, Setup Optimization${hasDisc(state, "particle-synthesis") ? ", and Particle Synthesis" : ""}.</p>`),
         ].join("");
       },
@@ -601,7 +609,7 @@ function createArticleDefinitions() {
             ? `<p>Converter aumenta drasticamente a produção de Energia em Níveis da Instalação mais altos. Se a conversão atualmente reduzir seus Dados, pause-a perto de uma meta de Machine Learning.</p>`
             : `<p>Converting boosts Energy production dramatically at higher Facility Levels. If converting currently decreases your Data, pause upgrades briefly right before a Machine Learning threshold.</p>`),
           section("Reset & Persistence", pt
-            ? `<p>AUpg e seu Nível de Estudo são resetados no Machine Learning e em resets superiores.</p>`
+            ? `<p>AUpg e seu Nível de Estudo voltam a zero após Machine Learning e reinícios de camadas superiores.</p>`
             : `<p>Owned A.Upg and Study Levels reset on Machine Learning and higher resets.</p>`),
         ].join("");
       },
@@ -645,7 +653,7 @@ function createArticleDefinitions() {
             `NetData = ${formatNumber(outData - inData, 2)} Data`,
           ])),
           section("Reset & Persistence", pt
-            ? `<p>ARec permanece desbloqueado após Machine Learning e Setup Optimization subsequentes. Resets superiores (Síntese de Partículas e Desafios) bloqueiam ARec novamente até o Nível da Instalação 2.</p>`
+            ? `<p>ARec permanece desbloqueado após Machine Learning e Setup Optimization. A Síntese de Partículas e o início de Desafios bloqueiam ARec de novo até a instalação chegar ao nível 2.</p>`
             : `<p>A.Rec stays unlocked across subsequent Machine Learning and Setup Optimization resets. Higher-order resets (Particle Synthesis and Challenges) re-lock A.Rec until Facility Level 2.</p>`),
         ].join("");
       },
@@ -724,7 +732,7 @@ function createArticleDefinitions() {
             `SpeedMult(k) = 1 + ${coeff} × log2(k + 1)`,
           ])),
           section("Reset & Persistence", pt
-            ? `<p>Os Níveis de Estudo são resetados após Machine Learning e Setup Optimization.</p>`
+            ? `<p>Os Níveis de Estudo são zerados após Machine Learning e Setup Optimization.</p>`
             : `<p>Study Levels reset after Machine Learning and Setup Optimization.</p>`),
         ].join("");
       },
@@ -758,7 +766,7 @@ function createArticleDefinitions() {
             `Uncapped = ${bp.resonanceBase}^√R_eff, Cap = ${bp.capBase}^N, Active = min(Uncapped, Cap)`,
           ])),
           section("Reset & Persistence", pt
-            ? `<p>Reseta no Setup Optimization e em resets superiores. Nível máximo: ${bpCfg.maxLevel ?? 12}.</p>`
+            ? `<p>Volta a zero após Setup Optimization e reinícios de camadas superiores. Nível máximo: ${bpCfg.maxLevel ?? 12}.</p>`
             : `<p>Resets on Setup Optimization and higher resets. Level is capped at ${bpCfg.maxLevel ?? 12}.</p>`),
         ].join("");
       },
@@ -794,7 +802,7 @@ function createArticleDefinitions() {
             : `<p>A.Imp, A.Upg, and A.Rec AutoCalculators become purchasable as soon as Devices unlock at Facility Level 2. Each AutoCalculator has a fixed price (affected by global device discounts when unlocked) and can be toggled ON/OFF from either the study card or Devices tab.</p>`),
           section("Current Prices & Status", kvGrid(prices.map(([n, p, s]) => [n, `${p} · ${s}`]))),
           section("Reset & Persistence", pt
-            ? `<p>AutoCalculators comprados persistem após Machine Learning e são resetados no Setup Optimization (exceto os obtidos como recompensas persistentes).</p>`
+            ? `<p>Você mantém os AutoCalculators comprados após Machine Learning. Setup Optimization remove os AutoCalculators comprados, mas os obtidos como recompensa permanente são mantidos.</p>`
             : `<p>Purchased AutoCalculators persist across Machine Learning and reset on Setup Optimization (unless granted as persistent rewards).</p>`),
         ].join("");
       },
@@ -829,7 +837,7 @@ function createArticleDefinitions() {
             `Late scaling (N > ${tCfg.latePressureStart ?? 24}): extra multiplier via kappa=${tCfg.latePressureKappa ?? 0.18}`,
           ])),
           section("Reset & Persistence", pt
-            ? `<p>A Placa de Transistores e os Transistores persistem após Machine Learning e são resetados no Setup Optimization.</p>`
+            ? `<p>Você mantém a Placa de Transistores e os Transistores após Machine Learning. Setup Optimization remove ambos.</p>`
             : `<p>Transistor Board and Transistors persist across Machine Learning and reset on Setup Optimization.</p>`),
         ].join("");
       },
@@ -862,7 +870,7 @@ function createArticleDefinitions() {
             "MicroMult(T) = 1 + (base^T − 1) × M × StudySpeedDeviceMult",
           ])),
           section("Reset & Persistence", pt
-            ? `<p>Persiste após Machine Learning; reseta no Setup Optimization.</p>`
+            ? `<p>Você mantém o Microprocessador após Machine Learning. Setup Optimization o remove.</p>`
             : `<p>Persists across Machine Learning; resets on Setup Optimization.</p>`),
         ].join("");
       },
@@ -1010,7 +1018,7 @@ function createArticleDefinitions() {
             `Bonus = min(${cap}, ${rCfg.bonusPerUnit ?? 0.09} × Owned × SetupOptMult)`,
           ])),
           section("Reset & Persistence", pt
-            ? `<p>A RAM persiste após Machine Learning e é resetada no Setup Optimization.</p>`
+            ? `<p>Você mantém a RAM após Machine Learning. Setup Optimization a remove.</p>`
             : `<p>RAM persists across Machine Learning and resets on Setup Optimization.</p>`),
         ].join("");
       },
@@ -1066,7 +1074,7 @@ function createArticleDefinitions() {
             [pt ? "Total de MLs Executados" : "Total MLs Performed", formatInteger(state.stats?.totalMachineLearnings ?? 0)],
           ])),
           section("Reset & Persistence", pt
-            ? `<p><strong>Reseta:</strong> algoritmos, Níveis de Estudo e filas ativas de estudo.<br><strong>Preserva:</strong> Energia Armazenada, Dispositivos, Nível da Instalação e desbloqueios permanentes.</p>`
+            ? `<p><strong>Reinicia:</strong> algoritmos, Níveis de Estudo e filas ativas de pesquisa.<br><strong>Mantém:</strong> Energia armazenada, dispositivos, nível da instalação e desbloqueios permanentes.</p>`
             : `<p><strong>Resets:</strong> Owned algorithms, Study Levels, active study queues.<br><strong>Preserves:</strong> Stored Energy, Devices, Facility Level, and permanent unlocks.</p>`),
         ].join("");
       },
@@ -1101,7 +1109,7 @@ function createArticleDefinitions() {
             `DeviceMult(S) = 1 + ${foCfg.deviceEffectCoefficient ?? 1.35} × ln(1 + S)`,
           ])),
           section("Reset & Persistence", pt
-            ? `<p><strong>Reseta:</strong> Energia Armazenada, algoritmos, Níveis de Estudo, hardware adquirido e RAM.<br><strong>Preserva:</strong> Nível da Instalação, multiplicador permanente de SO, desbloqueio de ARec, Painel de Estatísticas${hasDisc(state, "particle-synthesis") ? ", Ciência, Quarks e Células de Energia" : ""}.</p>`
+            ? `<p><strong>Reinicia:</strong> Energia armazenada, algoritmos, Níveis de Estudo, hardware adquirido e RAM.<br><strong>Mantém:</strong> nível da instalação, multiplicador permanente de SO, desbloqueio de ARec, Painel de Estatísticas${hasDisc(state, "particle-synthesis") ? ", Ciência, Quarks e Células de Energia" : ""}.</p>`
             : `<p><strong>Resets:</strong> Stored Energy, algorithms, Study Levels, purchased hardware, RAM.<br><strong>Preserves:</strong> Facility Level, permanent SO multiplier, A.Rec unlock, Statistics Display${hasDisc(state, "particle-synthesis") ? ", Science, Quarks, and Power Cells" : ""}.</p>`),
         ].join("");
       },
@@ -1126,7 +1134,7 @@ function createArticleDefinitions() {
             [pt ? "Ganho Pendente de Quarks" : "Pending Quarks Gain", `+${formatNumber(preview.quarksGain, 2)} Q`],
           ])),
           section("Reset & Persistence", pt
-            ? `<p>Reseta a Era da Energia (incluindo Nível da Instalação, SO e hardware padrão) e desbloqueia/preserva Pontos de Ciência, Quarks, vantagens de Ciência, Células de Energia, Painel de Estatísticas e Desafios concluídos.</p>`
+            ? `<p>Reinicia a Era da Energia, incluindo o nível da instalação, as SOs e o hardware comum. Desbloqueia ou mantém Pontos de Ciência, Quarks, vantagens de Ciência, Células de Energia, Painel de Estatísticas e Desafios concluídos.</p>`
             : `<p>Resets the Energy Era (including Facility Level, SO count, and standard hardware) and unlocks/retains Science Points, Quarks, Science Perks, Power Cells, Statistics Display, and completed Challenges.</p>`),
         ].join("");
       },
@@ -1284,7 +1292,7 @@ function createArticleDefinitions() {
         const pt = isPtBr();
         return [
           section("Purpose", pt
-            ? `<p>Modelos reutilizáveis de distribuição de Transistores usando alocação inteira de maior resto, respeitando bloqueios do Overclocker.</p>`
+            ? `<p>Configurações reutilizáveis para distribuir Transistores em números inteiros pelo método dos maiores restos. Respeitam os bloqueios do Overclocker.</p>`
             : `<p>Reusable Transistor distribution templates using largest-remainder integer allocation, respecting Overclocker locks.</p>`),
           section("Configured Slots", kvGrid(slots.map((p, i) => [translateCopy`Slot ${i + 1}: ${esc(p.name)}`, `${p.weights?.AImp ?? 0}/${p.weights?.AUpg ?? 0}/${p.weights?.ARec ?? 0}/${p.weights?.ARed ?? 0}`]))),
         ].join("");
@@ -1303,7 +1311,7 @@ function createArticleDefinitions() {
         const pt = isPtBr();
         return [
           section("Purpose", pt
-            ? `<p>Execuções opcionais com restrições que concedem recompensas permanentes como Predefinições de Dispositivos, AutoCalculators persistentes, Níveis de Estudo automáticos e desbloqueios avançados de Automação.</p>`
+            ? `<p>Partidas opcionais com restrições que concedem recompensas permanentes como configurações de dispositivos, AutoCalculators permanentes, Níveis de Estudo automáticos e opções avançadas de Automação.</p>`
             : `<p>Optional restriction runs that grant permanent rewards such as Device Presets, persistent AutoCalculators, Automatic Study Levels, and advanced Automation unlocks.</p>`),
           section("Discovered Challenges", visible.length > 0
             ? `<ul class="tes-mech-list">${visible.map((ch) => `<li><strong>${ch.code}: ${esc(translateMessage(ch.name))}</strong>${isChallengeCompleted(state, ch.id) ? " ✓" : ""} — ${esc(translateMessage(getChallengeGoalText(ch, config)))}</li>`).join("")}</ul>`

@@ -10,11 +10,11 @@ import {
   importSaveCode,
 } from "./save-system.js";
 import { serializeState, isDevicesUnlocked } from "./state.js";
-import { simulateOfflineProgress } from "./offline-progress.js";
+import { simulateOfflineProgressAsync } from "./offline-progress.js";
 import { createTelemetryClient } from "./telemetry.js";
 import { collectStartupAchievementNotifications, evaluateAchievements } from "./achievements.js";
 import { createRenderer } from "./ui.js";
-import { applyI18nAttributes, getLanguage, setLanguage, translateCopy, translateMessage } from "./i18n.js";
+import { applyI18nAttributes, getLanguage, setLanguage, t, translateCopy, translateMessage } from "./i18n.js";
 
 async function loadConfig() {
   if (globalThis.__TES_GAME_CONFIG__) {
@@ -38,10 +38,11 @@ function downloadFile(content, fileName, mimeType) {
   URL.revokeObjectURL(url);
 }
 
-function bindHotkeys(engine, renderer) {
+function bindHotkeys(engine, renderer, isRecoveringOffline) {
   if (typeof window === "undefined") return;
 
   window.addEventListener("keydown", (event) => {
+    if (isRecoveringOffline()) return;
     if (renderer?.isStoryOpen?.()) {
       renderer.handleStoryKey(event);
       return;
@@ -107,7 +108,7 @@ function bindHotkeys(engine, renderer) {
   });
 
   window.addEventListener("keyup", (event) => {
-    if (renderer?.isNarrativeModalOpen?.()) return;
+    if (isRecoveringOffline() || renderer?.isNarrativeModalOpen?.()) return;
 
     const key = event.key.toUpperCase();
     if (["A", "U", "R", "G", "T", "M"].includes(key)) {
@@ -121,7 +122,7 @@ function bindHotkeys(engine, renderer) {
     document.querySelectorAll(".tes-mobile-hotkey-btn--held").forEach((b) => {
       b.classList.remove("tes-mobile-hotkey-btn--held");
     });
-    if (renderer?.render) renderer.render();
+    if (!isRecoveringOffline() && renderer?.render) renderer.render();
   });
 
   // Mobile floating bottom hotkey bar (hold-to-repeat via pointer events)
@@ -867,6 +868,8 @@ function bindActions(app, engine, saveActions, config, renderer) {
         if (renderer?.refreshDrawer) renderer.refreshDrawer();
         renderer.render();
       }
+    } else if (action === "set-offline-accuracy") {
+      engine.setOfflineAccuracy(target.value);
     } else if (action === "set-theme") {
       const theme = target.value;
       if (theme && engine.setTheme && engine.setTheme(theme)) {
@@ -893,12 +896,69 @@ function applyDocumentTheme(theme) {
   }
 }
 
+async function recoverOfflineState(state, config, options) {
+  const started = performance.now();
+  const percentFormat = new Intl.NumberFormat(getLanguage(), { style: "percent" });
+  let dialog;
+  let bar;
+  let label;
+  let shownPercent = -1;
+  try {
+    return await simulateOfflineProgressAsync(state, config, {
+      ...options,
+      onProgress(fraction) {
+        if (!dialog) {
+          if (performance.now() - started < 150) return;
+          dialog = document.createElement("dialog");
+          dialog.className = "tes-modal tes-offline-progress";
+          dialog.setAttribute("aria-labelledby", "offline-progress-title");
+          dialog.innerHTML = `
+            <h2 id="offline-progress-title" class="tes-modal-title">${t("offline.progress", null, "Simulating offline progression…")}</h2>
+            <progress aria-labelledby="offline-progress-title" max="1"></progress>
+            <span class="muted tabular" aria-hidden="true"></span>
+          `;
+          dialog.addEventListener("cancel", (event) => event.preventDefault());
+          document.body.append(dialog);
+          bar = dialog.querySelector("progress");
+          label = dialog.querySelector("span");
+          dialog.showModal();
+        }
+        const percent = Math.floor(fraction * 100);
+        if (shownPercent !== percent) {
+          shownPercent = percent;
+          bar.value = percent / 100;
+          label.textContent = percentFormat.format(bar.value);
+        }
+      },
+    });
+  } finally {
+    dialog?.remove();
+  }
+}
+
 async function start() {
   const app = document.querySelector("#app");
   const query = new URLSearchParams(window.location.search);
   const developmentMode = query.get("dev") === "1";
   const initialTab = query.get("tab");
   const initialDrawer = query.get("drawer");
+
+  function showLoadFailure(error) {
+    window.clearTimeout(window.__TES_BOOT_TIMEOUT__);
+    console.error(error);
+    if (!app) return;
+    app.innerHTML = `
+      <section class="screen screen--centered">
+        <div class="panel panel--narrative">
+          <p class="eyebrow eyebrow--warning">${translateCopy("BOOT FAILURE")}</p>
+          <h1>${translateCopy("The facility did not respond.")}</h1>
+          <p>${translateMessage(error.message) || translateCopy("An error occurred while loading the game.")}</p>
+          <pre></pre>
+        </div>
+      </section>
+    `;
+    app.querySelector("pre").textContent = error.stack || "";
+  }
 
   function applyBootLanguage(language) {
     setLanguage(language);
@@ -1087,7 +1147,9 @@ async function start() {
     window.clearTimeout(window.__TES_BOOT_TIMEOUT__);
 
     const previouslyUnlockedAchievements = new Set(Object.keys(state.achievements ?? {}));
-    const offlineSummary = simulateOfflineProgress(state, config, { developmentMode });
+    applyDocumentTheme(state.settings.theme);
+    const offlineSummary = await recoverOfflineState(state, config, { developmentMode });
+    if (offlineSummary.simulatedSeconds > 0 && !saveSuppressed) saveState(state, developmentMode);
     const engine = new GameEngine({ state, config, developmentMode });
     engine.achievementNotifications = collectStartupAchievementNotifications(
       previouslyUnlockedAchievements, engine.state.achievements, engine.achievementNotifications,
@@ -1112,7 +1174,9 @@ async function start() {
       renderer
     );
 
-    bindHotkeys(engine, renderer);
+    let recoveringOffline = false;
+    let recoveryFailed = false;
+    bindHotkeys(engine, renderer, () => recoveringOffline || recoveryFailed);
 
     engine.subscribe(() => {
       try {
@@ -1139,10 +1203,47 @@ async function start() {
     let previousTime = performance.now();
     let previousRender = previousTime;
     let previousSave = previousTime;
+    let lastActiveAt = Date.now();
+
+    async function recoverInSession(now) {
+      if (recoveringOffline || recoveryFailed) return;
+      recoveringOffline = true;
+      app.inert = true;
+      try {
+        const previousAchievements = new Set(Object.keys(engine.state.achievements ?? {}));
+        engine.syncChipTimers();
+        const summary = await recoverOfflineState(engine.state, config, { developmentMode, now, since: lastActiveAt });
+        engine.chipTimers = { ...engine.state.devices.chips.timers };
+        engine.achievementNotifications = collectStartupAchievementNotifications(
+          previousAchievements, engine.state.achievements, engine.achievementNotifications,
+        );
+        engine.statResolver.invalidateCache();
+        renderer.resetStudySpeedFeedback();
+        if (summary.simulatedSeconds >= minOfflineModalSeconds && !renderer.getActiveDrawer?.()) {
+          renderer.openDrawer("offline");
+        }
+        if (!saveSuppressed) engine.save();
+        renderer.render();
+        lastActiveAt = Date.now();
+        previousTime = previousRender = previousSave = performance.now();
+      } catch (error) {
+        recoveryFailed = true;
+        showLoadFailure(error);
+      } finally {
+        recoveringOffline = false;
+        app.inert = false;
+      }
+    }
 
     function frame(now) {
+      if (recoveryFailed) return;
+      if (recoveringOffline || document.hidden) {
+        window.requestAnimationFrame(frame);
+        return;
+      }
       if (renderer?.isNarrativeModalOpen?.()) {
         previousTime = now;
+        lastActiveAt = Date.now();
         if (now - previousRender >= (config.timing?.renderIntervalMs ?? 50)) {
           try {
             renderer.render();
@@ -1159,22 +1260,13 @@ async function start() {
       previousTime = now;
 
       if (rawDelta > 3.0) {
-        const bgSummary = simulateOfflineProgress(engine.state, config, { developmentMode, now: Date.now() });
-        engine.statResolver.invalidateCache();
-        renderer.resetStudySpeedFeedback();
-        if (bgSummary && bgSummary.simulatedSeconds >= minOfflineModalSeconds && !renderer.getActiveDrawer?.()) {
-          renderer.openDrawer("offline");
-        }
-        try {
-          renderer.render();
-        } catch (err) {
-          console.error("[Main] Error during offline progress render:", err);
-        }
-        if (!saveSuppressed) saveState(engine.state, developmentMode);
-      } else {
-        const deltaSeconds = Math.min(rawDelta, config.timing?.maximumTickSeconds ?? 1.0);
-        engine.tick(deltaSeconds);
+        void recoverInSession(Date.now());
+        window.requestAnimationFrame(frame);
+        return;
       }
+      const deltaSeconds = Math.min(rawDelta, config.timing?.maximumTickSeconds ?? 1.0);
+      engine.tick(deltaSeconds);
+      lastActiveAt = Date.now();
 
       if (now - previousRender >= (config.timing?.renderIntervalMs ?? 50)) {
         try {
@@ -1200,8 +1292,7 @@ async function start() {
       const autosaveSec = engine.getAutosaveInterval ? engine.getAutosaveInterval() : (engine.state.settings?.autosaveIntervalSeconds ?? 5);
       if (autosaveSec > 0 && now - previousSave >= autosaveSec * 1000) {
         if (!saveSuppressed) {
-          engine.state.lastSavedAt = Date.now();
-          saveState(engine.state, developmentMode);
+          engine.save();
         }
         previousSave = now;
       }
@@ -1209,55 +1300,31 @@ async function start() {
       window.requestAnimationFrame(frame);
     }
 
+    function saveBeforeLeaving() {
+      if (saveSuppressed || recoveringOffline || recoveryFailed || Date.now() - lastActiveAt >= 3000) return;
+      engine.save();
+    }
+
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
-        engine.state.lastSavedAt = Date.now();
-        if (!saveSuppressed) saveState(engine.state, developmentMode);
-      } else {
+        saveBeforeLeaving();
+      } else if (!recoveringOffline && !recoveryFailed) {
         const now = Date.now();
-        const elapsed = (now - (engine.state.lastSavedAt ?? now)) / 1000;
-        if (elapsed >= 3.0) {
-          const bgSummary = simulateOfflineProgress(engine.state, config, { developmentMode, now });
-          engine.statResolver.invalidateCache();
-          renderer.resetStudySpeedFeedback();
-          previousTime = performance.now();
-          if (bgSummary && bgSummary.simulatedSeconds >= minOfflineModalSeconds && !renderer.getActiveDrawer?.()) {
-            renderer.openDrawer("offline");
-          }
-          renderer.render();
-          if (!saveSuppressed) saveState(engine.state, developmentMode);
+        if (now - lastActiveAt >= 3000) {
+          void recoverInSession(now);
         } else {
+          lastActiveAt = now;
           previousTime = performance.now();
         }
       }
     });
 
-    window.addEventListener("pagehide", () => {
-      engine.state.lastSavedAt = Date.now();
-      if (!saveSuppressed) saveState(engine.state, developmentMode);
-    });
-
-    window.addEventListener("beforeunload", () => {
-      engine.state.lastSavedAt = Date.now();
-      if (!saveSuppressed) saveState(engine.state, developmentMode);
-    });
+    window.addEventListener("pagehide", saveBeforeLeaving);
+    window.addEventListener("beforeunload", saveBeforeLeaving);
 
     window.requestAnimationFrame(frame);
   } catch (error) {
-    window.clearTimeout(window.__TES_BOOT_TIMEOUT__);
-    console.error(error);
-    if (app) {
-      app.innerHTML = `
-        <section class="screen screen--centered">
-          <div class="panel panel--narrative">
-            <p class="eyebrow eyebrow--warning">${translateCopy("BOOT FAILURE")}</p>
-            <h1>${translateCopy("The facility did not respond.")}</h1>
-            <p>${translateMessage(error.message) || translateCopy("An error occurred while loading the game.")}</p>
-            <pre>${error.stack || ""}</pre>
-          </div>
-        </section>
-      `;
-    }
+    showLoadFailure(error);
   }
 }
 

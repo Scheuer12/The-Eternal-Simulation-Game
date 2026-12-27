@@ -27,6 +27,7 @@ import {
 } from "./mechanics-info.js";
 import { getTooltipContent } from "./ui-tooltip-content.js";
 import { getNarrative, getDiscoveredNarratives, recordStoryDiscovery } from "./narratives.js";
+import { OFFLINE_ACCURACIES, normalizeOfflineAccuracy } from "./offline-settings.js";
 import { createScienceController } from "./ui-science.js";
 import { createChallengesController } from "./ui-challenges.js";
 import { ENERGY_CHALLENGES, formatChallengeClock } from "./challenges.js";
@@ -5768,6 +5769,20 @@ export function createRenderer(container, engine) {
 
                 <div class="tes-rail-divider"></div>
 
+                <div style="display: flex; flex-direction: column; gap: 8px;">
+                  <label for="offline-accuracy" style="font-size: 13px; font-weight: 600;">${t("settings.offlineAccuracy", null, "Offline Simulation Accuracy")}</label>
+                  <select id="offline-accuracy" class="sci-input" data-action="set-offline-accuracy" aria-describedby="offline-accuracy-description">
+                    ${Object.entries(OFFLINE_ACCURACIES).map(([id, profile]) =>
+                      `<option value="${id}"${normalizeOfflineAccuracy(state.settings.offlineAccuracy) === id ? " selected" : ""}>${t(`settings.offlineAccuracy.${id}`, null, profile.label)}</option>`
+                    ).join("")}
+                  </select>
+                  <p id="offline-accuracy-description" class="muted" style="margin: 0; font-size: 11.5px;">
+                    ${t("settings.offlineAccuracyDescription", null, "Higher accuracy simulates offline progression in smaller time intervals, which may increase loading time. Maximum offline progression is 7 days.")}
+                  </p>
+                </div>
+
+                <div class="tes-rail-divider"></div>
+
                 <div style="display: flex; flex-direction: column; gap: 6px;">
                   <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px;">
                     <span class="muted">${translateCopy("Autosave Rate:")}</span>
@@ -6162,7 +6177,7 @@ export function createRenderer(container, engine) {
                   </div>
                   <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
                     <span class="muted">${translateCopy("Simulated Duration:")}</span>
-                    <strong style="color: var(--tes-cyan);">${simStr}${summary.capped ? " (Capped)" : ""}</strong>
+                    <strong style="color: var(--tes-cyan);">${simStr}${summary.capped ? ` (${t("offline.capped", null, "Capped")})` : ""}</strong>
                   </div>
                   <div style="display: flex; justify-content: space-between;">
                     <span class="muted">${translateCopy("Net Energy Stored:")}</span>

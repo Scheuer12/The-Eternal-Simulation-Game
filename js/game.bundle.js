@@ -5680,10 +5680,8 @@
     "maximumTickSeconds": 1
   },
   "offlineProgress": {
-    "maxOfflineSeconds": 86400,
-    "minModalSeconds": 90,
-    "stepSeconds": 0.25,
-    "maxSteps": 345600
+    "maxOfflineSeconds": 604800,
+    "minModalSeconds": 90
   },
   "energyEraProgress": {
     "targetStoredEnergy": 100000000000,
@@ -7599,10 +7597,10 @@ function collectStartupAchievementNotifications(previouslyUnlocked, achievements
 const PT_BR = Object.freeze({
   "achievements.button": "Conquistas",
   "mech.title.tutorial-beyond-ml": "Além do Machine Learning",
-  "tut.beyond.p1": "A esta altura, você já percebeu que atingir a meta de energia armazenada não será uma tarefa fácil. Você precisa melhorar seu sistema e escolher boas estratégias. Isto é TES: diferente de um idle clicável em que você apenas segue o roteiro, aqui você tem o poder de criar o roteiro.",
-  "tut.beyond.p2": "Para ajudar nesse caminho, você pode fazer Otimizações de Setup (SOs). A primeira requer nível 6, e cada SO seguinte exigirá três níveis adicionais.",
-  "tut.beyond.p3": "Uma SO reseta todo o seu progresso atual, exceto seu nível, mas oferece um boost gigantesco para a performance de seus devices, te permitindo alcançar muito mais longe.",
-  "tut.beyond.p4": "<strong>Seu próximo objetivo: Realize um SO.</strong>",
+  "tut.beyond.p1": "A esta altura, você já deve ter percebido que atingir a meta de Energia armazenada não vai ser fácil. Você precisa melhorar seu sistema e escolher boas estratégias. Em TES, você cria seu próprio caminho, em vez de só seguir um roteiro como em outros jogos incrementais.",
+  "tut.beyond.p2": "Para avançar, você pode realizar Setup Optimizations (SOs). A primeira exige nível 6. Cada SO seguinte exige mais três níveis.",
+  "tut.beyond.p3": "Uma SO reinicia seu progresso atual, exceto o nível da instalação, e aumenta muito o desempenho dos seus dispositivos. Assim, você consegue ir bem mais longe.",
+  "tut.beyond.p4": "<strong>Seu próximo objetivo: realizar uma SO.</strong>",
   // Navigation & Header
   "nav.energy": "Energia",
   "nav.devices": "Dispositivos",
@@ -7629,8 +7627,8 @@ const PT_BR = Object.freeze({
   "nav.particlesTitleLocked": "Bloqueado",
   "nav.challengesTitleUnlocked": "Desafios de Energia",
   "nav.challengesTitleLocked": "Desbloqueie via Síntese de Partículas",
-  "nav.indicatorNewDevice": "Novo dispositivo acessível disponível",
-  "nav.indicatorUpgrade": "Melhoria acessível disponível",
+  "nav.indicatorNewDevice": "Você já pode comprar um novo dispositivo",
+  "nav.indicatorUpgrade": "Você já pode comprar uma melhoria",
 
   // Sidebar / Rail
   "rail.facilityLevel": "NÍVEL DA INSTALAÇÃO",
@@ -7650,7 +7648,7 @@ const PT_BR = Object.freeze({
   "energy.crcLevel": "NÍVEL {level}",
   "energy.crcGross": "Bruta:",
   "energy.crcNet": "Líquida:",
-  "energy.crcCap": "Cap:",
+  "energy.crcCap": "Capacidade:",
   "energy.crcDecay": "Decaimento:",
   "energy.perSec": "/s",
 
@@ -7659,8 +7657,8 @@ const PT_BR = Object.freeze({
   "study.btn": "Estudar",
   "study.requiresMl": "Requer Machine Learning",
   "study.autoLocked": "Auto: Bloq.",
-  "study.autoOn": "Auto: ON",
-  "study.autoOff": "Auto: OFF",
+  "study.autoOn": "Auto: ligado",
+  "study.autoOff": "Auto: desligado",
   "study.autoLockedTitle": "Requer AutoCalculator",
   "study.autoToggleTitle": "Clique para alternar o estudo automático",
   "study.installTransistor": "Instalar Transistor",
@@ -7668,8 +7666,8 @@ const PT_BR = Object.freeze({
   "study.studyLocked": "Estudo bloqueado",
   "study.insufficientEnergy": "Energia insuficiente ({cost} necessária)",
   "study.installTransistorTitle": "Instalar 1 Transistor em {target} ({alloc} instalados)",
-  "study.improveClaimTitle": "Clique para obter Melhoria Nível {level} ({mult}x velocidade de estudo)",
-  "study.improveLockedTitle": "Melhoria de Estudo: {lvlPrefix}{cur} / {req} estudos atuais",
+  "study.improveClaimTitle": "Clique para obter o Nível de Estudo {level} ({mult}x a velocidade)",
+  "study.improveLockedTitle": "Nível de Estudo: {lvlPrefix}{cur} / {req} Estudos obtidos",
   "study.improveLevelPrefix": "Nível {level} | ",
   "study.firstLevelTip": "Quando você acumula o suficiente de um estudo, pode subir seu nível para acelerá-lo!",
 
@@ -7686,10 +7684,10 @@ const PT_BR = Object.freeze({
 
   // Prestige Cards
   "ml.eyebrow": "APRENDIZADO DE MÁQUINA",
-  "ml.title": "Machine Learning (Reset Suave)",
+  "ml.title": "Machine Learning (reinício parcial)",
   "ml.levelUp": "Subir de nível:",
   "ml.levelRange": "Nível {current} → {next}",
-  "ml.desc": "Reseta estudos para torná-los mais fortes.",
+  "ml.desc": "Reinicia os Estudos para torná-los mais fortes.",
   "ml.availableData": "Dados Disponíveis (XP)",
   "ml.btnRun": "Executar Machine Learning (Avançar para Nível {level})",
   "ml.btnDev": "[DEV] Avançar para Nível {level}",
@@ -7698,13 +7696,13 @@ const PT_BR = Object.freeze({
   "ml.mobileToast": "Machine Learning disponível",
 
   "so.eyebrow": "OTIMIZAÇÃO DA INSTALAÇÃO",
-  "so.title": "Setup Optimization (Reset Forte)",
+  "so.title": "Setup Optimization (reinício completo)",
   "so.desc": "Reestrutura a instalação para aplicar um multiplicador permanente aos dispositivos.",
-  "so.shortDesc": "Reseta Energia e dispositivos para um multiplicador permanente nos dispositivos.",
+  "so.shortDesc": "Zera a Energia e remove os dispositivos em troca de um multiplicador permanente para eles.",
   "so.progressLabel": "Progresso até o próximo SO",
   "so.levelProgress": "Nível {cur} / {req}",
   "so.btnRun": "Executar Setup Optimization (Nv. {level})",
-  "so.btnNeed": "Requer Nível do Computador {req} (Atual: Nv. {cur})",
+  "so.btnNeed": "Requer nível {req} da instalação (atual: {cur})",
   "so.bonusLabel": "Bônus de Dispositivos:",
 
   // Contextual Hotkey Hint
@@ -7731,17 +7729,25 @@ const PT_BR = Object.freeze({
   // Settings Drawer
   "settings.title": "Configurações",
   "settings.language": "Idioma",
-  "settings.languageDesc": "Escolha o idioma exibido no jogo. Aplicado imediatamente.",
+  "settings.languageDesc": "Escolha o idioma do jogo. A mudança é imediata.",
   "settings.notation": "Notação Numérica",
   "settings.theme": "Tema Visual",
   "settings.autosave": "Salvamento Automático",
+  "settings.offlineAccuracy": "Precisão da simulação offline",
+  "settings.offlineAccuracy.performance": "Desempenho",
+  "settings.offlineAccuracy.balanced": "Equilibrada",
+  "settings.offlineAccuracy.high": "Alta",
+  "settings.offlineAccuracy.maximum": "Máxima",
+  "settings.offlineAccuracyDescription": "Uma precisão maior simula o progresso offline em intervalos menores, o que pode aumentar o tempo de carregamento. O progresso offline é limitado a 7 dias.",
+  "offline.progress": "Simulando o progresso offline…",
+  "offline.capped": "Limitado",
   "settings.mobileHotkeys": "Barra de Atalhos Móvel",
   "settings.saveManagement": "Gerenciamento de Saves",
   "settings.exportCode": "Exportar Código",
   "settings.importCode": "Importar Código",
   "settings.exportJson": "Exportar JSON",
   "settings.importJson": "Importar JSON",
-  "settings.reset": "Resetar Save",
+  "settings.reset": "Apagar progresso",
 
   // Mechanics Guide
   "mech.title": "Guia de Mecânicas",
@@ -7793,16 +7799,16 @@ const PT_BR = Object.freeze({
   "mech.title.overflow-decay": "Decaimento por Excedente",
   "mech.title.challenges": "Desafios de Energia",
   "mech.title.automation-systems": "Sistemas de Automação",
-  "mech.title.presets": "Predefinições de Dispositivos",
+  "mech.title.presets": "Configurações de dispositivos",
   "mech.title.statistics": "Estatísticas e Medição",
 
   // Tutorials (PT-BR)
   "tut.gettingStarted.p1": "Sua instalação gera Energia por meio de algoritmos. Realizar Estudos melhora esses algoritmos, aumentando a produção de Energia.",
-  "tut.gettingStarted.p2": "Estudos também fornecem <strong>Dados (XP)</strong>, que permitem subir de nível através do Machine Learning.",
+  "tut.gettingStarted.p2": "Os Estudos também fornecem <strong>Dados (XP)</strong>, usados para subir de nível com Machine Learning.",
   "tut.gettingStarted.p3": "<strong>Seu primeiro objetivo: executar o Machine Learning.</strong>",
   "tut.gettingStarted.p4": "Use os ícones \"?\" para saber mais.",
 
-  "tut.energyOrData.p1": "O Machine Learning reseta seus Estudos, mas torna seus algoritmos mais poderosos.",
+  "tut.energyOrData.p1": "O Machine Learning reinicia seus Estudos e torna os algoritmos mais poderosos.",
   "tut.energyOrData.p2": "Cada {conv} estudos de um tipo podem ser convertidos em um estudo de nível superior (ou seja, cada Estudo de nível superior <em>custa</em> {conv} algoritmos do nível anterior). Um estudo superior é muito melhor para a produção de Energia. O quanto melhor depende do seu Nível da Instalação (MLs).",
   "tut.energyOrData.p3": "Porém, converter algoritmos pode reduzir seus Dados disponíveis. <strong>Mais Energia significa Dispositivos melhores. Mais Dados significa subir de nível mais rápido.</strong> Encontrar o equilíbrio certo em cada momento cabe a você.",
   "tut.energyOrData.p4": "Use os ícones \"?\" para saber mais.",
@@ -7878,7 +7884,7 @@ const PT_BR = Object.freeze({
   "tip.crc.title": "Cosmic Radiation Condenser",
   "tip.crc.p1": "Produz energia com base nos algoritmos estudados.",
 
-  "tip.study.energy": "Fornece energia com base no nível da instalação (machine learnings);",
+  "tip.study.energy": "Fornece energia com base no nível da instalação (Machine Learnings);",
   "tip.aimp.title": "Algorithm Improvement",
   "tip.aimp.data": "Cada Algorithm Improvement fornece {data} Dados (XP).",
 
@@ -7899,14 +7905,14 @@ const PT_BR = Object.freeze({
   "tip.studyImprove.title": "Níveis de Estudo",
   "tip.studyImprove.p1": "Acumule algoritmos suficientes do mesmo tipo para melhorar seu Nível de Estudo.",
   "tip.studyImprove.p2": "Níveis de Estudo mais altos reduzem o tempo de pesquisa sem consumir seus algoritmos.",
-  "tip.studyImprove.p3": "Os Níveis de Estudo são resetados após o Machine Learning ou Setup Optimization.",
+  "tip.studyImprove.p3": "Os Níveis de Estudo são zerados após Machine Learning ou Setup Optimization.",
 
   "tip.ml.title": "Machine Learning",
   "tip.ml.p1": "Cada nível de Machine Learning torna seus algoritmos mais poderosos.",
   "tip.ml.p2": "O Machine Learning exige Dados (XP), vindos dos seus algoritmos atuais.",
   "tip.ml.p3": "Converter algoritmos inferiores em superiores aumenta a produção de Energia, mas normalmente reduz seus Dados disponíveis.",
   "tip.ml.p4": "Encontre o equilíbrio certo entre gerar Energia e avançar sua instalação.",
-  "tip.ml.p5": "O Machine Learning reseta seus algoritmos e Níveis de Estudo, mas preserva sua Energia e Dispositivos.",
+  "tip.ml.p5": "O Machine Learning zera seus algoritmos e Níveis de Estudo e preserva sua Energia e seus dispositivos.",
 
   "tip.fo.title": "Setup Optimization",
   "tip.fo.p1": "Reestrutura sua instalação para conceder um multiplicador permanente aos dispositivos operacionais.",
@@ -7932,75 +7938,75 @@ const PT_BR_COPY = Object.freeze({
   "\"Keep going, Sample #0333.": "\"Continue, Amostra #0333.",
   "\"You're making progress, aren't you?": "\"Você está progredindo, não está?",
   "(+0.00%/sec)": "(+0.00%/seg)",
-  "(EC01 Reward — 5 persistent slots)": "(EC01 Recompensa — 5 fendas persistentes)",
-  "(EC06 Reward — instantly claims eligible Study Levels on state changes, including offline)": "(EC06 Recompensa — instantaneamente reivindica níveis de estudo elegíveis em alterações de estado, incluindo offline)",
-  "(manage in Devices tab).": "(gerir na aba Dispositivos).",
+  "(EC01 Reward — 5 persistent slots)": "(Recompensa do EC01 — 5 espaços permanentes)",
+  "(EC06 Reward — instantly claims eligible Study Levels on state changes, including offline)": "(Recompensa do EC06 — aplica na hora os Níveis de Estudo disponíveis sempre que o estado do jogo muda, inclusive offline)",
+  "(manage in Devices tab).": "(gerencie na aba Dispositivos).",
   "(not reset).": "(não reiniciado).",
   "(passive A.Imp Data multiplier) and permanently boosts your device effectiveness multiplier!": "(multiplicador de dados passivo A.Imp) e aumenta permanentemente o seu multiplicador de eficácia do dispositivo!",
   "({0}x prestige bonus)": "({0}x bônus de prestígio)",
   ") on operational hardware.": ") sobre o equipamento operacional.",
-  "+3% Study speed per order of magnitude of current Quarks (continuous). Requires 100e3 Q.": "+3% Velocidade de estudo por ordem de magnitude dos Quarks atuais (contínuos). Requer 100e3 Q.",
-  "+5% Energy production per order of magnitude of current Quarks (continuous). Requires 100e3 Q.": "+5% Produção de energia por ordem de magnitude dos Quarks atuais (contínuos). Requer 100e3 Q.",
-  "+5.0% Study Speed/ea": "+5.0% Velocidade de estudo/ea",
-  "+50%/ea (0 owned)": "+50%/ea (0 de propriedade)",
+  "+3% Study speed per order of magnitude of current Quarks (continuous). Requires 100e3 Q.": "+3% de velocidade de Estudo por ordem de grandeza do saldo de Quarks. O bônus é contínuo. Requer 100e3 Q.",
+  "+5% Energy production per order of magnitude of current Quarks (continuous). Requires 100e3 Q.": "+5% de produção de Energia por ordem de grandeza do saldo de Quarks. O bônus é contínuo. Requer 100e3 Q.",
+  "+5.0% Study Speed/ea": "+5.0% de velocidade de Estudo por unidade",
+  "+50%/ea (0 owned)": "+50% por unidade (0 adquiridas)",
   "+{0} Data": "+{0} Dados",
-  "+{0}% (cap +{1}%, ×{2} total)": "+{0}% (capa +{1}%, ×{2} total)",
-  "+{0}% AImp Data": "+{0}% AImp Dados",
-  "+{0}% Cascade ({1} owned)": "+{0}% Cascade ({1}",
+  "+{0}% (cap +{1}%, ×{2} total)": "+{0}% (limite de +{1}%, total de ×{2})",
+  "+{0}% AImp Data": "+{0}% de Dados de AImp",
+  "+{0}% Cascade ({1} owned)": "+{0}% em cascata ({1} adquiridos)",
   "+{0}% per unit": "+{0}% por unidade",
   "+{0}% per unit (+{1}% base × {2}x SO bonus)": "+{0}% por unidade (+{1}% base × {2}x SO bônus)",
   "+{0}% per unit (+{1}% total · {2}x multiplier)": "+{0}% por unidade (+{1}% total · {2}x multiplicador)",
   "+{0}% Study Speed": "+{0}% Velocidade de estudo",
-  "+{0}% Study Speed ({1} owned)": "+{0}% Velocidade de estudo ({1}",
-  "+{0}% Study Speed/ea (0 owned)": "+{0}% Velocidade de estudo/ea (0 de propriedade)",
-  "+{0}%/ea (0 owned)": "+{0}%/ea (0 de propriedade)",
-  ". Each level raises the resonance capacity cap of your": ". Cada nível eleva a capacidade de ressonância",
+  "+{0}% Study Speed ({1} owned)": "+{0}% de velocidade de Estudo ({1} adquiridos)",
+  "+{0}% Study Speed/ea (0 owned)": "+{0}% de velocidade de Estudo por unidade (0 adquiridas)",
+  "+{0}%/ea (0 owned)": "+{0}% por unidade (0 adquiridas)",
+  ". Each level raises the resonance capacity cap of your": ". Cada nível aumenta o limite de ressonância de",
   "0-4 or AImp": "0-4 ou AImp",
   "1 (Installed)": "1 (Instalado)",
   "1 / cycle": "1 / ciclo",
   "1 unit/enabled type per 5 s base cycle": "1 unidade/tipo habilitado por ciclo de base de 5 s",
   "1. ENERGY PRODUCTION COMPOSITION": "1. COMPOSIÇÃO DA PRODUÇÃO ENERGÉTICA",
   "1.000 second": "1.000 segundo",
-  "1.00x (Build Lv. 1)": "1.00x (Construir Lv. 1)",
+  "1.00x (Build Lv. 1)": "1.00x (Construa o nível 1)",
   "1.12^{0} total SP": "1.12^{0} SP totais",
   "100% optional": "100% opcional",
-  "100e60 J Milestone Reached": "100e60 J Milestone Atingido",
-  "100e60 J Reached:": "100e60 J Atingido:",
+  "100e60 J Milestone Reached": "Marco de 100e60 J atingido",
+  "100e60 J Reached:": "100e60 J atingidos:",
   "10^{0} SO in run": "10^{0} SO na partida",
   "2 different Studies": "2 Estudos diferentes",
-  "2 distinct Microprocessor targets (direct overrides s4)": "2 alvos distintos do microprocessador (sobreposições diretas s4)",
+  "2 distinct Microprocessor targets (direct overrides s4)": "2 alvos distintos para o Microprocessador (o alvo direto tem prioridade sobre s4)",
   "2. STUDY SPEED BONUSES": "2. BÔNUS DE VELOCIDADE DE ESTUDO",
   "2nd Target": "Alvo secundário",
-  "2nd Target → {0}": "2o Alvo → {0}",
-  "2nd:": "2a:",
+  "2nd Target → {0}": "2º alvo → {0}",
+  "2nd:": "2º:",
   "33,336 digits. Print the whole joules at 3 mm per digit and you’ll need 100.008 meters of paper. Bring a second roll.": "33,336 dígitos. Se você imprimir os joules inteiros com 3 mm por dígito, vai precisar de 100.008 metros de papel. Traga um segundo rolo.",
   "333.33 billion years.": "333.33 bilhões de anos.",
   "5 Device Presets (persistent, accessible in Devices even without a1).": "5 predefinições de Dispositivos permanentes, acessíveis em Dispositivos mesmo sem a1.",
   "5 switchable full automation profiles": "5 perfis de automação completa comutáveis",
-  "99^(max(early, late) × 0.8)": "99^(max(início, tarde) × 0.8)",
+  "99^(max(early, late) × 0.8)": "99^(max(early, late) × 0.8)",
   "A deep hum resonates through the floor as the Particle Generator synchronizes with your research.": "Um zumbido grave ressoa pelo chão enquanto o Gerador de Partículas se sincroniza com sua pesquisa.",
   "A dry click sounds somewhere behind you.": "Um estalo seco soa em algum lugar atrás de você.",
-  "A full day of output from {0} one-gigawatt power stations.": "Um dia inteiro de saída de {0} um-gigawatt.",
+  "A full day of output from {0} one-gigawatt power stations.": "Um dia inteiro de produção de {0} usinas de 1 GW.",
   "A heavy iron double door, previously hidden in the darkness, begins to glow faintly around its edges.": "Uma pesada porta dupla de ferro, até então escondida na escuridão, começa a brilhar levemente pelas bordas.",
   "A huge screen lights up and reveals technology and knowledge to be obtained.": "Uma enorme tela se ilumina e revela tecnologia e conhecimento a serem obtidos.",
   "A Little Goes a Long Way": "Um pouco já faz diferença",
   "A NEW BRANCH REVEALS ITSELF": "UM NOVO RAMO SE REVELA",
   "A new section illuminates on the control panel.": "Uma nova seção se ilumina no painel de controle.",
   "A soft female voice fills the air.": "Uma voz feminina suave preenche o ambiente.",
-  "A year of output from {0} one-gigawatt power stations.": "Um ano de saída de {0} um-gigawatt.",
+  "A year of output from {0} one-gigawatt power stations.": "Um ano inteiro de produção de {0} usinas de 1 GW.",
   "A.Imp info": "Informações sobre A.Imp",
-  "A.Improvement": "A. Melhoramento",
+  "A.Improvement": "A.Imp",
   "A.Rec info": "Informações sobre A.Rec",
-  "A.Recalculation": "A. Recálculo",
+  "A.Recalculation": "A.Rec",
   "A.Red info": "Informações sobre A.Red",
-  "A.Redesign": "A. Redesign",
-  "A.Redesigns": "A. Redesenha",
+  "A.Redesign": "A.Red",
+  "A.Redesigns": "A.Red",
   "A.Upg info": "Informações sobre A.Upg",
   "a6 Presets": "a6 Predefinições",
   "a9 Targets": "a9 Alvos",
   "A:{0} W:{1} F:{2} Ab:{3} · Best: {4} · Last: {5}": "A:{0} W:{1} F:{2} Ab:{3} · Melhor: {4} · Último: {5}",
   "Abandon": "Abandonar",
-  "ABANDON CHALLENGE": "DESAFIO DE ABANDON",
+  "ABANDON CHALLENGE": "ABANDONAR DESAFIO",
   "Abandon Challenge": "Abandonar o Desafio",
   "Abandon {0}?": "Abandonar {0}?",
   "Abandoned": "Abandonado",
@@ -8044,86 +8050,89 @@ const PT_BR_COPY = Object.freeze({
   "Activate Synthesizer": "Ativar Sintetizador",
   "Activations:": "Ativações:",
   "Active": "Ativo",
-  "Active ({0}s)": "Activo ({0}s)",
-  "Active ({0}x)": "Activo ({0} x)",
-  "Active Challenge": "Desafio Activo",
-  "ACTIVE EFFECT PREVIEW": "ANTEVISÃO DO EFEITO ACTIVO",
-  "Active Multiplier:": "Multiplicador Activo:",
-  "Active on {0} ({1}/{2} consumed)": "Activo em {0} ({1}/{2} consumido)",
-  "Active Time:": "Tempo Activo:",
-  "ACTIVE · {0}": "Activo · {0}",
-  "Active:": "Activo:",
+  "Active ({0}s)": "Ativo ({0} s)",
+  "Active ({0}x)": "Ativo ({0}x)",
+  "Active Challenge": "Desafio ativo",
+  "ACTIVE EFFECT PREVIEW": "PRÉVIA DO EFEITO ATIVO",
+  "Active Multiplier:": "Multiplicador ativo:",
+  "Active on {0} ({1}/{2} consumed)": "Ativo em {0} ({1}/{2} consumidos)",
+  "Active Time:": "Tempo ativo:",
+  "ACTIVE · {0}": "ATIVO · {0}",
+  "Active:": "Ativo:",
   "Add": "Adicionar",
   "Add ({0})": "Adicionar ({0})",
   "Add Rule": "Adicionar uma Regra",
   "Adds start/stop conditions per Device and Energy Reserve protection for your priority purchase.": "Adiciona condições de início/parada por dispositivo e proteção de reserva de energia para sua compra prioritária.",
-  "Advances Computer Level, strengthening Algorithm Features and conversion efficiency.": "Avança o nível do computador, fortalecendo as características do algoritmo e a eficiência de conversão.",
+  "Advances Computer Level, strengthening Algorithm Features and conversion efficiency.": "Aumenta o nível da instalação, fortalece os algoritmos e melhora a eficiência das conversões.",
   "Affects:": "Afeta:",
-  "after you click Accept, a random anonymous UUID is generated locally. Events are sent directly to the developer's private Supabase database protected by write-only Row-Level Security (other players cannot read any data).": "depois de clicar em Aceitar, um UUID anônimo aleatório é gerado localmente. Eventos são enviados diretamente para o banco de dados Supabase privado do desenvolvedor protegido apenas por Row-Level Security (outros jogadores não podem ler quaisquer dados).",
-  "AImp Data": "AImp Dados",
-  "AImp Data: +{0}% / +{1}% (+{2} Data)": "AImp Dados: +{0}% / +{1}% (+{2} Dados)",
-  "AImp, AUpg, ARec, and ARed reset to zero.": "AImp, AUpg, ARec, e ARed reset para zero.",
-  "Algorithm Data (XP)": "Dados do Algoritmo (XP)",
-  "Algorithm Fusion": "Fusão do Algoritmo",
-  "Algorithm Performance (AP)": "Desempenho do Algoritmo (AP)",
-  "Algorithms & Inventories:": "Algoritmos & Inventários:",
+  "after you click Accept, a random anonymous UUID is generated locally. Events are sent directly to the developer's private Supabase database protected by write-only Row-Level Security (other players cannot read any data).": "ao clicar em Aceitar, o jogo gera um UUID anônimo e aleatório no seu dispositivo. Os eventos são enviados diretamente ao banco privado do desenvolvedor no Supabase, com segurança em nível de linha que só permite gravação. Outros jogadores não conseguem ler esses dados.",
+  "AImp Data": "Dados de AImp",
+  "AImp Data: +{0}% / +{1}% (+{2} Data)": "Dados de AImp: +{0}% / +{1}% (+{2} Dados)",
+  "AImp, AUpg, ARec, and ARed reset to zero.": "AImp, AUpg, ARec e ARed voltam a zero.",
+  "Algorithm Data (XP)": "Dados dos algoritmos (XP)",
+  "Algorithm Fusion": "Fusão de algoritmos",
+  "Algorithm Improvements (A.Imp):": "Melhorias de algoritmo (A.Imp):",
+  "Algorithm Upgrades (A.Upg):": "Atualizações de algoritmo (A.Upg):",
+  "Algorithm Recalculations (A.Rec):": "Recálculos de algoritmo (A.Rec):",
+  "Algorithm Performance (AP)": "Desempenho dos algoritmos (AP)",
+  "Algorithms & Inventories:": "Algoritmos e inventários:",
   "All": "Todos",
   "All (10)": "Todos (10)",
   "All ({0})": "Todos ({0})",
-  "All current perk allocations will be cleared so": "Todas as alocações de benefícios atuais serão limpas então",
-  "All Device Prices": "Todos os Preços do Dispositivo",
+  "All current perk allocations will be cleared so": "Todas as vantagens selecionadas serão removidas, então",
+  "All Device Prices": "Preços de todos os dispositivos",
   "All Studies": "Todos os Estudos",
-  "All study improvements and milestones are reset.": "Todas as melhorias e marcos do estudo são reiniciados.",
+  "All study improvements and milestones are reset.": "Todas as melhorias e marcos dos Estudos são zerados.",
   "All the sunlight that hits Earth in {0} days.": "Toda a luz solar que atinge a Terra em {0} dias.",
   "All the sunlight that hits Earth in {0} hours.": "Toda a luz solar que atinge a Terra em {0} horas.",
   "All the sunlight that hits Earth in {0} minutes.": "Toda a luz solar que atinge a Terra em {0} minutos.",
   "All the sunlight that hits Earth in {0} seconds.": "Toda a luz solar que atinge a Terra em {0} segundos.",
   "All the sunlight that hits Earth in {0} years.": "Toda a luz solar que atinge a Terra em {0} anos.",
   "Allocate": "Alocar",
-  "Allocate perks with a single click instead of double-clicking": "Alocar as vantagens com um único clique em vez de fazer duplo- clique",
-  "Allocate Preset": "Alocar a Predefinição",
+  "Allocate perks with a single click instead of double-clicking": "Alocar vantagens com um clique em vez de dois",
+  "Allocate Preset": "Aplicar configuração",
   "Allocated": "Alocado",
   "Allocated on {0}:": "Alocado em {0}:",
   "Allocated Transistors:": "Transistores alocados:",
   "Allocated: {0}": "Alocado: {0}",
-  "ALLOCATION DISTRIBUTION": "DISTRIBUIÇÃO DE ALOCAÇÃO",
-  "Allocation:": "Atribuição:",
+  "ALLOCATION DISTRIBUTION": "DISTRIBUIÇÃO DA ALOCAÇÃO",
+  "Allocation:": "Alocação:",
   "Alpha (c, b, a, A, B, C)": "Alfa (c, b, a, A, B, C)",
   "Already allocated": "Já alocado",
-  "Already fired ({0})": "Já disparado ({0})",
+  "Already fired ({0})": "Já acionada ({0})",
   "Already selected": "Já selecionado",
   "Also, I could learn from your clicks and gaming experience directly. I don't need any personal or identification data: if you allow me to save records of your clicks, your gaming time, the strategies you try, and so on, that would help a lot. All you have to do is click": "Também posso aprender diretamente com seus cliques e com sua experiência no jogo. Não preciso de dados pessoais nem de identificação: se você permitir que eu registre seus cliques, o tempo de jogo, as estratégias que você testa e coisas assim, isso ajudaria muito. Basta clicar em",
   "Amplification": "Amplificação",
   "Amplification (e5)": "Amplificação (e5)",
-  "Amplifies Algorithm Improvement energy strength, cascading across all tiers.": "Amplifica Algorithm Improvement energia, em cascata em todas as camadas.",
-  "Amplifies Cosmic Radiation Condenser energy output.": "Amplifica Cosmic Radiation Condenser saída de energia.",
+  "Amplifies Algorithm Improvement energy strength, cascading across all tiers.": "Aumenta a produção de Energia de Algorithm Improvement, com efeito em cascata sobre os Estudos seguintes.",
+  "Amplifies Cosmic Radiation Condenser energy output.": "Aumenta a produção de Energia do Cosmic Radiation Condenser.",
   "Amplifies study speed on the selected algorithm based on allocated Transistors.": "Amplifica a velocidade de estudo no algoritmo selecionado com base em transistores alocados.",
-  "Amplifies the energy contribution of the entire Algorithm Feature chain.": "Amplifica a contribuição energética de toda a cadeia de recursos do Algoritmo.",
+  "Amplifies the energy contribution of the entire Algorithm Feature chain.": "Aumenta a contribuição de toda a cadeia de algoritmos para a produção de Energia.",
   "Amplifies the speed of the selected study.": "Amplifica a velocidade do estudo selecionado.",
   "An error occurred while loading the game.": "Ocorreu um erro ao carregar o jogo.",
   "An oddly familiar startup chime fills the room as the Stored Energy indicator reaches 100%.": "Um som de inicialização estranhamente familiar preenche a sala quando o indicador de Energia Armazenada chega a 100%.",
   "AND": "E",
   "and declining has no effect on the game. With your explicit consent, the game sends strictly": "e recusar não afeta o jogo. Com seu consentimento explícito, o jogo envia somente",
-  "and gradually consumes them as the boost progresses. Cannot be canceled.": "e gradualmente consome- os à medida que o impulso avança. Não pode ser cancelado.",
+  "and gradually consumes them as the boost progresses. Cannot be canceled.": "e os consome aos poucos enquanto o bônus estiver ativo. Não é possível cancelar.",
   "And just a little dangerous.": "E só um pouquinho perigoso.",
   "Anonymous Playtest Logs": "Registros anônimos do teste de jogo",
   "anonymous session start, periodic active heartbeat (every 60 s while visible), and session end to measure play time.": "início anônimo da sessão, sinal periódico de atividade (a cada 60 s enquanto a página estiver visível) e fim da sessão para medir o tempo de jogo.",
-  "anonymous, de-identified gameplay logs": "registros anônimos e desidentificados da partida",
+  "anonymous, de-identified gameplay logs": "registros anônimos de partidas, sem dados de identificação",
   "Another challenge is already active. Abandon it first.": "Outro desafio já está ativo. Abandone-o primeiro.",
-  "Another preset rule fired this cycle": "Outra regra predefinida disparou este ciclo",
-  "Another secondary rule fired this cycle": "Outra regra secundária disparou este ciclo",
-  "Another target rule fired this cycle": "Outra regra de alvo disparou este ciclo",
+  "Another preset rule fired this cycle": "Outra regra de troca de configuração já foi acionada neste ciclo",
+  "Another secondary rule fired this cycle": "Outra regra do alvo secundário já foi acionada neste ciclo",
+  "Another target rule fired this cycle": "Outra regra de seleção de alvo já foi acionada neste ciclo",
   "Applied above 1 J/s": "Aplicado acima de 1 J/s",
-  "Applies Microprocessor fully to a second distinct Study using its own Transistor allocation.": "Aplica totalmente o Microprocessador a um segundo Estudo distinto usando sua própria alocação de Transistor.",
-  "Applies the Processor multiplier once to CRC Energy production.": "Aplica o multiplicador de processador uma vez para CRC Produção de energia.",
+  "Applies Microprocessor fully to a second distinct Study using its own Transistor allocation.": "Aplica o efeito completo do Microprocessador a outro Estudo, com base nos Transistores alocados nele.",
+  "Applies the Processor multiplier once to CRC Energy production.": "Aplica uma vez o multiplicador do Processador à produção de Energia do CRC.",
   "Apply": "Aplicar",
-  "are free to allocate directly on the tree.": "são livres para alocar diretamente na árvore.",
-  "ARec AutoCalculator is active — watch produced count carefully.": "ARec AutoCalculator está ativo — relógio produzido contagem cuidadosamente.",
+  "are free to allocate directly on the tree.": "ficam disponíveis para alocação diretamente na árvore.",
+  "ARec AutoCalculator is active — watch produced count carefully.": "O AutoCalculator de ARec está ativo. Acompanhe o total produzido com atenção.",
   "Artificial Intelligence": "Inteligência artificial",
   "Artificial Intelligence (s12)": "Inteligência Artificial (s12)",
-  "At 3 mm per digit, the whole joules would stretch {0} m in print.": "A 3 mm por dígito, todo o joules esticaria {0} m na impressão.",
-  "At 80 digits per line, the whole joules would fill {0} lines, counting the last partial line.": "Em 80 dígitos por linha, todo o joules preencheria {0} linhas, contando a última linha parcial.",
-  "Attempts: {0} · Wins: {1} · Fails: {2}{3}": "Tentativas: {0} · Vence: {1} · Falha: {2}{3}",
+  "At 3 mm per digit, the whole joules would stretch {0} m in print.": "Com 3 mm por dígito, o valor inteiro em joules ocuparia {0} m no papel.",
+  "At 80 digits per line, the whole joules would fill {0} lines, counting the last partial line.": "Com 80 dígitos por linha, o valor inteiro em joules ocuparia {0} linhas, contando a última, mesmo incompleta.",
+  "Attempts: {0} · Wins: {1} · Fails: {2}{3}": "Tentativas: {0} · Vitórias: {1} · Falhas: {2}{3}",
   "Auto Buyer": "Comprador Automático",
   "Auto Buyer (a1)": "Comprador Automático (a1)",
   "Auto Buyer (a1{0}{1})": "Comprador automático (a1{0}{1})",
@@ -8131,45 +8140,45 @@ const PT_BR_COPY = Object.freeze({
   "Auto ML / SO:": "ML / SO automáticos:",
   "Auto SO (requires a12 AND EC09)": "Auto SO (requer a12 E EC09)",
   "Auto-Allocation": "Alocação Automática",
-  "Auto-Allocation &amp; Transistors (a3)": "Auto- Alocação &amp; Transistores (a3)",
-  "Auto-Buy Actions / Units:": "Auto- Comprar as Ações / Unidades:",
-  "Auto-Relocation": "Relocalização Automática",
-  "Auto-Targeting": "Auto- Recarregando",
+  "Auto-Allocation &amp; Transistors (a3)": "Alocação automática e Transistores (a3)",
+  "Auto-Buy Actions / Units:": "Compras automáticas / unidades:",
+  "Auto-Relocation": "Realocação automática",
+  "Auto-Targeting": "Seleção automática de alvo",
   "AutoCalculator AImp info": "Informações sobre o AutoCalculator de AImp",
   "AutoCalculator ARec info": "Informações sobre o AutoCalculator de ARec",
   "AutoCalculator ARed info": "Informações sobre o AutoCalculator de ARed",
   "AutoCalculator AUpg info": "Informações sobre o AutoCalculator de AUpg",
-  "AutoCalculator Chip": "AutoCalculator  Chip",
-  "AutoCalculator — Improvements": "AutoCalculator — Melhorias",
-  "AutoCalculator — Recalculations": "AutoCalculator — Recálculos",
-  "AutoCalculator — Redesigns": "AutoCalculator — Redesenha",
-  "AutoCalculator — Upgrades": "AutoCalculator — Atualizações",
-  "Automates Algorithm Improvement studies continuously in parallel.": "Automatiza Algorithm Improvement estudos continuamente em paralelo.",
-  "Automates Algorithm Improvement studies continuously.": "Automatiza Algorithm Improvement estudos continuamente.",
-  "Automates Algorithm Recalculation studies continuously in parallel.": "Automatiza Algorithm Recalculation estudos continuamente em paralelo.",
-  "Automates Algorithm Recalculation studies continuously.": "Automatiza Algorithm Recalculation estudos continuamente.",
-  "Automates Algorithm Redesign studies continuously in parallel.": "Automatiza Algorithm Redesign estudos continuamente em paralelo.",
-  "Automates Algorithm Redesign studies continuously.": "Automatiza Algorithm Redesign estudos continuamente.",
-  "Automates Algorithm Upgrade studies continuously in parallel.": "Automatiza Algorithm Upgrade estudos continuamente em paralelo.",
-  "Automates Algorithm Upgrade studies continuously.": "Automatiza Algorithm Upgrade estudos continuamente.",
-  "Automates studies of one selected A-Feature. Independent worker respecting conversion costs and duration.": "Automatiza estudos de uma A-Feature selecionada. Trabalhador independente respeitando os custos de conversão e duração.",
+  "AutoCalculator Chip": "Chip AutoCalculator",
+  "AutoCalculator — Improvements": "AutoCalculator — Melhorias de algoritmo",
+  "AutoCalculator — Recalculations": "AutoCalculator — Recálculos de algoritmo",
+  "AutoCalculator — Redesigns": "AutoCalculator — Redesenhos de algoritmo",
+  "AutoCalculator — Upgrades": "AutoCalculator — Atualizações de algoritmo",
+  "Automates Algorithm Improvement studies continuously in parallel.": "Realiza continuamente estudos de Algorithm Improvement em paralelo, de forma automática.",
+  "Automates Algorithm Improvement studies continuously.": "Realiza continuamente estudos de Algorithm Improvement de forma automática.",
+  "Automates Algorithm Recalculation studies continuously in parallel.": "Realiza continuamente estudos de Algorithm Recalculation em paralelo, de forma automática.",
+  "Automates Algorithm Recalculation studies continuously.": "Realiza continuamente estudos de Algorithm Recalculation de forma automática.",
+  "Automates Algorithm Redesign studies continuously in parallel.": "Realiza continuamente estudos de Algorithm Redesign em paralelo, de forma automática.",
+  "Automates Algorithm Redesign studies continuously.": "Realiza continuamente estudos de Algorithm Redesign de forma automática.",
+  "Automates Algorithm Upgrade studies continuously in parallel.": "Realiza continuamente estudos de Algorithm Upgrade em paralelo, de forma automática.",
+  "Automates Algorithm Upgrade studies continuously.": "Realiza continuamente estudos de Algorithm Upgrade de forma automática.",
+  "Automates studies of one selected A-Feature. Independent worker respecting conversion costs and duration.": "Automatiza um tipo de Estudo. Cada unidade opera de forma independente e respeita o custo de conversão e o tempo de pesquisa.",
   "Automatic cleanup:": "Limpeza automática:",
   "Automatic Study Levels": "Níveis de Estudo Automáticos",
   "Automatic Study Levels (global toggle; instantly claims eligible Study Levels on state changes, including offline).": "Níveis de Estudo Automáticos (opção global que resgata instantaneamente os Níveis de Estudo disponíveis a cada mudança de estado, inclusive offline).",
-  "Automatically performs studies of its assigned type.": "Realiza automaticamente estudos de seu tipo atribuído.",
-  "Automatically switches between your 5 Device Presets using trigger rules (fires once per selected scope).": "Alterna automaticamente entre as 5 predefinições do dispositivo usando regras de gatilho (fogos uma vez por escopo selecionado).",
+  "Automatically performs studies of its assigned type.": "Realiza automaticamente o tipo de Estudo selecionado.",
+  "Automatically switches between your 5 Device Presets using trigger rules (fires once per selected scope).": "Alterna automaticamente entre as 5 configurações de dispositivos conforme as regras de acionamento. Cada regra é executada uma vez no escopo escolhido.",
   "AUTOMATION": "AUTOMAÇÃO",
   "Automation": "Automação",
   "Automation (3)": "Automação (3)",
   "Automation ({0})": "Automação ({0})",
   "Automation Clock": "Relógio de Automação",
   "Automation Controller": "Controlador de Automação",
-  "Automation Locked": "Automation Bloqueada",
+  "Automation Locked": "Automação bloqueada",
   "Automation Presets": "Predefinições de Automação",
   "Automation Presets (a11)": "Predefinições de Automação (a11)",
   "Automation:": "Automação:",
-  "AUTONOMOUS COMPUTATION": "COMPUTAÇÃO AUTÓNOMA",
-  "Autonomous facility systems simulated operations across your absence.": "Sistemas de instalações autónomas simularam operações durante a sua ausência.",
+  "AUTONOMOUS COMPUTATION": "COMPUTAÇÃO AUTÔNOMA",
+  "Autonomous facility systems simulated operations across your absence.": "Os sistemas autônomos da instalação simularam o funcionamento durante sua ausência.",
   "Autosave Rate:": "Intervalo de salvamento automático:",
   "AVAILABLE": "DISPONÍVEL",
   "Available": "Disponível",
@@ -8178,20 +8187,20 @@ const PT_BR_COPY = Object.freeze({
   "Available:": "Disponível:",
   "Awesome": "Incrível",
   "Back": "Voltar",
-  "Backpropagation (Lv. 0)": "Backpropagation (Vv. 0)",
-  "Backpropagation (Lv. {0})": "Backpropagation (V. {0})",
-  "Backpropagation (Study)": "Backpropagation (Estudo)",
-  "BackpropBase = 3.75 (was 3.39)": "BackpropBase = 3.75 (foi 3.39)",
+  "Backpropagation (Lv. 0)": "Retropropagação (nível 0)",
+  "Backpropagation (Lv. {0})": "Retropropagação (nível {0})",
+  "Backpropagation (Study)": "Retropropagação (Estudo)",
+  "BackpropBase = 3.75 (was 3.39)": "BackpropBase = 3.75 (antes, 3.39)",
   "Backup rotation warning: {0}": "Aviso de rotação de backup: {0}",
   "Balanced": "Equilibrado",
   "Base Data (no RAM):": "Dados de base (sem RAM):",
   "Base Duration:": "Duração base:",
   "Base Multiplier:": "Multiplicador de base:",
   "Base Study Dur: {0} → 0.40s": "Duração base do Estudo: {0} → 0.40s",
-  "BaseDuration = 0.4 s (was 0.5 s)": "Duração da base = 0.4 s (foi 0.5 s)",
+  "BaseDuration = 0.4 s (was 0.5 s)": "BaseDuration = 0.4 s (antes, 0.5 s)",
   "Behind you, the iron double doors begin to open.": "Atrás de você, as portas duplas de ferro começam a se abrir.",
   "Benefit:": "Benefício:",
-  "Best SP / Synthesis:": "Melhor SP / Síntese:",
+  "Best SP / Synthesis:": "Recorde de SP por Síntese:",
   "Beyond the heavy doors, a new chamber illuminates on the main terminal.": "Além das pesadas portas, uma nova câmara se ilumina no terminal principal.",
   "Boosts ARed-based energy production. Each level raises the cap.": "Aumenta a produção de Energia baseada em ARed. Cada nível eleva o limite.",
   "BOOT FAILURE": "FALHA NA INICIALIZAÇÃO",
@@ -8199,114 +8208,114 @@ const PT_BR_COPY = Object.freeze({
   "Bought Lv. {0}": "Comprou o Nv. {0}",
   "Bought {0}× T → {1}": "Comprado {0}× T → {1}",
   "Build (1,024 A.Red)": "Construir (1.024 A.Red)",
-  "Build ({0} A.Red)": "Compilação ({0} A.Vermelho)",
-  "Build cost ({0} SP) exceeds available budget ({1} SP).": "O custo da combinação ({0} SP) excede o orçamento disponível ({1} SP).",
-  "Bulk move amount": "Quantidade de movimento em massa",
-  "Bulk Orders": "Ordens em massa",
+  "Build ({0} A.Red)": "Construir ({0} A.Red)",
+  "Build cost ({0} SP) exceeds available budget ({1} SP).": "A configuração custa {0} SP, acima dos {1} SP disponíveis.",
+  "Bulk move amount": "Quantidade a mover por vez",
+  "Bulk Orders": "Compras em lote",
   "But even on energy terms you're still crawling.": "Mas, mesmo em termos de energia, você ainda está engatinhando.",
   "But the next experiment is not ready.": "Mas o próximo experimento ainda não está pronto.",
   "Buy": "Comprar",
   "Buy 1": "Comprar 1",
   "Buy 10": "Comprar 10",
-  "Buy Max": "Comprar Max",
+  "Buy Max": "Comprar o máximo",
   "Buy Max ({0})": "Comprar o máximo ({0})",
   "Buy Mode": "Modo de Compra",
   "Buy Transistors": "Comprar Transistores",
-  "Buyer:": "Comprador:",
-  "Buys 1 unit per enabled Device type each cycle in priority order (includes RAM up to useful cap). Excludes Transistors, Backpropagator, Power Cells, and resets.": "Compra 1 unidade por dispositivo habilitado tipo cada ciclo em ordem de prioridade (inclui RAM até tampa útil). Exclui transistores, Backpropagator, Células de Energia e reinicialização.",
-  "Buys and allocates Transistors using the active preset (or a single Study before EC01). Separate buy/alloc toggles, cap, and bulk mode.": "Compra e aloca Transistores usando a predefinição ativa (ou um único Estudo antes de EC01). Separe o modo buy/alloc comuta, cap e bulk.",
-  "Buys up to 1 Backpropagator level per cycle in ARed with cap and Immediate, Safe (default), or Reserved mode.": "Compra até 1 Backpropagator nível por ciclo em ARed com tampa e imediato, seguro (padrão), ou modo reservado.",
+  "Buyer:": "Compras:",
+  "Buys 1 unit per enabled Device type each cycle in priority order (includes RAM up to useful cap). Excludes Transistors, Backpropagator, Power Cells, and resets.": "Compra 1 unidade de cada tipo de dispositivo ativado por ciclo, na ordem de prioridade. Inclui RAM até o limite útil. Exclui Transistores, Backpropagator, Células de Energia e reinícios de progresso.",
+  "Buys and allocates Transistors using the active preset (or a single Study before EC01). Separate buy/alloc toggles, cap, and bulk mode.": "Compra e aloca Transistores conforme a configuração ativa (ou em um só Estudo antes de EC01). Permite controlar separadamente a compra e a alocação, além de definir um limite e comprar em lote.",
+  "Buys up to 1 Backpropagator level per cycle in ARed with cap and Immediate, Safe (default), or Reserved mode.": "Usa ARed para comprar até 1 nível de Backpropagator por ciclo. Permite definir um limite e escolher entre os modos Imediato, Seguro (padrão) e Com reserva.",
   "Cancel": "Cancelar",
-  "Cannot afford another Power Cell.": "Não posso pagar outra Célula de Energia.",
+  "Cannot afford another Power Cell.": "Você não tem recursos para comprar outra Célula de Energia.",
   "Cannot allocate perk.": "Não é possível alocar a vantagem.",
   "Cannot save empty state.": "Não é possível salvar um estado vazio.",
   "Cannot save invalid or NaN energy value (existing save preserved).": "Não é possível salvar um valor de Energia inválido ou NaN (o save existente foi preservado).",
-  "Capacitor": "Condensador",
+  "Capacitor": "Capacitor",
   "Capacitor Cascade": "Cascata de Capacitores",
   "Capacitor Cascade{0}": "Cascata de Capacitores{0}",
   "Capacitor info": "Informações sobre o capacitor",
-  "Capacitors": "Condensadores",
+  "Capacitors": "Capacitores",
   "Capacitors (Flyback)": "Capacitores (Flyback)",
   "Capacitors are disabled for the entire attempt.": "Os capacitores estão desativados durante toda a tentativa.",
-  "Capacitors scale exponentially instead of additively, with much faster price growth.": "Capacitores escala exponencialmente em vez de aditivo, com muito mais rápido crescimento de preços.",
+  "Capacitors scale exponentially instead of additively, with much faster price growth.": "O bônus dos Capacitores passa a crescer exponencialmente, e o preço aumenta muito mais rápido.",
   "CAPACITY ACHIEVED": "CAPACIDADE ATINGIDA",
-  "CAPPED at {0}x (Lv. {1})": "CAPPED em {0}x (Lv. {1})",
+  "CAPPED at {0}x (Lv. {1})": "NO LIMITE DE {0}x (nível {1})",
   "Cause": "Causa",
   "Center": "Centro",
-  "CHAL": "CAL",
+  "CHAL": "DESAF.",
   "Challenge Complete": "Desafio Completo",
   "Challenge Complete: {0} — {1}": "Desafio concluído: {0} — {1}",
   "Challenge Failed": "Falha no Desafio",
   "Challenge Failed: {0} ({1})": "O desafio falhou: {0} ({1})",
   "Challenge is locked.": "O desafio está bloqueado.",
-  "Challenge Requirement": "Desafio exigido",
-  "Challenge transition already in progress.": "Desafio de transição já em curso.",
+  "Challenge Requirement": "Desafio necessário",
+  "Challenge transition already in progress.": "Já há uma transição de desafio em andamento.",
   "Challenges": "Desafios",
   "CHALLENGES": "DESAFIOS",
-  "Chips, Transistors, Microprocessor, Overclocker, Capacitors, Processors, RAM, and Backpropagator removed.": "Chips, Transistores, Microprocessador, Overclocker, Capacitores, Processadores, RAM e Backpropagator removido.",
-  "Click card to allocate · Hover for details": "Clique cartão para alocar · Hover para detalhes",
-  "Click for Data (XP) details": "Clique para os dados (XP) detalhes",
+  "Chips, Transistors, Microprocessor, Overclocker, Capacitors, Processors, RAM, and Backpropagator removed.": "Você perde Chips, Transistores, Microprocessador, Overclocker, Capacitores, Processadores, RAM e Backpropagator.",
+  "Click card to allocate · Hover for details": "Clique no cartão para alocar · Passe o mouse para ver os detalhes",
+  "Click for Data (XP) details": "Clique para ver os detalhes de Dados (XP)",
   "Click to allocate": "Clique para alocar",
-  "Click to claim Level {0} Improve ({1}x study speed)": "Clique para reivindicar o nível {0} Melhorar ({1}x velocidade de estudo)",
+  "Click to claim Level {0} Improve ({1}x study speed)": "Clique para obter o Nível de Estudo {0} ({1}x a velocidade)",
   "Click to toggle automated studying": "Clique para alternar o estudo automático",
-  "Clock Divider": "Divisor de Relógios",
-  "Clock Divider (a4)": "Divisor de Relógios (a4)",
+  "Clock Divider": "Divisor de frequência",
+  "Clock Divider (a4)": "Divisor de frequência (a4)",
   "Close": "Fechar",
-  "Close drawer": "Fechar a gaveta",
-  "Close Mechanics Guide": "Fechar o Guia Mecânico",
-  "Close modal": "Fechar o modal",
+  "Close drawer": "Fechar painel",
+  "Close Mechanics Guide": "Fechar Guia de Mecânicas",
+  "Close modal": "Fechar janela",
   "Close tutorial": "Fechar tutorial",
   "Come, I will leave you a hand. Welcome to the Science Tree. I hope you will learn more on every new try until you're ready for what comes next.\"": "Venha, vou dar uma mão. Boas-vindas à Árvore de Ciência. Espero que você aprenda mais a cada tentativa, até estar pronto para o que vem a seguir.\"",
   "COMING SOON...": "EM BREVE...",
   "Complete a Particle Synthesis to allocate SP": "Complete uma síntese de partículas para alocar SP",
-  "Complete EC01 (Make It Count) to unlock 5 Device Presets.": "Completar EC01 (Conte) para desbloquear 5 predefinições do dispositivo.",
-  "Complete EC01 (Make It Count) to unlock Device Presets.": "Completar EC01 (Fazer com que conte) para desbloquear as predefinições do dispositivo.",
-  "Complete self-contained constraint runs to permanently unlock AutoCalculators, presets, and advanced Automation perks. Only one Challenge can be active at a time.": "Conclua partidas independentes com restrições para desbloquear permanentemente AutoCalculators, predefinições e vantagens avançadas de Automação. Apenas um Desafio pode estar ativo por vez.",
+  "Complete EC01 (Make It Count) to unlock 5 Device Presets.": "Conclua EC01 (Faça valer a pena) para desbloquear 5 configurações de dispositivos.",
+  "Complete EC01 (Make It Count) to unlock Device Presets.": "Conclua EC01 (Faça valer a pena) para desbloquear configurações de dispositivos.",
+  "Complete self-contained constraint runs to permanently unlock AutoCalculators, presets, and advanced Automation perks. Only one Challenge can be active at a time.": "Conclua partidas separadas, com restrições, para desbloquear permanentemente AutoCalculators, configurações de dispositivos e vantagens avançadas de Automação. Só um Desafio pode ficar ativo por vez.",
   "Complete your first Particle Synthesis to allocate SP.": "Complete sua primeira síntese de partículas para alocar SP.",
   "Completed": "Concluído",
-  "COMPLETED ALGORITHM STUDIES": "ESTUDOS DE ALGORITMO COMPLETOS",
+  "COMPLETED ALGORITHM STUDIES": "ESTUDOS DE ALGORITMOS CONCLUÍDOS",
   "Completed ✓": "Concluído ✓",
   "Computation": "Computação",
   "COMPUTATION & EFFICIENCY": "COMPUTAÇÃO & EFICIÊNCIA",
   "Computation (4)": "Computação (4)",
   "Computation ({0})": "Computação ({0})",
   "COMPUTATIONAL STUDY": "ESTUDO COMPUTACIONAL",
-  "Computed Study Time:": "Tempo de Estudo calculado:",
-  "Computer Level & MLs:": "Nível de computador & MLs:",
-  "Condensed on Particle Synthesis at floor(Stored Energy / 100 GJ).": "Condensado em Síntese de Partículas em floor(Energia Armazenada / 100 GJ).",
-  "Conducts hands-free study cycles in the background.": "Conduz ciclos de estudo sem mãos em segundo plano.",
+  "Computed Study Time:": "Tempo de pesquisa calculado:",
+  "Computer Level & MLs:": "Nível da instalação e MLs:",
+  "Condensed on Particle Synthesis at floor(Stored Energy / 100 GJ).": "Condensados na Síntese de Partículas na quantidade floor(Stored Energy / 100 GJ).",
+  "Conducts hands-free study cycles in the background.": "Executa ciclos de Estudo automaticamente em segundo plano.",
   "Config": "Configurações",
   "Configure": "Configurar",
-  "Configure target & preview bonuses": "Configurar os bônus de & antevisão de destino",
+  "Configure target & preview bonuses": "Configurar o alvo e visualizar os bônus",
   "Confirm": "Confirmar",
   "Confirm Particle Synthesis": "Confirmar síntese de partículas",
   "Confirm Restructuring (Lv. {0})": "Confirmar a reestruturação (Lv. {0})",
   "Confirm Synthesis": "Confirmar Síntese",
   "Consumed / Reserved:": "Consumido / Reservado:",
-  "Consumes {0} A.Imp &rarr; Produces 1 A.Upg.": "Consume {0} A.Imp &rarr; Produz 1 A.Upg.",
-  "Consumes {0} A.Rec &rarr; Produces 1 A.Red.": "Consume {0} A.Rec &rarr; Produz 1 A.Red.",
-  "Consumes {0} A.Upg &rarr; Produces 1 A.Rec.": "Consume {0} A.Ugg &rarr; Produz 1 A.Rec.",
-  "Contact:": "Contacto:",
-  "contribution (no Energy drain).": "contribuição (sem fuga de energia).",
+  "Consumes {0} A.Imp &rarr; Produces 1 A.Upg.": "Consome {0} A.Imp &rarr; Produz 1 A.Upg.",
+  "Consumes {0} A.Rec &rarr; Produces 1 A.Red.": "Consome {0} A.Rec &rarr; Produz 1 A.Red.",
+  "Consumes {0} A.Upg &rarr; Produces 1 A.Rec.": "Consome {0} A.Upg &rarr; Produz 1 A.Rec.",
+  "Contact:": "Contato:",
+  "contribution (no Energy drain).": "contribuição (sem consumir Energia).",
   "Conv. Cost: {0} → max(8, base − 2 − q3)": "Custo de conversão: {0} → max(8, base − 2 − q3)",
   "Conventional Hardware:": "Hardware Convencional:",
   "Conversion:": "Conversão:",
-  "ConversionCost -= 2 (output strength stays at base 12)": "ConversionCost -= 2 (a resistência à saída permanece na base 12)",
-  "Converted {0} Hard Disk(s) → {1} RAM (cap {2}). Obsolete buffer ({3}) &amp; drain removed.": "Convertida {0} Disco(s) Rígido(s) → {1} RAM (cap {2}). Tampão obstrutivo ({3}) &amp; dreno removido.",
+  "ConversionCost -= 2 (output strength stays at base 12)": "ConversionCost -= 2 (a potência do algoritmo produzido continua na base 12)",
+  "Converted {0} Hard Disk(s) → {1} RAM (cap {2}). Obsolete buffer ({3}) &amp; drain removed.": "{0} discos rígidos foram convertidos em {1} unidades de RAM (limite de {2}). O armazenamento temporário antigo ({3}) e seu consumo de Energia foram removidos.",
   "Copy Save Code": "Copiar código do save",
-  "CORE ENERGY ERA METRICS": "ENERGIA CORE ERA METRICS",
+  "CORE ENERGY ERA METRICS": "INDICADORES DA ERA DA ENERGIA",
   "Cosmic Blue": "Azul Cósmico",
   "Cost for next Power Cell:": "Custo para a próxima Célula de Energia:",
-  "Could not decode save code: {0}": "Não foi possível decodificar o código de gravação: {0}",
-  "Could not persist imported save.": "Não foi possível persistir a gravação importada.",
+  "Could not decode save code: {0}": "Não foi possível decodificar o código do save: {0}",
+  "Could not persist imported save.": "Não foi possível gravar o save importado.",
   "Could not save Challenge start: {0}": "Não foi possível salvar o início do Desafio: {0}",
   "Could not wipe progress: {0}": "Não foi possível apagar o progresso: {0}",
-  "CRC Breakdown details": "CRC Detalhes da desagregação",
-  "CRC Gadget (Unique Device)": "CRC Gadget (Dispositivo Unico)",
+  "CRC Breakdown details": "Detalhes da produção do CRC",
+  "CRC Gadget (Unique Device)": "CRC Gadget (dispositivo único)",
   "CRC Gadget info": "Informações sobre o CRC Gadget",
-  "CRC Production": "CRC Produção",
-  "CRC Production (Final)": "CRC Produção (Final)",
-  "CRC Resonance": "CRC Ressonância",
+  "CRC Production": "Produção do CRC",
+  "CRC Production (Final)": "Produção final do CRC",
+  "CRC Resonance": "Ressonância do CRC",
   "Cumulative Transistor purchases are capped at 15. Overclock consumption and Setup Optimization do not refund this allowance.": "Você pode comprar no máximo 15 Transistores no total. O consumo por Overclock e o Setup Optimization não devolvem parte desse limite.",
   "Current Balance:": "Saldo atual:",
   "Current Bonus:": "Bônus atual:",
@@ -8316,8 +8325,8 @@ const PT_BR_COPY = Object.freeze({
   "Current discount: −{0}": "Desconto atual: −{0}",
   "Current Quarks:": "Quarks atuais:",
   "Current record:": "Registro atual:",
-  "Current Reserved:": "Reservado atual:",
-  "Custom Slot 5": "Fenda personalizada 5",
+  "Current Reserved:": "Reserva atual:",
+  "Custom Slot 5": "Posição personalizável 5",
   "Cycle Duration:": "Duração do Ciclo:",
   "Cycle interval: 100 ms -> 10 ms (peak 1e53 J)": "Intervalo do ciclo: 100 ms -> 10 ms (pico 1e53 J)",
   "Cycle interval: 2 s -> 500 ms (peak 1e23 J)": "Intervalo de ciclo: 2 s -> 500 ms (pico 1e23 J)",
@@ -8329,62 +8338,62 @@ const PT_BR_COPY = Object.freeze({
   "Data Compression": "Compressão de Dados",
   "Data Mining": "Mineração de dados",
   "DATA, RAM &amp; ENERGY STABILITY": "DADOS, RAM &amp; ESTABILIDADE ENERGÉTICA",
-  "DataFromAlgorithms × 1.5": "Dados de Algoritmos × 1.5",
-  "Decay Loss (Era):": "Perda de decaimento (Era):",
-  "Decay Loss (Lifetime):": "Perda de decaimento (tempo de vida):",
+  "DataFromAlgorithms × 1.5": "DataFromAlgorithms × 1.5",
+  "Decay Loss (Era):": "Energia perdida por decaimento (era):",
+  "Decay Loss (Lifetime):": "Energia perdida por decaimento (total):",
   "Decay:": "Decaimento:",
   "Decline": "Recusar",
-  "Dedicated parallel calculation worker for algorithm studies.": "Trabalhador de cálculo paralelo dedicado para estudos de algoritmos.",
-  "Deep Learning": "Aprendizagem Profunda",
-  "Deep Push": "Empurrem fundo",
+  "Dedicated parallel calculation worker for algorithm studies.": "Unidade de cálculo em paralelo dedicada aos Estudos de algoritmos.",
+  "Deep Learning": "Aprendizado profundo",
+  "Deep Push": "Avanço decisivo",
   "Default deep space palette": "Paleta padrão do espaço profundo",
   "Delete all simulation progress? This cannot be undone.": "Apagar todo o progresso da simulação? Essa ação é irreversível.",
   "Description": "Descrição",
   "Details": "Detalhes",
   "Dev Mode is locked.": "O Modo Dev está bloqueado.",
   "Dev Tools": "Ferramentas Dev",
-  "Developer SandBox & Cheats": "Desenvolvedor SandBox & Cheats",
+  "Developer SandBox & Cheats": "Ambiente de testes e trapaças",
   "Development": "Desenvolvimento",
   "Device Multiplier:": "Multiplicador de Dispositivos:",
-  "Device Presets": "Predefinições do dispositivo",
+  "Device Presets": "Configurações de dispositivos",
   "Device Speed Mult:": "Multiplicador de velocidade dos dispositivos:",
   "Devices": "Dispositivos",
-  "Devices (Locked)": "Dispositivos (fechados)",
+  "Devices (Locked)": "Dispositivos (bloqueados)",
   "Dielectric": "Dielétricos",
   "Disable &amp; Clear ID": "Desativar e apagar ID",
   "Disabled": "Desativado",
   "DISABLED": "DESATIVADO",
-  "Disabled by active challenge": "Desactivado por desafio activo",
+  "Disabled by active challenge": "Desativado por desafio ativo",
   "Discount = min(2, floor(log10(max(1, Q)) / 8))": "Desconto = min(2, floor(log10(max(1, Q)) / 8))",
-  "Dismiss": "Licenciamento",
-  "Dismiss hint": "Descartar a dica",
+  "Dismiss": "Fechar",
+  "Dismiss hint": "Fechar dica",
   "Distribute Evenly": "Distribuir uniformemente",
   "Distributes computational resources between studies. Includes 1 Transistor installed on AImp.": "Distribui recursos computacionais entre estudos. Inclui 1 Transistor instalado em AImp.",
   "Done": "Concluir",
-  "Double-click card to allocate · Hover for details": "Cartão duplo-clique para alocar · Hover para detalhes",
+  "Double-click card to allocate · Hover for details": "Clique duas vezes no cartão para alocar · Passe o mouse para ver os detalhes",
   "Double-click to allocate": "Clique duas vezes para alocar",
-  "Doubles gross Energy production.": "Dupla produção bruta de energia.",
-  "Doubles Overclocker duration and multiplies its additional bonus by 1.5x.": "Duplas Overclocker duração e multiplica seu bônus adicional em 1.5x.",
+  "Doubles gross Energy production.": "Dobra a produção bruta de Energia.",
+  "Doubles Overclocker duration and multiplies its additional bonus by 1.5x.": "Dobra a duração do Overclocker e multiplica seu bônus adicional por 1.5x.",
   "Doubles the base multiplier of the CRC Gadget.": "Dobra o multiplicador de base do CRC Gadget.",
   "Duration": "Duração",
   "Duration:": "Duração:",
   "Each allocated Transistor provides": "Cada transistor atribuído fornece",
   "Each Computer Level above 1 multiplies Study speed by 1.15x.": "Cada nível de computador acima de 1 multiplica velocidade de estudo por 1.15x.",
-  "Each historical Science Point multiplies production by 1.12x.": "Cada ponto científico histórico multiplica a produção por 1.12x.",
-  "Each Processor multiplies the bonus portion (M − 1) of Capacitors by 1.05x.": "Cada Processador multiplica a porção bônus (M - 1) de Capacitores por 1.05x.",
-  "Each Setup Optimization in the current run multiplies production by 10x.": "Cada Setup Optimization na execução atual multiplica a produção por 10x.",
-  "Earned through Particle Synthesis. Reallocate freely inside the synthesis planning window.": "Ganhado através da Síntese de Partículas. Realocar livremente dentro da janela de planejamento de síntese.",
-  "Earth catches this much sunshine in about {0} months of 30 days.": "A Terra apanha este sol em cerca de {0} meses de 30 dias.",
+  "Each historical Science Point multiplies production by 1.12x.": "Cada Ponto de Ciência do total histórico multiplica a produção por 1.12x.",
+  "Each Processor multiplies the bonus portion (M − 1) of Capacitors by 1.05x.": "Cada Processador multiplica a parcela de bônus dos Capacitores (M − 1) por 1.05x.",
+  "Each Setup Optimization in the current run multiplies production by 10x.": "Cada Setup Optimization na partida atual multiplica a produção por 10x.",
+  "Earned through Particle Synthesis. Reallocate freely inside the synthesis planning window.": "Obtidos na Síntese de Partículas. Você pode redistribuí-los livremente na janela de planejamento da síntese.",
+  "Earth catches this much sunshine in about {0} months of 30 days.": "A Terra recebe essa quantidade de energia solar em cerca de {0} meses de 30 dias.",
   "Edit perks only during Particle Synthesis.": "Edite as vantagens apenas durante a síntese de partículas.",
-  "Effective Microprocessor Multiplier:": "Multiplicador de Microprocessador Eficaz:",
-  "Effective Multiplier:": "Multiplicador eficaz:",
-  "Effective simulation time counts continuously from Start (including offline progress). Reach SO3 strictly before 60:00.": "O tempo de simulação eficaz conta continuamente desde o início (incluindo o progresso offline). Alcance o SO3 estritamente antes das 60:00.",
-  "Effective Target Speed:": "Velocidade do alvo eficaz:",
-  "Effective Target Study Speed:": "Velocidade de estudo de alvo eficaz:",
-  "EffectiveBase += floor(T_target / 10) × {0}": "Base Eficaz += floor(T_target / 10) × {0}",
+  "Effective Microprocessor Multiplier:": "Multiplicador efetivo do Microprocessador:",
+  "Effective Multiplier:": "Multiplicador efetivo:",
+  "Effective simulation time counts continuously from Start (including offline progress). Reach SO3 strictly before 60:00.": "O tempo efetivo de simulação corre desde o início do desafio e inclui o progresso offline. Chegue a SO3 em menos de 60:00.",
+  "Effective Target Speed:": "Velocidade efetiva do alvo:",
+  "Effective Target Study Speed:": "Velocidade efetiva de pesquisa no alvo:",
+  "EffectiveBase += floor(T_target / 10) × {0}": "EffectiveBase += floor(T_target / 10) × {0}",
   "Efficient Computing": "Computação eficiente",
-  "Empty save code.": "Código de gravação vazio.",
-  "Empty save file.": "O frquivo de gravação está vazio.",
+  "Empty save code.": "O código do save está vazio.",
+  "Empty save file.": "O arquivo do save está vazio.",
   "Enable Anonymous Logs": "Ativar registros anônimos",
   "Enable rule {0}": "Ativar a regra {0}",
   "ENABLED": "ATIVADO",
@@ -8403,88 +8412,88 @@ const PT_BR_COPY = Object.freeze({
   "Energy Recursion (e10)": "Recursão de energia (e10)",
   "Energy Telemetry &amp; Study Speed Breakdown": "Telemetria de Energia e detalhamento da velocidade de Estudo",
   "Energy Telemetry details": "Detalhes da Telemetria de Energia",
-  "Engineering (m, u, n, p, K, M, G, T)": "Engenharia (m, u, n, p, K, M, G, T)",
-  "Engineering Numeric (-3, -6, -9, ...)": "Engenharia Numérica (-3, -6, -9, ...)",
+  "Engineering (m, u, n, p, K, M, G, T)": "Notação de engenharia (m, u, n, p, K, M, G, T)",
+  "Engineering Numeric (-3, -6, -9, ...)": "Notação de engenharia numérica (-3, -6, -9, ...)",
   "Entanglement": "Emaranhamento",
   "Entanglement (q4):": "Emaranhamento (q4):",
-  "Entered ML{0} before reaching Backpropagator Level {1}.": "Introduzido ML{0} antes de atingir Backpropagator Nível {1}.",
-  "Equal Split": "Dividir Igual",
+  "Entered ML{0} before reaching Backpropagator Level {1}.": "Você chegou a ML{0} antes de atingir o nível {1} do Backpropagator.",
+  "Equal Split": "Dividir igualmente",
   "Even crafted your own fundamental particle: a Quark. What are you going to do when you have enough of them?": "Até criou sua própria partícula fundamental: um Quark. O que você vai fazer quando tiver uma quantidade suficiente deles?",
-  "Every 10 allocated Transistors on the target add +0.012 to Microprocessor's base (playtest; control +0.005).": "Cada 10 transistores alocados no alvo adicionar +0.012 à base do Microprocessador (playtest; controle +0.005).",
-  "Every 10 allocated Transistors on the target add +{0} to Microprocessor's base (applies to target allocation only).": "A cada 10 transistores alocados no alvo adicionar +{0} à base do Microprocessador (aplica-se apenas à alocação do alvo).",
-  "Every 8 orders of magnitude of current Quarks reduces conversion cost by 1 (max 2, floor 8). Requires 100e12 Q.": "A cada 8 ordens de magnitude dos Quarks atuais reduz o custo de conversão em 1 (máximo 2, piso 8). Requer 100e12 Q.",
+  "Every 10 allocated Transistors on the target add +0.012 to Microprocessor's base (playtest; control +0.005).": "A cada 10 Transistores alocados no alvo, some +0.012 à base do Microprocessador (valor de teste; controle +0.005).",
+  "Every 10 allocated Transistors on the target add +{0} to Microprocessor's base (applies to target allocation only).": "A cada 10 Transistores alocados no alvo, some +{0} à base do Microprocessador. Só contam os Transistores do alvo.",
+  "Every 8 orders of magnitude of current Quarks reduces conversion cost by 1 (max 2, floor 8). Requires 100e12 Q.": "A cada 8 ordens de grandeza do saldo de Quarks, o custo de conversão cai 1, com redução máxima de 2 e custo mínimo de 8. Requer 100e12 Q.",
   "Every ARec produced from SO1 onward counts (manual and automated, never current balance). Persists across ML and conversions. Producing the 200th ARec fails the challenge.": "Cada ARec produzido a partir de SO1 conta, seja manual ou automático. O saldo atual não entra na conta. O total é preservado durante ML e conversões. Produzir o 200º ARec faz o desafio fracassar.",
-  "Every possible order of a 52-card deck gets a one-watt light for {0} microseconds.": "Cada ordem possível de um baralho de 52 cartas recebe uma luz de um watt para {0} microssegundos.",
+  "Every possible order of a 52-card deck gets a one-watt light for {0} microseconds.": "Acenda uma lâmpada de 1 W por {0} microssegundos para cada ordem possível de um baralho de 52 cartas.",
   "Example: 30.00 dJ · 4.00 cJ · 1.50 J · 2.50 AJ · 10.00 BJ": "Exemplo: 30.00 dJ · 4.00 cJ · 1.50 J · 2.50 AJ · 10.00 BJ",
   "Example: 30.00 pJ · 4.00 nJ · 1.50 J · 2.50 KJ · 10.00 MJ": "Exemplo: 30.00 pJ · 4.00 nJ · 1.50 J · 2.50 KJ · 10.00 MJ",
   "Example: 30.00e-12 J · 4.00e-9 J · 1.50 J · 2.50e3 J · 10.00e6 J": "Exemplo: 30.00e-12 J · 4.00e-9 J · 1.50 J · 2.50e3 J · 10.00e6 J",
-  "executes a deep restructuring of the facility infrastructure (": "executa uma profunda reestruturação da infra-estrutura das instalações (",
-  "Explicit target overrides preset target": "Alvo explícito sobrepõe- se ao alvo predefinido",
-  "Exponential Flyback (base": "Exponencial Flyback (base",
-  "Export Old Save": "Exportar a Gravação Antiga",
+  "executes a deep restructuring of the facility infrastructure (": "reestrutura profundamente a infraestrutura da instalação (",
+  "Explicit target overrides preset target": "O alvo escolhido manualmente tem prioridade sobre o da configuração",
+  "Exponential Flyback (base": "Flyback exponencial (base",
+  "Export Old Save": "Exportar save antigo",
   "Export Save (.json)": "Exportar save (.json)",
-  "Extra AImp Data:": "Dados extra AImp:",
-  "Facility Instrumentation & Records": "Instrumento de Instrumentação e Registros",
-  "Facility Level": "Nível da facilidade",
-  "Facility Level {0} (Current: Level {1} · {2})": "Nível da facilidade {0} (Atual: Nível {1} · {2})",
-  "Facility Level, Science, Quarks, A.Rec unlock, and Statistics Display.": "Nível de facilidade, Ciência, Quarks, A. Rec desbloquear, e Exibir Estatísticas.",
-  "Facility Offline Recovery": "Recuperação Offline da instalação",
+  "Extra AImp Data:": "Dados extras de AImp:",
+  "Facility Instrumentation & Records": "Instrumentação e registros da instalação",
+  "Facility Level": "Nível da instalação",
+  "Facility Level {0} (Current: Level {1} · {2})": "Nível {0} da instalação (atual: nível {1} · {2})",
+  "Facility Level, Science, Quarks, A.Rec unlock, and Statistics Display.": "Nível da instalação, Ciência, Quarks, desbloqueio de A.Rec e Painel de Estatísticas.",
+  "Facility Offline Recovery": "Progresso offline da instalação",
   "Facility Optimization": "Otimização da Instalação",
-  "FACILITY PRESTIGE": "PRESTAÇÃO DE FACILIDADE",
+  "FACILITY PRESTIGE": "PRESTÍGIO DA INSTALAÇÃO",
   "FACILITY SECTOR UNLOCKED": "SETOR DA INSTALAÇÃO DESBLOQUEADO",
-  "Facility Status Rail": "Caminhos-de-ferro do Estado da instalação",
-  "Failed": "Fracassado",
-  "Fastest 100e9 J Run:": "Correr mais rápido 100e9 J:",
+  "Facility Status Rail": "Painel de estado da instalação",
+  "Failed": "Falhou",
+  "Fastest 100e9 J Run:": "Melhor tempo até 100e9 J:",
   "Fastest Synthesis:": "Síntese mais rápida:",
-  "Fill {0} electric car batteries rated at 60 kWh.": "Preencha {0}  baterias de carro elétrico com 60 kWh.",
-  "Fill {0} phone batteries rated at 15 Wh.": "Preencha {0}  baterias de telefone classificadas em 15 Wh.",
+  "Fill {0} electric car batteries rated at 60 kWh.": "Carregue {0} baterias de carro elétrico de 60 kWh.",
+  "Fill {0} phone batteries rated at 15 Wh.": "Carregue {0} baterias de celular de 15 Wh.",
   "Final E: {0} · Peak: {1} · 100e9 J: {2}": "Final E: {0} · Pico: {1} · 100e9 J: {2}",
   "Finish or abandon {0} first": "Terminar ou abandonar {0} primeiro",
-  "Fired ({0})": "Despedido ({0})",
+  "Fired ({0})": "Acionada ({0})",
   "Fit": "Ajustar",
   "Flat gross multiplier": "Multiplicador fixo da produção bruta",
-  "Flyback {0}x ({1} owned)": "Flyback {0}x ({1})",
-  "Flyback ×{0}^n (0 owned)": "Flyback ×{0}^n (0 propriedade)",
-  "FlybackBase = 1.32 (was 1.25)": "FlybackBase = 1.32 (foi 1.25)",
+  "Flyback {0}x ({1} owned)": "Flyback {0}x ({1} adquiridos)",
+  "Flyback ×{0}^n (0 owned)": "Flyback ×{0}^n (0 adquiridos)",
+  "FlybackBase = 1.32 (was 1.25)": "FlybackBase = 1.32 (antes, 1.25)",
   "For game improvement, it would mean the world to me if you'd allow me to learn from your gaming. Email me at": "Para melhorar o jogo, seria muito importante para mim poder aprender com a sua experiência. Escreva para",
   "For now.": "Por enquanto.",
-  "for questions or deletion requests, email": "para perguntas ou pedidos de exclusão, e-mail",
+  "for questions or deletion requests, email": "para tirar dúvidas ou solicitar a exclusão dos dados, escreva para",
   "Full details: what is tracked, why, and how": "Detalhes completos: o que é rastreado, por quê e como",
   "Gameplay progression:": "Progressão do jogo:",
   "generic device category (": "categoria genérica do dispositivo (",
-  "Give a 75 kg player {0} half-meter jumps. Landing sold separately.": "Dê a um jogador de 75 kg {0} saltos de meio metro. Aterragem vendida separadamente.",
-  "Give each digit a 10 cm tile and the whole joules would cover {0} m of floor.": "Dê a cada dígito uma telha de 10 cm e todo o joules cobriria {0} m de chão.",
-  "Give each possible order of a 52-card deck a 10 mW light for {0} seconds.": "Dê a cada ordem possível de um baralho de 52 cartas uma luz de 10 mW para {0} segundos.",
+  "Give a 75 kg player {0} half-meter jumps. Landing sold separately.": "Faça uma pessoa de 75 kg dar {0} saltos de meio metro. A aterrissagem é vendida separadamente.",
+  "Give each digit a 10 cm tile and the whole joules would cover {0} m of floor.": "Com um ladrilho de 10 cm para cada dígito, o valor inteiro em joules ocuparia {0} m de piso.",
+  "Give each possible order of a 52-card deck a 10 mW light for {0} seconds.": "Acenda uma lâmpada de 10 mW por {0} segundos para cada ordem possível de um baralho de 52 cartas.",
   "Give each possible shuffle of a 52-card deck its own tiny LED at 1 mW for {0} seconds.": "Dê a cada possível embaralhamento de um baralho de 52 cartas seu próprio pequeno LED a 1 mW por {0} segundos.",
-  "Give every possible shuffle of a 52-card deck its own 1 W light for {0} nanoseconds.": "Dê a cada possível embaralhamento de um baralho de 52 cartas sua própria luz de 1 W para nanossegundos {0}.",
+  "Give every possible shuffle of a 52-card deck its own 1 W light for {0} nanoseconds.": "Acenda uma lâmpada de 1 W por {0} nanossegundos para cada ordem possível de um baralho de 52 cartas.",
   "Global Total:": "Total global:",
   "Goal:": "Objetivo:",
   "Good luck.\"": "Boa sorte.\"",
   "Gross Energy since Synthesis (J)": "Energia bruta desde a síntese (J)",
   "Gross Rate:": "Taxa bruta:",
-  "Gross:": "Nojento:",
-  "GrossProduction × 1.12^S_total": "Produção bruta × 1.12^S_total",
-  "GrossProduction × 10^SO_run": "Produção bruta × 10^SO_run",
-  "GrossProduction × 2": "Produção bruta × 2",
-  "GrossProduction × ProcessorMultiplier": "GrossProduction × ProcessadorMultiplier",
-  "Hard Disk system replaced by passive RAM. Obsolete energy-paid Power Cells are not converted to Quark-paid Cells.": "Sistema de disco rígido substituído por passivo RAM. Células de energia obsoletas não são convertidas em Células pagas por Quark.",
-  "HARD RESET of the Energy layer": "RESTAURAÇÃO DURANTE DA Camada de Energia",
-  "Heat {0} mugs of water from 20°C to 100°C. Tea is back on.": "Aqueça {0} canecas de água de 20°C a 100°C. O chá está de volta.",
+  "Gross:": "Bruta:",
+  "GrossProduction × 1.12^S_total": "GrossProduction × 1.12^S_total",
+  "GrossProduction × 10^SO_run": "GrossProduction × 10^SO_run",
+  "GrossProduction × 2": "GrossProduction × 2",
+  "GrossProduction × ProcessorMultiplier": "GrossProduction × ProcessorMultiplier",
+  "Hard Disk system replaced by passive RAM. Obsolete energy-paid Power Cells are not converted to Quark-paid Cells.": "O sistema de disco rígido foi substituído pela RAM, que funciona de forma passiva. As Células de Energia antigas, compradas com Energia, não são convertidas em Células compradas com Quarks.",
+  "HARD RESET of the Energy layer": "REINÍCIO COMPLETO DA CAMADA DE ENERGIA",
+  "Heat {0} mugs of water from 20°C to 100°C. Tea is back on.": "Aqueça {0} canecas de água de 20°C a 100°C. Já dá para fazer chá de novo.",
   "Here. Let's give your quarks some use until you reach their real purpose.\"": "Aqui. Vamos dar alguma utilidade aos seus quarks até que você chegue à verdadeira finalidade deles.\"",
   "Hey! Thank you very much for testing": "Oi! Muito obrigado por testar",
-  "High-tier hardware revealed at 1 µJ, accelerating all study speed-efficiency devices.": "Hardware de alta qualidade revelado em 1 μJ, acelerando todos os dispositivos de eficiência de velocidade de estudo.",
+  "High-tier hardware revealed at 1 µJ, accelerating all study speed-efficiency devices.": "Hardware avançado revelado ao atingir 1 µJ. Aumenta a eficácia dos dispositivos que aceleram os Estudos.",
   "Higher Study Levels reduce research time without consuming your algorithms.": "Níveis de estudo mais elevados reduzem o tempo de pesquisa sem consumir seus algoritmos.",
-  "Highest Computer Level:": "Nível de computador mais elevado:",
-  "Highest Stored Energy:": "Energia Armazenada Mais Alta:",
+  "Highest Computer Level:": "Maior nível da instalação:",
+  "Highest Stored Energy:": "Recorde de Energia armazenada:",
   "Historical SP": "SP históricos",
   "Historical Total:": "Total Histórico:",
-  "Hit {0} tennis balls at 72 km/h.": "Bater {0} bolas de ténis a 72 km/h.",
-  "Hold A to study Algorithm Improvement": "Mantenha A para estudar Algorithm Improvement",
+  "Hit {0} tennis balls at 72 km/h.": "Rebata {0} bolas de tênis a 72 km/h.",
+  "Hold A to study Algorithm Improvement": "Segure A para estudar Algorithm Improvement",
   "Hold G to study Algorithm Redesign": "Segure G para estudar Algorithm Redesign",
-  "Hold R to study Algorithm Recalculation": "Mantenha R para estudar Algorithm Recalculation",
-  "Hold U to study Algorithm Upgrade": "Mantenha U para estudar Algorithm Upgrade",
+  "Hold R to study Algorithm Recalculation": "Segure R para estudar Algorithm Recalculation",
+  "Hold U to study Algorithm Upgrade": "Segure U para estudar Algorithm Upgrade",
   "Hotkeys": "Teclas de atalho",
-  "I Am Speed (&lt; 1s to 100e9 J):": "I Am Speed (&lt; 1s a 100e9 J):",
+  "I Am Speed (&lt; 1s to 100e9 J):": "I Am Speed (100e9 J em &lt; 1 s):",
   "I hope you have fun while playing The Eternal Simulation! :D": "Espero que você se divirta enquanto joga The Eternal Simulation! :D",
   "Idle": "Ocioso",
   "If": "Se",
@@ -8496,13 +8505,13 @@ const PT_BR_COPY = Object.freeze({
   "Import error: {0}": "Erro de importação: {0}",
   "Import failed: {0}": "A importação falhou: {0}",
   "Import Save (.json)": "Importar save (.json)",
-  "Improve Algorithm Improvement study speed": "Melhorar a velocidade de estudo Algorithm Improvement",
-  "Improve Algorithm Recalculation study speed": "Melhorar a velocidade de estudo Algorithm Recalculation",
-  "Improve Algorithm Redesign study speed": "Melhorar a velocidade de estudo Algorithm Redesign",
-  "Improve Algorithm Upgrade study speed": "Melhorar a velocidade de estudo Algorithm Upgrade",
-  "Improvements (AImp):": "Melhorias (AImp):",
+  "Improve Algorithm Improvement study speed": "Aumentar a velocidade de pesquisa de Algorithm Improvement",
+  "Improve Algorithm Recalculation study speed": "Aumentar a velocidade de pesquisa de Algorithm Recalculation",
+  "Improve Algorithm Redesign study speed": "Aumentar a velocidade de pesquisa de Algorithm Redesign",
+  "Improve Algorithm Upgrade study speed": "Aumentar a velocidade de pesquisa de Algorithm Upgrade",
+  "Improvements (AImp):": "Melhorias de algoritmo (AImp):",
   "Improves the effectiveness of connected devices.": "Melhora a eficácia dos dispositivos conectados.",
-  "Improves the effectiveness of study speed-efficiency devices (+5% per unit).": "Melhora a eficácia dos dispositivos de eficiência de velocidade de estudo (+5% por unidade).",
+  "Improves the effectiveness of study speed-efficiency devices (+5% per unit).": "Aumenta a eficácia dos dispositivos que aceleram os Estudos (+5% por unidade).",
   "In Progress": "Em Progresso",
   "In the Devices interface, a new control pulses softly.": "Na interface Dispositivos, um novo controle pulsa suavemente.",
   "in the Life Quality branch to unlock cycle-based automation.": "no ramo Qualidade de Vida para desbloquear automação baseada em ciclo.",
@@ -8515,28 +8524,28 @@ const PT_BR_COPY = Object.freeze({
   "Increases individual Transistor speed bonus by +20%.": "Aumenta o bônus de velocidade individual do transistor em +20%.",
   "Induction": "Indução",
   "Induction Bonus:": "Bônus de Indução:",
-  "Industrial Particle production, Matter, and Entropy systems are deferred to the next era update.": "Os sistemas de produção de partículas industriais, matéria e entropia são adiados para a próxima atualização da era.",
-  "Initial Reserved (T0):": "Reservado inicial (T0):",
+  "Industrial Particle production, Matter, and Entropy systems are deferred to the next era update.": "A produção industrial de Partículas e os sistemas de Matéria e Entropia ficam para a próxima atualização da era.",
+  "Initial Reserved (T0):": "Reserva inicial (T0):",
   "Install": "Instalar",
   "Install ({0})": "Instalar ({0})",
-  "Install 1 Transistor into {0} (currently {1} installed)": "Instalar 1 transistor em {0} (atualmente {1} instalado)",
+  "Install 1 Transistor into {0} (currently {1} installed)": "Instalar 1 Transistor em {0} ({1} já instalados)",
   "Install Microprocessor ({0})": "Instalar o Microprocessador ({0})",
   "Install Microprocessor for {0}": "Instalar o microprocessador para {0}",
   "Install Transistor": "Instalar o Transistor",
   "Install Transistor (T)": "Instalar o Transistor (T)",
   "Install Transistor into Algorithm Improvement": "Instalar o transistor em Algorithm Improvement",
-  "Install Transistor into Algorithm Improvement (Hotkey: T)": "Instalar o transistor em Algorithm Improvement (Chave: T)",
+  "Install Transistor into Algorithm Improvement (Hotkey: T)": "Instalar Transistor em Algorithm Improvement (atalho: T)",
   "Install Transistor into Algorithm Recalculation": "Instalar o transistor em Algorithm Recalculation",
   "Install Transistor into Algorithm Redesign": "Instalar o transistor em Algorithm Redesign",
   "Install Transistor into Algorithm Upgrade": "Instalar o transistor em Algorithm Upgrade",
   "Install Transistor — {0}": "Instalar o transistor — {0}",
   "INSTALLATION": "INSTALAÇÃO",
-  "INSTALLATION STATUS": "ESTATUTO DE INSTALAÇÃO",
+  "INSTALLATION STATUS": "STATUS DA INSTALAÇÃO",
   "Installed": "Instalado",
   "Installed (1 of 1)": "Instalado (1 de 1)",
-  "Installed (Access granted via Stats button)": "Instalado (Acesso concedido através do botão Stats)",
-  "Installed (Unique Device)": "Instalado (Dispositivo Unico)",
-  "Installed first two Transistors on different Studies.": "Instalou dois primeiros transistores em diferentes estudos.",
+  "Installed (Access granted via Stats button)": "Instalado (acesse pelo botão Estatísticas)",
+  "Installed (Unique Device)": "Instalado (dispositivo único)",
+  "Installed first two Transistors on different Studies.": "Você instalou os dois primeiros Transistores em Estudos diferentes.",
   "Installing or allocating Transistors onto AImp is disabled (including presets and automation). Microprocessor targeting remains allowed.": "A instalação e a alocação de Transistores em AImp estão desativadas, inclusive por predefinições e automação. Ainda é possível selecionar o alvo do Microprocessador.",
   "Insufficient Energy ({0} required)": "Energia insuficiente ({0} exigido)",
   "Insufficient Quarks (including synthesis gain) for planned Power Cells.": "Quarks insuficientes (incluindo ganho de síntese) para células de energia planejadas.",
@@ -8544,47 +8553,47 @@ const PT_BR_COPY = Object.freeze({
   "Interface navigation:": "Navegação na interface:",
   "Interval:": "Intervalo:",
   "Invalid config patch.": "O patch de configuração é inválido.",
-  "Invalid preset slot.": "Espaço pré- definido inválido.",
+  "Invalid preset slot.": "Posição da configuração inválida.",
   "Invalid profile index.": "Índice de perfil inválido.",
-  "Invalid save code format (expected TES1:...).": "Formato de código de gravação inválido (TES1:... esperado).",
+  "Invalid save code format (expected TES1:...).": "Formato inválido. O código do save deve começar com TES1:.",
   "Invalid save JSON object.": "O objeto JSON é inválido.",
   "Invested:": "Investido:",
-  "is locked while reserved Transistors are gradually consumed over the boost duration.": "é bloqueado enquanto os transistores reservados são gradualmente consumidos ao longo da duração do impulso.",
+  "is locked while reserved Transistors are gradually consumed over the boost duration.": "fica bloqueado enquanto os Transistores reservados são consumidos aos poucos durante o efeito.",
   "It seems you're making progress.": "Parece que você está progredindo.",
   "Its design looks promising.": "O design parece promissor.",
-  "Keep a one-watt light on for {0} trillionths of a second.": "Mantenha uma luz de um watt acesa para {0} trilhões de segundos.",
-  "Keep a ten-watt LED on for {0} trillionths of a second.": "Mantenha um LED de 10 watts para {0} trilhões de segundos.",
-  "Keep circular touch hotkey buttons anchored at the bottom.": "Mantenha os botões circulares da tecla de atalho ancorados na parte inferior.",
-  "Kick {0} soccer balls at 72 km/h.": "Kick {0} bolas de futebol a 72 km/h.",
-  "Last ML / Last SO Time:": "Última ML / Última SO:",
+  "Keep a one-watt light on for {0} trillionths of a second.": "Mantenha uma lâmpada de 1 W ligada por {0} trilionésimos de segundo.",
+  "Keep a ten-watt LED on for {0} trillionths of a second.": "Mantenha um LED de 10 W ligado por {0} trilionésimos de segundo.",
+  "Keep circular touch hotkey buttons anchored at the bottom.": "Mantém os botões circulares de atalho na parte inferior da tela.",
+  "Kick {0} soccer balls at 72 km/h.": "Chute {0} bolas de futebol a 72 km/h.",
+  "Last ML / Last SO Time:": "Duração do último ML / SO:",
   "Last saved at: Never": "Último salvamento: nunca",
   "Last saved at: {0}": "Último salvamento às {0}",
   "Later": "Mais tarde",
   "Launch a flea {0} times. No countdown required.": "Lance uma pulga {0} vezes. Sem precisar de contagem regressiva.",
-  "Layer Navigation": "Navegação de Camada",
+  "Layer Navigation": "Navegação entre camadas",
   "Learning": "Aprendizado",
-  "Learning (1)": "Aprendizagem (1)",
-  "Learning ({0})": "Aprendizagem ({0})",
-  "LEARNING INFRASTRUCTURE": "INFRA-ESTRUTURA DE APRENDIZAGEM",
-  "Leaves {0} ARed (>= {1} reserve).": "Folhas {0} ARed (>= {1} reserva).",
-  "Legal basis &amp; your rights": "Base jurídica &amp; os seus direitos",
-  "Legal basis:": "Base jurídica:",
+  "Learning (1)": "Aprendizado (1)",
+  "Learning ({0})": "Aprendizado ({0})",
+  "LEARNING INFRASTRUCTURE": "INFRAESTRUTURA DE APRENDIZADO",
+  "Leaves {0} ARed (>= {1} reserve).": "Restam {0} ARed (>= {1} de reserva).",
+  "Legal basis &amp; your rights": "Base legal e seus direitos",
+  "Legal basis:": "Base legal:",
   "Less energy than one photon from a 1 GHz radio signal.": "Menos energia que um fóton de um sinal de rádio de 1 GHz.",
   "Less Is More": "Menos é mais",
   "Level 1": "Nível 1",
-  "Level 1 / 6": "O que é isso, 1 / 6",
+  "Level 1 / 6": "Nível 1 / 6",
   "Level {0}": "Nível {0}",
   "Life Quality": "Qualidade de Vida",
-  "Lifetime Earned:": "Ganhado o tempo da vida:",
-  "Lifetime Quarks:": "Quarks ao longo da vida:",
+  "Lifetime Earned:": "Total acumulado:",
+  "Lifetime Quarks:": "Total de Quarks obtidos:",
   "Lift a 1 g paper clip {0} meters.": "Levante um clipe de papel de 1 g {0} metros.",
   "Lift a 1 mg grain of sand {0} millimeters.": "Levantar um grão de areia de 1 mg {0} milímetros.",
   "Lift a 1 mg speck of dust {0} meters.": "Levantar uma partícula de 1 mg de poeira {0} metros.",
-  "Lift a 100 g apple about {0} meters for every possible order of a 52-card deck.": "Levantar uma maçã de 100 g sobre {0} metros para cada ordem possível de um baralho de 52 cartas.",
+  "Lift a 100 g apple about {0} meters for every possible order of a 52-card deck.": "Erga uma maçã de 100 g por cerca de {0} metros para cada ordem possível de um baralho de 52 cartas.",
   "Lift a tiny 50 mg raindrop {0} meters.": "Levante uma pequena gota de chuva de 50 mg {0} metros.",
   "Lift {0} five-gram dice to the top of a 2 m shelf.": "Levante {0} dados de cinco gramas para o topo de uma prateleira de 2 m.",
   "Lift {0} metric tons one kilometer above the ground.": "Levantar {0} toneladas métricas um quilômetro acima do solo.",
-  "Lift {0} people weighing 75 kg each up ten 3 m floors.": "Levantar {0} pessoas pesando 75 kg cada um até dez pisos de 3 m.",
+  "Lift {0} people weighing 75 kg each up ten 3 m floors.": "Erga {0} pessoas de 75 kg por dez andares de 3 m cada.",
   "Lift {0} small 100 g apples one meter.": "Levantar {0} pequenas maçãs de 100 g um metro.",
   "Load": "Carregar",
   "Loading": "Carregando",
@@ -8598,49 +8607,49 @@ const PT_BR_COPY = Object.freeze({
   "Machine Learning available": "Machine Learning disponível",
   "Machine Learning info": "Informações sobre Machine Learning",
   "Machine Learning levels, Setup Optimizations, Particle Syntheses (duration, SP/Quarks gained, perk build), perks allocated, Power Cell purchases, and challenge starts/completions/failures.": "níveis de Machine Learning, Setup Optimizations, Sínteses de Partículas (duração, SP e Quarks ganhos, combinação de vantagens), vantagens alocadas, compras de Células de Energia e desafios iniciados, concluídos ou fracassados.",
-  "Major Computational Milestone (SO3)!": "Milho Computacional Maior (SO3)!",
+  "Major Computational Milestone (SO3)!": "Grande marco computacional (SO3)!",
   "Make It Count": "Faça valer a pena",
   "Malformed save code structure.": "Estrutura de código de salvamento mal formada.",
   "Matches primary target": "Corresponde ao alvo principal",
   "Matrix": "Matriz",
   "MAX": "MÁX.",
   "Max": "Máx.",
-  "Max Backpropagator level ({0}) reached.": "Max Backpropagator nível ({0}) alcançado.",
-  "Max Level": "Nível Máxima",
-  "MAX level reached": "Nível MAX atingido",
+  "Max Backpropagator level ({0}) reached.": "O Backpropagator atingiu o nível máximo ({0}).",
+  "Max Level": "Nível máximo",
+  "MAX level reached": "Nível máximo atingido",
   "MAXED": "NO LIMITE",
-  "Maximum Power Cells reached ({0}/{1}).": "Células de Energia Máxima alcançadas ({0}/{1}).",
+  "Maximum Power Cells reached ({0}/{1}).": "Limite de Células de Energia atingido ({0}/{1}).",
   "Measure": "Medição",
   "Measures the percentage change in gross Energy production per second.": "Mede a variação percentual da produção bruta de energia por segundo.",
-  "Mechanics Navigation": "Navegação Mecânica",
+  "Mechanics Navigation": "Navegação pelo Guia de Mecânicas",
   "Message from the Dev": "Mensagem do desenvolvedor",
   "Micro Base: {0} → 1.21": "Base do Microprocessador: {0} → 1.21",
-  "Microarch. (s2):": "Microarca. (s2):",
+  "Microarch. (s2):": "Microarq. (s2):",
   "Microarchitecture": "Microarquitetura",
-  "MicroBase = 1.21 (was 1.12)": "MicroBase = 1.21 (foi 1.12)",
+  "MicroBase = 1.21 (was 1.12)": "MicroBase = 1.21 (antes, 1.12)",
   "Microprocessor": "Microprocessador",
-  "Microprocessor (Unique Device)": "Microprocessador (Dispositivo Unico)",
+  "Microprocessor (Unique Device)": "Microprocessador (dispositivo único)",
   "Microprocessor / Overclocker": "Microprocessador / Overclocker",
   "Microprocessor base rises from 1.12 to 1.21 (also applies to Overclocker).": "A base do microprocessador sobe de 1.12 para 1.21 (também se aplica a Overclocker).",
   "Microprocessor Boost:": "Aumento do Microprocessador:",
   "Microprocessor Configuration": "Configuração do Microprocessador",
-  "Microprocessor info": "Informação do microprocessador",
+  "Microprocessor info": "Informações sobre o Microprocessador",
   "Microprocessor is disabled for the entire attempt.": "O microprocessador está desativado para toda a tentativa.",
-  "Microprocessor not owned": "Microprocessador não pertencente",
+  "Microprocessor not owned": "Microprocessador ainda não adquirido",
   "Migration save warning: {0}": "Aviso de salvamento de migração: {0}",
-  "Milestone Unlocks:": "Desbloqueia o Marco:",
+  "Milestone Unlocks:": "Desbloqueios por marco:",
   "Min Interval (s)": "Intervalo mínimo (s)",
   "Min ML": "Mín ML",
   "Min:": "Mín.:",
-  "Minimum cycle interval is {0} ms until a faster clock perk is unlocked.": "Intervalo de ciclo mínimo é {0} ms até que um clock mais rápido seja desbloqueado.",
-  "Minimum {0} ms. Unlock Clock Divider (a4), Servo Motors (a7), Photonics (a10), or Singularity (a14) to run faster.": "Mínimo {0} ms. Desbloquear o Divisor do Relógio (a4), Servo Motors (a7), Fotônico (a10), ou Singularidade (a14) para correr mais rápido.",
+  "Minimum cycle interval is {0} ms until a faster clock perk is unlocked.": "O intervalo mínimo entre ciclos é de {0} ms até você desbloquear uma vantagem que acelere o relógio de automação.",
+  "Minimum {0} ms. Unlock Clock Divider (a4), Servo Motors (a7), Photonics (a10), or Singularity (a14) to run faster.": "Mínimo de {0} ms. Desbloqueie Divisor de frequência (a4), Servomotores (a7), Fotônica (a10) ou Singularidade (a14) para acelerar os ciclos.",
   "Missing prerequisites for {0}.": "Faltam pré-requisitos para {0}.",
-  "ML12 remains allowed with a warning. Entering ML12 before reaching Backpropagator Level 3 fails the challenge.": "O ML12 permanece permitido com um aviso. A entrada do ML12 antes de atingir Backpropagator Nível 3 falha no desafio.",
-  "ML: {0} · SO: {1} · Cells: {2} (spent {3} Q) · Ruleset: {4}": "ML: {0} · SO: {1} Células: {2} (espendido {3} Q) · Regras: {4}",
-  "ML{0}/3 · AImp Transistors disabled": "ML{0}/3 · AImp Transistores desactivados",
-  "ML{0}/4 · First 2 installs: {1}": "ML{0}/4 · Primeiras instalações: {1}",
-  "ML{0}/4 · No Transistor reassignment": "ML{0}/4 · Nenhuma reatribuição do transistor",
-  "ML{0}/8 · Transistors: {1}/{2} ({3} left)": "ML{0}/8 · Transistores: {1}/{2} ({3} esquerda)",
+  "ML12 remains allowed with a warning. Entering ML12 before reaching Backpropagator Level 3 fails the challenge.": "ML12 continua disponível, com um aviso. Chegar a ML12 antes de atingir o nível 3 do Backpropagator encerra o desafio com falha.",
+  "ML: {0} · SO: {1} · Cells: {2} (spent {3} Q) · Ruleset: {4}": "ML: {0} · SO: {1} · Células: {2} ({3} Q gastos) · Regras: {4}",
+  "ML{0}/3 · AImp Transistors disabled": "ML{0}/3 · Transistores de AImp desativados",
+  "ML{0}/4 · First 2 installs: {1}": "ML{0}/4 · 2 primeiras instalações: {1}",
+  "ML{0}/4 · No Transistor reassignment": "ML{0}/4 · Realocação de Transistores proibida",
+  "ML{0}/8 · Transistors: {1}/{2} ({3} left)": "ML{0}/8 · Transistores: {1}/{2} ({3} restantes)",
   "ML{0}/9 · ARec produced since SO1: {1}/{2}": "ML{0}/9 · ARec produzido desde SO1: {1}/{2}",
   "ML{0}/9 · Study Levels: {1}/{2}": "ML{0}/9 · Níveis de estudo: {1}/{2}",
   "ML{0}/{1} · Microprocessor disabled": "ML{0}/{1} · Microprocessador desativado",
@@ -8650,50 +8659,50 @@ const PT_BR_COPY = Object.freeze({
   "Move up": "Subir",
   "Move {0} electrons across a one-volt difference.": "Mover {0} elétrons através de uma diferença de um volt.",
   "Move:": "Mover:",
-  "Moves Backpropagator softcap start from 63 to 120 ARed (scale 100 -> 150).": "Movimentos Backpropagator softcap começam de 63 para 120 ARed (escala 100 -> 150).",
+  "Moves Backpropagator softcap start from 63 to 120 ARed (scale 100 -> 150).": "Adia de 63 para 120 ARed o ponto em que os ganhos do Backpropagator diminuem (escala de 100 para 150).",
   "Mult at {0} SP: {1}x": "Mult em {0} SP: {1}x",
   "Multiplier = ({0})": "Multiplicador = ({0})",
-  "Multiplies Available Data contributed by Algorithms by 1.5x.": "Multiplica os dados disponíveis contribuídos por Algoritmos por 1.5x.",
-  "Multiplies Study speed by Backpropagator multiplier raised to 0.15. Requires 100e9 Q.": "Multiplica a velocidade do estudo por Backpropagator multiplicador elevado para 0.15. Requer 100e9 Q.",
-  "Multiplies the ML pressure exponent max(early, late) by 0.8 (applied once).": "Multiplica o expoente de pressão ML max(início, tarde) por 0.8 (aplicado uma vez).",
+  "Multiplies Available Data contributed by Algorithms by 1.5x.": "Multiplica por 1.5x os Dados disponíveis gerados pelos algoritmos.",
+  "Multiplies Study speed by Backpropagator multiplier raised to 0.15. Requires 100e9 Q.": "Multiplica a velocidade de Estudo pelo multiplicador do Backpropagator elevado a 0.15. Requer 100e9 Q.",
+  "Multiplies the ML pressure exponent max(early, late) by 0.8 (applied once).": "Multiplica uma vez por 0.8 o expoente de pressão de ML, max(early, late).",
   "Need 100 Data": "Precisa de 100 Dados",
-  "Need 2+ T on {0}": "Preciso de 2+ T em {0}",
-  "Needs 2+ T": "Precisa de 2+ T",
+  "Need 2+ T on {0}": "Requer pelo menos 2 T em {0}",
+  "Needs 2+ T": "Requer pelo menos 2 T",
   "Needs more Transistors": "Precisa de mais transistores",
   "Needs {0}": "Precisa de {0}",
-  "Needs {0} ARed (have {1}).": "Necessidades {0} ARed (tem {1}).",
-  "Needs {0} SP ({1} available)": "Necessidades {0} SP ({1} disponível)",
-  "Needs {0} SP ({1} free) & {2} Q": "Necessidades {0} SP ({1} livre) & {2} Q",
+  "Needs {0} ARed (have {1}).": "Requer {0} ARed ({1} disponíveis).",
+  "Needs {0} SP ({1} available)": "Requer {0} SP ({1} disponíveis)",
+  "Needs {0} SP ({1} free) & {2} Q": "Requer {0} SP ({1} livres) e {2} Q",
   "Net Energy Stored:": "Energia líquida armazenada:",
-  "Net Production = Gross Production − Overflow Decay. Click for details.": "Produção líquida = Produção bruta − Decaimento do excesso. Clique para mais detalhes.",
+  "Net Production = Gross Production − Overflow Decay. Click for details.": "Produção líquida = Produção bruta − Decaimento por Excedente. Clique para ver os detalhes.",
   "Net Rate:": "Taxa líquida:",
-  "Net:": "Líquido:",
+  "Net:": "Líquida:",
   "Neural Processor": "Processador Neural",
-  "New affordable device available": "Novo dispositivo acessível disponível",
-  "New Build: {0}": "Nova compilação: {0}",
+  "New affordable device available": "Novo dispositivo ao seu alcance",
+  "New Build: {0}": "Nova configuração: {0}",
   "New Infrastructure Unlocked (SO1)!": "Nova Infraestrutura Desbloqueada (SO1)!",
   "New Scientific Discovery (SO2)!": "Nova Descoberta Científica (SO2)!",
-  "New Total / Free SP": "Novo Total / Livre SP",
+  "New Total / Free SP": "Novo total / SP livres",
   "Next": "Próximo",
-  "NEXT COST": "CUSTO PRÓXIMO",
+  "NEXT COST": "PRÓXIMO CUSTO",
   "Next Level Cost:": "Custo do Próximo Nível:",
   "Next SP at:": "Próximo SP em:",
-  "Next SP Req:": "Próxima SP Req:",
+  "Next SP Req:": "Requisito para o próximo SP:",
   "Next SP: {0}": "Próximo SP: {0}",
   "Next Transistor on a different Study completes EC01.": "Próximo Transistor em um Estudo diferente completa EC01.",
   "Next Unit Cost:": "Custo da Unidade Seguinte:",
   "No": "Não",
-  "No active challenge.": "Nenhum desafio activo.",
+  "No active challenge.": "Nenhum desafio ativo.",
   "No browser user-agent string, hardware specs, or equipment fingerprint — the data cannot identify you or your device.": "Nenhuma string de usuário-agente do navegador, especificações de hardware ou impressão digital do equipamento – os dados não podem identificar você ou seu dispositivo.",
-  "No cap": "Sem tampa",
+  "No cap": "Sem limite",
   "No eligible Study targets.": "Não existem alvos de estudo elegíveis.",
   "No IP address stored in event records, no location data, and no cookies or cross-site tracking.": "Nenhum endereço IP armazenado em registros de eventos, sem dados de localização e sem cookies ou rastreamento entre sites.",
   "No limit": "Sem limite",
   "No moving, returning, swapping, rebalancing, Auto-Relocation, or preset redistribution of existing Transistors. Installing new Transistors directly and changing Microprocessor target remain allowed.": "É proibido mover, devolver, trocar, rebalancear, realocar automaticamente ou redistribuir por predefinição os Transistores existentes. Ainda é possível instalar novos Transistores diretamente e mudar o alvo do Microprocessador.",
   "No name, email address, login, or personal identifier.": "Sem nome, endereço de e-mail, login ou identificador pessoal.",
   "No personal information, names, emails, accounts, cookies, advertising trackers, or device fingerprints are collected. Unsent logs are automatically deleted from your browser as soon as delivery is confirmed.": "Não são coletadas informações pessoais, nomes, e-mails, contas, cookies, rastreadores de publicidade ou impressões digitais de dispositivos. Os registros não enviados são automaticamente excluídos do seu navegador assim que a entrega é confirmada.",
-  "No positive weight for unlocked non-locked Studies.": "Nenhum peso positivo para estudos desbloqueados não bloqueados.",
-  "No reward granted. Your current run has been preserved and all restrictions have been lifted.": "A sua execução actual foi preservada e todas as restrições foram levantadas.",
+  "No positive weight for unlocked non-locked Studies.": "Nenhum Estudo disponível para alocação tem peso maior que zero.",
+  "No reward granted. Your current run has been preserved and all restrictions have been lifted.": "Você não recebeu recompensa. Sua partida atual foi mantida e todas as restrições foram removidas.",
   "No rules configured yet.": "Ainda não foram configuradas regras.",
   "NO SP": "SEM SP",
   "Node {0} is not reachable from root.": "Não é possível alcançar o nó {0} a partir de root.",
@@ -8709,43 +8718,43 @@ const PT_BR_COPY = Object.freeze({
   "Not yet reached": "Ainda não alcançado",
   "Note:": "Nota:",
   "Note: 0 new SP will be gained at this Energy balance (Quarks{0} only).": "Observação: com esta quantidade de Energia, você ganhará 0 SP novos (apenas Quarks{0}).",
-  "Note: Machine Learning resets Study Levels without refunding purchases.": "Nota: Machine Learning redefinir Níveis de estudo sem reembolsar compras.",
+  "Note: Machine Learning resets Study Levels without refunding purchases.": "O Machine Learning zera os Níveis de Estudo sem reembolsar as compras.",
   "Observed:": "Observado:",
   "Obsidian Purple": "Roxo Obsidiano",
   "of a single run.": "em uma única partida.",
   "Off": "Desligado",
-  "Offline simulation: {0} recovered, +{1} net energy{2}.": "Simulação desligada: {0} recuperado, +{1} energia líquida{2}.",
-  "Old Build: {0}": "Construção antiga: {0}",
+  "Offline simulation: {0} recovered, +{1} net energy{2}.": "Simulação offline: {0} de progresso recuperado, +{1} de Energia líquida{2}.",
+  "Old Build: {0}": "Configuração anterior: {0}",
   "on GitHub.": "no GitHub.",
   "on Instagram and Threads) and let me know what could be better!": "no Instagram e no Threads) e me conte o que pode melhorar!",
   "On the Science Tree, a new branch reveals itself.": "Na Árvore de Ciência, um novo ramo se revela.",
-  "once confirmed received — your save file is never bloated or altered.": "uma vez confirmado recebido — seu arquivo de salvamento nunca é inchado ou alterado.",
+  "once confirmed received — your save file is never bloated or altered.": "assim que o recebimento é confirmado. O arquivo do save não é ampliado nem alterado.",
   "Once per ML": "Uma vez por ML",
   "Once per SO": "Uma vez por SO",
   "Once per Synthesis": "Uma vez por síntese",
-  "One hour of output from {0} one-gigawatt power stations.": "Uma hora de saída de {0} um-gigawatt.",
-  "One key per digit at 5 keys a second. Typing the whole joules would take {0} minutes.": "Uma chave por dígito a 5 teclas por segundo. Dactilografar os joules inteiros levaria {0} minutos.",
-  "Only {0} Transistors left before SO resets hardware.": "Apenas {0}  Transistores deixados antes de SO redefinir hardware.",
+  "One hour of output from {0} one-gigawatt power stations.": "Uma hora de produção de {0} usinas de 1 GW.",
+  "One key per digit at 5 keys a second. Typing the whole joules would take {0} minutes.": "Com uma tecla por dígito e cinco teclas por segundo, digitar o valor inteiro em joules levaria {0} minutos.",
+  "Only {0} Transistors left before SO resets hardware.": "Restam {0} Transistores antes de a SO reiniciar o hardware.",
   "only), game/ruleset version, and short JavaScript error messages if a bug occurs.": "apenas), versão do jogo e das regras, e mensagens curtas de erro em JavaScript caso ocorra um bug.",
   "OPEN": "ABERTO",
-  "Operational metrics and status overview for {0}.": "métricas operacionais e visão geral de status para {0}.",
+  "Operational metrics and status overview for {0}.": "Métricas de operação e resumo do estado de {0}.",
   "Optional anonymous gameplay logs (no personal data). Confirmed logs are cleared from your browser immediately after upload.": "Registros anônimos opcionais das partidas, sem dados pessoais. Os registros confirmados são apagados do navegador imediatamente após o envio.",
   "OR": "OU",
   "or reach out on social media (": "ou me procure nas redes sociais (",
   "Out of nowhere, a gentle, strangely captivating voice fills the silence.": "Do nada, uma voz suave e estranhamente cativante rompe o silêncio.",
-  "Output:": "Saída:",
+  "Output:": "Produção:",
   "Overclock Bonus:": "Bônus do Overclock:",
-  "Overclocker (Unique Device)": "Overclocker (Dispositivo Unico)",
+  "Overclocker (Unique Device)": "Overclocker (dispositivo único)",
   "Overclocker Active": "Overclocker Ativo",
   "Overclocker active": "Overclocker ativo",
   "Overclocker info": "Informações sobre o Overclocker",
   "Overflow Decay": "Decaimento por Excedente",
-  "Overflow Decay is active after your first Particle Synthesis. Click to manage Power Cells in Science.": "Overflow Decay está ativo após sua primeira síntese de partículas. Clique para gerenciar Células de Energia na Ciência.",
+  "Overflow Decay is active after your first Particle Synthesis. Click to manage Power Cells in Science.": "O Decaimento por Excedente começa após a primeira Síntese de Partículas. Clique para gerenciar as Células de Energia na aba Ciência.",
   "Overflow Decay:": "Decaimento por Excedente:",
   "Owned": "Adquirido",
   "OWNED": "ADQUIRIDO",
-  "Owned Units:": "Unidades Próprias:",
-  "Owned:": "Propriedade:",
+  "Owned Units:": "Unidades adquiridas:",
+  "Owned:": "Quantidade adquirida:",
   "Participation is": "A participação é",
   "Particle Generator": "Gerador de partículas",
   "PARTICLE GENERATOR ONLINE": "GERADOR DE PARTÍCULAS ATIVO",
@@ -8758,352 +8767,353 @@ const PT_BR_COPY = Object.freeze({
   "Particles Era": "Era das Partículas",
   "PARTICLES ERA UNLOCKED": "ERA DAS PARTÍCULAS DESBLOQUEADA",
   "Particles Era Unlocked": "Era de Partículas Desbloqueada",
-  "Passively boosts AImp Data (no energy drain).": "Aumenta passivamente AImp Dados (sem drenagem de energia).",
-  "Passively multiplies": "Multiplicar passivamente",
-  "Passively multiplies AImp Data contribution up to a cap scaled by Setup Optimizations (no energy drain).": "Multiplica passivamente AImp Contribuição de dados até um limite dimensionado por Setup Optimizations (sem drenagem de energia).",
+  "Passively boosts AImp Data (no energy drain).": "Aumenta passivamente os Dados de AImp, sem consumir Energia.",
+  "Passively multiplies": "Multiplica passivamente",
+  "Passively multiplies AImp Data contribution up to a cap scaled by Setup Optimizations (no energy drain).": "Multiplica passivamente os Dados de AImp até um limite que aumenta com as Setup Optimizations, sem consumir Energia.",
   "Paste TES1:... save code here to transfer across devices": "Cole o código TES1:... do save aqui para transferi-lo entre dispositivos",
   "Pause": "Pausar",
-  "Paused": "Pausa",
-  "Peak E Since Synthesis:": "Pico E Desde a Síntese:",
+  "Paused": "Pausado",
+  "Peak E Since Synthesis:": "Pico de Energia desde a Síntese:",
   "Peak Energy Gate (since Synthesis)": "Pico de Energia exigido (desde a Síntese)",
   "Peak Gross Production Rate:": "Taxa de produção bruta máxima:",
-  "Pending next cycle": "Pendurando o ciclo seguinte",
+  "Pending next cycle": "Aguardando o próximo ciclo",
   "Per Unit (×SO):": "Por unidade (×SO):",
-  "Per-device mode: 1 | 10 | Max": "Modo por dispositivo: 1 .. 10 .. Max",
+  "Per-device mode: 1 | 10 | Max": "Modo por dispositivo: 1 | 10 | Máx.",
   "Per-device rules & priority reserve": "Regras por dispositivo e reserva de prioridade",
   "Perform Setup Optimization": "Realizar Setup Optimization",
-  "Perform Setup Optimization (Lv. 6)": "Execute Setup Optimization (Lv. 6)",
-  "Performing": "Realização",
-  "Perks": "Perfis",
+  "Perform Setup Optimization (Lv. 6)": "Executar Setup Optimization (nível 6)",
+  "Performing": "Em andamento",
+  "Perks": "Vantagens",
   "Permanent Multiplier:": "Multiplicador Permanente:",
-  "Permanent Reward Granted:": "Recompensa Permanente Concedido:",
-  "Permanent unlock; preserved across Machine Learning and Setup Optimization.": "Desbloqueamento permanente; preservado em Machine Learning e Setup Optimization.",
-  "Permanently improves operational device effectiveness across future cycles.": "Melhora permanentemente a eficácia do dispositivo operacional em ciclos futuros.",
-  "Permanently unlocked.": "Destrancada permanentemente.",
-  "Persistence failed: {0}": "Falha na persistência: {0}",
-  "Persistent AImp AutoCalculator (free after Synthesis, SO, and Challenge resets once unlocked).": "AutoCalculator de AImp permanente, gratuito após resets de Síntese, SO e Desafio depois de desbloqueado.",
-  "Persistent ARec AutoCalculator (free after Synthesis, SO, and Challenge resets once unlocked).": "AutoCalculator de ARec permanente, gratuito após resets de Síntese, SO e Desafio depois de desbloqueado.",
-  "Persistent ARed AutoCalculator (free after Synthesis, SO, and Challenge resets once unlocked).": "AutoCalculator de ARed permanente, gratuito após resets de Síntese, SO e Desafio depois de desbloqueado.",
-  "Persistent AUpg AutoCalculator (free after Synthesis, SO, and Challenge resets once unlocked).": "AutoCalculator de AUpg permanente, gratuito após resets de Síntese, SO e Desafio depois de desbloqueado.",
-  "Persists across Machine Learning. Resets on Setup Optimization and Synthesis.": "Persiste em Machine Learning. Reinicia em Setup Optimization e Síntese.",
-  "Phosphor green terminal": "Terminal verde de fósforo",
-  "Photonics": "Fotônicos",
-  "Photonics (a10)": "Fotônico (a10)",
+  "Permanent Reward Granted:": "Recompensa permanente concedida:",
+  "Permanent unlock; preserved across Machine Learning and Setup Optimization.": "Desbloqueio permanente, mantido após Machine Learning e Setup Optimization.",
+  "Permanently improves operational device effectiveness across future cycles.": "Aumenta permanentemente a eficácia dos dispositivos nos próximos ciclos.",
+  "Permanently unlocked.": "Desbloqueado permanentemente.",
+  "Persistence failed: {0}": "Não foi possível salvar: {0}",
+  "Persistent AImp AutoCalculator (free after Synthesis, SO, and Challenge resets once unlocked).": "AutoCalculator permanente de AImp. Depois de desbloqueado, é concedido gratuitamente após reinícios de Síntese, SO e Desafios.",
+  "Persistent ARec AutoCalculator (free after Synthesis, SO, and Challenge resets once unlocked).": "AutoCalculator permanente de ARec. Depois de desbloqueado, é concedido gratuitamente após reinícios de Síntese, SO e Desafios.",
+  "Persistent ARed AutoCalculator (free after Synthesis, SO, and Challenge resets once unlocked).": "AutoCalculator permanente de ARed. Depois de desbloqueado, é concedido gratuitamente após reinícios de Síntese, SO e Desafios.",
+  "Persistent AUpg AutoCalculator (free after Synthesis, SO, and Challenge resets once unlocked).": "AutoCalculator permanente de AUpg. Depois de desbloqueado, é concedido gratuitamente após reinícios de Síntese, SO e Desafios.",
+  "Persists across Machine Learning. Resets on Setup Optimization and Synthesis.": "Mantido após Machine Learning. Reiniciado após Setup Optimization e Síntese.",
+  "Phosphor green terminal": "Terminal de fósforo verde",
+  "Photonics": "Fotônica",
+  "Photonics (a10)": "Fotônica (a10)",
   "Planned Power Cells exceed the cap ({0}).": "Células de Energia Planejadas excedem o limite máximo ({0}).",
   "Positive Feedback": "Feedback Positivo",
-  "Power a 100 W lamp for {0} seconds for each possible shuffle of a 52-card deck.": "Ativar uma lâmpada de 100 W para {0} segundos para cada possível embaralhamento de um baralho de 52 cartas.",
+  "Power a 100 W lamp for {0} seconds for each possible shuffle of a 52-card deck.": "Acenda uma lâmpada de 100 W por {0} segundos para cada ordem possível de um baralho de 52 cartas.",
   "Power Cell Amount:": "Quantidade de Células de Energia:",
   "Power Cells": "Células de Energia",
-  "Power Cells (Cap):": "Células de alimentação (Cap):",
-  "Power Cells unlock after your first Particle Synthesis.": "Células de Energia desbloqueiam após sua primeira síntese de partículas.",
+  "Power Cells (Cap):": "Células de Energia (limite):",
+  "Power Cells unlock after your first Particle Synthesis.": "As Células de Energia ficam disponíveis após a primeira Síntese de Partículas.",
   "Power House": "Central de Energia",
   "Pre-migration backup warning: {0}": "Aviso de backup pré-migração: {0}",
   "Prerequisites ({0})": "Pré-requisitos ({0})",
   "Preserved": "Preservado",
   "Preserves:": "Preserva:",
-  "Preset slot not found.": "Não foi encontrada a posição predefinida.",
-  "Preset Switches / Auto BP:": "Interruptores predefinidos / Auto BP:",
-  "Preset {0}": "Predefinição {0}",
-  "Preset {0} name": "Nome {0} predefinido",
+  "Preset slot not found.": "Não foi possível encontrar a posição da configuração.",
+  "Preset Switches / Auto BP:": "Trocas de configuração / BP automático:",
+  "Preset {0}": "Configuração {0}",
+  "Preset {0} name": "Nome da configuração {0}",
   "Press M to run Machine Learning": "Pressione M para executar Machine Learning",
   "Press T to install Transistor into A.Imp": "Pressione T para instalar o Transistor em A.Imp",
-  "Prestige Multiplier:": "Multiplicador Prestige:",
-  "Preview Lv. {0} → {1}: ARed {2} → {3} · Mult {4}× → {5}× —": "Visualização Lv. {0} → {1}: ARed {2} → {3} · Mult {4}× → {5}×",
-  "Preview:": "Antevisão:",
+  "Prestige Multiplier:": "Multiplicador de prestígio:",
+  "Preview Lv. {0} → {1}: ARed {2} → {3} · Mult {4}× → {5}× —": "Prévia do nível {0} → {1}: ARed {2} → {3} · Multiplicador {4}× → {5}× —",
+  "Preview:": "Prévia:",
   "Previous": "Anterior",
   "Priority Reserve (a5):": "Reserva Prioritária (a5):",
   "Privacy &amp; Playtest Logs": "Privacidade e registros do teste de jogo",
   "Processor": "Processador",
-  "Processor info": "Informações do processador",
+  "Processor info": "Informações sobre o Processador",
   "Processor mult ({0} owned)": "Multiplicador do Processador ({0} adquiridos)",
-  "Produced {0} or more Algorithm Recalculations since SO1.": "Produzido {0} ou mais Algorithm Recalculations desde SO1.",
-  "Produces 1 A.Imp unit upon each completion.": "Produz 1 unidade A.Imp após cada conclusão.",
+  "Produced {0} or more Algorithm Recalculations since SO1.": "Você produziu {0} ou mais Algorithm Recalculations desde SO1.",
+  "Produces 1 A.Imp unit upon each completion.": "Produz 1 A.Imp ao concluir cada estudo.",
   "Production Multiplier:": "Multiplicador de Produção:",
   "Profile not found.": "Perfil não encontrado.",
   "Profile {0}": "Perfil {0}",
-  "PROGRESSION RECORDS": "REGISTO DE PROGRESSÃO",
+  "PROGRESSION RECORDS": "HISTÓRICO DE PROGRESSO",
   "Purchase failed.": "A compra falhou.",
-  "Purchased 1 Power Cell": "Comprado 1 Célula de Energia",
-  "Purchased {0} Power Cell(s)": "Células de energia compradas {0}",
-  "Purchases and allocates one Transistor directly to {0}.": "Compras e aloca um Transistor diretamente para {0}.",
-  "Pure black & violet glow": "Puro brilho preto e violeta",
+  "Purchased 1 Power Cell": "Você comprou 1 Célula de Energia",
+  "Purchased {0} Power Cell(s)": "Você comprou {0} Células de Energia",
+  "Purchases and allocates one Transistor directly to {0}.": "Compra um Transistor e o aloca diretamente em {0}.",
+  "Pure black & violet glow": "Preto puro com brilho violeta",
   "Pure black with violet glow": "Preto puro com brilho violeta",
-  "Purpose:": "Objectivo:",
-  "Push Energy": "Impulsionar energia",
-  "Q Spent on Cells:": "Q Gastado em Células:",
+  "Purpose:": "Objetivo:",
+  "Push Energy": "Impulsionar a produção de Energia",
+  "Q Spent on Cells:": "Q gastos em Células:",
   "Quantum": "Quântico",
-  "Quantum Annealing": "Analisação Quântica",
+  "Quantum Annealing": "Recozimento quântico",
   "Quantum Calc (q1):": "Calc Quântico (q1):",
   "Quantum Calculation": "Cálculo Quântico",
   "Quantum Superposition": "Superposição Quântica",
   "Quantum Superposition (q2)": "Superposição Quântica (q2)",
-  "Quantum Tunneling": "Túnel Quântico",
-  "Quarks Gained": "Ganharam Quarks",
-  "Quick hotkey controls": "Controles rápidos de teclas de atalho",
-  "Raises gross production above 1 J/s to the power of 1.15 (applied once).": "Aumenta a produção bruta acima de 1 J/s para o poder de 1.15 (aplicado uma vez).",
-  "Raises the Backpropagator resonance base from 3.39 to 3.75.": "Eleva a base de ressonância Backpropagator de 3.39 para 3.75.",
-  "Raises the Flyback exponential base from 1.25 to 1.32.": "Eleva a base exponencial Flyback de 1.25 para 1.32.",
-  "Raises the RAM AImp Data bonus cap from +300% (×4) to +500% (×6).": "Aumenta o limite de bônus RAM AImp de +300% (×4) para +500% (×6).",
-  "Raises the RAM AImp Data bonus cap from +300% (×4) to +{0}% (×{1}).": "Aumenta o limite de bônus RAM AImp de +300% (×4) para +{0}% (×{1}).",
-  "RAM bonus cap: 3.0 -> 5.0 (+500%, ×6 total)": "RAM Bonificação de bônus: 3.0 -> 5.0 (+500%, ×6 total)",
-  "RAM Extra Data:": "RAM Dados extras:",
-  "RAM Units (Bonus):": "RAM Unidades (Bonus):",
-  "Reach 3,000 A.Red to unlock the": "Alcançar 3.000 A.Red para desbloquear o",
+  "Quantum Tunneling": "Tunelamento quântico",
+  "Quarks Gained": "Quarks obtidos",
+  "Quick hotkey controls": "Controles de atalho",
+  "Raises gross production above 1 J/s to the power of 1.15 (applied once).": "Quando a produção bruta ultrapassa 1 J/s, aplica uma vez o expoente de 1.15.",
+  "Raises the Backpropagator resonance base from 3.39 to 3.75.": "Eleva a base de ressonância do Backpropagator de 3.39 para 3.75.",
+  "Raises the Flyback exponential base from 1.25 to 1.32.": "Eleva a base exponencial de Flyback de 1.25 para 1.32.",
+  "Raises the RAM AImp Data bonus cap from +300% (×4) to +500% (×6).": "Aumenta de +300% (×4) para +500% (×6) o limite do bônus de RAM nos Dados de AImp.",
+  "Raises the RAM AImp Data bonus cap from +300% (×4) to +{0}% (×{1}).": "Aumenta de +300% (×4) para +{0}% (×{1}) o limite do bônus de RAM nos Dados de AImp.",
+  "RAM bonus cap: 3.0 -> 5.0 (+500%, ×6 total)": "Limite do bônus de RAM: 3.0 -> 5.0 (+500%, total de ×6)",
+  "RAM Extra Data:": "Dados extras da RAM:",
+  "RAM Units (Bonus):": "Unidades de RAM (bônus):",
+  "Reach 3,000 A.Red to unlock the": "Chegue a 3.000 A.Red para desbloquear o",
   "Reach 5 historical SP to reveal": "Alcance 5 SP históricos para revelar",
-  "Reach Backpropagator Level 3 before reaching ML12.": "Alcançar Backpropagator Nível 3 antes de atingir o ML12.",
-  "Reach Backpropagator Level {0} before reaching ML{1}.": "Alcançar Backpropagator Nível {0} antes de atingir ML{1}.",
-  "Reach ML3 without assigning Transistors to Algorithm Improvements.": "Alcançar o ML3 sem atribuir transistores a Algorithm Improvements.",
-  "Reach ML4 without reassigning Transistors, or install your first two Transistors on different Studies.": "Alcance o ML4 sem reatribuir Transistores, ou instale seus dois primeiros Transistores em estudos diferentes.",
+  "Reach Backpropagator Level 3 before reaching ML12.": "Chegue ao nível 3 do Backpropagator antes de ML12.",
+  "Reach Backpropagator Level {0} before reaching ML{1}.": "Chegue ao nível {0} do Backpropagator antes de ML{1}.",
+  "Reach ML3 without assigning Transistors to Algorithm Improvements.": "Chegue a ML3 sem alocar Transistores em Algorithm Improvement.",
+  "Reach ML4 without reassigning Transistors, or install your first two Transistors on different Studies.": "Chegue a ML4 sem realocar Transistores ou instale os dois primeiros Transistores em Estudos diferentes.",
   "Reach ML4 without reassigning Transistors.": "Alcance ML4 sem realocar Transistores.",
-  "Reach ML6 without purchasing a Microprocessor.": "Alcançar o ML6 sem comprar um microprocessador.",
+  "Reach ML6 without purchasing a Microprocessor.": "Chegue a ML6 sem comprar um Microprocessador.",
   "Reach ML8 with at most 15 Transistors purchased across the entire challenge.": "Alcance o ML8 com, no máximo, 15 transistores comprados em todo o desafio.",
   "Reach ML8 with at most {0} Transistors purchased across the entire challenge.": "Alcance o ML8 com, no máximo, {0} Transistores comprados em todo o desafio.",
-  "Reach ML9 with at most 5 Study Level purchases across all Studies and resets.": "Alcance o ML9 com, no máximo, 5 compras de nível de estudo em todos os estudos e resets.",
-  "Reach ML9 with at most {0} Study Level purchases across all Studies and resets.": "Alcance o ML9 com no máximo {0} Compras de Nível de Estudo em todos os Estudos e reinicialização.",
-  "Reach ML9 with fewer than 200 Algorithm Recalculations produced since SO1.": "Alcançar o ML9 com menos de 200 Algorithm Recalculations produzidos desde SO1.",
-  "Reach ML9 with fewer than {0} Algorithm Recalculations produced since SO1.": "Alcançar o ML9 com menos de {0} Algorithm Recalculations produzido desde SO1.",
-  "Reach ML{0} without purchasing a Microprocessor.": "Alcançar ML{0} sem comprar um microprocessador.",
+  "Reach ML9 with at most 5 Study Level purchases across all Studies and resets.": "Chegue a ML9 com até 5 compras de Nível de Estudo no total, contando todos os Estudos e todos os reinícios de progresso.",
+  "Reach ML9 with at most {0} Study Level purchases across all Studies and resets.": "Chegue a ML9 com até {0} compras de Nível de Estudo no total, contando todos os Estudos e todos os reinícios de progresso.",
+  "Reach ML9 with fewer than 200 Algorithm Recalculations produced since SO1.": "Chegue a ML9 tendo produzido menos de 200 ARec desde SO1.",
+  "Reach ML9 with fewer than {0} Algorithm Recalculations produced since SO1.": "Chegue a ML9 tendo produzido menos de {0} ARec desde SO1.",
+  "Reach ML{0} without purchasing a Microprocessor.": "Chegue a ML{0} sem comprar um Microprocessador.",
   "Reach SO1 without buying Capacitors.": "Alcance o SO1 sem comprar Capacitores.",
   "Reach SO3 in under 60 minutes.": "Alcance o SO3 em menos de 60 minutos.",
-  "Reach SO{0} in under {1} minutes.": "Alcançar SO{0} em {1} minutos.",
-  "Reach {0} Stored Energy to initiate Particle Synthesis.": "Alcançar {0} Energia armazenada para iniciar a síntese de partículas.",
-  "Reached Backpropagator Level {0} before ML{1}.": "Atingido Backpropagator Nível {0} antes ML{1}.",
-  "Reached configured cap (Lv. {0}).": "Atingido o cap configurado (Lv. {0}).",
-  "Reached ML3 without assigning Transistors to AImp.": "Atingido ML3 sem atribuir transistores para AImp.",
-  "Reached ML4 without reassigning Transistors.": "Atingiu o ML4 sem reatribuir transistores.",
-  "Reached ML8 with {0}/{1} Transistors purchased.": "Atingido ML8 com {0}/{1} Transistores comprados.",
-  "Reached ML9 with {0} Algorithm Recalculations produced since SO1.": "Atingiu o ML9 com {0} Algorithm Recalculations produzido desde SO1.",
-  "Reached ML9 with {0}/{1} Study Level purchases.": "Atingido ML9 com {0}/{1} Compras de Nível de Estudo.",
-  "Reached ML{0} without purchasing a Microprocessor.": "Alcançado ML{0} sem comprar um microprocessador.",
+  "Reach SO{0} in under {1} minutes.": "Chegue a SO{0} em menos de {1} minutos.",
+  "Reach {0} Stored Energy to initiate Particle Synthesis.": "Acumule {0} de Energia armazenada para iniciar a Síntese de Partículas.",
+  "Reached Backpropagator Level {0} before ML{1}.": "Você chegou ao nível {0} do Backpropagator antes de ML{1}.",
+  "Reached configured cap (Lv. {0}).": "Limite configurado atingido (nível {0}).",
+  "Reached ML3 without assigning Transistors to AImp.": "Você chegou a ML3 sem alocar Transistores em AImp.",
+  "Reached ML4 without reassigning Transistors.": "Você chegou a ML4 sem realocar Transistores.",
+  "Reached ML8 with {0}/{1} Transistors purchased.": "Você chegou a ML8 com {0}/{1} Transistores comprados.",
+  "Reached ML9 with {0} Algorithm Recalculations produced since SO1.": "Você chegou a ML9 com {0} ARec produzidos desde SO1.",
+  "Reached ML9 with {0}/{1} Study Level purchases.": "Você chegou a ML9 com {0}/{1} compras de Nível de Estudo.",
+  "Reached ML{0} without purchasing a Microprocessor.": "Você chegou a ML{0} sem comprar um Microprocessador.",
   "Reached SO1 without buying Capacitors.": "Atingiu o SO1 sem comprar Capacitores.",
-  "Reached SO{0} in under {1} minutes.": "Atingido SO{0} em {1} minutos.",
+  "Reached SO{0} in under {1} minutes.": "Você chegou a SO{0} em menos de {1} minutos.",
   "Reached ✓": "Alcançado ✓",
-  "Read one digit per second and the whole joules would take {0} hours to read.": "Leia um dígito por segundo e todo o joules levaria {0} horas para ser lido.",
+  "Read one digit per second and the whole joules would take {0} hours to read.": "Lendo um dígito por segundo, você levaria {0} horas para ler o valor inteiro em joules.",
   "Ready": "Pronto",
   "Ready for synthesis": "Pronto para a síntese",
-  "Ready to synthesize: +{0} SP and +{1} Quarks. Opens Science planning.": "Pronto para sintetizar: +{0} SP e +{1} Quarks. Abre o planejamento da Ciência.",
+  "Ready to synthesize: +{0} SP and +{1} Quarks. Opens Science planning.": "Síntese disponível: +{0} SP e +{1} Quarks. Abre o planejamento da Ciência.",
   "Ready!": "Pronto!",
-  "Reassign": "Reatribuir",
-  "Recalculations (ARec):": "Recálculos (ARec):",
+  "Reassign": "Realocar",
+  "Recalculations (ARec):": "Recálculos de algoritmo (ARec):",
   "Recorded time:": "Tempo registrado:",
-  "RECORDS & ACHIEVEMENTS": "REGIÕES E REALIZAÇÕES",
+  "RECORDS & ACHIEVEMENTS": "RECORDES E CONQUISTAS",
   "Recovering dormant systems…": "Reativando sistemas adormecidos…",
   "Recursive AI": "IA recursiva",
   "Recursive AI (s11):": "IA recursiva (s11):",
-  "Red": "Vermelho",
-  "Redesigns (ARed):": "Reprojetar (ARed):",
-  "Reduces base Study duration from 0.5 s to 0.4 s.": "Reduz a duração do estudo base de 0.5s para 0.4s.",
+  "Red": "Red",
+  "Redesigns (ARed):": "Redesenhos de algoritmo (ARed):",
+  "Reduces base Study duration from 0.5 s to 0.4 s.": "Reduz o tempo base de pesquisa de 0.5 s para 0.4 s.",
   "Reduces Capacitor base price by 30%.": "Reduz o preço base do capacitor em 30%.",
-  "Reduces Device prices by 0.5% compounded per order of magnitude of current Quarks. Requires 100e21 Q.": "Reduz os preços do dispositivo em 0.5% composto por ordem de magnitude dos Quarks atuais. Requer 100e21 Q.",
-  "Reduces Machine Learning Data (XP) requirement by 25%.": "Reduz em 25% o requisito Machine Learning Dados (XP).",
-  "Reduces Study conversion cost from 12 to 10 units without reducing output strength.": "Reduz o custo de conversão do estudo de 12 para 10 unidades sem reduzir a força de saída.",
+  "Reduces Device prices by 0.5% compounded per order of magnitude of current Quarks. Requires 100e21 Q.": "Aplica uma redução composta de 0.5% ao preço dos dispositivos por ordem de grandeza do saldo de Quarks. Requer 100e21 Q.",
+  "Reduces Machine Learning Data (XP) requirement by 25%.": "Reduz em 25% os Dados (XP) necessários para Machine Learning.",
+  "Reduces Study conversion cost from 12 to 10 units without reducing output strength.": "Reduz de 12 para 10 unidades o custo de conversão dos Estudos, sem enfraquecer o algoritmo produzido.",
   "Reduces the shared automation cycle interval from 100 ms to 10 ms (up to 100 cycles/s).": "Reduz o intervalo de ciclo de automação compartilhado de 100 ms para 10 ms (até 100 ciclos/s).",
   "Reduces the shared automation cycle interval from 2 s to 500 ms.": "Reduz o intervalo de ciclo de automação compartilhado de 2 s para 500 ms.",
   "Reduces the shared automation cycle interval from 5 s to 2 s.": "Reduz o intervalo de ciclo de automação compartilhado de 5 s para 2 s.",
   "Reduces the shared automation cycle interval from 500 ms to 100 ms.": "Reduz o intervalo de ciclo de automação compartilhada de 500 ms para 100 ms.",
   "Redundancy Elimination": "Eliminação da redundância",
   "Redundancy Elimination (root) is required.": "Eliminação da Redundância (root) é obrigatória.",
-  "Refund all allocated SP on your next Particle Synthesis": "Reembolse todos os alocados SP na sua próxima Síntese de Partículas",
+  "Refund all allocated SP on your next Particle Synthesis": "Recuperar todos os SP investidos na próxima Síntese de Partículas",
   "Reinforcement": "Reforço",
-  "Req 1,024 A.Red": "Req 1.024 A.Red",
+  "Req 1,024 A.Red": "Requer 1.024 A.Red",
+  "Req {0} A.Red": "Requer {0} A.Red",
   "Req:": "Requer:",
-  "Required Energy for Particles Binding": "Energia necessária para ligação de partículas",
-  "Required Quarks": "Quarks Obrigatórios",
-  "RequiredData × 0.75": "Dados Obrigatórios × 0.75",
-  "Requirement:": "Exigência:",
-  "Requires 100e9 J (1e11 J) Stored Energy.": "Requer 100e9 J (1e11 J) Energia armazenada.",
+  "Required Energy for Particles Binding": "Energia necessária para unir Partículas",
+  "Required Quarks": "Quarks necessários",
+  "RequiredData × 0.75": "RequiredData × 0.75",
+  "Requirement:": "Requisito:",
+  "Requires 100e9 J (1e11 J) Stored Energy.": "Requer 100e9 J (1e11 J) de Energia armazenada.",
   "Requires a6 & EC01": "Requer a6 e EC01",
   "Requires a9": "Requer a9",
   "Requires Artificial Intelligence (s12)": "Requer Inteligência Artificial (s12)",
-  "Requires at least 100e9 J (1e11 J) Stored Energy.": "Requer pelo menos 100e9 J (1e11 J) Energia Armazenada.",
-  "Requires AutoCalculator — Improvements": "Requer AutoCalculator — Improvements",
+  "Requires at least 100e9 J (1e11 J) Stored Energy.": "Requer pelo menos 100e9 J (1e11 J) de Energia armazenada.",
+  "Requires AutoCalculator — Improvements": "Requer AutoCalculator de Algorithm Improvement",
   "Requires Automation Presets (a11).": "Requer predefinições de automação (a11).",
-  "Requires completing {0}": "Requer completar {0}",
-  "Requires Transistor Board": "Requer placa de transistor",
+  "Requires completing {0}": "É preciso concluir {0}",
+  "Requires Transistor Board": "Requer Placa de Transistores",
   "Requires {0}": "Requer {0}",
-  "Requires {0} ARed to reveal.": "Requer {0} ARed para revelar.",
-  "Requires {0} historical SP (have {1})": "Requer {0} histórico SP (tem {1})",
-  "Requires {0} J peak Energy since Synthesis": "Requer {0} J pico de energia desde a síntese",
+  "Requires {0} ARed to reveal.": "Requer {0} ARed para ser revelado.",
+  "Requires {0} historical SP (have {1})": "Requer {0} SP no total histórico (você tem {1})",
+  "Requires {0} J peak Energy since Synthesis": "Requer um pico de {0} J de Energia desde a Síntese",
   "Requires {0} Q": "Requer {0} Q",
   "Reserve & Overclock": "Reserva & Overclock",
-  "Reserve ARed": "Reserva ARed",
+  "Reserve ARed": "Reserva de ARed",
   "Reserved": "Reservado",
-  "Reserves all": "Reservas todas",
+  "Reserves all": "Reserva todos os",
   "Reset": "Reiniciar",
-  "Reset &amp; Start": "Reiniciar &amp; Iniciar",
-  "Reset Autobuyers": "Compradores automáticos de resets",
-  "Reset completely to zero.": "Reinicie completamente para zero.",
-  "Reset SP allocation on next Synthesis": "Reiniciar SP alocação na próxima síntese",
-  "Resets Stored Energy, Algorithms, Computer Level, Setup Optimizations, and Energy Era Devices (including RAM). Science Points, Quarks, Power Cells, Automation settings, Records, and Statistics Display access are preserved.": "Restaura Energia Armazenada, Algoritmos, Nível de Computador, Setup Optimizations e Dispositivos da Era Energética (incluindo RAM). Pontos de Ciência, Quarks, Células de Energia, Configurações de Automação, Registros e Estatísticas O acesso ao Visualizador está preservado.",
+  "Reset &amp; Start": "Reiniciar e começar",
+  "Reset Autobuyers": "Automação de reinícios",
+  "Reset completely to zero.": "Volta a zero.",
+  "Reset SP allocation on next Synthesis": "Zerar a alocação de SP na próxima Síntese",
+  "Resets Stored Energy, Algorithms, Computer Level, Setup Optimizations, and Energy Era Devices (including RAM). Science Points, Quarks, Power Cells, Automation settings, Records, and Statistics Display access are preserved.": "Reinicia a Energia armazenada, os algoritmos, o nível da instalação, as Setup Optimizations e os dispositivos da Era da Energia, incluindo RAM. Mantém Pontos de Ciência, Quarks, Células de Energia, configurações de Automação, recordes e acesso ao Painel de Estatísticas.",
   "Restrictions:": "Restrições:",
-  "Restructures your facility for a permanent device effectiveness boost.": "Reestrutura a sua instalação para um aumento permanente da eficácia do dispositivo.",
+  "Restructures your facility for a permanent device effectiveness boost.": "Reestrutura sua instalação para aumentar permanentemente a eficácia dos dispositivos.",
   "Result": "Resultado",
   "Resume": "Retomar",
-  "Resume Simulation": "Continuar Simulação",
-  "Reverse Engineering": "Engenharia Inversa",
-  "Review Details": "Rever detalhes",
+  "Resume Simulation": "Retomar simulação",
+  "Reverse Engineering": "Engenharia reversa",
+  "Review Details": "Ver detalhes",
   "Reward Owned": "Recompensa obtida",
   "Reward:": "Recompensa:",
-  "Roughly the seismic waves from {0} magnitude 6 earthquakes.": "Aproximadamente as ondas sísmicas de {0} magnitude 6 terremotos.",
-  "Roughly the seismic waves from {0} magnitude 7 earthquakes.": "Aproximadamente as ondas sísmicas de {0} magnitude 7 terremotos.",
-  "Roughly the seismic waves from {0} magnitude 8 earthquakes.": "Aproximadamente as ondas sísmicas de {0} magnitude 8 terremotos.",
-  "Roughly the seismic waves from {0} magnitude 9 earthquakes.": "Aproximadamente as ondas sísmicas de {0} magnitude 9 terremotos.",
+  "Roughly the seismic waves from {0} magnitude 6 earthquakes.": "Aproximadamente a energia das ondas sísmicas de {0} terremotos de magnitude 6.",
+  "Roughly the seismic waves from {0} magnitude 7 earthquakes.": "Aproximadamente a energia das ondas sísmicas de {0} terremotos de magnitude 7.",
+  "Roughly the seismic waves from {0} magnitude 8 earthquakes.": "Aproximadamente a energia das ondas sísmicas de {0} terremotos de magnitude 8.",
+  "Roughly the seismic waves from {0} magnitude 9 earthquakes.": "Aproximadamente a energia das ondas sísmicas de {0} terremotos de magnitude 9.",
   "Routine": "Rotina",
   "Rules": "Regras",
   "Rules Editor ({0}{1}{2})": "Editor de Regras ({0}{1}{2})",
   "Rules:": "Regras:",
-  "Run a 1 GW city grid for {0} days.": "Execute uma grade de cidade de 1 GW por {0} dias.",
-  "Run a 1 GW city grid for {0} hours.": "Execute uma grade de cidade de 1 GW por {0} horas.",
-  "Run a 1 GW city grid for {0} minutes.": "Execute uma grade de cidade de 1 GW por {0} minutos.",
-  "Run a 1 GW city grid for {0} seconds.": "Execute uma grade de cidade de 1 GW para {0} segundos.",
-  "Run a 1 GW city grid for {0} years.": "Execute uma grade de cidade de 1 GW por {0} anos.",
-  "Run a 1 MW server farm for {0} days.": "Execute uma fazenda de servidor de 1 MW para {0} dias.",
-  "Run a 1 MW server farm for {0} hours.": "Execute uma fazenda de servidores de 1 MW por {0} horas.",
-  "Run a 1 MW server farm for {0} minutes.": "Execute uma fazenda de servidores de 1 MW por {0} minutos.",
-  "Run a 1 MW server farm for {0} seconds.": "Execute uma fazenda de servidor de 1 MW para {0} segundos.",
-  "Run a 1 MW server farm for {0} years.": "Execute uma fazenda de servidores de 1 MW por {0} anos.",
-  "Run a 1,500 W kettle for {0} days.": "Execute uma chaleira de 1.500 W para {0} dias.",
-  "Run a 1,500 W kettle for {0} hours.": "Execute uma chaleira de 1.500 W por {0} horas.",
-  "Run a 1,500 W kettle for {0} minutes.": "Execute uma chaleira de 1.500 W por {0} minutos.",
-  "Run a 1,500 W kettle for {0} seconds.": "Execute uma chaleira de 1.500 W para {0} segundos.",
-  "Run a 1,500 W kettle for {0} years.": "Execute uma chaleira de 1.500 W por {0} anos.",
-  "Run a 10 W LED for {0} days.": "Execute um LED de 10 W para {0} dias.",
-  "Run a 10 W LED for {0} hours.": "Execute um LED de 10 W para {0} horas.",
-  "Run a 10 W LED for {0} microseconds for every possible shuffle of 52 cards.": "Execute um LED de 10 W para {0} microssegundos para cada possível embaralhamento de 52 cartas.",
-  "Run a 10 W LED for {0} minutes.": "Execute um LED de 10 W por {0} minutos.",
-  "Run a 10 W LED for {0} nanoseconds for every possible shuffle of 52 cards.": "Execute um LED de 10 W para {0} nanossegundos para cada possível embaralhamento de 52 cartas.",
-  "Run a 10 W LED for {0} seconds.": "Execute um LED de 10 W para {0} segundos.",
-  "Run a 10 W LED for {0} years.": "Execute um LED de 10 W para {0} anos.",
-  "Run a 350 W gaming PC for {0} days.": "Execute um PC de 350 W para {0} dias.",
-  "Run a 350 W gaming PC for {0} hours.": "Execute um PC de jogo de 350 W por {0} horas.",
-  "Run a 350 W gaming PC for {0} minutes.": "Execute um PC de jogo de 350 W por {0} minutos.",
-  "Run a 350 W gaming PC for {0} seconds.": "Execute um PC de jogo de 350 W para {0} segundos.",
-  "Run a 350 W gaming PC for {0} years.": "Execute um PC de 350 W para {0} anos.",
-  "Run a one-watt light for {0} nanoseconds. Blink and you’ll miss it.": "Execute uma luz de um watt para {0} nanossegundos. Pisque e você vai perdê-la.",
+  "Run a 1 GW city grid for {0} days.": "Abasteça uma rede elétrica urbana de 1 GW por {0} dias.",
+  "Run a 1 GW city grid for {0} hours.": "Abasteça uma rede elétrica urbana de 1 GW por {0} horas.",
+  "Run a 1 GW city grid for {0} minutes.": "Abasteça uma rede elétrica urbana de 1 GW por {0} minutos.",
+  "Run a 1 GW city grid for {0} seconds.": "Abasteça uma rede elétrica urbana de 1 GW por {0} segundos.",
+  "Run a 1 GW city grid for {0} years.": "Abasteça uma rede elétrica urbana de 1 GW por {0} anos.",
+  "Run a 1 MW server farm for {0} days.": "Mantenha um centro de servidores de 1 MW funcionando por {0} dias.",
+  "Run a 1 MW server farm for {0} hours.": "Mantenha um centro de servidores de 1 MW funcionando por {0} horas.",
+  "Run a 1 MW server farm for {0} minutes.": "Mantenha um centro de servidores de 1 MW funcionando por {0} minutos.",
+  "Run a 1 MW server farm for {0} seconds.": "Mantenha um centro de servidores de 1 MW funcionando por {0} segundos.",
+  "Run a 1 MW server farm for {0} years.": "Mantenha um centro de servidores de 1 MW funcionando por {0} anos.",
+  "Run a 1,500 W kettle for {0} days.": "Mantenha uma chaleira elétrica de 1.500 W ligada por {0} dias.",
+  "Run a 1,500 W kettle for {0} hours.": "Mantenha uma chaleira elétrica de 1.500 W ligada por {0} horas.",
+  "Run a 1,500 W kettle for {0} minutes.": "Mantenha uma chaleira elétrica de 1.500 W ligada por {0} minutos.",
+  "Run a 1,500 W kettle for {0} seconds.": "Mantenha uma chaleira elétrica de 1.500 W ligada por {0} segundos.",
+  "Run a 1,500 W kettle for {0} years.": "Mantenha uma chaleira elétrica de 1.500 W ligada por {0} anos.",
+  "Run a 10 W LED for {0} days.": "Mantenha um LED de 10 W ligado por {0} dias.",
+  "Run a 10 W LED for {0} hours.": "Mantenha um LED de 10 W ligado por {0} horas.",
+  "Run a 10 W LED for {0} microseconds for every possible shuffle of 52 cards.": "Acenda um LED de 10 W por {0} microssegundos para cada ordem possível de um baralho de 52 cartas.",
+  "Run a 10 W LED for {0} minutes.": "Mantenha um LED de 10 W ligado por {0} minutos.",
+  "Run a 10 W LED for {0} nanoseconds for every possible shuffle of 52 cards.": "Acenda um LED de 10 W por {0} nanossegundos para cada ordem possível de um baralho de 52 cartas.",
+  "Run a 10 W LED for {0} seconds.": "Mantenha um LED de 10 W ligado por {0} segundos.",
+  "Run a 10 W LED for {0} years.": "Mantenha um LED de 10 W ligado por {0} anos.",
+  "Run a 350 W gaming PC for {0} days.": "Mantenha um computador para jogos de 350 W ligado por {0} dias.",
+  "Run a 350 W gaming PC for {0} hours.": "Mantenha um computador para jogos de 350 W ligado por {0} horas.",
+  "Run a 350 W gaming PC for {0} minutes.": "Mantenha um computador para jogos de 350 W ligado por {0} minutos.",
+  "Run a 350 W gaming PC for {0} seconds.": "Mantenha um computador para jogos de 350 W ligado por {0} segundos.",
+  "Run a 350 W gaming PC for {0} years.": "Mantenha um computador para jogos de 350 W ligado por {0} anos.",
+  "Run a one-watt light for {0} nanoseconds. Blink and you’ll miss it.": "Acenda uma lâmpada de 1 W por {0} nanossegundos. Piscou, perdeu.",
   "Run Machine Learning": "Executar Machine Learning",
-  "Run Machine Learning (Hotkey: M)": "Executar Machine Learning (Hotkey: M)",
-  "Run {0} billion 100-watt light bulbs for one second. Anyone got a dimmer?": "Correr {0} bilhões de lâmpadas de 100 watts por um segundo. Alguém tem um dimmer?",
-  "Run {0} one-megawatt data centers for a full day.": "Executar {0} data centers de um megawatt para um dia inteiro.",
+  "Run Machine Learning (Hotkey: M)": "Executar Machine Learning (atalho: M)",
+  "Run {0} billion 100-watt light bulbs for one second. Anyone got a dimmer?": "Acenda {0} bilhões de lâmpadas de 100 W por um segundo. Alguém tem um regulador de luz?",
+  "Run {0} one-megawatt data centers for a full day.": "Mantenha {0} data centers de 1 MW funcionando por um dia inteiro.",
   "Running": "Em execução",
-  "Runs Machine Learning automatically with max ML per SO stage and minimum interval between resets.": "Executa Machine Learning automaticamente com max ML por SO estágio e intervalo mínimo entre resets.",
-  "Runs Setup Optimization automatically with max SO, min ML, minimum interval, and energy stop threshold.": "Executa Setup Optimization automaticamente com limite máximo SO, min ML, intervalo mínimo e limite de parada de energia.",
-  "Safe (default)": "Seguro (por omissão)",
-  "Safe mode blocked: spending {0} ARed would drop mult from {1}× to {2}×.": "Modo seguro bloqueado: gasto {0} ARed cairia mult de {1}× para {2}×.",
-  "Safe mode waiting: no multiplier gain potential with current build.": "Modo seguro à espera: nenhum multiplicador ganha potencial com a compilação atual.",
-  "Safe simulates post-buy mult >= current (requires EC07)": "Seguro simula pós-compra mult >= corrente (requer EC07)",
+  "Runs Machine Learning automatically with max ML per SO stage and minimum interval between resets.": "Executa Machine Learning automaticamente, com limite de ML por etapa de SO e intervalo mínimo entre reinícios.",
+  "Runs Setup Optimization automatically with max SO, min ML, minimum interval, and energy stop threshold.": "Executa Setup Optimization automaticamente, com limite de SO, ML mínimo, intervalo mínimo e um valor de Energia que interrompe a automação.",
+  "Safe (default)": "Seguro (padrão)",
+  "Safe mode blocked: spending {0} ARed would drop mult from {1}× to {2}×.": "Bloqueado no modo seguro: gastar {0} ARed reduziria o multiplicador de {1}× para {2}×.",
+  "Safe mode waiting: no multiplier gain potential with current build.": "Modo seguro em espera: a configuração atual não permite aumentar o multiplicador.",
+  "Safe simulates post-buy mult >= current (requires EC07)": "O modo seguro só compra se o multiplicador simulado for >= ao atual (requer EC07)",
   "Safe: {0}× → {1}×.": "Seguro: {0}× → {1}×.",
-  "Save": "Gravar",
-  "Save code checksum mismatch (code may be incomplete or altered).": "Salvar código de verificação de erro (o código pode estar incompleto ou alterado).",
-  "Save code copied ({0} KB).": "Salvar código copiado ({0} KB).",
+  "Save": "Salvar",
+  "Save code checksum mismatch (code may be incomplete or altered).": "O código do save falhou na verificação de integridade. Ele pode estar incompleto ou ter sido alterado.",
+  "Save code copied ({0} KB).": "Código do save copiado ({0} KB).",
   "Save code export failed: {0}": "A exportação do código de salvamento falhou: {0}",
   "Save code generated in the box below — press Ctrl+C to copy.": "Código do save gerado no campo abaixo — pressione Ctrl+C para copiar.",
   "Save Management": "Gerenciamento de saves",
-  "Save migrated (v{0} → v{1}):": "Salvar migrado (v{0} → v{1}):",
+  "Save migrated (v{0} → v{1}):": "Save migrado (v{0} → v{1}):",
   "Save or load 5 complete automation profiles.": "Salvar ou carregar 5 perfis de automação completos.",
-  "Saves 5 complete Automation Profiles (rules, buy order, limits, reserves, active preset, targets, toggles, BP, ML, SO).": "Salva 5 Perfis de Automação completos (regras, ordem de compra, limites, reservas, predefinição ativa, alvos, alternâncias, BP, ML, SO).",
-  "Scaling Mode:": "Modo de Escala:",
+  "Saves 5 complete Automation Profiles (rules, buy order, limits, reserves, active preset, targets, toggles, BP, ML, SO).": "Salva 5 perfis completos de Automação, com regras, ordem de compra, limites, reservas, configuração ativa, alvos, opções de ativação, BP, ML e SO.",
+  "Scaling Mode:": "Modo de crescimento:",
   "Science": "Ciência",
-  "SCIENCE & QUARKS": "CIÊNCIA E QUARQUES",
+  "SCIENCE & QUARKS": "CIÊNCIA E QUARKS",
   "Science Points": "Pontos de Ciência",
-  "Science Points (SP)": "Pontos científicos (SP)",
-  "Science technology tree graph": "Gráfico da árvore da tecnologia científica",
-  "Science Tree & Automation": "Árvore & Automação da Ciência",
+  "Science Points (SP)": "Pontos de Ciência (SP)",
+  "Science technology tree graph": "Diagrama da Árvore de Ciência",
+  "Science Tree & Automation": "Árvore de Ciência e Automação",
   "SCIENCE TREE UNLOCKED": "ÁRVORE DE CIÊNCIA DESBLOQUEADA",
-  "Science, Quarks & Statistics Display:": "Exposição de Ciência, Quarks e Estatísticas:",
-  "Select": "Seleccionar",
-  "Select a second distinct Microprocessor target (receives full direct bonus using its own Transistors).": "Selecione um segundo alvo distinto do Microprocessador (recebe bônus direto completo usando seus próprios Transistores).",
-  "Selected Study balance": "Equilíbrio selecionado do estudo",
-  "Selected Study Level": "Nível de Estudo Seleccionado",
+  "Science, Quarks & Statistics Display:": "Ciência, Quarks e Painel de Estatísticas:",
+  "Select": "Selecionar",
+  "Select a second distinct Microprocessor target (receives full direct bonus using its own Transistors).": "Selecione outro alvo para o Microprocessador. Ele recebe o bônus direto completo com base nos Transistores alocados nele.",
+  "Selected Study balance": "Saldo do Estudo selecionado",
+  "Selected Study Level": "Nível de Estudo Selecionado",
   "Selected Target:": "Alvo selecionado:",
-  "Separate Transistor buy & allocate per cycle": "Compra e alocação de transistor separado por ciclo",
-  "Serve {0} ping-pong balls at 3 m/s.": "Sirva bolas de ping-pong {0} a 3 m/s.",
-  "Servo Motors": "Motores Servo",
-  "Servo Motors (a7)": "Motores Servo (a7)",
+  "Separate Transistor buy & allocate per cycle": "Compra e alocação de Transistores independentes a cada ciclo",
+  "Serve {0} ping-pong balls at 3 m/s.": "Saque {0} bolas de pingue-pongue a 3 m/s.",
+  "Servo Motors": "Servomotores",
+  "Servo Motors (a7)": "Servomotores (a7)",
   "Session activity:": "Atividade da sessão:",
   "Settings": "Configurações",
-  "Settings → Privacy &amp; Playtest Logs": "Configurações → Privacidade &amp; Logs Playtest",
-  "Setup Optimization (Facility Restructure)": "Setup Optimization (Reestruturação da Facilidade)",
-  "Setup Optimization (Hard Reset)": "Setup Optimization (Reset difícil)",
+  "Settings → Privacy &amp; Playtest Logs": "Configurações → Privacidade e registros do teste de jogo",
+  "Setup Optimization (Facility Restructure)": "Setup Optimization (reestruturação da instalação)",
+  "Setup Optimization (Hard Reset)": "Setup Optimization (reinício completo)",
   "Setup Optimization Disclaimer": "Aviso sobre Setup Optimization",
   "Setup Optimization info": "Informações sobre Setup Optimization",
-  "Shared allowance of 5 total Study Level upgrades across all Studies and ML resets. Basic Studies remain allowed.": "O limite de 5 melhorias de Nível de Estudo é compartilhado por todos os Estudos e permanece após resets de ML. Os Estudos normais continuam disponíveis.",
-  "Show Added": "Mostrar Adicionado",
-  "Show Hotkeys Bar (Mobile)": "Mostrar a Barra de Teclas (Mobile)",
-  "Show Unavailable": "Mostrar Indisponível",
+  "Shared allowance of 5 total Study Level upgrades across all Studies and ML resets. Basic Studies remain allowed.": "O limite total de 5 melhorias de Nível de Estudo vale para todos os Estudos e é mantido após cada ML. Você ainda pode realizar Estudos normalmente.",
+  "Show Added": "Mostrar itens adicionados",
+  "Show Hotkeys Bar (Mobile)": "Mostrar barra de atalhos no celular",
+  "Show Unavailable": "Mostrar itens indisponíveis",
   "Simulated Duration:": "Duração simulada:",
   "Simulation Statistics": "Estatísticas de Simulação",
   "Single-click allocate": "Alocar com um clique",
   "Singularity": "Singularidade",
   "Singularity (a14)": "Singularidade (a14)",
   "Slot {0}: {1}": "Espaço {0}: {1}",
-  "Slow override (ms, min {0}):": "Sobreposição lenta (ms, min {0}):",
+  "Slow override (ms, min {0}):": "Intervalo manual mais lento (ms, mín. {0}):",
   "Smart Procurement": "Aquisição Inteligente",
   "SO1 &rarr; RAM &amp; device multiplier · SO2 &rarr; A.Red · 3,000 A.Red &rarr; Backpropagator.": "SO1 &rarr; RAM &amp; multiplicador de dispositivo · SO2 &rarr; A.Red · 3.000 A.Red &rarr; Backpropagator.",
-  "SO{0} in < {1} s": "So{0} < {1}",
+  "SO{0} in < {1} s": "SO{0} em < {1} s",
   "SO{0}/1 · Capacitors disabled": "SO{0}/1 · Capacitores desativados",
-  "SP (Free / Total):": "SP (Livre / Total):",
-  "SP Gained": "SP Ganhado",
-  "SP If Now:": "SP Se agora:",
+  "SP (Free / Total):": "SP (livres / total):",
+  "SP Gained": "SP obtidos",
+  "SP If Now:": "SP se sintetizar agora:",
   "Speed": "Velocidade",
   "Speed Multiplier:": "Multiplicador de Velocidade:",
-  "Speed × (1 + 0.03 × log10(max(1, Q)))": "Velocidade × (1 + 0.03 × log10(max(1, Q))",
-  "Speed × BackpropagatorMult^0.15": "Velocidade × BackpropagatorMult^0.15",
+  "Speed × (1 + 0.03 × log10(max(1, Q)))": "Speed × (1 + 0.03 × log10(max(1, Q)))",
+  "Speed × BackpropagatorMult^0.15": "Speed × BackpropagatorMult^0.15",
   "Start Challenge": "Iniciar o Desafio",
   "Start with 1 joule. Double it every second. You’d pass this total after {0} seconds ({1} hours).": "Comece com 1 joule. Dobre a cada segundo. Você passaria este total após {0} segundos ({1} horas).",
   "Started Challenge {0}: {1} — {2}": "Desafio iniciado {0}: {1} — {2}",
-  "Starting this challenge will reset your current run. You won’t earn Science Points or Quarks for this reset. Your permanent progress and loadout will be kept.": "Iniciar este desafio irá reiniciar a sua execução atual. Você não vai ganhar Pontos de Ciência ou Quarks para esta redefinição. Seu progresso permanente e carregamento serão mantidos.",
+  "Starting this challenge will reset your current run. You won’t earn Science Points or Quarks for this reset. Your permanent progress and loadout will be kept.": "Iniciar o desafio reinicia sua partida atual. Esse reinício não concede Pontos de Ciência nem Quarks. Seu progresso permanente e sua configuração serão mantidos.",
   "Static Electricity": "Eletricidade estática",
   "Statistics Display": "Painel de Estatísticas",
-  "Statistics Display info": "Estatísticas Exibir informações",
+  "Statistics Display info": "Informações sobre o Painel de Estatísticas",
   "Stats": "Estatísticas",
   "Status": "Estado",
   "Status:": "Estado:",
   "Storage:": "Armazenamento:",
   "Stored Energy (J)": "Energia armazenada (J)",
-  "Stored Energy (will reset)": "Energia armazenada (será reiniciada)",
+  "Stored Energy (will reset)": "Energia armazenada (será zerada)",
   "Stored Energy crossed": "A Energia Armazenada ultrapassou",
   "Stored Energy:": "Energia armazenada:",
-  "strictly for balancing game pacing, identifying confusing UI, and fixing bugs in": "estritamente para equilibrar o ritmo do jogo, identificar a UI confusa, e corrigir erros em",
-  "Strip the electron from {0} hydrogen atoms in their lowest energy state.": "Retire o elétron de átomos de hidrogênio {0} em seu estado de menor energia.",
+  "strictly for balancing game pacing, identifying confusing UI, and fixing bugs in": "exclusivamente para ajustar o ritmo do jogo, encontrar pontos confusos na interface e corrigir erros em",
+  "Strip the electron from {0} hydrogen atoms in their lowest energy state.": "Retire o elétron de {0} átomos de hidrogênio em seu estado de menor energia.",
   "Study": "Estudo",
-  "Study A.Imp (A)": "Estudo A.Imp (A)",
-  "Study A.Rec (R)": "Estudo A.Rec (R)",
-  "Study A.Red (G)": "Estudo A.Red (G)",
-  "Study A.Upg (U)": "Estudo A.Upg (U)",
-  "Study Algorithm Improvement (Hotkey: A)": "Estudo Algorithm Improvement (Hotkey: A)",
-  "Study Algorithm Redesign (Hotkey: G)": "Estudo Algorithm Redesign (Hotkey: G)",
+  "Study A.Imp (A)": "Estudar A.Imp (A)",
+  "Study A.Rec (R)": "Estudar A.Rec (R)",
+  "Study A.Red (G)": "Estudar A.Red (G)",
+  "Study A.Upg (U)": "Estudar A.Upg (U)",
+  "Study Algorithm Improvement (Hotkey: A)": "Estudar Algorithm Improvement (atalho: A)",
+  "Study Algorithm Redesign (Hotkey: G)": "Estudar Algorithm Redesign (atalho: G)",
   "Study Conversions": "Conversões do Estudo",
   "Study Improve": "Melhoria de Estudo",
   "Study Improve:": "Melhoria de Estudo:",
-  "Study Improve: Accelerate study speed": "Melhorar o Estudo: Acelerar a velocidade do estudo",
-  "Study Improve: {0}{1} / {2} current studies": "Melhorar o estudo: {0}{1} / {2}",
+  "Study Improve: Accelerate study speed": "Nível de Estudo: acelerar a pesquisa",
+  "Study Improve: {0}{1} / {2} current studies": "Nível de Estudo: {0}{1} / {2} Estudos obtidos",
   "Study Improvements:": "Melhorias do Estudo:",
-  "Study Level — {0}": "Nível de estudo — {0}",
-  "Study Levels": "Níveis do estudo",
-  "Study Levels reset after Machine Learning or Setup Optimization.": "Níveis de estudo reiniciados após Machine Learning ou Setup Optimization.",
+  "Study Level — {0}": "Nível de Estudo — {0}",
+  "Study Levels": "Níveis de Estudo",
+  "Study Levels reset after Machine Learning or Setup Optimization.": "Os Níveis de Estudo são zerados após Machine Learning ou Setup Optimization.",
   "Study locked": "Estudo bloqueado",
   "Study Progress": "Progresso do Estudo",
-  "Study revealed at": "Estudo revelado em",
-  "Study revealed upon reaching 3,000 A.Red.": "Estudo revelado ao chegar a 3.000 A. Red.",
+  "Study revealed at": "O Estudo é revelado ao atingir",
+  "Study revealed upon reaching 3,000 A.Red.": "O Estudo é revelado ao atingir 3.000 A.Red.",
   "Study Speed Breakdown": "Detalhamento da velocidade de Estudo",
-  "Study Speed-Efficiency Bonus:": "Bônus de eficiência de velocidade de estudo:",
-  "Study unlocked at 3,000 A.Red. Spent in A.Red to cap resonance potential at 10^N (R = max(0, A.Red - 1000)).": "Estudo desbloqueado a 3.000 A.Red. Gastado em A.Red para potencial de ressonância de cap em 10^N (R = max(0, A.Red - 1000)).",
-  "study!": "estude!",
-  "StudySpeed × 1.15^(L − 1)": "Velocidade de estudo × 1.15^(L − 1)",
+  "Study Speed-Efficiency Bonus:": "Bônus de eficácia dos dispositivos que aceleram Estudos:",
+  "Study unlocked at 3,000 A.Red. Spent in A.Red to cap resonance potential at 10^N (R = max(0, A.Red - 1000)).": "O Estudo é desbloqueado ao atingir 3.000 A.Red. Use A.Red para ajustar o limite de ressonância a 10^N (R = max(0, A.Red - 1000)).",
+  "study!": "como Estudo!",
+  "StudySpeed × 1.15^(L − 1)": "StudySpeed × 1.15^(L − 1)",
   "Supercapacitors": "Supercapacitores",
-  "Switch 2nd Target": "Mudar para o 2o Alvo",
-  "Switch Micro Target": "Mudar de Micro Alvo",
-  "Switch Preset": "Mudar a Predefinição",
-  "Switches Microprocessor target (and s12 secondary target) by trigger rules independently of Transistor allocation.": "Alterna o alvo do microprocessador (e s12 secundary target) por regras de gatilho independentemente da alocação do transistor.",
-  "Synced Preset {0}": "Sincronizado {0}",
-  "Syntheses:": "Síntese:",
-  "Syntheses: {0} · Total SP: {1} · Quarks: {2}": "Síntese: {0} · Total SP: {1} · Quarks: {2}",
-  "Synthesis already in progress.": "Síntese já em curso.",
+  "Switch 2nd Target": "Trocar alvo secundário",
+  "Switch Micro Target": "Trocar alvo do Microprocessador",
+  "Switch Preset": "Trocar configuração",
+  "Switches Microprocessor target (and s12 secondary target) by trigger rules independently of Transistor allocation.": "Troca o alvo do Microprocessador (incluindo o secundário de s12) conforme as regras de acionamento, independentemente de onde os Transistores estão alocados.",
+  "Synced Preset {0}": "Configuração {0} sincronizada",
+  "Syntheses:": "Sínteses:",
+  "Syntheses: {0} · Total SP: {1} · Quarks: {2}": "Sínteses: {0} · Total de SP: {1} · Quarks: {2}",
+  "Synthesis already in progress.": "Já há uma Síntese em andamento.",
   "Synthesis complete: +{0} SP, +{1} Q": "Síntese concluída: +{0} SP, +{1} Q",
   "Synthesis failed.": "A síntese falhou.",
-  "SYNTHESIS HISTORY (LAST {0})": "HISTÓRIA DE SÍNTESE (ÚLTIMO {0})",
+  "SYNTHESIS HISTORY (LAST {0})": "HISTÓRICO DE SÍNTESES (ÚLTIMAS {0})",
   "Synthesis ready: +{0} SP · +{1} Q": "Síntese pronta: +{0} SP · +{1} Q",
-  "Synthesis rolled back: could not persist save ({0}).": "Síntese rolada para trás: não foi possível persistir salvar ({0}).",
+  "Synthesis rolled back: could not persist save ({0}).": "A Síntese foi desfeita porque o jogo não conseguiu salvar ({0}).",
   "Synthesize": "Sintetizar",
   "SYSTEM BOOT": "INICIALIZAÇÃO DO SISTEMA",
   "System Settings": "Configurações do Sistema",
@@ -9112,25 +9122,25 @@ const PT_BR_COPY = Object.freeze({
   "Target A.Rec": "Alvo A.Rec",
   "Target A.Red": "Alvo A.Red",
   "Target A.Upg": "Alvo A.Upg",
-  "TARGET ALGORITHM": "ALGORITMO- ALVO",
-  "Target Algorithm:": "Algoritmo- alvo:",
+  "TARGET ALGORITHM": "ALGORITMO-ALVO",
+  "Target Algorithm:": "Algoritmo-alvo:",
   "Target Study": "Estudo-alvo",
   "Target → {0}": "Alvo → {0}",
   "Target:": "Alvo:",
   "Target: AImp": "Alvo: AImp",
   "Target: {0}": "Alvo: {0}",
   "Target: {0} ({1}x)": "Alvo: {0} ({1}x)",
-  "Technical health:": "Funcionamento técnico:",
+  "Technical health:": "Desempenho técnico:",
   "Telemetry & Measurement": "Telemetria e Medição",
-  "Telemetry Information": "Informação sobre Telemetria",
-  "Temporarily accelerates the selected computation.": "Acelera temporariamente o cálculo seleccionado.",
-  "Temporarily supercharges the Microprocessor target by reserving and gradually consuming its allocated Transistors (T0).": "Sobrecarrega temporariamente o alvo do Microprocessador reservando e consumindo gradualmente seus Transistores alocados (T0).",
-  "The Automation branch was redesigned. {0} legacy Automation perk(s) were removed and {1} SP returned to your free SP balance for redistribution.": "O branch Automation foi redesenhado. {0} legive Automation perk(s) foram removidos e {1} SP retornou ao seu saldo livre SP para redistribuição.",
+  "Telemetry Information": "Informações sobre telemetria",
+  "Temporarily accelerates the selected computation.": "Acelera temporariamente o cálculo selecionado.",
+  "Temporarily supercharges the Microprocessor target by reserving and gradually consuming its allocated Transistors (T0).": "Acelera temporariamente o Estudo-alvo do Microprocessador reservando e consumindo aos poucos os Transistores alocados nele (T0).",
+  "The Automation branch was redesigned. {0} legacy Automation perk(s) were removed and {1} SP returned to your free SP balance for redistribution.": "O ramo de Automação mudou. Foram removidas {0} vantagens antigas de Automação e devolvidos {1} SP para você redistribuir.",
   "The doors remain shut.": "As portas permanecem fechadas.",
   "The energy in the mass of {0} Earths, by E = mc².": "A energia na massa de {0} Terras, por E = mc².",
   "The energy in the mass of {0} electrons.": "A energia na massa de {0} elétrons.",
   "The energy in the mass of {0} family cars of 1.5 tonnes each, by E = mc².": "A energia na massa de {0} carros familiares de 1.5 toneladas cada, por E = mc².",
-  "The energy in the mass of {0} giant stars, each as massive as 30 Suns.": "A energia na massa de {0} estrelas gigantes, cada uma tão maciça quanto 30 Sóis.",
+  "The energy in the mass of {0} giant stars, each as massive as 30 Suns.": "A energia da massa de {0} estrelas gigantes, cada uma com a massa de 30 Sóis.",
   "The energy in the mass of {0} grams of matter, by E = mc².": "A energia na massa de {0} gramas de matéria, por E = mc².",
   "The energy in the mass of {0} Jupiters, by E = mc².": "A energia na massa de {0} Júpiters, por E = mc².",
   "The energy in the mass of {0} kilograms of matter, by E = mc².": "A energia na massa de {0} quilogramas de matéria, por E = mc².",
@@ -9138,34 +9148,34 @@ const PT_BR_COPY = Object.freeze({
   "The energy in the mass of {0} protons.": "A energia na massa de {0} prótons.",
   "The energy in the mass of {0} quadrillion kilograms of ice, by E = mc².": "A energia na massa de {0} quatrilhões de quilogramas de gelo, por E = mc².",
   "The energy in the mass of {0} sets of Earth’s oceans, by E = mc².": "A energia na massa de {0} conjuntos de oceanos da Terra, por E = mc².",
-  "The energy in the mass of {0} skyscrapers weighing 400,000 tonnes each, by E = mc².": "A energia na massa de arranha-céus {0} pesando 400.000 toneladas cada, por E = mc².",
-  "The energy in the mass of {0} small stars, each a tenth of the Sun’s mass.": "A energia na massa de {0} pequenas estrelas, cada um um décimo da massa do Sol.",
+  "The energy in the mass of {0} skyscrapers weighing 400,000 tonnes each, by E = mc².": "A energia da massa de {0} arranha-céus de 400.000 toneladas cada, segundo E = mc².",
+  "The energy in the mass of {0} small stars, each a tenth of the Sun’s mass.": "A energia da massa de {0} estrelas pequenas, cada uma com um décimo da massa do Sol.",
   "The energy in the mass of {0} Suns, by E = mc².": "A energia na massa de {0} Sóis, por E = mc².",
   "The energy in the mass of {0} trillion kilograms of rock, by E = mc².": "A energia na massa de {0} trilhões de quilogramas de rocha, por E = mc².",
   "The energy of {0} infrared photons at 1 terahertz.": "A energia de {0} fótons infravermelhos em 1 terahertz.",
   "The energy of {0} infrared photons at 10 terahertz.": "A energia de {0} fótons infravermelhos em 10 terahertz.",
-  "The energy of {0} photons at 100 GHz, in the microwave band.": "A energia de {0} fótons a 100 GHz, na banda de microondas.",
-  "The energy of {0} photons from a 1 GHz radio signal.": "A energia de fótons {0} de um sinal de rádio de 1 GHz.",
+  "The energy of {0} photons at 100 GHz, in the microwave band.": "A energia de {0} fótons a 100 GHz, na faixa de micro-ondas.",
+  "The energy of {0} photons from a 1 GHz radio signal.": "A energia de {0} fótons de um sinal de rádio de 1 GHz.",
   "The energy of {0} photons of green light at 530 nm.": "A energia de {0} fótons de luz verde a 530 nm.",
-  "The energy of {0} X-ray photons at 1,000 electron volts each.": "A energia de {0} fótons de raios X a 1.000 volts de elétrons cada.",
-  "The energy of {0} X-ray photons at 100,000 electron volts each.": "A energia de {0} fótons de raios X a 100.000 volts de elétrons cada.",
+  "The energy of {0} X-ray photons at 1,000 electron volts each.": "A energia de {0} fótons de raios X de 1.000 elétron-volts cada.",
+  "The energy of {0} X-ray photons at 100,000 electron volts each.": "A energia de {0} fótons de raios X de 100.000 elétron-volts cada.",
   "The facility did not respond.": "A instalação não respondeu.",
   "The flea is on the starting line.": "A pulga está na linha de largada.",
   "The fourth computation tier will be unlocked:": "O quarto nível de computação será desbloqueado:",
-  "The heavy iron doors have unlocked. High-voltage chambers hum with unknown potential.": "As portas de ferro estão destrancadas, câmaras de alta tensão com potencial desconhecido.",
-  "the local event queue is capped in size and": "a fila de eventos local é fechada em tamanho e",
-  "The mass-energy of {0} copies of the black hole at the center of our galaxy.": "A energia em massa de {0} cópias do buraco negro no centro da nossa galáxia.",
-  "The motion of {0} family cars at 100 km/h, at 1.5 tonnes each.": "O movimento de {0} carros familiares a 100 km/h, em 1.5 toneladas cada.",
-  "The motion of {0} loaded 400-tonne trains at 288 km/h.": "O movimento de {0} carregado 400 toneladas de comboios a 288 km/h.",
+  "The heavy iron doors have unlocked. High-voltage chambers hum with unknown potential.": "As pesadas portas de ferro se destrancaram. As câmaras de alta tensão zumbem com um potencial desconhecido.",
+  "the local event queue is capped in size and": "a fila local de eventos tem tamanho limitado e",
+  "The mass-energy of {0} copies of the black hole at the center of our galaxy.": "A energia equivalente à massa de {0} buracos negros como o do centro da nossa galáxia.",
+  "The motion of {0} family cars at 100 km/h, at 1.5 tonnes each.": "A energia cinética de {0} carros de 1.5 tonelada cada, a 100 km/h.",
+  "The motion of {0} loaded 400-tonne trains at 288 km/h.": "A energia cinética de {0} trens carregados de 400 toneladas cada, a 288 km/h.",
   "The Particle Synthesizer is responding.": "O Sintetizador de Partículas está respondendo.",
   "The simulation will continue.": "A simulação vai continuar.",
   "The soft voice echoes again.": "A voz suave ecoa novamente.",
   "The sound of ancient machinery echoes through the facility.": "O som de máquinas antigas ecoa pela instalação.",
-  "The Sun’s entire light output for {0} days. Every direction included.": "Toda a saída de luz do Sol para {0} dias. Todas as direções incluídas.",
-  "The Sun’s entire light output for {0} hours. Every direction included.": "Toda a saída de luz do Sol para {0} horas. Todas as direções incluídas.",
-  "The Sun’s entire light output for {0} minutes. Every direction included.": "Toda a saída de luz do Sol para {0} minutos. Todas as direções incluídas.",
-  "The Sun’s entire light output for {0} seconds. Every direction included.": "Toda a saída de luz do Sol para {0} segundos. Todas as direções incluídas.",
-  "The Sun’s entire light output for {0} years. Every direction included.": "Toda a saída de luz do Sol para {0} anos. Todas as direções incluídas.",
+  "The Sun’s entire light output for {0} days. Every direction included.": "Toda a luz emitida pelo Sol durante {0} dias, em todas as direções.",
+  "The Sun’s entire light output for {0} hours. Every direction included.": "Toda a luz emitida pelo Sol durante {0} horas, em todas as direções.",
+  "The Sun’s entire light output for {0} minutes. Every direction included.": "Toda a luz emitida pelo Sol durante {0} minutos, em todas as direções.",
+  "The Sun’s entire light output for {0} seconds. Every direction included.": "Toda a luz emitida pelo Sol durante {0} segundos, em todas as direções.",
+  "The Sun’s entire light output for {0} years. Every direction included.": "Toda a luz emitida pelo Sol durante {0} anos, em todas as direções.",
   "The voice disappears as suddenly as it arrived.": "A voz desaparece tão de repente quanto surgiu.",
   "Theme:": "Tema:",
   "This is the Science Tree. Every time you finish a run, you will be granted Science Points (SP) and Quarks (Q) according to your progress. Quarks are granted for each 100e9 J you produce, as SP costs scale for each SP you get. Spend them on the Science tab for boosts for your next push.": "Esta é a Árvore de Ciência. Sempre que terminar uma partida, você receberá Pontos de Ciência (SP) e Quarks (Q) de acordo com seu progresso. Você ganha Quarks a cada 100e9 J que produz, e o custo de SP aumenta a cada SP que você obtém. Gaste-os na aba Ciência para ganhar bônus na próxima partida.",
@@ -9176,8 +9186,8 @@ const PT_BR_COPY = Object.freeze({
   "Tier I": "Nível I",
   "Tier II": "Nível II",
   "Tier III": "Nível III",
-  "Time Away:": "Intervalo de tempo:",
-  "Time in Current Era:": "Tempo na Era Actual:",
+  "Time Away:": "Tempo de ausência:",
+  "Time in Current Era:": "Tempo na era atual:",
   "Time left: {0}": "Tempo restante: {0}",
   "Time limit of {0} minutes expired before reaching SO{1}.": "O prazo de {0} minutos expirou antes de atingir SO{1}.",
   "Time Since Last Setup Optimization:": "Tempo desde a última Setup Optimization:",
@@ -9185,100 +9195,100 @@ const PT_BR_COPY = Object.freeze({
   "Time since SO (s)": "Tempo desde SO (s)",
   "Time since Synthesis (s)": "Tempo desde a síntese (s)",
   "to help balance progression and fix bugs.": "para ajudar a equilibrar a progressão e corrigir bugs.",
-  "to its target algorithm.\n                  Purchasing increments a shared global geometric price.": "a aquisição aumenta um preço geométrico global partilhado.",
-  "TOTAL ENERGY PRODUCED — CURRENT ENERGY ERA": "TOTAL DE ENERGIA PRODUZIDA — ERA ENERGÉTICO CORRENTE",
+  "to its target algorithm.\n                  Purchasing increments a shared global geometric price.": "ao algoritmo-alvo. Cada compra aumenta em progressão geométrica o preço comum a todos os Estudos.",
+  "TOTAL ENERGY PRODUCED — CURRENT ENERGY ERA": "ENERGIA TOTAL PRODUZIDA — ERA DA ENERGIA ATUAL",
   "Total Hardware Purchases:": "Total de compras de hardware:",
   "Total Machine Learnings:": "Total de Machine Learnings:",
-  "Total Playtime:": "Tempo total de reprodução:",
-  "TOTAL PURCHASED": "TOTAL RECEPIDO",
+  "Total Playtime:": "Tempo total de jogo:",
+  "TOTAL PURCHASED": "TOTAL COMPRADO",
   "Total Setup Optimizations:": "Total de Setup Optimizations:",
   "Total Speed": "Velocidade total",
-  "Transfers 15% of Microprocessor's bonus (M − 1) to the next Study tier (no recursion).": "Transfere 15% do bônus do Microprocessador (M − 1) para o próximo nível de Estudo (sem recursão).",
+  "Transfers 15% of Microprocessor's bonus (M − 1) to the next Study tier (no recursion).": "Transfere 15% do bônus do Microprocessador (M − 1) para o próximo tipo de Estudo, sem efeito recursivo.",
   "Transistor Board": "Placa de Transistores",
-  "Transistor Board info": "Informações do Conselho de Transistores",
-  "Transistor Fleet Management": "Gestão de frotas de transistores",
+  "Transistor Board info": "Informações sobre a Placa de Transistores",
+  "Transistor Fleet Management": "Gerenciamento de Transistores",
   "Transistors": "Transistores",
   "Transistors Burned:": "Transistores queimados:",
   "Transistors, Microprocessor, and Overclocker.": "Transistores, microprocessador e Overclocker.",
   "TRANSMISSION RECEIVED": "TRANSMISSÃO RECEBIDA",
-  "Trigger -> Device Preset swap (requires EC01)": "Trigger -> Troca predefinida do dispositivo (obrigatório EC01)",
+  "Trigger -> Device Preset swap (requires EC01)": "Regra acionada → troca de configuração de dispositivos (requer EC01)",
   "Tunnel Vision": "Visão de túnel",
-  "Uncapped Potential:": "Potencial sem tampa:",
-  "Under {0} min remaining!": "Sob {0} min restante!",
+  "Uncapped Potential:": "Potencial sem limite:",
+  "Under {0} min remaining!": "Restam menos de {0} min!",
   "Uninstalled": "Não instalado",
-  "Uninstalled (Cost: {0})": "Desinstalado (Custo: {0})",
+  "Uninstalled (Cost: {0})": "Não instalado (custo: {0})",
   "Unique": "Único",
-  "Unique device permanently amplifying Cosmic Radiation Condenser output.": "Dispositivo único amplificando permanentemente Cosmic Radiation Condenser saída.",
-  "Unique hardware providing exponential speed scaling on the targeted study.": "Hardware único que fornece escala de velocidade exponencial no estudo direcionado.",
-  "Unit Cascade Bonus:": "Bônus da Cascata da Unidade:",
+  "Unique device permanently amplifying Cosmic Radiation Condenser output.": "Dispositivo único que aumenta permanentemente a produção do Cosmic Radiation Condenser.",
+  "Unique hardware providing exponential speed scaling on the targeted study.": "Dispositivo único que aumenta exponencialmente a velocidade do Estudo-alvo.",
+  "Unit Cascade Bonus:": "Bônus em cascata por unidade:",
   "UNIT COST": "CUSTO UNITÁRIO",
   "Unit Cost:": "Custo unitário:",
   "Unknown challenge.": "Desafio desconhecido.",
   "Unknown locked system": "Sistema bloqueado desconhecido",
   "Unknown perk id: {0}": "ID de vantagem desconhecido: {0}",
   "Unknown technology": "Tecnologia desconhecida",
-  "Unlock Particles Era (requires 1e62 J milestone + q1 AND q2)": "Desbloquear a Era das Partículas (requer 1e62 marco J + q1 E q2)",
+  "Unlock Particles Era (requires 1e62 J milestone + q1 AND q2)": "Desbloqueia a Era das Partículas (requer o marco de 1e62 J e as vantagens q1 e q2)",
   "Unlock via Particle Synthesis": "Desbloquear através da Síntese de Partículas",
   "Unlock via Particle Synthesis (100e9 J)": "Desbloquear através da Síntese de Partículas (100e9 J)",
   "Unlocked": "Desbloqueado",
   "Unlocked ({0} SP)": "Desbloqueado ({0} SP)",
   "Unlocked ({0}s)": "Desbloqueado ({0}s)",
-  "Unlocked ✓": "Desbloqueado 文",
-  "Unlocks": "Desbloquear",
-  "Unlocks advanced facility statistics and energy production records.": "Desbloqueia estatísticas de instalações avançadas e registros de produção de energia.",
-  "Unlocks advanced facility statistics and energy records.": "Desbloqueia estatísticas de instalações avançadas e registros de energia.",
-  "Unlocks at {0} historical SP ({1}/{2})": "Desbloqueia {0} histórico SP ({1}/{2})",
-  "Unlocks Buy 1, Buy 10, and Buy Max modes per Device, respecting balance, reserves, limits, and Challenge rules.": "Desbloqueia Compre 1, Compre 10 e Compre modos Max por Dispositivo, respeitando o equilíbrio, reservas, limites e regras de Desafio.",
-  "Unlocks purchasing Auto Backpropagation (a8) in the Science Tree.": "Desbloqueia a compra de Auto Backpropagation (a8) na Árvore de Ciência.",
-  "Unlocks purchasing Machine Learning Autobuyer (a12) in the Science Tree.": "Desbloqueia a compra Machine Learning Autobuyer (a12) na Árvore de Ciência.",
-  "Unlocks purchasing Setup Optimization Autobuyer (a13) in the Science Tree.": "Desbloqueia a compra Setup Optimization Autobuyer (a13) na Árvore de Ciência.",
-  "Unlocks the Particles Era after reaching 100e60 J (1e62 J). Quantum Tunneling is optional.": "Desbloqueia a Era das Partículas após atingir 100e60 J (1e62 J). O Túnel Quântico é opcional.",
-  "Unsupervised Learning": "Aprendizado Inpervisível",
-  "Upgrade ({0} A.Red)": "Actualização ({0} A.Vermelho)",
-  "Upgrade affordable": "Atualização acessível",
-  "Upgrades (AUpg):": "Atualizações (AUpg):",
-  "Using Device Preset": "Usar a Predefinição do Dispositivo",
-  "Vacuum Energy": "Energia de vácuo",
-  "Vacuum Energy (e11)": "Energia de vácuo (e11)",
+  "Unlocked ✓": "Desbloqueado ✓",
+  "Unlocks": "Desbloqueia",
+  "Unlocks advanced facility statistics and energy production records.": "Desbloqueia estatísticas avançadas da instalação e registros da produção de Energia.",
+  "Unlocks advanced facility statistics and energy records.": "Desbloqueia estatísticas avançadas da instalação e registros de Energia.",
+  "Unlocks at {0} historical SP ({1}/{2})": "Desbloqueia ao atingir {0} SP no total histórico ({1}/{2})",
+  "Unlocks Buy 1, Buy 10, and Buy Max modes per Device, respecting balance, reserves, limits, and Challenge rules.": "Desbloqueia os modos Comprar 1, Comprar 10 e Comprar o máximo para cada dispositivo, respeitando o saldo, as reservas, os limites e as regras dos Desafios.",
+  "Unlocks purchasing Auto Backpropagation (a8) in the Science Tree.": "Permite comprar Retropropagação automática (a8) na Árvore de Ciência.",
+  "Unlocks purchasing Machine Learning Autobuyer (a12) in the Science Tree.": "Permite comprar Machine Learning automático (a12) na Árvore de Ciência.",
+  "Unlocks purchasing Setup Optimization Autobuyer (a13) in the Science Tree.": "Permite comprar Setup Optimization automática (a13) na Árvore de Ciência.",
+  "Unlocks the Particles Era after reaching 100e60 J (1e62 J). Quantum Tunneling is optional.": "Desbloqueia a Era das Partículas depois de atingir 100e60 J (1e62 J). O Tunelamento quântico é opcional.",
+  "Unsupervised Learning": "Aprendizado não supervisionado",
+  "Upgrade ({0} A.Red)": "Melhorar ({0} A.Red)",
+  "Upgrade affordable": "Melhoria ao seu alcance",
+  "Upgrades (AUpg):": "Atualizações de algoritmo (AUpg):",
+  "Using Device Preset": "Usando a configuração de dispositivos",
+  "Vacuum Energy": "Energia do vácuo",
+  "Vacuum Energy (e11)": "Energia do vácuo (e11)",
   "Value": "Valor",
   "View Stats": "Ver Estatísticas",
   "View {0}": "Ver {0}",
   "Visual Theme": "Tema Visual",
-  "voluntary, informed opt-in consent (LGPD / GDPR aligned).": "consentimento voluntário e informado de opt-in (LGPD/GDPR alinhado).",
-  "Waiting for {0} {1} {2}": "À espera de {0} {1} {2}",
-  "Warm {0} grams of water by 1°C.": "Calor {0}g de água por 1°C.",
-  "Warm {0} mugs of water by 1°C. Each holds 250 mL.": "Calor {0} canecas de água por 1°C. Cada uma contém 250 ml.",
-  "Warm {0} Olympic-size pools by 1°C, assuming 2.5 million liters each.": "Aqueça {0} piscinas olímpicas em 1°C, considerando 2.5 milhões de litros em cada uma.",
-  "Warning: entering ML{0} before Lv. {1} fails EC07!": "Aviso: entrar em ML{0} antes que o Lv. {1} falhe EC07!",
+  "voluntary, informed opt-in consent (LGPD / GDPR aligned).": "consentimento prévio, voluntário e informado, em conformidade com a LGPD e o GDPR.",
+  "Waiting for {0} {1} {2}": "Aguardando {0} {1} {2}",
+  "Warm {0} grams of water by 1°C.": "Aumente em 1°C a temperatura de {0} gramas de água.",
+  "Warm {0} mugs of water by 1°C. Each holds 250 mL.": "Aumente em 1°C a temperatura da água em {0} canecas de 250 mL cada.",
+  "Warm {0} Olympic-size pools by 1°C, assuming 2.5 million liters each.": "Aumente em 1°C a temperatura da água em {0} piscinas olímpicas de 2,5 milhões de litros cada.",
+  "Warning: entering ML{0} before Lv. {1} fails EC07!": "Atenção: chegar a ML{0} antes de atingir o nível {1} do Backpropagator faz você perder o EC07!",
   "What is NOT recorded": "O que NÃO é registrado",
   "What IS recorded": "O que É registrado",
   "which tabs (Energy, Devices, Science, Challenges) and drawers/modals you open.": "quais abas (Energia, Dispositivos, Ciência, Desafios), painéis e janelas você abre.",
-  "Why &amp; how data is stored": "Por que &amp; como os dados são armazenados",
+  "Why &amp; how data is stored": "Como e por que os dados são armazenados",
   "Wipe Simulation Progress": "Apagar progresso da simulação",
   "Withdrawal:": "Retirada:",
-  "Would leave {0} ARed (below {1} reserve).": "Deixaria {0} ARed (abaixo {1} reserva).",
+  "Would leave {0} ARed (below {1} reserve).": "Restariam {0} ARed, abaixo da reserva de {1}.",
   "Yes": "Sim",
   "you can disable logging and delete your local anonymous ID at any time under": "você pode desativar o registro e excluir seu ID anônimo local a qualquer momento em",
-  "You have reached 100e60 J (1e62 J) and activated the Particle Generator. This is the current playable limit of the Science Era build.": "Você chegou a 100e60 J (1e62 J) e ativou o Gerador de Partículas. Este é o limite atual jogável da construção da Era da Ciência.",
+  "You have reached 100e60 J (1e62 J) and activated the Particle Generator. This is the current playable limit of the Science Era build.": "Você atingiu 100e60 J (1e62 J) e ativou o Gerador de Partículas. Este é o limite do conteúdo jogável da Era da Ciência nesta versão.",
   "You turn.": "Você se vira.",
   "You've already gone further than a few others. But there's still a very long way to go.": "Você já foi mais longe do que alguns outros. Mas ainda há um longo caminho pela frente.",
-  "Your current run, Energy, and devices will be preserved. No reward will be granted, and restrictions will be removed immediately.": "Sua execução atual, Energia e dispositivos serão preservados. Nenhuma recompensa será concedida, e as restrições serão removidas imediatamente.",
-  "Your existing perk build will be kept. Allocate new SP directly on the Science Tree (double-click a card).": "A sua compilação de vantagens será mantida. Alocar o novo SP diretamente na Árvore de Ciência (clique duas vezes em uma carta).",
+  "Your current run, Energy, and devices will be preserved. No reward will be granted, and restrictions will be removed immediately.": "Sua partida atual, sua Energia e seus dispositivos serão mantidos. Você não receberá recompensa e as restrições serão removidas na hora.",
+  "Your existing perk build will be kept. Allocate new SP directly on the Science Tree (double-click a card).": "Sua combinação de vantagens será mantida. Aloque os novos SP diretamente na Árvore de Ciência com um clique duplo no cartão.",
   "Zero Point Energy": "Energia de Ponto Zero",
   "Zero Point Energy (e12)": "Energia de ponto zero (e12)",
   "Zoom in": "Ampliar",
   "Zoom out": "Reduzir",
-  "{0} (A.Red: {1}{2})": "{0} (A.Vermelho: {1}{2})",
-  "{0} (shared global pricing)": "{0} (preço global partilhado)",
+  "{0} (A.Red: {1}{2})": "{0} (A.Red: {1}{2})",
+  "{0} (shared global pricing)": "{0} (preço global compartilhado)",
   "{0} (statistics only)": "{0} (somente estatística)",
   "{0} (used by all Quantum perks)": "{0} (utilizado por todas as vantagens quânticas)",
   "{0} ({1} Transistors)": "{0} ({1} Transistores)",
   "{0} ({1}/{2} Study Levels used)": "{0} ({1}/{2} Níveis de estudo utilizados)",
-  "{0} ({1}/{2} used)": "{0} ({1}/{2} usado)",
-  "{0} / {1} ({2} reserved)": "{0} / {1} ({2} reservada)",
+  "{0} ({1}/{2} used)": "{0} ({1}/{2} usados)",
+  "{0} / {1} ({2} reserved)": "{0} / {1} ({2} reservados)",
   "{0} / {1} Data": "{0} / {1} Dados",
   "{0} / {1} useful {2}": "{0} / {1} útil {2}",
-  "{0} A.Red": "{0} A. Vermelho",
+  "{0} A.Red": "{0} A.Red",
   "{0} ARec produced": "{0} ARec produzido",
   "{0} bought": "{0} comprado",
   "{0} digits.": "{0} dígitos.",
@@ -9287,28 +9297,28 @@ const PT_BR_COPY = Object.freeze({
   "{0} from ARed": "{0} de ARed",
   "{0} from AUpg": "{0} de AUpg",
   "{0} is not yet unlocked.": "{0} ainda não foi desbloqueada.",
-  "{0} left": "{0} esquerda",
+  "{0} left": "{0} restantes",
   "{0} not unlocked": "{0} não desbloqueado",
   "{0} not unlocked yet": "{0} ainda não desbloqueado",
   "{0} owned · SO/Dev mult {1}x{2}{3}": "{0} adquiridos · multiplicador de SO/Dispositivos {1}x{2}{3}",
   "{0} purchased": "{0} comprado",
-  "{0} purchased across all studies.": "{0} comprado em todos os estudos.",
+  "{0} purchased across all studies.": "{0} compras somando todos os Estudos.",
   "{0} requires completing {1}.": "{0} exige concluir {1}.",
   "{0} requires reaching {1} J peak Energy since Synthesis.": "{0} exige atingir um pico de {1} J de Energia desde a Síntese.",
   "{0} requires {1} Quarks.": "{0} exige {1} Quarks.",
   "{0} Transistors": "{0} Transistores",
-  "{0} Transistors (+{1}%/ea)": "{0} Transistores (+{1}%/ea)",
+  "{0} Transistors (+{1}%/ea)": "{0} Transistores (+{1}% por unidade)",
   "{0} units (Speed: {1}x)": "{0} unidades (velocidade: {1}x)",
   "{0} {1} — Particle Synthesis is disabled until you finish or abandon this attempt.": "{0} {1} — A síntese de partículas está desativada até que você termine ou abandone esta tentativa.",
-  "{0} · Slow override ({1} s)": "{0} · Sobreposição lenta ({1} s)",
-  "{0}.pre-migration.": "{0}.pre-migração.",
-  "{0}.pre-migration.v": "{0}.pré-migração.v",
+  "{0} · Slow override ({1} s)": "{0} · Intervalo manual mais lento ({1} s)",
+  "{0}.pre-migration.": "{0}.pre-migration.",
+  "{0}.pre-migration.v": "{0}.pre-migration.v",
   "{0}s per cycle": "{0}s por ciclo",
   "{0}SO/Dev mult {1}x": "{0}multiplicador de SO/Dispositivos {1}x",
   "{0}x (+{1}% total cascade bonus across all tiers)": "{0}x (+{1}% de bônus em cascata total em todas as camadas)",
   "{0}x ({1}x base × {2}x SO bonus)": "{0}x ({1}x base × {2}x SO bônus)",
-  "{0}x global energy production boost.": "{0}x aumento global da produção de energia.",
-  "{0}x OC bonus for {1}s{2}": "{0}x bônus OC para {1}s{2}",
+  "{0}x global energy production boost.": "{0}x a produção global de Energia.",
+  "{0}x OC bonus for {1}s{2}": "Bônus de Overclock de {0}x por {1} s{2}",
   "{0}x Processor": "{0}x Processador",
   "{0}× &rarr; Next:": "{0}× &rarr; Próximo:",
   "· Current:": "· Atual:",
@@ -9317,11 +9327,11 @@ const PT_BR_COPY = Object.freeze({
   "×{0} on bonus portion ({1} Processor{2})": "×{0} na porção bônus ({1} Processador{2})",
   "→ Next: {0}x": "→ Próximo: {0}x",
   "≥ {0} Transistors on target (currently {1} T on {2}).": "≥ {0} Transistores no alvo (atualmente {1} T em {2}).",
-  "⚠ What will be reset (HARD RESET):": "□ O que será reiniciado (HARD RESET):",
-  "⚡ Persistence:": "• Persistência:",
+  "⚠ What will be reset (HARD RESET):": "⚠ O que será reiniciado por completo:",
+  "⚡ Persistence:": "⚡ O que é mantido:",
   "✓ What is PRESERVED:": "✓ O que é PRESERVADO:",
-  "📊 Facility Telemetry:": "□ Telemetria de instalação:",
-  "🔒 Status:": "Estado:",
+  "📊 Facility Telemetry:": "📊 Telemetria da instalação:",
+  "🔒 Status:": "🔒 Status:",
 });
 
 const PT_BR_COPY_KEYS = Object.freeze({
@@ -9556,7 +9566,7 @@ function translateMessage(source) {
     const pattern = template.split(/(\{\d+\})/).map((part, index) => {
       if (index % 2 === 0) return part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       fields.push(part.slice(1, -1));
-      return "(.+?)";
+      return "(.*?)";
     }).join("");
     return { template, fields, regex: new RegExp(`^${pattern}$`) };
   });
@@ -16024,6 +16034,28 @@ function normalizeStoryHistory(raw, state, config) {
 }
 
 
+// ---- js/offline-settings.js ----
+const OFFLINE_MAX_SECONDS = 604800;
+const OFFLINE_FINE_WINDOW_MS = 86400000;
+const DEFAULT_OFFLINE_ACCURACY = "balanced";
+
+const OFFLINE_ACCURACIES = {
+  performance: { label: "Performance", firstDayMs: 1000, laterMs: 5000 },
+  balanced: { label: "Balanced", firstDayMs: 250, laterMs: 1000 },
+  high: { label: "High", firstDayMs: 250, laterMs: 250 },
+  maximum: { label: "Maximum", firstDayMs: 100, laterMs: 100 },
+};
+
+function normalizeOfflineAccuracy(value) {
+  return typeof value === "string" && Object.hasOwn(OFFLINE_ACCURACIES, value) ? value : DEFAULT_OFFLINE_ACCURACY;
+}
+
+function getOfflineMaxSeconds(config) {
+  const cap = Number(config.offlineProgress?.maxOfflineSeconds);
+  return Number.isFinite(cap) && cap > 0 ? Math.min(cap, OFFLINE_MAX_SECONDS) : OFFLINE_MAX_SECONDS;
+}
+
+
 // ---- js/state.js ----
 /**
  * state.js
@@ -16420,6 +16452,7 @@ function createInitialState(config = {}) {
       notation: "engineering_num", // 'engineering' | 'engineering_num' | 'alpha'
       theme: "default", // 'default' | 'obsidian' | 'matrix'
       autosaveIntervalSeconds: 5, // 0 = Off, else seconds (5..120)
+      offlineAccuracy: DEFAULT_OFFLINE_ACCURACY,
       showMobileHotkeys: true,
       autoOpenTutorials: true,
       language: "en", // 'en' | 'pt-BR'
@@ -17259,6 +17292,7 @@ function normalizeState(raw = {}, config = {}, { isLegacyMigration = false, fall
         if (v <= 0) return 0;
         return Math.min(300, Math.max(1, Math.floor(v)));
       })(),
+      offlineAccuracy: normalizeOfflineAccuracy(raw.settings?.offlineAccuracy),
       showMobileHotkeys: raw.settings?.showMobileHotkeys !== undefined
         ? Boolean(raw.settings.showMobileHotkeys)
         : true,
@@ -18080,6 +18114,7 @@ class GameEngine {
     effectRegistry = defaultEffectRegistry,
     developmentMode = false,
     enableAutosave = true,
+    persistSaves = true,
   } = {}) {
     this.baseConfig = deepCloneConfig(config);
     this.config = deepCloneConfig(config);
@@ -18095,6 +18130,7 @@ class GameEngine {
     this.effectRegistry = effectRegistry;
     this.developmentMode = developmentMode;
     this.enableAutosave = Boolean(enableAutosave);
+    this.persistSaves = persistSaves;
     this.devUnlocked = false;
     try {
       if (typeof sessionStorage !== "undefined" && sessionStorage.getItem(DEV_SESSION_KEY) === "1") {
@@ -18165,18 +18201,11 @@ class GameEngine {
   tick(deltaSeconds = 0.05) {
     const rawDelta = Math.max(0, Number(deltaSeconds) || 0);
     const totalDelta = rawDelta * (this.state.gameSpeed ?? 1.0);
-    if (totalDelta <= 0) return;
-
-    const autoState = this.state.scienceAutomation;
-    const autoActive = Boolean(autoState?.masterEnabled && isAnyAutomationPerkOwned(this.state));
-    const interval = autoActive ? getAutomationIntervalSeconds(this.state, this.config) : Infinity;
+    if (!Number.isFinite(totalDelta) || totalDelta <= 0) return;
 
     let remaining = totalDelta;
-    let safety = 0;
-    const maxSubsteps = 50000;
 
-    while (remaining > 1e-12 && safety < maxSubsteps) {
-      safety += 1;
+    while (remaining > 1e-12) {
       let dtStep = remaining;
 
       const oc = this.state.devices?.overclocker;
@@ -18194,6 +18223,7 @@ class GameEngine {
         }
       }
 
+      const autoState = this.state.scienceAutomation;
       const curInterval = (autoState?.masterEnabled && isAnyAutomationPerkOwned(this.state))
         ? getAutomationIntervalSeconds(this.state, this.config)
         : Infinity;
@@ -20569,6 +20599,14 @@ class GameEngine {
     return v <= 0 ? 0 : Math.min(300, Math.max(1, Math.floor(v)));
   }
 
+  setOfflineAccuracy(accuracy) {
+    if (!Object.hasOwn(OFFLINE_ACCURACIES, accuracy) || this.state.settings.offlineAccuracy === accuracy) return false;
+    this.state.settings.offlineAccuracy = accuracy;
+    this.save();
+    this.notify();
+    return true;
+  }
+
   quicksave() {
     return quicksaveState(this.state);
   }
@@ -20627,9 +20665,11 @@ class GameEngine {
   resetAllProgress() {
     const prevLang = this.state?.settings?.language;
     const prevAutoTut = this.state?.settings?.autoOpenTutorials;
+    const offlineAccuracy = this.state.settings.offlineAccuracy;
     const deletion = deleteState(this.developmentMode);
     if (!deletion.ok) return deletion;
     this.state = createInitialState(this.config);
+    this.state.settings.offlineAccuracy = offlineAccuracy;
     this.achievementNotifications = [];
     if (prevLang && ["en", "pt-BR"].includes(prevLang)) {
       this.state.settings.language = prevLang;
@@ -20658,14 +20698,13 @@ class GameEngine {
     return getPreMigrationSaveRaw(this.developmentMode);
   }
 
+  syncChipTimers() {
+    if (this.state.devices?.chips) this.state.devices.chips.timers = { ...this.chipTimers };
+  }
+
   save() {
-    if (this.state.devices?.chips) {
-      if (!this.state.devices.chips.timers) this.state.devices.chips.timers = {};
-      this.state.devices.chips.timers.AImp = this.chipTimers.AImp;
-      this.state.devices.chips.timers.AUpg = this.chipTimers.AUpg;
-      this.state.devices.chips.timers.ARec = this.chipTimers.ARec;
-      this.state.devices.chips.timers.ARed = this.chipTimers.ARed;
-    }
+    if (!this.persistSaves) return { ok: true };
+    this.syncChipTimers();
     this.state.lastSavedAt = Date.now();
     return saveState(this.state, this.developmentMode);
   }
@@ -20684,30 +20723,22 @@ class GameEngine {
 /**
  * offline-progress.js
  * Deterministic offline simulation preserving phase residuals, Overclocker events,
- * automation cycles, and exact I Am Speed / 1e62 J milestone checks without overflow decay.
+ * automation cycles, and analytical steady-state production with Overflow Decay.
  */
 
 
-const DEFAULT_MAX_OFFLINE_SECONDS = 8 * 60 * 60;
-const DEFAULT_STEP_SECONDS = 0.25;
-const DEFAULT_MAX_STEPS = 120000;
+const OFFLINE_BATCH_BUDGET_MS = 8;
 
-function simulateOfflineProgress(
+function* offlineSteps(
   state,
   config,
-  { developmentMode = false, now = Date.now() } = {}
+  { developmentMode = false, now = Date.now(), since = state.lastSavedAt } = {},
 ) {
-  const lastSavedAt = Number(state.lastSavedAt);
-  const offlineSeconds = Number.isFinite(lastSavedAt)
-    ? Math.max(0, (now - lastSavedAt) / 1000)
-    : 0;
-
-  const settings = config.offlineProgress ?? {};
-  const maxOfflineSeconds = settings.maxOfflineSeconds ?? DEFAULT_MAX_OFFLINE_SECONDS;
-  const baseStepSeconds = settings.stepSeconds ?? DEFAULT_STEP_SECONDS;
-  const maxSteps = settings.maxSteps ?? DEFAULT_MAX_STEPS;
-  const simulatedSeconds = Math.min(offlineSeconds, maxOfflineSeconds);
-  const capped = offlineSeconds > simulatedSeconds;
+  const savedAt = Number(since);
+  const offlineMs = Number.isFinite(savedAt) ? Math.max(0, now - savedAt) : 0;
+  const offlineSeconds = offlineMs / 1000;
+  const eligibleMs = Math.min(offlineMs, getOfflineMaxSeconds(config) * 1000);
+  const capped = offlineMs > eligibleMs;
 
   const startEnergy = big(state.energy ?? 0);
   const startAImp = state.algorithms?.AImp?.owned ?? 0;
@@ -20716,7 +20747,7 @@ function simulateOfflineProgress(
   const startARed = state.algorithms?.ARed?.owned ?? 0;
   const startTotalEnergy = big(state.stats?.totalEnergyProduced ?? 0);
 
-  if (simulatedSeconds < 1 || baseStepSeconds <= 0 || maxSteps <= 0) {
+  if (eligibleMs < 1000) {
     state.lastSavedAt = now;
     return {
       offlineSeconds,
@@ -20736,51 +20767,47 @@ function simulateOfflineProgress(
   }
 
   const engine = new GameEngine({
-    state,
+    state: JSON.parse(serializeState(state)),
     config,
     developmentMode,
     enableAutosave: false,
+    persistSaves: false,
   });
 
-  // Use smart step sizes:
-  // - If automation or overclock is active, advance with fine enough step for accurate event splitting.
-  // - If pure steady-state (no chips, no manual study, no HD, no automation, no overclock), jump in one exact step!
-  let remaining = simulatedSeconds;
-  let steps = 0;
-
-  while (remaining > 1e-9 && steps < maxSteps) {
+  const accuracy = OFFLINE_ACCURACIES[normalizeOfflineAccuracy(state.settings?.offlineAccuracy)];
+  const challengeLimit = getChallengeConfig(engine.config).ec09LimitSeconds;
+  let elapsedMs = 0;
+  while (elapsedMs < eligibleMs) {
     const st = engine.state;
-    const ocActive = Boolean(st.devices?.overclocker?.active);
-    const chipsOwned = st.devices?.chips?.owned ?? 0;
-    const manualActive = Boolean(st.manualStudy?.active);
-    const autoActive = Boolean(st.scienceAutomation?.masterEnabled && isAnyAutomationPerkOwned(st));
+    const dynamic = st.devices.overclocker.active || st.devices.chips.owned > 0 ||
+      Object.values(st.devices.chips.allocations).some((count) => count > 0) ||
+      st.manualStudy.active || Object.values(st.manualStudies).some((study) => study.active) ||
+      (st.scienceAutomation.masterEnabled && isAnyAutomationPerkOwned(st));
+    const remainingMs = eligibleMs - elapsedMs;
+    const untilTransitionMs = OFFLINE_FINE_WINDOW_MS - elapsedMs;
+    const configuredStepMs = untilTransitionMs > 0
+      ? Math.min(accuracy.firstDayMs, untilTransitionMs)
+      : accuracy.laterMs;
 
-    let step;
-    if (st.challenges?.active?.id === "ec09" && !ocActive && !autoActive && !chipsOwned && !manualActive) {
-      const limitSec = Number(config.science?.challenges?.ec09LimitSeconds ?? 3600);
-      const left = Math.max(0.05, limitSec - (st.challenges.active.elapsedSeconds ?? 0));
-      step = Math.min(remaining, left);
-    } else if (!ocActive && !chipsOwned && !manualActive && !autoActive) {
-      // Pure steady-state production: exact analytical jump (including exact expm1 decay if active)
-      step = remaining;
-    } else if (autoActive) {
-      const interval = getAutomationIntervalSeconds(st, config);
-      // Batch offline simulation cleanly for Singularity (10 ms) without dropping time to maxSubsteps
-      const maxBatch = Math.min(remaining, Math.max(interval * 1000, 10.0));
-      step = Math.min(maxBatch, remaining);
-    } else if (ocActive) {
-      step = Math.min(remaining, Math.max(0.05, Math.min(baseStepSeconds, st.devices.overclocker.remainingDuration || baseStepSeconds)));
-    } else {
-      // Pure chip growth without automation: adaptive step capped to preserve smooth compounding
-      step = Math.min(remaining, simulatedSeconds > 3600 ? 1.0 : baseStepSeconds);
+    let stepMs = Math.min(remainingMs, configuredStepMs);
+    if (!dynamic) {
+      // Constant production and decay are integrated analytically by the engine.
+      // Re-evaluate the shortcut after the timed challenge ends.
+      const challenge = getActiveChallenge(st);
+      if (challenge?.id === "ec09") {
+        const untilDeadlineMs = (challengeLimit - challenge.attempt.elapsedSeconds) * 1000 / st.gameSpeed;
+        if (untilDeadlineMs > 1e-6) stepMs = Math.min(remainingMs, untilDeadlineMs);
+      } else {
+        stepMs = remainingMs;
+      }
     }
 
-    engine.tick(step);
-    remaining -= step;
-    steps += 1;
+    engine.tick(stepMs / 1000);
+    elapsedMs += stepMs;
+    yield elapsedMs / eligibleMs;
   }
 
-  const actualSimulated = simulatedSeconds - remaining;
+  const actualSimulated = eligibleMs / 1000;
   const netEnergy = big(engine.state.energy ?? 0).sub(startEnergy);
   const totalEnergyProduced = big(engine.state.stats?.totalEnergyProduced ?? 0).sub(startTotalEnergy);
   const diffAImp = Math.max(0, (engine.state.algorithms?.AImp?.owned ?? 0) - startAImp);
@@ -20788,14 +20815,7 @@ function simulateOfflineProgress(
   const diffARec = Math.max(0, (engine.state.algorithms?.ARec?.owned ?? 0) - startARec);
   const diffARed = Math.max(0, (engine.state.algorithms?.ARed?.owned ?? 0) - startARed);
 
-  if (engine.state.devices?.chips) {
-    if (!engine.state.devices.chips.timers) engine.state.devices.chips.timers = {};
-    engine.state.devices.chips.timers.AImp = engine.chipTimers.AImp;
-    engine.state.devices.chips.timers.AUpg = engine.chipTimers.AUpg;
-    engine.state.devices.chips.timers.ARec = engine.chipTimers.ARec;
-    engine.state.devices.chips.timers.ARed = engine.chipTimers.ARed;
-  }
-
+  engine.syncChipTimers();
   Object.assign(state, engine.state);
   state.lastSavedAt = now;
 
@@ -20833,6 +20853,27 @@ function simulateOfflineProgress(
   }
 
   return summary;
+}
+
+function simulateOfflineProgress(state, config, options) {
+  const steps = offlineSteps(state, config, options);
+  let result = steps.next();
+  while (!result.done) result = steps.next();
+  return result.value;
+}
+
+async function simulateOfflineProgressAsync(state, config, { onProgress, ...options } = {}) {
+  const steps = offlineSteps(state, config, options);
+  let batchStarted = performance.now();
+  for (let result = steps.next(); ; result = steps.next()) {
+    if (result.done) return result.value;
+    if (performance.now() - batchStarted >= OFFLINE_BATCH_BUDGET_MS) {
+      onProgress?.(result.value);
+      // A timer gives the browser a chance to paint and run other tasks between batches.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      batchStarted = performance.now();
+    }
+  }
 }
 
 
@@ -21028,7 +21069,7 @@ function section(title, bodyHtml) {
     "Exact Formulas": "Fórmulas Exatas",
     "Related Systems": "Sistemas Relacionados",
     "Strategy": "Estratégia",
-    "Reset & Persistence": "Reset e Persistência",
+    "Reset & Persistence": "O que reinicia e o que é mantido",
     "Controls": "Controles",
     "Save Management": "Gerenciamento de Saves",
     "Status": "Status",
@@ -21300,7 +21341,7 @@ function createArticleDefinitions() {
           ])),
           section("Related Systems", `<p>${related.join(" · ")}</p>`),
           section("Reset & Persistence", pt
-            ? `<p>O CRC está sempre ativo permanentemente. Seu AP de entrada é resetado sempre que os algoritmos são resetados (Machine Learning e Setup Optimization).</p>`
+            ? `<p>O CRC fica sempre ativo. O AP que o alimenta é zerado quando Machine Learning ou Setup Optimization reinicia os algoritmos.</p>`
             : `<p>The CRC itself is permanently active. Its input AP resets whenever algorithms reset (Machine Learning and Setup Optimization).</p>`),
         ].join("");
       },
@@ -21372,7 +21413,7 @@ function createArticleDefinitions() {
             ? `<p>Ao buscar Energia para Dispositivos, converta para algoritmos de nível superior. Quando estiver perto de executar o Machine Learning, pause as conversões para que seus Dados disponíveis preencham a barra mais rápido.</p>`
             : `<p>When pushing Energy for devices, convert upward into higher-tier algorithms. When preparing to Machine Learn, pause upward conversions near the target so your available Data fills efficiently.</p>`),
           section("Reset & Persistence", pt
-            ? `<p>Os Dados atuais voltam a 0 sempre que seus algoritmos são resetados. Seu Nível da Instalação persiste através do Machine Learning e do Setup Optimization.</p>`
+            ? `<p>Os Dados voltam a zero sempre que os algoritmos são reiniciados. Machine Learning e Setup Optimization mantêm o nível da instalação.</p>`
             : `<p>Current Data resets to 0 whenever your algorithms reset. Your Facility Level persists across Machine Learning and Setup Optimization.</p>`),
         ].join("");
       },
@@ -21381,30 +21422,37 @@ function createArticleDefinitions() {
       id: "offline-progression",
       category: "core",
       title: "Offline Progression",
-      keywords: "offline away recovery simulation cap time",
+      keywords: "offline away recovery simulation cap time accuracy precisão",
       isDiscovered: () => true,
       render: (_state, config) => {
-        const op = config.offlineProgress ?? {};
-        const maxHrs = Math.round(((op.maxOfflineSeconds ?? 86400) / 3600) * 10) / 10;
+        const maxSeconds = getOfflineMaxSeconds(config);
         const pt = isPtBr();
+        const number = new Intl.NumberFormat(pt ? "pt-BR" : "en", { maximumFractionDigits: 2 });
+        const seconds = (ms) => `${number.format(ms / 1000)} s`;
         return [
           section("Purpose", pt
             ? `<p>Sua instalação continua operando de forma determinística enquanto a aba está fechada, concedendo Energia e conclusões automáticas de Estudos quando você retorna.</p>`
             : `<p>Your facility continues operating deterministically while the game tab is closed, awarding Energy and automated study completions when you return.</p>`),
           section("How It Works", pt
-            ? `<p>Ao recarregar, o simulador compara o horário atual com o carimbo <code>lastSavedAt</code> do seu save e avança a engine com passos adaptativos até o limite configurado.</p>`
-            : `<p>On reload, the simulator compares the current clock to your save's <code>lastSavedAt</code> timestamp and advances the game engine using adaptive step sizes up to the configured cap.</p>`),
+            ? `<p>Ao voltar ao jogo, a simulação recupera o tempo de ausência com 100% de eficiência, até o limite de 7 dias (168 horas). A precisão pode ser alterada nas Configurações. Intervalos menores podem aumentar o tempo de carregamento. Quando a produção é constante, a simulação pode avançar diretamente para o resultado.</p>`
+            : `<p>When you return, offline progression runs at 100% efficiency for up to 7 days (168 hours). You can choose the accuracy in Settings. Smaller intervals may increase loading time. When production is steady, the simulation can calculate the result directly.</p>`),
           section("Current Parameters", kvGrid([
-            [pt ? "Janela Máxima Offline" : "Maximum Offline Window", `${maxHrs} ${pt ? "horas" : "hours"}`],
-            [pt ? "Tamanho Base do Passo" : "Base Step Size", `${op.stepSeconds ?? 0.25}s`],
-            [pt ? "Passos Máx. da Simulação" : "Max Simulation Steps", formatInteger(op.maxSteps ?? 345600)],
+            [pt ? "Janela máxima offline" : "Maximum offline window", `${number.format(maxSeconds / 3600)} h`],
+            ...Object.entries(OFFLINE_ACCURACIES).map(([id, profile]) => {
+              const label = t(`settings.offlineAccuracy.${id}`, null, profile.label);
+              const defaultLabel = id === DEFAULT_OFFLINE_ACCURACY ? (pt ? " (padrão)" : " (default)") : "";
+              const interval = profile.firstDayMs === profile.laterMs
+                ? `${seconds(profile.firstDayMs)} ${pt ? "durante toda a simulação" : "throughout"}`
+                : `${seconds(profile.firstDayMs)} ${pt ? "nas primeiras 24 h" : "for the first 24 h"} · ${seconds(profile.laterMs)} ${pt ? "depois" : "afterward"}`;
+              return [label + defaultLabel, interval];
+            }),
           ])),
           section("Exact Formulas", formulaBlock([
             "SimulatedTime = min(max(0, (now − lastSavedAt) / 1000), maxOfflineSeconds)",
           ])),
           section("Reset & Persistence", pt
-            ? `<p>A simulação offline preserva com precisão os temporizadores dos AutoCalculators, a duração do Overclock ativo e os cronômetros de desafios.</p>`
-            : `<p>Offline simulation preserves AutoCalculator phase timers, active Overclock duration, and active challenge timers accurately.</p>`),
+            ? `<p>A opção de precisão é salva entre sessões e mantida ao reiniciar o progresso. A simulação continua processando a automação, os ciclos dos AutoCalculators, o Overclock, os cronômetros dos desafios, os reinícios de progressão e o Decaimento por Excedente.</p>`
+            : `<p>Your accuracy setting is saved across sessions and resets. The simulation continues to process automation, AutoCalculator cycles, Overclock, challenge timers, progression resets, and Overflow Decay.</p>`),
         ].join("");
       },
     },
@@ -21487,7 +21535,7 @@ function createArticleDefinitions() {
             `Data_AImp = ${config.dataXP?.aImpData ?? 1}${hasRam ? " × (1 + RAM_Bonus)" : ""}${s3Mult !== 1 ? ` × ${s3Mult}` : ""}`,
           ])),
           section("Reset & Persistence", pt
-            ? `<p>AImp e seu Nível de Estudo são resetados no Machine Learning, Setup Optimization${hasDisc(state, "particle-synthesis") ? " e Síntese de Partículas" : ""}.</p>`
+            ? `<p>AImp e seu Nível de Estudo voltam a zero após Machine Learning, Setup Optimization${hasDisc(state, "particle-synthesis") ? " e Síntese de Partículas" : ""}.</p>`
             : `<p>Owned A.Imp and Study Levels reset on Machine Learning, Setup Optimization${hasDisc(state, "particle-synthesis") ? ", and Particle Synthesis" : ""}.</p>`),
         ].join("");
       },
@@ -21536,7 +21584,7 @@ function createArticleDefinitions() {
             ? `<p>Converter aumenta drasticamente a produção de Energia em Níveis da Instalação mais altos. Se a conversão atualmente reduzir seus Dados, pause-a perto de uma meta de Machine Learning.</p>`
             : `<p>Converting boosts Energy production dramatically at higher Facility Levels. If converting currently decreases your Data, pause upgrades briefly right before a Machine Learning threshold.</p>`),
           section("Reset & Persistence", pt
-            ? `<p>AUpg e seu Nível de Estudo são resetados no Machine Learning e em resets superiores.</p>`
+            ? `<p>AUpg e seu Nível de Estudo voltam a zero após Machine Learning e reinícios de camadas superiores.</p>`
             : `<p>Owned A.Upg and Study Levels reset on Machine Learning and higher resets.</p>`),
         ].join("");
       },
@@ -21580,7 +21628,7 @@ function createArticleDefinitions() {
             `NetData = ${formatNumber(outData - inData, 2)} Data`,
           ])),
           section("Reset & Persistence", pt
-            ? `<p>ARec permanece desbloqueado após Machine Learning e Setup Optimization subsequentes. Resets superiores (Síntese de Partículas e Desafios) bloqueiam ARec novamente até o Nível da Instalação 2.</p>`
+            ? `<p>ARec permanece desbloqueado após Machine Learning e Setup Optimization. A Síntese de Partículas e o início de Desafios bloqueiam ARec de novo até a instalação chegar ao nível 2.</p>`
             : `<p>A.Rec stays unlocked across subsequent Machine Learning and Setup Optimization resets. Higher-order resets (Particle Synthesis and Challenges) re-lock A.Rec until Facility Level 2.</p>`),
         ].join("");
       },
@@ -21659,7 +21707,7 @@ function createArticleDefinitions() {
             `SpeedMult(k) = 1 + ${coeff} × log2(k + 1)`,
           ])),
           section("Reset & Persistence", pt
-            ? `<p>Os Níveis de Estudo são resetados após Machine Learning e Setup Optimization.</p>`
+            ? `<p>Os Níveis de Estudo são zerados após Machine Learning e Setup Optimization.</p>`
             : `<p>Study Levels reset after Machine Learning and Setup Optimization.</p>`),
         ].join("");
       },
@@ -21693,7 +21741,7 @@ function createArticleDefinitions() {
             `Uncapped = ${bp.resonanceBase}^√R_eff, Cap = ${bp.capBase}^N, Active = min(Uncapped, Cap)`,
           ])),
           section("Reset & Persistence", pt
-            ? `<p>Reseta no Setup Optimization e em resets superiores. Nível máximo: ${bpCfg.maxLevel ?? 12}.</p>`
+            ? `<p>Volta a zero após Setup Optimization e reinícios de camadas superiores. Nível máximo: ${bpCfg.maxLevel ?? 12}.</p>`
             : `<p>Resets on Setup Optimization and higher resets. Level is capped at ${bpCfg.maxLevel ?? 12}.</p>`),
         ].join("");
       },
@@ -21729,7 +21777,7 @@ function createArticleDefinitions() {
             : `<p>A.Imp, A.Upg, and A.Rec AutoCalculators become purchasable as soon as Devices unlock at Facility Level 2. Each AutoCalculator has a fixed price (affected by global device discounts when unlocked) and can be toggled ON/OFF from either the study card or Devices tab.</p>`),
           section("Current Prices & Status", kvGrid(prices.map(([n, p, s]) => [n, `${p} · ${s}`]))),
           section("Reset & Persistence", pt
-            ? `<p>AutoCalculators comprados persistem após Machine Learning e são resetados no Setup Optimization (exceto os obtidos como recompensas persistentes).</p>`
+            ? `<p>Você mantém os AutoCalculators comprados após Machine Learning. Setup Optimization remove os AutoCalculators comprados, mas os obtidos como recompensa permanente são mantidos.</p>`
             : `<p>Purchased AutoCalculators persist across Machine Learning and reset on Setup Optimization (unless granted as persistent rewards).</p>`),
         ].join("");
       },
@@ -21764,7 +21812,7 @@ function createArticleDefinitions() {
             `Late scaling (N > ${tCfg.latePressureStart ?? 24}): extra multiplier via kappa=${tCfg.latePressureKappa ?? 0.18}`,
           ])),
           section("Reset & Persistence", pt
-            ? `<p>A Placa de Transistores e os Transistores persistem após Machine Learning e são resetados no Setup Optimization.</p>`
+            ? `<p>Você mantém a Placa de Transistores e os Transistores após Machine Learning. Setup Optimization remove ambos.</p>`
             : `<p>Transistor Board and Transistors persist across Machine Learning and reset on Setup Optimization.</p>`),
         ].join("");
       },
@@ -21797,7 +21845,7 @@ function createArticleDefinitions() {
             "MicroMult(T) = 1 + (base^T − 1) × M × StudySpeedDeviceMult",
           ])),
           section("Reset & Persistence", pt
-            ? `<p>Persiste após Machine Learning; reseta no Setup Optimization.</p>`
+            ? `<p>Você mantém o Microprocessador após Machine Learning. Setup Optimization o remove.</p>`
             : `<p>Persists across Machine Learning; resets on Setup Optimization.</p>`),
         ].join("");
       },
@@ -21945,7 +21993,7 @@ function createArticleDefinitions() {
             `Bonus = min(${cap}, ${rCfg.bonusPerUnit ?? 0.09} × Owned × SetupOptMult)`,
           ])),
           section("Reset & Persistence", pt
-            ? `<p>A RAM persiste após Machine Learning e é resetada no Setup Optimization.</p>`
+            ? `<p>Você mantém a RAM após Machine Learning. Setup Optimization a remove.</p>`
             : `<p>RAM persists across Machine Learning and resets on Setup Optimization.</p>`),
         ].join("");
       },
@@ -22001,7 +22049,7 @@ function createArticleDefinitions() {
             [pt ? "Total de MLs Executados" : "Total MLs Performed", formatInteger(state.stats?.totalMachineLearnings ?? 0)],
           ])),
           section("Reset & Persistence", pt
-            ? `<p><strong>Reseta:</strong> algoritmos, Níveis de Estudo e filas ativas de estudo.<br><strong>Preserva:</strong> Energia Armazenada, Dispositivos, Nível da Instalação e desbloqueios permanentes.</p>`
+            ? `<p><strong>Reinicia:</strong> algoritmos, Níveis de Estudo e filas ativas de pesquisa.<br><strong>Mantém:</strong> Energia armazenada, dispositivos, nível da instalação e desbloqueios permanentes.</p>`
             : `<p><strong>Resets:</strong> Owned algorithms, Study Levels, active study queues.<br><strong>Preserves:</strong> Stored Energy, Devices, Facility Level, and permanent unlocks.</p>`),
         ].join("");
       },
@@ -22036,7 +22084,7 @@ function createArticleDefinitions() {
             `DeviceMult(S) = 1 + ${foCfg.deviceEffectCoefficient ?? 1.35} × ln(1 + S)`,
           ])),
           section("Reset & Persistence", pt
-            ? `<p><strong>Reseta:</strong> Energia Armazenada, algoritmos, Níveis de Estudo, hardware adquirido e RAM.<br><strong>Preserva:</strong> Nível da Instalação, multiplicador permanente de SO, desbloqueio de ARec, Painel de Estatísticas${hasDisc(state, "particle-synthesis") ? ", Ciência, Quarks e Células de Energia" : ""}.</p>`
+            ? `<p><strong>Reinicia:</strong> Energia armazenada, algoritmos, Níveis de Estudo, hardware adquirido e RAM.<br><strong>Mantém:</strong> nível da instalação, multiplicador permanente de SO, desbloqueio de ARec, Painel de Estatísticas${hasDisc(state, "particle-synthesis") ? ", Ciência, Quarks e Células de Energia" : ""}.</p>`
             : `<p><strong>Resets:</strong> Stored Energy, algorithms, Study Levels, purchased hardware, RAM.<br><strong>Preserves:</strong> Facility Level, permanent SO multiplier, A.Rec unlock, Statistics Display${hasDisc(state, "particle-synthesis") ? ", Science, Quarks, and Power Cells" : ""}.</p>`),
         ].join("");
       },
@@ -22061,7 +22109,7 @@ function createArticleDefinitions() {
             [pt ? "Ganho Pendente de Quarks" : "Pending Quarks Gain", `+${formatNumber(preview.quarksGain, 2)} Q`],
           ])),
           section("Reset & Persistence", pt
-            ? `<p>Reseta a Era da Energia (incluindo Nível da Instalação, SO e hardware padrão) e desbloqueia/preserva Pontos de Ciência, Quarks, vantagens de Ciência, Células de Energia, Painel de Estatísticas e Desafios concluídos.</p>`
+            ? `<p>Reinicia a Era da Energia, incluindo o nível da instalação, as SOs e o hardware comum. Desbloqueia ou mantém Pontos de Ciência, Quarks, vantagens de Ciência, Células de Energia, Painel de Estatísticas e Desafios concluídos.</p>`
             : `<p>Resets the Energy Era (including Facility Level, SO count, and standard hardware) and unlocks/retains Science Points, Quarks, Science Perks, Power Cells, Statistics Display, and completed Challenges.</p>`),
         ].join("");
       },
@@ -22219,7 +22267,7 @@ function createArticleDefinitions() {
         const pt = isPtBr();
         return [
           section("Purpose", pt
-            ? `<p>Modelos reutilizáveis de distribuição de Transistores usando alocação inteira de maior resto, respeitando bloqueios do Overclocker.</p>`
+            ? `<p>Configurações reutilizáveis para distribuir Transistores em números inteiros pelo método dos maiores restos. Respeitam os bloqueios do Overclocker.</p>`
             : `<p>Reusable Transistor distribution templates using largest-remainder integer allocation, respecting Overclocker locks.</p>`),
           section("Configured Slots", kvGrid(slots.map((p, i) => [translateCopy`Slot ${i + 1}: ${esc(p.name)}`, `${p.weights?.AImp ?? 0}/${p.weights?.AUpg ?? 0}/${p.weights?.ARec ?? 0}/${p.weights?.ARed ?? 0}`]))),
         ].join("");
@@ -22238,7 +22286,7 @@ function createArticleDefinitions() {
         const pt = isPtBr();
         return [
           section("Purpose", pt
-            ? `<p>Execuções opcionais com restrições que concedem recompensas permanentes como Predefinições de Dispositivos, AutoCalculators persistentes, Níveis de Estudo automáticos e desbloqueios avançados de Automação.</p>`
+            ? `<p>Partidas opcionais com restrições que concedem recompensas permanentes como configurações de dispositivos, AutoCalculators permanentes, Níveis de Estudo automáticos e opções avançadas de Automação.</p>`
             : `<p>Optional restriction runs that grant permanent rewards such as Device Presets, persistent AutoCalculators, Automatic Study Levels, and advanced Automation unlocks.</p>`),
           section("Discovered Challenges", visible.length > 0
             ? `<ul class="tes-mech-list">${visible.map((ch) => `<li><strong>${ch.code}: ${esc(translateMessage(ch.name))}</strong>${isChallengeCompleted(state, ch.id) ? " ✓" : ""} — ${esc(translateMessage(getChallengeGoalText(ch, config)))}</li>`).join("")}</ul>`
@@ -31864,6 +31912,20 @@ function createRenderer(container, engine) {
 
                 <div class="tes-rail-divider"></div>
 
+                <div style="display: flex; flex-direction: column; gap: 8px;">
+                  <label for="offline-accuracy" style="font-size: 13px; font-weight: 600;">${t("settings.offlineAccuracy", null, "Offline Simulation Accuracy")}</label>
+                  <select id="offline-accuracy" class="sci-input" data-action="set-offline-accuracy" aria-describedby="offline-accuracy-description">
+                    ${Object.entries(OFFLINE_ACCURACIES).map(([id, profile]) =>
+                      `<option value="${id}"${normalizeOfflineAccuracy(state.settings.offlineAccuracy) === id ? " selected" : ""}>${t(`settings.offlineAccuracy.${id}`, null, profile.label)}</option>`
+                    ).join("")}
+                  </select>
+                  <p id="offline-accuracy-description" class="muted" style="margin: 0; font-size: 11.5px;">
+                    ${t("settings.offlineAccuracyDescription", null, "Higher accuracy simulates offline progression in smaller time intervals, which may increase loading time. Maximum offline progression is 7 days.")}
+                  </p>
+                </div>
+
+                <div class="tes-rail-divider"></div>
+
                 <div style="display: flex; flex-direction: column; gap: 6px;">
                   <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px;">
                     <span class="muted">${translateCopy("Autosave Rate:")}</span>
@@ -32258,7 +32320,7 @@ function createRenderer(container, engine) {
                   </div>
                   <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
                     <span class="muted">${translateCopy("Simulated Duration:")}</span>
-                    <strong style="color: var(--tes-cyan);">${simStr}${summary.capped ? " (Capped)" : ""}</strong>
+                    <strong style="color: var(--tes-cyan);">${simStr}${summary.capped ? ` (${t("offline.capped", null, "Capped")})` : ""}</strong>
                   </div>
                   <div style="display: flex; justify-content: space-between;">
                     <span class="muted">${translateCopy("Net Energy Stored:")}</span>
@@ -32751,10 +32813,11 @@ function downloadFile(content, fileName, mimeType) {
   URL.revokeObjectURL(url);
 }
 
-function bindHotkeys(engine, renderer) {
+function bindHotkeys(engine, renderer, isRecoveringOffline) {
   if (typeof window === "undefined") return;
 
   window.addEventListener("keydown", (event) => {
+    if (isRecoveringOffline()) return;
     if (renderer?.isStoryOpen?.()) {
       renderer.handleStoryKey(event);
       return;
@@ -32820,7 +32883,7 @@ function bindHotkeys(engine, renderer) {
   });
 
   window.addEventListener("keyup", (event) => {
-    if (renderer?.isNarrativeModalOpen?.()) return;
+    if (isRecoveringOffline() || renderer?.isNarrativeModalOpen?.()) return;
 
     const key = event.key.toUpperCase();
     if (["A", "U", "R", "G", "T", "M"].includes(key)) {
@@ -32834,7 +32897,7 @@ function bindHotkeys(engine, renderer) {
     document.querySelectorAll(".tes-mobile-hotkey-btn--held").forEach((b) => {
       b.classList.remove("tes-mobile-hotkey-btn--held");
     });
-    if (renderer?.render) renderer.render();
+    if (!isRecoveringOffline() && renderer?.render) renderer.render();
   });
 
   // Mobile floating bottom hotkey bar (hold-to-repeat via pointer events)
@@ -33580,6 +33643,8 @@ function bindActions(app, engine, saveActions, config, renderer) {
         if (renderer?.refreshDrawer) renderer.refreshDrawer();
         renderer.render();
       }
+    } else if (action === "set-offline-accuracy") {
+      engine.setOfflineAccuracy(target.value);
     } else if (action === "set-theme") {
       const theme = target.value;
       if (theme && engine.setTheme && engine.setTheme(theme)) {
@@ -33606,12 +33671,69 @@ function applyDocumentTheme(theme) {
   }
 }
 
+async function recoverOfflineState(state, config, options) {
+  const started = performance.now();
+  const percentFormat = new Intl.NumberFormat(getLanguage(), { style: "percent" });
+  let dialog;
+  let bar;
+  let label;
+  let shownPercent = -1;
+  try {
+    return await simulateOfflineProgressAsync(state, config, {
+      ...options,
+      onProgress(fraction) {
+        if (!dialog) {
+          if (performance.now() - started < 150) return;
+          dialog = document.createElement("dialog");
+          dialog.className = "tes-modal tes-offline-progress";
+          dialog.setAttribute("aria-labelledby", "offline-progress-title");
+          dialog.innerHTML = `
+            <h2 id="offline-progress-title" class="tes-modal-title">${t("offline.progress", null, "Simulating offline progression…")}</h2>
+            <progress aria-labelledby="offline-progress-title" max="1"></progress>
+            <span class="muted tabular" aria-hidden="true"></span>
+          `;
+          dialog.addEventListener("cancel", (event) => event.preventDefault());
+          document.body.append(dialog);
+          bar = dialog.querySelector("progress");
+          label = dialog.querySelector("span");
+          dialog.showModal();
+        }
+        const percent = Math.floor(fraction * 100);
+        if (shownPercent !== percent) {
+          shownPercent = percent;
+          bar.value = percent / 100;
+          label.textContent = percentFormat.format(bar.value);
+        }
+      },
+    });
+  } finally {
+    dialog?.remove();
+  }
+}
+
 async function start() {
   const app = document.querySelector("#app");
   const query = new URLSearchParams(window.location.search);
   const developmentMode = query.get("dev") === "1";
   const initialTab = query.get("tab");
   const initialDrawer = query.get("drawer");
+
+  function showLoadFailure(error) {
+    window.clearTimeout(window.__TES_BOOT_TIMEOUT__);
+    console.error(error);
+    if (!app) return;
+    app.innerHTML = `
+      <section class="screen screen--centered">
+        <div class="panel panel--narrative">
+          <p class="eyebrow eyebrow--warning">${translateCopy("BOOT FAILURE")}</p>
+          <h1>${translateCopy("The facility did not respond.")}</h1>
+          <p>${translateMessage(error.message) || translateCopy("An error occurred while loading the game.")}</p>
+          <pre></pre>
+        </div>
+      </section>
+    `;
+    app.querySelector("pre").textContent = error.stack || "";
+  }
 
   function applyBootLanguage(language) {
     setLanguage(language);
@@ -33800,7 +33922,9 @@ async function start() {
     window.clearTimeout(window.__TES_BOOT_TIMEOUT__);
 
     const previouslyUnlockedAchievements = new Set(Object.keys(state.achievements ?? {}));
-    const offlineSummary = simulateOfflineProgress(state, config, { developmentMode });
+    applyDocumentTheme(state.settings.theme);
+    const offlineSummary = await recoverOfflineState(state, config, { developmentMode });
+    if (offlineSummary.simulatedSeconds > 0 && !saveSuppressed) saveState(state, developmentMode);
     const engine = new GameEngine({ state, config, developmentMode });
     engine.achievementNotifications = collectStartupAchievementNotifications(
       previouslyUnlockedAchievements, engine.state.achievements, engine.achievementNotifications,
@@ -33825,7 +33949,9 @@ async function start() {
       renderer
     );
 
-    bindHotkeys(engine, renderer);
+    let recoveringOffline = false;
+    let recoveryFailed = false;
+    bindHotkeys(engine, renderer, () => recoveringOffline || recoveryFailed);
 
     engine.subscribe(() => {
       try {
@@ -33852,10 +33978,47 @@ async function start() {
     let previousTime = performance.now();
     let previousRender = previousTime;
     let previousSave = previousTime;
+    let lastActiveAt = Date.now();
+
+    async function recoverInSession(now) {
+      if (recoveringOffline || recoveryFailed) return;
+      recoveringOffline = true;
+      app.inert = true;
+      try {
+        const previousAchievements = new Set(Object.keys(engine.state.achievements ?? {}));
+        engine.syncChipTimers();
+        const summary = await recoverOfflineState(engine.state, config, { developmentMode, now, since: lastActiveAt });
+        engine.chipTimers = { ...engine.state.devices.chips.timers };
+        engine.achievementNotifications = collectStartupAchievementNotifications(
+          previousAchievements, engine.state.achievements, engine.achievementNotifications,
+        );
+        engine.statResolver.invalidateCache();
+        renderer.resetStudySpeedFeedback();
+        if (summary.simulatedSeconds >= minOfflineModalSeconds && !renderer.getActiveDrawer?.()) {
+          renderer.openDrawer("offline");
+        }
+        if (!saveSuppressed) engine.save();
+        renderer.render();
+        lastActiveAt = Date.now();
+        previousTime = previousRender = previousSave = performance.now();
+      } catch (error) {
+        recoveryFailed = true;
+        showLoadFailure(error);
+      } finally {
+        recoveringOffline = false;
+        app.inert = false;
+      }
+    }
 
     function frame(now) {
+      if (recoveryFailed) return;
+      if (recoveringOffline || document.hidden) {
+        window.requestAnimationFrame(frame);
+        return;
+      }
       if (renderer?.isNarrativeModalOpen?.()) {
         previousTime = now;
+        lastActiveAt = Date.now();
         if (now - previousRender >= (config.timing?.renderIntervalMs ?? 50)) {
           try {
             renderer.render();
@@ -33872,22 +34035,13 @@ async function start() {
       previousTime = now;
 
       if (rawDelta > 3.0) {
-        const bgSummary = simulateOfflineProgress(engine.state, config, { developmentMode, now: Date.now() });
-        engine.statResolver.invalidateCache();
-        renderer.resetStudySpeedFeedback();
-        if (bgSummary && bgSummary.simulatedSeconds >= minOfflineModalSeconds && !renderer.getActiveDrawer?.()) {
-          renderer.openDrawer("offline");
-        }
-        try {
-          renderer.render();
-        } catch (err) {
-          console.error("[Main] Error during offline progress render:", err);
-        }
-        if (!saveSuppressed) saveState(engine.state, developmentMode);
-      } else {
-        const deltaSeconds = Math.min(rawDelta, config.timing?.maximumTickSeconds ?? 1.0);
-        engine.tick(deltaSeconds);
+        void recoverInSession(Date.now());
+        window.requestAnimationFrame(frame);
+        return;
       }
+      const deltaSeconds = Math.min(rawDelta, config.timing?.maximumTickSeconds ?? 1.0);
+      engine.tick(deltaSeconds);
+      lastActiveAt = Date.now();
 
       if (now - previousRender >= (config.timing?.renderIntervalMs ?? 50)) {
         try {
@@ -33913,8 +34067,7 @@ async function start() {
       const autosaveSec = engine.getAutosaveInterval ? engine.getAutosaveInterval() : (engine.state.settings?.autosaveIntervalSeconds ?? 5);
       if (autosaveSec > 0 && now - previousSave >= autosaveSec * 1000) {
         if (!saveSuppressed) {
-          engine.state.lastSavedAt = Date.now();
-          saveState(engine.state, developmentMode);
+          engine.save();
         }
         previousSave = now;
       }
@@ -33922,55 +34075,31 @@ async function start() {
       window.requestAnimationFrame(frame);
     }
 
+    function saveBeforeLeaving() {
+      if (saveSuppressed || recoveringOffline || recoveryFailed || Date.now() - lastActiveAt >= 3000) return;
+      engine.save();
+    }
+
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
-        engine.state.lastSavedAt = Date.now();
-        if (!saveSuppressed) saveState(engine.state, developmentMode);
-      } else {
+        saveBeforeLeaving();
+      } else if (!recoveringOffline && !recoveryFailed) {
         const now = Date.now();
-        const elapsed = (now - (engine.state.lastSavedAt ?? now)) / 1000;
-        if (elapsed >= 3.0) {
-          const bgSummary = simulateOfflineProgress(engine.state, config, { developmentMode, now });
-          engine.statResolver.invalidateCache();
-          renderer.resetStudySpeedFeedback();
-          previousTime = performance.now();
-          if (bgSummary && bgSummary.simulatedSeconds >= minOfflineModalSeconds && !renderer.getActiveDrawer?.()) {
-            renderer.openDrawer("offline");
-          }
-          renderer.render();
-          if (!saveSuppressed) saveState(engine.state, developmentMode);
+        if (now - lastActiveAt >= 3000) {
+          void recoverInSession(now);
         } else {
+          lastActiveAt = now;
           previousTime = performance.now();
         }
       }
     });
 
-    window.addEventListener("pagehide", () => {
-      engine.state.lastSavedAt = Date.now();
-      if (!saveSuppressed) saveState(engine.state, developmentMode);
-    });
-
-    window.addEventListener("beforeunload", () => {
-      engine.state.lastSavedAt = Date.now();
-      if (!saveSuppressed) saveState(engine.state, developmentMode);
-    });
+    window.addEventListener("pagehide", saveBeforeLeaving);
+    window.addEventListener("beforeunload", saveBeforeLeaving);
 
     window.requestAnimationFrame(frame);
   } catch (error) {
-    window.clearTimeout(window.__TES_BOOT_TIMEOUT__);
-    console.error(error);
-    if (app) {
-      app.innerHTML = `
-        <section class="screen screen--centered">
-          <div class="panel panel--narrative">
-            <p class="eyebrow eyebrow--warning">${translateCopy("BOOT FAILURE")}</p>
-            <h1>${translateCopy("The facility did not respond.")}</h1>
-            <p>${translateMessage(error.message) || translateCopy("An error occurred while loading the game.")}</p>
-            <pre>${error.stack || ""}</pre>
-          </div>
-        </section>
-      `;
-    }
+    showLoadFailure(error);
   }
 }
 

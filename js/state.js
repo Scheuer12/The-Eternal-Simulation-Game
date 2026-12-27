@@ -12,6 +12,7 @@
 import { big, BigNum } from "./numeric.js";
 import { SCIENCE_NODE_MAP } from "./science-tree.js";
 import { normalizeStoryHistory } from "./narratives.js";
+import { DEFAULT_OFFLINE_ACCURACY, normalizeOfflineAccuracy } from "./offline-settings.js";
 import {
   createDefaultScienceAutomation,
   normalizeScienceAutomation,
@@ -406,6 +407,7 @@ export function createInitialState(config = {}) {
       notation: "engineering_num", // 'engineering' | 'engineering_num' | 'alpha'
       theme: "default", // 'default' | 'obsidian' | 'matrix'
       autosaveIntervalSeconds: 5, // 0 = Off, else seconds (5..120)
+      offlineAccuracy: DEFAULT_OFFLINE_ACCURACY,
       showMobileHotkeys: true,
       autoOpenTutorials: true,
       language: "en", // 'en' | 'pt-BR'
@@ -1245,6 +1247,7 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
         if (v <= 0) return 0;
         return Math.min(300, Math.max(1, Math.floor(v)));
       })(),
+      offlineAccuracy: normalizeOfflineAccuracy(raw.settings?.offlineAccuracy),
       showMobileHotkeys: raw.settings?.showMobileHotkeys !== undefined
         ? Boolean(raw.settings.showMobileHotkeys)
         : true,

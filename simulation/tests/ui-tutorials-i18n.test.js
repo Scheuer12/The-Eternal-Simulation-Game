@@ -150,6 +150,13 @@ test("§UI.5: PT-BR localization switches cleanly with English fallback & persis
   assert.equal(t("common.gotIt", null, "Got it"), "Entendi");
   assert.equal(t("missing.key.fallback", null, "Fallback EN"), "Fallback EN");
   assert.equal(getMechanicsCategoryLabel(MECHANICS_CATEGORIES[0]), "Tutoriais");
+  assert.equal(translateCopy("Gross:"), "Bruta:");
+  assert.equal(translateCopy("Capacitor"), "Capacitor");
+  assert.equal(translateCopy`Upgrade (${1024} A.Red)`, "Melhorar (1024 A.Red)");
+  assert.equal(
+    translateMessage("Offline simulation: 4m recovered, +80 J net energy."),
+    "Simulação offline: 4m de progresso recuperado, +80 J de Energia líquida.",
+  );
   assert.equal(
     getMechanicsArticleTitle({ id: "tutorial-energy-or-data", title: "Energy or Data?" }),
     "Energia ou Dados?",

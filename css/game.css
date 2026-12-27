@@ -3528,6 +3528,25 @@ button:disabled {
 .sci-input { width: 100%; padding: 5px 8px; font-size: 12px; color: var(--tes-text); background: var(--tes-bg-deep); border: 1px solid var(--tes-border); border-radius: 6px; }
 .sci-input--sm { padding: 4px 6px; font-size: 11.5px; }
 
+.tes-offline-progress {
+  margin: auto;
+  width: min(420px, calc(100% - 24px));
+}
+
+.tes-offline-progress::backdrop {
+  background: rgba(3, 8, 17, 0.72);
+  backdrop-filter: blur(4px);
+}
+
+.tes-offline-progress progress {
+  width: 100%;
+  accent-color: var(--tes-cyan);
+}
+
+.tes-offline-progress:not([open]) {
+  display: none;
+}
+
 .sci-presets-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .sci-preset-card { padding: 10px; background: var(--tes-bg-deep); border: 1px solid var(--tes-border); border-radius: 8px; display: flex; flex-direction: column; gap: 8px; }
 .sci-preset-card--active { border-color: var(--tes-teal); }

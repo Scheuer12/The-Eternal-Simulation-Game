@@ -8,10 +8,8 @@
     "maximumTickSeconds": 1
   },
   "offlineProgress": {
-    "maxOfflineSeconds": 86400,
-    "minModalSeconds": 90,
-    "stepSeconds": 0.25,
-    "maxSteps": 345600
+    "maxOfflineSeconds": 604800,
+    "minModalSeconds": 90
   },
   "energyEraProgress": {
     "targetStoredEnergy": 100000000000,

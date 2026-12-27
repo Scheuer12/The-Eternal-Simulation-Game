@@ -20,6 +20,7 @@ import { registerStandardEffects } from "./effect-system.js";
 import { recordPurchaseAudit, exportAuditLogsAsJSON, exportAuditLogsAsCSV } from "./audit-logger.js";
 import { quicksaveState, loadQuicksaveState, hasQuicksaveState, saveState, getPreMigrationSaveRaw, deleteState } from "./save-system.js";
 import { recordStoryDiscovery } from "./narratives.js";
+import { OFFLINE_ACCURACIES } from "./offline-settings.js";
 import {
   calculateEnergyProduction,
   calculateEffectiveStudyDuration,
@@ -195,6 +196,7 @@ export class GameEngine {
     effectRegistry = defaultEffectRegistry,
     developmentMode = false,
     enableAutosave = true,
+    persistSaves = true,
   } = {}) {
     this.baseConfig = deepCloneConfig(config);
     this.config = deepCloneConfig(config);
@@ -210,6 +212,7 @@ export class GameEngine {
     this.effectRegistry = effectRegistry;
     this.developmentMode = developmentMode;
     this.enableAutosave = Boolean(enableAutosave);
+    this.persistSaves = persistSaves;
     this.devUnlocked = false;
     try {
       if (typeof sessionStorage !== "undefined" && sessionStorage.getItem(DEV_SESSION_KEY) === "1") {
@@ -280,18 +283,11 @@ export class GameEngine {
   tick(deltaSeconds = 0.05) {
     const rawDelta = Math.max(0, Number(deltaSeconds) || 0);
     const totalDelta = rawDelta * (this.state.gameSpeed ?? 1.0);
-    if (totalDelta <= 0) return;
-
-    const autoState = this.state.scienceAutomation;
-    const autoActive = Boolean(autoState?.masterEnabled && isAnyAutomationPerkOwned(this.state));
-    const interval = autoActive ? getAutomationIntervalSeconds(this.state, this.config) : Infinity;
+    if (!Number.isFinite(totalDelta) || totalDelta <= 0) return;
 
     let remaining = totalDelta;
-    let safety = 0;
-    const maxSubsteps = 50000;
 
-    while (remaining > 1e-12 && safety < maxSubsteps) {
-      safety += 1;
+    while (remaining > 1e-12) {
       let dtStep = remaining;
 
       const oc = this.state.devices?.overclocker;
@@ -309,6 +305,7 @@ export class GameEngine {
         }
       }
 
+      const autoState = this.state.scienceAutomation;
       const curInterval = (autoState?.masterEnabled && isAnyAutomationPerkOwned(this.state))
         ? getAutomationIntervalSeconds(this.state, this.config)
         : Infinity;
@@ -2684,6 +2681,14 @@ export class GameEngine {
     return v <= 0 ? 0 : Math.min(300, Math.max(1, Math.floor(v)));
   }
 
+  setOfflineAccuracy(accuracy) {
+    if (!Object.hasOwn(OFFLINE_ACCURACIES, accuracy) || this.state.settings.offlineAccuracy === accuracy) return false;
+    this.state.settings.offlineAccuracy = accuracy;
+    this.save();
+    this.notify();
+    return true;
+  }
+
   quicksave() {
     return quicksaveState(this.state);
   }
@@ -2742,9 +2747,11 @@ export class GameEngine {
   resetAllProgress() {
     const prevLang = this.state?.settings?.language;
     const prevAutoTut = this.state?.settings?.autoOpenTutorials;
+    const offlineAccuracy = this.state.settings.offlineAccuracy;
     const deletion = deleteState(this.developmentMode);
     if (!deletion.ok) return deletion;
     this.state = createInitialState(this.config);
+    this.state.settings.offlineAccuracy = offlineAccuracy;
     this.achievementNotifications = [];
     if (prevLang && ["en", "pt-BR"].includes(prevLang)) {
       this.state.settings.language = prevLang;
@@ -2773,14 +2780,13 @@ export class GameEngine {
     return getPreMigrationSaveRaw(this.developmentMode);
   }
 
+  syncChipTimers() {
+    if (this.state.devices?.chips) this.state.devices.chips.timers = { ...this.chipTimers };
+  }
+
   save() {
-    if (this.state.devices?.chips) {
-      if (!this.state.devices.chips.timers) this.state.devices.chips.timers = {};
-      this.state.devices.chips.timers.AImp = this.chipTimers.AImp;
-      this.state.devices.chips.timers.AUpg = this.chipTimers.AUpg;
-      this.state.devices.chips.timers.ARec = this.chipTimers.ARec;
-      this.state.devices.chips.timers.ARed = this.chipTimers.ARed;
-    }
+    if (!this.persistSaves) return { ok: true };
+    this.syncChipTimers();
     this.state.lastSavedAt = Date.now();
     return saveState(this.state, this.developmentMode);
   }

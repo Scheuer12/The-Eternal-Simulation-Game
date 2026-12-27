@@ -114,7 +114,7 @@ export function translateMessage(source) {
     const pattern = template.split(/(\{\d+\})/).map((part, index) => {
       if (index % 2 === 0) return part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       fields.push(part.slice(1, -1));
-      return "(.+?)";
+      return "(.*?)";
     }).join("");
     return { template, fields, regex: new RegExp(`^${pattern}$`) };
   });
