@@ -7,6 +7,7 @@ const sources = [
   "js/numeric.js",
   "js/achievements.js",
   "js/locales/pt-BR.js",
+  "js/locales/pt-BR-ui.js",
   "js/i18n.js",
   "js/science-tree.js",
   "js/science-economy.js",

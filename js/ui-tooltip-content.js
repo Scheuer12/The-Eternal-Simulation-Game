@@ -9,7 +9,7 @@
  */
 
 import { formatEnergy, formatRate, formatInteger, formatNumber, big } from "./numeric.js";
-import { t, isPtBr } from "./i18n.js";
+import { t, isPtBr, translateCopy } from "./i18n.js";
 import { SCIENCE_NODE_MAP, hasSciencePerk } from "./science-tree.js";
 import {
   calculateDataFromAlgorithms,
@@ -270,14 +270,14 @@ export function getTooltipContent(topic, context = {}) {
       const isEligible = curLevel >= reqLevel;
 
       return {
-        title: "Setup Optimization (Facility Restructure)",
+        title: translateCopy("Setup Optimization (Facility Restructure)"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px; line-height: 1.4;">
-            <div>Restructures your facility for a permanent device effectiveness boost.</div>
-            <div><strong>Requirement:</strong> Facility Level ${reqLevel} (Current: Level ${curLevel} · ${isEligible ? "<span style='color: #c084fc; font-weight: bold;'>Ready</span>" : "In Progress"})</div>
-            <div><strong>Device Multiplier:</strong> ${curBonus.toFixed(2)}× &rarr; Next: <strong style="color: #c084fc;">${nextBonus.toFixed(2)}×</strong></div>
-            <div><strong>Preserves:</strong> Facility Level, Science, Quarks, A.Rec unlock, and Statistics Display.</div>
-            <div><strong>Milestone Unlocks:</strong> SO1 &rarr; RAM &amp; device multiplier · SO2 &rarr; A.Red · 3,000 A.Red &rarr; Backpropagator.</div>
+            <div>${translateCopy("Restructures your facility for a permanent device effectiveness boost.")}</div>
+            <div><strong>${translateCopy("Requirement:")}</strong> ${translateCopy`Facility Level ${reqLevel} (Current: Level ${curLevel} · ${isEligible ? `<span style='color: #c084fc; font-weight: bold;'>${translateCopy("Ready")}</span>` : translateCopy("In Progress")})`}</div>
+            <div><strong>${translateCopy("Device Multiplier:")}</strong> ${translateCopy`${curBonus.toFixed(2)}× &rarr; Next:`} <strong style="color: #c084fc;">${nextBonus.toFixed(2)}×</strong></div>
+            <div><strong>${translateCopy("Preserves:")}</strong> ${translateCopy("Facility Level, Science, Quarks, A.Rec unlock, and Statistics Display.")}</div>
+            <div><strong>${translateCopy("Milestone Unlocks:")}</strong> ${translateCopy("SO1 &rarr; RAM &amp; device multiplier · SO2 &rarr; A.Red · 3,000 A.Red &rarr; Backpropagator.")}</div>
             ${infoFooter("fo")}
           </div>
         `,
@@ -303,14 +303,14 @@ export function getTooltipContent(topic, context = {}) {
       const isEligible = owned >= nextMilestone;
 
       return {
-        title: topic === "study-levels" ? "Study Levels" : `Study Level — ${name}`,
+        title: topic === "study-levels" ? translateCopy("Study Levels") : translateCopy`Study Level — ${name}`,
         body: `
           <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45;">
-            <div>Accumulate enough algorithms of the same type to improve their Study Level.</div>
-            <div>Higher Study Levels reduce research time without consuming your algorithms.</div>
-            <div>Study Levels reset after Machine Learning or Setup Optimization.</div>
+            <div>${translateCopy("Accumulate enough algorithms of the same type to improve their Study Level.")}</div>
+            <div>${translateCopy("Higher Study Levels reduce research time without consuming your algorithms.")}</div>
+            <div>${translateCopy("Study Levels reset after Machine Learning or Setup Optimization.")}</div>
             ${topic !== "study-levels" ? `
-              <div style="font-size: 11.5px; color: var(--tes-text-secondary);"><strong>${name}:</strong> Lv. ${curLevel} (${curMult.toFixed(3)}x) · ${formatInteger(owned)} / ${formatInteger(nextMilestone)} ${isEligible ? "(<span style='color: var(--tes-cyan); font-weight: bold;'>Ready!</span>)" : `→ Next: ${nextMult.toFixed(3)}x`}</div>
+              <div style="font-size: 11.5px; color: var(--tes-text-secondary);"><strong>${name}:</strong> ${translateCopy`Lv. ${curLevel} (${curMult.toFixed(3)}x) · ${formatInteger(owned)} / ${formatInteger(nextMilestone)} ${isEligible ? `(<span style='color: var(--tes-cyan); font-weight: bold;'>${translateCopy("Ready!")}</span>)` : translateCopy`→ Next: ${nextMult.toFixed(3)}x`}`}</div>
             ` : ""}
             ${infoFooter("study-levels")}
           </div>
@@ -333,13 +333,13 @@ export function getTooltipContent(topic, context = {}) {
       const speedMult = calculateEffectiveStudySpeed(featureId, state, config, resolver);
 
       return {
-        title: `Install Transistor — ${name}`,
+        title: translateCopy`Install Transistor — ${name}`,
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Purchases and allocates one Transistor directly to ${name}.</div>
-            <div><strong>Unit Cost:</strong> ${formatEnergy(cost)} (shared global pricing)</div>
-            <div><strong>Allocated on ${name}:</strong> ${formatInteger(allocatedT)} units (Speed: ${speedMult.toFixed(2)}x)</div>
-            <div><strong>Global Total:</strong> ${formatInteger(totalT)} purchased across all studies.</div>
+            <div>${translateCopy`Purchases and allocates one Transistor directly to ${name}.`}</div>
+            <div><strong>${translateCopy("Unit Cost:")}</strong> ${translateCopy`${formatEnergy(cost)} (shared global pricing)`}</div>
+            <div><strong>${translateCopy`Allocated on ${name}:`}</strong> ${translateCopy`${formatInteger(allocatedT)} units (Speed: ${speedMult.toFixed(2)}x)`}</div>
+            <div><strong>${translateCopy("Global Total:")}</strong> ${translateCopy`${formatInteger(totalT)} purchased across all studies.`}</div>
             ${infoFooter(topic)}
           </div>
         `,
@@ -353,12 +353,12 @@ export function getTooltipContent(topic, context = {}) {
     case "autoCalculator_AImp": {
       const dur = calculateEffectiveStudyDuration("AImp", state, config, resolver);
       return {
-        title: "AutoCalculator — Improvements",
+        title: translateCopy("AutoCalculator — Improvements"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Automates Algorithm Improvement studies continuously in parallel.</div>
-            <div><strong>Cycle Duration:</strong> ${dur.toFixed(2)}s per cycle</div>
-            <div><strong>Output:</strong> Produces 1 A.Imp unit upon each completion.</div>
+            <div>${translateCopy("Automates Algorithm Improvement studies continuously in parallel.")}</div>
+            <div><strong>${translateCopy("Cycle Duration:")}</strong> ${translateCopy`${dur.toFixed(2)}s per cycle`}</div>
+            <div><strong>${translateCopy("Output:")}</strong> ${translateCopy("Produces 1 A.Imp unit upon each completion.")}</div>
             ${infoFooter(topic)}
           </div>
         `,
@@ -369,12 +369,12 @@ export function getTooltipContent(topic, context = {}) {
     case "autoCalculator_AUpg": {
       const dur = calculateEffectiveStudyDuration("AUpg", state, config, resolver);
       return {
-        title: "AutoCalculator — Upgrades",
+        title: translateCopy("AutoCalculator — Upgrades"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Automates Algorithm Upgrade studies continuously in parallel.</div>
-            <div><strong>Cycle Duration:</strong> ${dur.toFixed(2)}s per cycle</div>
-            <div><strong>Conversion:</strong> Consumes ${conversionFactor} A.Imp &rarr; Produces 1 A.Upg.</div>
+            <div>${translateCopy("Automates Algorithm Upgrade studies continuously in parallel.")}</div>
+            <div><strong>${translateCopy("Cycle Duration:")}</strong> ${translateCopy`${dur.toFixed(2)}s per cycle`}</div>
+            <div><strong>${translateCopy("Conversion:")}</strong> ${translateCopy`Consumes ${conversionFactor} A.Imp &rarr; Produces 1 A.Upg.`}</div>
             ${infoFooter(topic)}
           </div>
         `,
@@ -385,12 +385,12 @@ export function getTooltipContent(topic, context = {}) {
     case "autoCalculator_ARec": {
       const dur = calculateEffectiveStudyDuration("ARec", state, config, resolver);
       return {
-        title: "AutoCalculator — Recalculations",
+        title: translateCopy("AutoCalculator — Recalculations"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Automates Algorithm Recalculation studies continuously in parallel.</div>
-            <div><strong>Cycle Duration:</strong> ${dur.toFixed(2)}s per cycle</div>
-            <div><strong>Conversion:</strong> Consumes ${conversionFactor} A.Upg &rarr; Produces 1 A.Rec.</div>
+            <div>${translateCopy("Automates Algorithm Recalculation studies continuously in parallel.")}</div>
+            <div><strong>${translateCopy("Cycle Duration:")}</strong> ${translateCopy`${dur.toFixed(2)}s per cycle`}</div>
+            <div><strong>${translateCopy("Conversion:")}</strong> ${translateCopy`Consumes ${conversionFactor} A.Upg &rarr; Produces 1 A.Rec.`}</div>
             ${infoFooter(topic)}
           </div>
         `,
@@ -401,12 +401,12 @@ export function getTooltipContent(topic, context = {}) {
     case "autoCalculator_ARed": {
       const dur = calculateEffectiveStudyDuration("ARed", state, config, resolver);
       return {
-        title: "AutoCalculator — Redesigns",
+        title: translateCopy("AutoCalculator — Redesigns"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Automates Algorithm Redesign studies continuously in parallel.</div>
-            <div><strong>Cycle Duration:</strong> ${dur.toFixed(2)}s per cycle</div>
-            <div><strong>Conversion:</strong> Consumes ${conversionFactor} A.Rec &rarr; Produces 1 A.Red.</div>
+            <div>${translateCopy("Automates Algorithm Redesign studies continuously in parallel.")}</div>
+            <div><strong>${translateCopy("Cycle Duration:")}</strong> ${translateCopy`${dur.toFixed(2)}s per cycle`}</div>
+            <div><strong>${translateCopy("Conversion:")}</strong> ${translateCopy`Consumes ${conversionFactor} A.Rec &rarr; Produces 1 A.Red.`}</div>
             ${infoFooter(topic)}
           </div>
         `,
@@ -415,11 +415,11 @@ export function getTooltipContent(topic, context = {}) {
 
     case "chip": {
       return {
-        title: "AutoCalculator Chip",
+        title: translateCopy("AutoCalculator Chip"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Dedicated parallel calculation worker for algorithm studies.</div>
-            <div><strong>Automation:</strong> Conducts hands-free study cycles in the background.</div>
+            <div>${translateCopy("Dedicated parallel calculation worker for algorithm studies.")}</div>
+            <div><strong>${translateCopy("Automation:")}</strong> ${translateCopy("Conducts hands-free study cycles in the background.")}</div>
             ${infoFooter(topic)}
           </div>
         `,
@@ -448,7 +448,7 @@ export function getTooltipContent(topic, context = {}) {
               : "Manages and distributes computational Transistors across study targets. Your first purchase includes <strong>1 Transistor</strong> already installed on Algorithm Improvement (AImp)."}</div>
             <div><strong>${isPtBr() ? "Transistores Adquiridos:" : "Purchased Transistors:"}</strong> ${formatInteger(totalT)} ${isPtBr() ? "unidades" : "total units"}</div>
             ${hasPrestigeBonus ? `
-              <div><strong>${isPtBr() ? "Bônus Efetivo de Velocidade:" : "Effective Speed Bonus:"}</strong> +${effectiveBonusPercent.toFixed(2)}% ${isPtBr() ? "por Transistor" : "per Transistor"} (+${baseBonusPercent.toFixed(1)}% base × ${studySpeedMult.toFixed(2)}x ${isPtBr() ? "bônus de prestígio" : "prestige bonus"})</div>
+              <div><strong>${isPtBr() ? "Bônus Efetivo de Velocidade:" : "Effective Speed Bonus:"}</strong> ${translateCopy`+${effectiveBonusPercent.toFixed(2)}% ${isPtBr() ? "por Transistor" : "per Transistor"} (+${baseBonusPercent.toFixed(1)}% base × ${studySpeedMult.toFixed(2)}x ${isPtBr() ? "bônus de prestígio" : "prestige bonus"})`}</div>
             ` : `
               <div><strong>${isPtBr() ? "Bônus Base de Velocidade:" : "Base Speed Bonus:"}</strong> +${baseBonusPercent.toFixed(1)}% ${isPtBr() ? "Velocidade de Estudo por Transistor alocado" : "Study Speed per allocated Transistor"}</div>
             `}
@@ -484,23 +484,23 @@ export function getTooltipContent(topic, context = {}) {
       const hasPrestigeBonus = studySpeedMult > 1.0001;
 
       return {
-        title: "Microprocessor (Unique Device)",
+        title: translateCopy("Microprocessor (Unique Device)"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Unique hardware providing exponential speed scaling on the targeted study.</div>
-            <div><strong>Status:</strong> ${isOwned ? `<span style="color: var(--tes-teal); font-weight: 600;">Installed (1 of 1)</span>` : `Uninstalled (Cost: ${formatEnergy(cost)})`}</div>
-            <div><strong>Selected Target:</strong> ${target} (${formatInteger(allocatedT)} Transistors)</div>
+            <div>${translateCopy("Unique hardware providing exponential speed scaling on the targeted study.")}</div>
+            <div><strong>${translateCopy("Status:")}</strong> ${isOwned ? `<span style="color: var(--tes-teal); font-weight: 600;">${translateCopy("Installed (1 of 1)")}</span>` : translateCopy`Uninstalled (Cost: ${formatEnergy(cost)})`}</div>
+            <div><strong>${translateCopy("Selected Target:")}</strong> ${translateCopy`${target} (${formatInteger(allocatedT)} Transistors)`}</div>
             ${isOwned ? (hasPrestigeBonus ? `
-              <div><strong>Base Multiplier:</strong> ${rawMult.toFixed(2)}x (${baseFmt}<sup>${allocatedT}</sup>)</div>
-              <div><strong>Prestige Multiplier:</strong> ${studySpeedMult.toFixed(2)}x (${foMult > 1.0001 ? `${foMult.toFixed(2)}x SO` : ""}${foMult > 1.0001 && procMult > 1.0001 ? " × " : ""}${procMult > 1.0001 ? `${procMult.toFixed(2)}x Processor` : ""})</div>
-              <div><strong>Effective Microprocessor Multiplier:</strong> <span style="color: var(--tes-teal); font-weight: 600;">${effectiveMicroMult.toFixed(2)}x</span></div>
+              <div><strong>${translateCopy("Base Multiplier:")}</strong> ${rawMult.toFixed(2)}x (${baseFmt}<sup>${allocatedT}</sup>)</div>
+              <div><strong>${translateCopy("Prestige Multiplier:")}</strong> ${studySpeedMult.toFixed(2)}x (${foMult > 1.0001 ? `${foMult.toFixed(2)}x SO` : ""}${foMult > 1.0001 && procMult > 1.0001 ? " × " : ""}${procMult > 1.0001 ? translateCopy`${procMult.toFixed(2)}x Processor` : ""})</div>
+              <div><strong>${translateCopy("Effective Microprocessor Multiplier:")}</strong> <span style="color: var(--tes-teal); font-weight: 600;">${effectiveMicroMult.toFixed(2)}x</span></div>
             ` : `
-              <div><strong>Speed Multiplier:</strong> ${rawMult.toFixed(2)}x (${baseFmt}<sup>${allocatedT}</sup>)</div>
-              <div style="margin-top: 2px; font-family: monospace; font-size: 11px;">Multiplier = (${baseFmt})<sup>T</sup></div>
+              <div><strong>${translateCopy("Speed Multiplier:")}</strong> ${rawMult.toFixed(2)}x (${baseFmt}<sup>${allocatedT}</sup>)</div>
+              <div style="margin-top: 2px; font-family: monospace; font-size: 11px;">${translateCopy`Multiplier = (${baseFmt})`}<sup>T</sup></div>
             `) : `
-              <div><strong>Speed Multiplier:</strong> Inactive (Requires Installation)</div>
+              <div><strong>${translateCopy("Speed Multiplier:")}</strong> ${translateCopy("Inactive (Requires Installation)")}</div>
             `}
-            <div><strong>Effective Target Study Speed:</strong> ${speedMult.toFixed(2)}x</div>
+            <div><strong>${translateCopy("Effective Target Study Speed:")}</strong> ${speedMult.toFixed(2)}x</div>
             ${infoFooter(topic)}
           </div>
         `,
@@ -518,13 +518,13 @@ export function getTooltipContent(topic, context = {}) {
       const procMult = calculateProcessorDeviceMultiplier(owned, config);
 
       return {
-        title: "Processor",
+        title: translateCopy("Processor"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>High-tier hardware revealed at 1 µJ, accelerating all study speed-efficiency devices.</div>
-            <div><strong>Owned Units:</strong> ${formatInteger(owned)}</div>
-            <div><strong>Study Speed-Efficiency Bonus:</strong> +${bonusPerUnit.toFixed(1)}% per unit (+${totalBonus.toFixed(1)}% total · ${procMult.toFixed(2)}x multiplier)</div>
-            <div><strong>Affects:</strong> Transistors, Microprocessor, and Overclocker.</div>
+            <div>${translateCopy("High-tier hardware revealed at 1 µJ, accelerating all study speed-efficiency devices.")}</div>
+            <div><strong>${translateCopy("Owned Units:")}</strong> ${formatInteger(owned)}</div>
+            <div><strong>${translateCopy("Study Speed-Efficiency Bonus:")}</strong> ${translateCopy`+${bonusPerUnit.toFixed(1)}% per unit (+${totalBonus.toFixed(1)}% total · ${procMult.toFixed(2)}x multiplier)`}</div>
+            <div><strong>${translateCopy("Affects:")}</strong> ${translateCopy("Transistors, Microprocessor, and Overclocker.")}</div>
             ${infoFooter(topic)}
           </div>
         `,
@@ -542,13 +542,13 @@ export function getTooltipContent(topic, context = {}) {
       const oc = state.devices?.overclocker;
 
       return {
-        title: "Overclocker (Unique Device)",
+        title: translateCopy("Overclocker (Unique Device)"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Temporarily supercharges the Microprocessor target by reserving and gradually consuming its allocated Transistors (T0).</div>
-            <div><strong>Status:</strong> ${oc?.active ? `Active on ${oc.target} (${oc.consumedTransistors}/${oc.initialTransistors} consumed)` : isOwned ? "Installed" : "Uninstalled"}</div>
-            <div><strong>Requirement:</strong> ≥ ${prev.minT} Transistors on target (currently ${formatInteger(prev.T0)} T on ${target}).</div>
-            <div><strong>Preview:</strong> ${prev.eligible || prev.T0 >= prev.minT ? `${prev.bonusMult.toFixed(2)}x OC bonus for ${prev.duration.toFixed(2)}s${prev.hasOverdrive ? " (Overdrive)" : ""}` : "Needs more Transistors"}</div>
+            <div>${translateCopy("Temporarily supercharges the Microprocessor target by reserving and gradually consuming its allocated Transistors (T0).")}</div>
+            <div><strong>${translateCopy("Status:")}</strong> ${oc?.active ? translateCopy`Active on ${oc.target} (${oc.consumedTransistors}/${oc.initialTransistors} consumed)` : isOwned ? translateCopy("Installed") : translateCopy("Uninstalled")}</div>
+            <div><strong>${translateCopy("Requirement:")}</strong> ${translateCopy`≥ ${prev.minT} Transistors on target (currently ${formatInteger(prev.T0)} T on ${target}).`}</div>
+            <div><strong>${translateCopy("Preview:")}</strong> ${prev.eligible || prev.T0 >= prev.minT ? translateCopy`${prev.bonusMult.toFixed(2)}x OC bonus for ${prev.duration.toFixed(2)}s${prev.hasOverdrive ? " (Overdrive)" : ""}` : translateCopy("Needs more Transistors")}</div>
             ${infoFooter(topic)}
           </div>
         `,
@@ -567,15 +567,15 @@ export function getTooltipContent(topic, context = {}) {
       const hasPrestigeBonus = deviceMult > 1.0001;
 
       return {
-        title: "CRC Gadget (Unique Device)",
+        title: translateCopy("CRC Gadget (Unique Device)"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Unique device permanently amplifying Cosmic Radiation Condenser output.</div>
-            <div><strong>Status:</strong> ${isOwned ? "Installed" : "Available"}</div>
+            <div>${translateCopy("Unique device permanently amplifying Cosmic Radiation Condenser output.")}</div>
+            <div><strong>${translateCopy("Status:")}</strong> ${isOwned ? translateCopy("Installed") : translateCopy("Available")}</div>
             ${hasPrestigeBonus ? `
-              <div><strong>Production Multiplier:</strong> ${crcMult.toFixed(2)}x (${baseMult.toFixed(2)}x base × ${deviceMult.toFixed(2)}x SO bonus)</div>
+              <div><strong>${translateCopy("Production Multiplier:")}</strong> ${translateCopy`${crcMult.toFixed(2)}x (${baseMult.toFixed(2)}x base × ${deviceMult.toFixed(2)}x SO bonus)`}</div>
             ` : `
-              <div><strong>Production Multiplier:</strong> ${baseMult.toFixed(2)}x global energy production boost.</div>
+              <div><strong>${translateCopy("Production Multiplier:")}</strong> ${translateCopy`${baseMult.toFixed(2)}x global energy production boost.`}</div>
             `}
             ${infoFooter(topic)}
           </div>
@@ -594,19 +594,19 @@ export function getTooltipContent(topic, context = {}) {
       const capStatus = bp.level <= 0
         ? "Not built (Lv. 0)"
         : bp.isCapped
-          ? `<span style="color: #fbbf24; font-weight: 600;">CAPPED at ${formatNumber(bp.capMult, 0)}x (Lv. ${bp.level})</span>`
-          : `<span style="color: var(--tes-teal); font-weight: 600;">Lv. ${bp.level} (Cap: ${formatNumber(bp.capMult, 0)}x)</span>`;
+          ? `<span style="color: #fbbf24; font-weight: 600;">${translateCopy`CAPPED at ${formatNumber(bp.capMult, 0)}x (Lv. ${bp.level})`}</span>`
+          : `<span style="color: var(--tes-teal); font-weight: 600;">${translateCopy`Lv. ${bp.level} (Cap: ${formatNumber(bp.capMult, 0)}x)`}</span>`;
 
       return {
-        title: "Backpropagation (Study)",
+        title: translateCopy("Backpropagation (Study)"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Study revealed at <strong>${formatInteger(revealARed)} A.Red</strong>. Each level raises the resonance capacity cap of your <strong>A.Redesigns</strong>: <code>M = min(${bp.resonanceBase}^&radic;R_eff, ${bp.capBase}^N)</code></div>
-            <div><strong>Status:</strong> ${capStatus}</div>
-            <div><strong>Next Level Cost:</strong> ${formatInteger(nextCostARed)} A.Red (Cap &rarr; ${formatNumber(bp.nextCapMult, 0)}x)</div>
-            <div><strong>R = max(0, A.Red &minus; ${formatInteger(bp.offset)}):</strong> ${formatInteger(bp.rawR)} (A.Red: ${formatInteger(bp.aRed)}${bp.rawR > bp.softcapStart ? `, R_eff: ${bp.effectiveR.toFixed(1)}` : ""})</div>
-            <div><strong>Uncapped Potential:</strong> ${formatNumber(bp.uncappedMult, 2)}x</div>
-            <div><strong>Active Multiplier:</strong> <span style="color: var(--tes-teal); font-weight: 600;">${bp.level > 0 ? `${formatNumber(bp.activeMult, 2)}x` : "1.00x (Build Lv. 1)"}</span></div>
+            <div>${translateCopy("Study revealed at")} <strong>${translateCopy`${formatInteger(revealARed)} A.Red`}</strong>${translateCopy(". Each level raises the resonance capacity cap of your")} <strong>${translateCopy("A.Redesigns")}</strong>: <code>${translateCopy`M = min(${bp.resonanceBase}^&radic;R_eff, ${bp.capBase}^N)`}</code></div>
+            <div><strong>${translateCopy("Status:")}</strong> ${capStatus}</div>
+            <div><strong>${translateCopy("Next Level Cost:")}</strong> ${translateCopy`${formatInteger(nextCostARed)} A.Red (Cap &rarr; ${formatNumber(bp.nextCapMult, 0)}x)`}</div>
+            <div><strong>${translateCopy`R = max(0, A.Red &minus; ${formatInteger(bp.offset)}):`}</strong> ${translateCopy`${formatInteger(bp.rawR)} (A.Red: ${formatInteger(bp.aRed)}${bp.rawR > bp.softcapStart ? translateCopy`, R_eff: ${bp.effectiveR.toFixed(1)}` : ""})`}</div>
+            <div><strong>${translateCopy("Uncapped Potential:")}</strong> ${formatNumber(bp.uncappedMult, 2)}x</div>
+            <div><strong>${translateCopy("Active Multiplier:")}</strong> <span style="color: var(--tes-teal); font-weight: 600;">${bp.level > 0 ? `${formatNumber(bp.activeMult, 2)}x` : translateCopy("1.00x (Build Lv. 1)")}</span></div>
             ${infoFooter(topic)}
           </div>
         `,
@@ -633,20 +633,20 @@ export function getTooltipContent(topic, context = {}) {
       const indMult = hasInduction ? (Number(config.science?.perks?.e6InductionBase ?? 1.05) ** procs) : 1;
 
       return {
-        title: hasFlyback ? "Capacitor (Flyback)" : "Capacitor",
+        title: hasFlyback ? translateCopy("Capacitor (Flyback)") : translateCopy("Capacitor"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Amplifies Algorithm Improvement energy strength, cascading across all tiers.</div>
-            <div><strong>Owned Units:</strong> ${formatInteger(owned)}</div>
+            <div>${translateCopy("Amplifies Algorithm Improvement energy strength, cascading across all tiers.")}</div>
+            <div><strong>${translateCopy("Owned Units:")}</strong> ${formatInteger(owned)}</div>
             ${hasFlyback ? `
-              <div><strong>Scaling Mode:</strong> Exponential Flyback (base <strong>${fbBase.toFixed(2)}</strong>${hasSupercaps ? " · Supercapacitors" : ""})${hasPrestigeBonus ? ` · ${deviceMult.toFixed(2)}x SO bonus` : ""}</div>
-              ${hasInduction ? `<div><strong>Induction Bonus:</strong> ×${indMult.toFixed(2)} on bonus portion (${formatInteger(procs)} Processor${procs === 1 ? "" : "s"})</div>` : ""}
+              <div><strong>${translateCopy("Scaling Mode:")}</strong> ${translateCopy("Exponential Flyback (base")} <strong>${fbBase.toFixed(2)}</strong>${hasSupercaps ? translateCopy(" · Supercapacitors") : ""})${hasPrestigeBonus ? translateCopy` · ${deviceMult.toFixed(2)}x SO bonus` : ""}</div>
+              ${hasInduction ? `<div><strong>${translateCopy("Induction Bonus:")}</strong> ${translateCopy`×${indMult.toFixed(2)} on bonus portion (${formatInteger(procs)} Processor${procs === 1 ? "" : "s"})`}</div>` : ""}
             ` : hasPrestigeBonus ? `
-              <div><strong>Unit Cascade Bonus:</strong> +${effectivePerUnit.toFixed(1)}% per unit (+${basePerUnit.toFixed(0)}% base × ${deviceMult.toFixed(2)}x SO bonus)</div>
+              <div><strong>${translateCopy("Unit Cascade Bonus:")}</strong> ${translateCopy`+${effectivePerUnit.toFixed(1)}% per unit (+${basePerUnit.toFixed(0)}% base × ${deviceMult.toFixed(2)}x SO bonus)`}</div>
             ` : `
-              <div><strong>Unit Cascade Bonus:</strong> +${basePerUnit.toFixed(0)}% per unit</div>
+              <div><strong>${translateCopy("Unit Cascade Bonus:")}</strong> ${translateCopy`+${basePerUnit.toFixed(0)}% per unit`}</div>
             `}
-            <div><strong>Effective Multiplier:</strong> ${formatNumber(capacitorMult, 2)}x (+${totalBonusPct}% total cascade bonus across all tiers)</div>
+            <div><strong>${translateCopy("Effective Multiplier:")}</strong> ${translateCopy`${formatNumber(capacitorMult, 2)}x (+${totalBonusPct}% total cascade bonus across all tiers)`}</div>
             ${infoFooter(topic)}
           </div>
         `,
@@ -673,13 +673,13 @@ export function getTooltipContent(topic, context = {}) {
         title: "RAM",
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Passively multiplies <strong>AImp Data</strong> contribution (no Energy drain).</div>
-            <div><strong>Owned:</strong> ${formatInteger(owned)} / ${formatInteger(maxUseful)} useful ${owned >= maxUseful && maxUseful > 0 ? "(MAX)" : ""}</div>
-            <div><strong>Current Bonus:</strong> +${(bonus * 100).toFixed(1)}% (cap +${Math.round(cap * 100)}%, ×${Math.round((1 + cap) * 10) / 10} total)</div>
-            <div><strong>Per Unit (×SO):</strong> +${(perUnit * 100).toFixed(1)}% AImp Data</div>
-            <div><strong>Extra AImp Data:</strong> +${formatNumber(extraData, 1)} Data</div>
-            <div><strong>Next Unit Cost:</strong> ${owned >= maxUseful && maxUseful > 0 ? "MAXED" : formatEnergy(nextCost)}</div>
-            <div style="font-size: 11px; color: var(--tes-text-tertiary);">Persists across Machine Learning. Resets on Setup Optimization and Synthesis.</div>
+            <div>${translateCopy("Passively multiplies")} <strong>${translateCopy("AImp Data")}</strong> ${translateCopy("contribution (no Energy drain).")}</div>
+            <div><strong>${translateCopy("Owned:")}</strong> ${translateCopy`${formatInteger(owned)} / ${formatInteger(maxUseful)} useful ${owned >= maxUseful && maxUseful > 0 ? "(MAX)" : ""}`}</div>
+            <div><strong>${translateCopy("Current Bonus:")}</strong> ${translateCopy`+${(bonus * 100).toFixed(1)}% (cap +${Math.round(cap * 100)}%, ×${Math.round((1 + cap) * 10) / 10} total)`}</div>
+            <div><strong>${translateCopy("Per Unit (×SO):")}</strong> ${translateCopy`+${(perUnit * 100).toFixed(1)}% AImp Data`}</div>
+            <div><strong>${translateCopy("Extra AImp Data:")}</strong> ${translateCopy`+${formatNumber(extraData, 1)} Data`}</div>
+            <div><strong>${translateCopy("Next Unit Cost:")}</strong> ${owned >= maxUseful && maxUseful > 0 ? translateCopy("MAXED") : formatEnergy(nextCost)}</div>
+            <div style="font-size: 11px; color: var(--tes-text-tertiary);">${translateCopy("Persists across Machine Learning. Resets on Setup Optimization and Synthesis.")}</div>
             ${infoFooter(topic)}
           </div>
         `,
@@ -694,12 +694,12 @@ export function getTooltipContent(topic, context = {}) {
     case "statistics_display": {
       const isOwned = (state.devices?.statisticsDisplay?.owned ?? 0) >= 1;
       return {
-        title: "Statistics Display",
+        title: translateCopy("Statistics Display"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; line-height: 1.45;">
-            <div><strong style="color: var(--tes-cyan);">📊 Facility Telemetry:</strong> Unlocks advanced facility statistics and energy records.</div>
-            <div><strong style="color: var(--tes-teal);">🔒 Status:</strong> ${isOwned ? "Installed (Access granted via Stats button)" : "Available for installation"}</div>
-            <div><strong style="color: #a78bfa;">⚡ Persistence:</strong> Permanent unlock; preserved across Machine Learning and Setup Optimization.</div>
+            <div><strong style="color: var(--tes-cyan);">${translateCopy("📊 Facility Telemetry:")}</strong> ${translateCopy("Unlocks advanced facility statistics and energy records.")}</div>
+            <div><strong style="color: var(--tes-teal);">${translateCopy("🔒 Status:")}</strong> ${isOwned ? translateCopy("Installed (Access granted via Stats button)") : translateCopy("Available for installation")}</div>
+            <div><strong style="color: #a78bfa;">${translateCopy("⚡ Persistence:")}</strong> ${translateCopy("Permanent unlock; preserved across Machine Learning and Setup Optimization.")}</div>
             ${infoFooter(topic)}
           </div>
         `,
@@ -715,12 +715,12 @@ export function getTooltipContent(topic, context = {}) {
       }, 0);
       const free = Math.max(0, total - used);
       return {
-        title: "Science Points (SP)",
+        title: translateCopy("Science Points (SP)"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Earned through Particle Synthesis. Reallocate freely inside the synthesis planning window.</div>
-            <div><strong>Available:</strong> ${free} SP · <strong>Invested:</strong> ${used} SP · <strong>Historical Total:</strong> ${total} SP</div>
-            <div><strong>Note:</strong> Edit perks only during Particle Synthesis.</div>
+            <div>${translateCopy("Earned through Particle Synthesis. Reallocate freely inside the synthesis planning window.")}</div>
+            <div><strong>${translateCopy("Available:")}</strong> ${free} SP · <strong>${translateCopy("Invested:")}</strong> ${used} SP · <strong>${translateCopy("Historical Total:")}</strong> ${total} SP</div>
+            <div><strong>${translateCopy("Note:")}</strong> ${translateCopy("Edit perks only during Particle Synthesis.")}</div>
           </div>
         `,
       };
@@ -729,22 +729,22 @@ export function getTooltipContent(topic, context = {}) {
       const q = big(state.science?.quarks ?? 0);
       const life = big(state.science?.lifetimeQuarks ?? 0);
       return {
-        title: "Quarks",
+        title: translateCopy("Quarks"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Condensed on Particle Synthesis at floor(Stored Energy / 100 GJ).</div>
-            <div><strong>Current Balance:</strong> ${formatNumber(q, 2)} (used by all Quantum perks)</div>
-            <div><strong>Lifetime Earned:</strong> ${formatNumber(life, 2)} (statistics only)</div>
+            <div>${translateCopy("Condensed on Particle Synthesis at floor(Stored Energy / 100 GJ).")}</div>
+            <div><strong>${translateCopy("Current Balance:")}</strong> ${translateCopy`${formatNumber(q, 2)} (used by all Quantum perks)`}</div>
+            <div><strong>${translateCopy("Lifetime Earned:")}</strong> ${translateCopy`${formatNumber(life, 2)} (statistics only)`}</div>
           </div>
         `,
       };
     }
     case "devices-locked": {
       return {
-        title: "Devices (Locked)",
+        title: translateCopy("Devices (Locked)"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45;">
-            <div>Unlocks after your first Machine Learning.</div>
+            <div>${translateCopy("Unlocks after your first Machine Learning.")}</div>
             ${infoFooter("machine-learning")}
           </div>
         `,
@@ -753,10 +753,10 @@ export function getTooltipContent(topic, context = {}) {
 
     default: {
       return {
-        title: "Telemetry Information",
+        title: translateCopy("Telemetry Information"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Operational metrics and status overview for ${topic}.</div>
+            <div>${translateCopy`Operational metrics and status overview for ${topic}.`}</div>
             ${infoFooter(topic)}
           </div>
         `,

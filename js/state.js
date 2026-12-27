@@ -506,8 +506,9 @@ function computeRamMaxUsefulUnitsForMigration(soCount, hasS7, config) {
   return Math.ceil(cap / perUnit - 1e-12);
 }
 
-export function normalizeState(raw = {}, config = {}, { isLegacyMigration = false } = {}) {
+export function normalizeState(raw = {}, config = {}, { isLegacyMigration = false, fallbackLanguage = "en" } = {}) {
   const initial = createInitialState(config);
+  initial.settings.language = fallbackLanguage === "pt-BR" ? "pt-BR" : "en";
   if (!raw || typeof raw !== "object") return initial;
 
   // Migrate Overclocker state safely (detect pre-v5 saves where transistors were burned upfront)
@@ -1248,7 +1249,7 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
         : true,
       language: ["en", "pt-BR"].includes(raw.settings?.language)
         ? raw.settings.language
-        : "en",
+        : initial.settings.language,
     },
 
     devMode: raw.devMode !== undefined ? Boolean(raw.devMode) : false,

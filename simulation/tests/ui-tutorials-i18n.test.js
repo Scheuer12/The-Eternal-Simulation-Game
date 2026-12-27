@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { createInitialState, normalizeState } from "../../js/state.js";
 import { GameEngine } from "../../js/engine.js";
-import { big } from "../../js/numeric.js";
+import { big, getEnergyEquivalenceText } from "../../js/numeric.js";
 import {
   MECHANICS_CATEGORIES,
   getDiscoveredMechanicsArticles,
@@ -15,10 +15,31 @@ import {
   getMechanicsCategoryLabel,
 } from "../../js/mechanics-info.js";
 import { getTooltipContent } from "../../js/ui-tooltip-content.js";
-import { getLanguage, setLanguage, t, SUPPORTED_LANGUAGES } from "../../js/i18n.js";
+import { getLanguage, setLanguage, t, translateCopy, translateMessage, SUPPORTED_LANGUAGES } from "../../js/i18n.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const config = JSON.parse(await readFile(path.join(root, "config/game-config.json"), "utf8"));
+
+test("Saved language wins over the browser preference and translated messages retain their values", () => {
+  const originalLanguage = getLanguage();
+  try {
+    assert.equal(normalizeState(null, config).settings.language, "en");
+    assert.equal(normalizeState(null, config, { fallbackLanguage: "pt-BR" }).settings.language, "pt-BR");
+    assert.equal(normalizeState({ settings: { language: "en" } }, config, { fallbackLanguage: "pt-BR" }).settings.language, "en");
+    assert.equal(normalizeState({ settings: { language: "pt-BR" } }, config).settings.language, "pt-BR");
+
+    setLanguage("pt-BR");
+    assert.equal(translateCopy`Buy Max (${7})`, "Comprar o máximo (7)");
+    assert.match(translateMessage("Reached ML8 with 5/15 Transistors purchased."), /ML8.*5\/15.*Transistores/);
+    assert.equal(getEnergyEquivalenceText(0), "A pulga está na linha de largada.");
+
+    setLanguage("en");
+    assert.equal(translateMessage("Reached ML8 with 5/15 Transistors purchased."), "Reached ML8 with 5/15 Transistors purchased.");
+    assert.equal(getEnergyEquivalenceText(0), "The flea is on the starting line.");
+  } finally {
+    setLanguage(originalLanguage);
+  }
+});
 
 test("§UI.1: Mechanics Guide button, borderless '?' icons, and Study Level placement", async () => {
   const uiSrc = await readFile(path.join(root, "js/ui.js"), "utf8");

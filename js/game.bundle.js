@@ -7479,20 +7479,20 @@ function tesDefaultEnergyView(L){
 }
 
 function tesScaleAtLog(L,view=0) {
-  if(!Number.isFinite(L))return L===-Infinity?'The flea is on the starting line.':'Energy reading unavailable.';
-  if(L < tesEnergyRefs[0][0])return 'Less energy than one photon from a 1 GHz radio signal.';
+  if(!Number.isFinite(L))return L===-Infinity?translateCopy('The flea is on the starting line.'):translateCopy('Energy reading unavailable.');
+  if(L < tesEnergyRefs[0][0])return translateCopy('Less energy than one photon from a 1 GHz radio signal.');
   const digits=Math.floor(L)+1;
   const fmt=v=>v.toLocaleString('en-US',{maximumFractionDigits:2});
   if(L>=70 && view===1){
-    if(digits===33336)return '33,336 digits. Print the whole joules at 3 mm per digit and you’ll need 100.008 meters of paper. Bring a second roll.';
+    if(digits===33336)return translateCopy('33,336 digits. Print the whole joules at 3 mm per digit and you’ll need 100.008 meters of paper. Bring a second roll.');
     const alternatives=[
-      'At 3 mm per digit, the whole joules would stretch '+fmt(digits*.003)+' m in print.',
-      'Read one digit per second and the whole joules would take '+fmt(digits/3600)+' hours to read.',
-      'At 80 digits per line, the whole joules would fill '+fmt(Math.ceil(digits/80))+' lines, counting the last partial line.',
-      'Give each digit a 10 cm tile and the whole joules would cover '+fmt(digits/10)+' m of floor.',
-      'One key per digit at 5 keys a second. Typing the whole joules would take '+fmt(digits/300)+' minutes.'
+      translateCopy`At 3 mm per digit, the whole joules would stretch ${fmt(digits*.003)} m in print.`,
+      translateCopy`Read one digit per second and the whole joules would take ${fmt(digits/3600)} hours to read.`,
+      translateCopy`At 80 digits per line, the whole joules would fill ${fmt(Math.ceil(digits/80))} lines, counting the last partial line.`,
+      translateCopy`Give each digit a 10 cm tile and the whole joules would cover ${fmt(digits/10)} m of floor.`,
+      translateCopy`One key per digit at 5 keys a second. Typing the whole joules would take ${fmt(digits/300)} minutes.`
     ];
-    return fmt(digits)+' digits. '+alternatives[Math.floor(L/7)%5];
+    return translateCopy`${fmt(digits)} digits.`+' '+alternatives[Math.floor(L/7)%5];
   }
   // A fictional thought experiment: each level splits the total into 10^80 equal shares.
   // Endgame 333e33333 = 3.33e33335 J -> 416 levels -> 3.33e55 J per share.
@@ -7524,17 +7524,30 @@ function tesScaleAtLog(L,view=0) {
     .replace(/\b1 (seconds|hours|days|years|minutes|kilowatt-hours|meters|millimeters|electrons|photons|protons|grams|kilograms|mugs|Moons|Earths|Jupiters|Suns|nanoseconds|trillionths)\b/g,(_,u)=>'one '+u.slice(0,-1));
   }
   if(n===1)sentence=sentence.replace('1 typical supernova blasts','one typical supernova blast').replace(' each.','.');
+  if (isPtBr()) {
+    const key = pattern.replace("#", "{0}");
+    sentence = t(key, { 0: fmt(n) });
+    if (n === 1) {
+      sentence = sentence.replace(/\b1 vezes\b/g, "uma vez")
+        .replace(/\b1 (segundos|minutos|dias|anos|microssegundos|nanossegundos|metros|milímetros|elétrons|fótons|prótons|gramas|quilogramas)\b/g, (_, unit) => "1 " + unit.slice(0, -1))
+        .replace(/\b1 (horas|toneladas|xícaras|piscinas|estrelas|cópias|bolas|canecas)\b/g, (_, unit) => "1 " + unit.slice(0, -1));
+    }
+  }
   if(depth && view===2){
     const doubles=Math.floor(L/Math.log10(2));
-    return 'Start with 1 joule. Double it every second. You’d pass this total after '+fmt(doubles+1)+' seconds ('+fmt((doubles+1)/3600)+' hours).';
+    return translateCopy`Start with 1 joule. Double it every second. You’d pass this total after ${fmt(doubles+1)} seconds (${fmt((doubles+1)/3600)} hours).`;
   }
-  if(depth)return 'Thought experiment: split the energy into 10⁸⁰ equal shares'+(depth===1?'':', '+depth+' levels deep')+'. Each final share: '+sentence;
+  if(depth) {
+    return depth === 1
+      ? translateCopy`Thought experiment: split the energy into 10⁸⁰ equal shares. Each final share: ${sentence}`
+      : translateCopy`Thought experiment: split the energy into 10⁸⁰ equal shares, ${depth} levels deep. Each final share: ${sentence}`;
+  }
   return sentence;
 }
 
 function getEnergyEquivalenceText(value, notation = currentNotation, view = null) {
   const e = typeof big === "function" ? big(value ?? 0) : value;
-  if (!e.isFinite() || e.lt(0)) return "Energy reading unavailable.";
+  if (!e.isFinite() || e.lt(0)) return translateCopy("Energy reading unavailable.");
   const L = e.eq(0) ? -Infinity : e.log10().toNumber();
   return tesScaleAtLog(L, view ?? tesDefaultEnergyView(L));
 }
@@ -7660,11 +7673,9 @@ const PT_BR = Object.freeze({
   "study.aimp.desc": "Gera Energia por meio de melhorias computacionais.",
   "study.aupg.name": "Algorithm Upgrade",
   "study.aupg.desc": "Acelere a produção de energia: converta {cost} Algorithm Improvements em uma versão mais poderosa!",
-  "study.aupg.lockedDesc": "Converte Algorithm Improvements em um algoritmo mais poderoso.",
   "study.aupg.title": "Estudar Algorithm Upgrade (Atalho: U)",
   "study.arec.name": "Algorithm Recalculation",
   "study.arec.desc": "Acelere a produção de energia: converta {cost} Algorithm Upgrades em uma versão mais poderosa!",
-  "study.arec.lockedDesc": "Converte Algorithm Upgrades em um nível de computação muito mais forte.",
   "study.arec.title": "Estudar Algorithm Recalculation (Atalho: R)",
   "study.ared.name": "Algorithm Redesign",
   "study.ared.desc": "Acelere a produção de energia: converta {cost} Algorithm Recalculations em uma versão mais poderosa!",
@@ -7777,7 +7788,7 @@ const PT_BR = Object.freeze({
   "mech.title.power-cells": "Células de Energia",
   "mech.title.overflow-decay": "Decaimento por Excedente",
   "mech.title.challenges": "Desafios de Energia",
-  "mech.title.automation": "Sistemas de Automação",
+  "mech.title.automation-systems": "Sistemas de Automação",
   "mech.title.presets": "Predefinições de Dispositivos",
   "mech.title.statistics": "Estatísticas e Medição",
 
@@ -7880,6 +7891,1532 @@ const PT_BR = Object.freeze({
 });
 
 
+// ---- js/locales/pt-BR-ui.js ----
+/**
+ * Additional PT-BR UI messages, keyed by their canonical English copy.
+ * Numbered fields are interpolated at display time. Existing named messages
+ * are reused through PT_BR_COPY_KEYS.
+ */
+
+const PT_BR_COPY = Object.freeze({
+  " &amp; SP reset": " &amp; SP",
+  " · Best: {0}": " · Melhor: {0}",
+  " · Supercapacitors": " · Supercapacitores",
+  " · {0}x SO bonus": " · {0}x SO bônus",
+  "\"Accept\"": "\"Aceitar\"",
+  "\"Congratulations.": "\"Parabéns.",
+  "\"Keep going, Sample #0333.": "\"Continue, Amostra #0333.",
+  "\"You're making progress, aren't you?": "\"Você está progredindo, não está?",
+  "(+0.00%/sec)": "(+0.00%/seg)",
+  "(EC01 Reward — 5 persistent slots)": "(EC01 Recompensa — 5 fendas persistentes)",
+  "(EC06 Reward — instantly claims eligible Study Levels on state changes, including offline)": "(EC06 Recompensa — instantaneamente reivindica níveis de estudo elegíveis em alterações de estado, incluindo offline)",
+  "(manage in Devices tab).": "(gerir na aba Dispositivos).",
+  "(not reset).": "(não reiniciado).",
+  "(passive A.Imp Data multiplier) and permanently boosts your device effectiveness multiplier!": "(multiplicador de dados passivo A.Imp) e aumenta permanentemente o seu multiplicador de eficácia do dispositivo!",
+  "({0}x prestige bonus)": "({0}x bônus de prestígio)",
+  ") on operational hardware.": ") sobre o equipamento operacional.",
+  "+3% Study speed per order of magnitude of current Quarks (continuous). Requires 100e3 Q.": "+3% Velocidade de estudo por ordem de magnitude dos Quarks atuais (contínuos). Requer 100e3 Q.",
+  "+5% Energy production per order of magnitude of current Quarks (continuous). Requires 100e3 Q.": "+5% Produção de energia por ordem de magnitude dos Quarks atuais (contínuos). Requer 100e3 Q.",
+  "+5.0% Study Speed/ea": "+5.0% Velocidade de estudo/ea",
+  "+50%/ea (0 owned)": "+50%/ea (0 de propriedade)",
+  "+{0} Data": "+{0} Dados",
+  "+{0}% (cap +{1}%, ×{2} total)": "+{0}% (capa +{1}%, ×{2} total)",
+  "+{0}% AImp Data": "+{0}% AImp Dados",
+  "+{0}% Cascade ({1} owned)": "+{0}% Cascade ({1}",
+  "+{0}% per unit": "+{0}% por unidade",
+  "+{0}% per unit (+{1}% base × {2}x SO bonus)": "+{0}% por unidade (+{1}% base × {2}x SO bônus)",
+  "+{0}% per unit (+{1}% total · {2}x multiplier)": "+{0}% por unidade (+{1}% total · {2}x multiplicador)",
+  "+{0}% Study Speed": "+{0}% Velocidade de estudo",
+  "+{0}% Study Speed ({1} owned)": "+{0}% Velocidade de estudo ({1}",
+  "+{0}% Study Speed/ea (0 owned)": "+{0}% Velocidade de estudo/ea (0 de propriedade)",
+  "+{0}%/ea (0 owned)": "+{0}%/ea (0 de propriedade)",
+  ". Each level raises the resonance capacity cap of your": ". Cada nível eleva a capacidade de ressonância",
+  "0-4 or AImp": "0-4 ou AImp",
+  "1 (Installed)": "1 (Instalado)",
+  "1 / cycle": "1 / ciclo",
+  "1 unit/enabled type per 5 s base cycle": "1 unidade/tipo habilitado por ciclo de base de 5 s",
+  "1. ENERGY PRODUCTION COMPOSITION": "1. COMPOSIÇÃO DA PRODUÇÃO ENERGÉTICA",
+  "1.000 second": "1.000 segundo",
+  "1.00x (Build Lv. 1)": "1.00x (Construir Lv. 1)",
+  "1.12^{0} total SP": "1.12^{0} SP totais",
+  "100% optional": "100% opcional",
+  "100e60 J Milestone Reached": "100e60 J Milestone Atingido",
+  "100e60 J Reached:": "100e60 J Atingido:",
+  "10^{0} SO in run": "10^{0} SO na partida",
+  "2 different Studies": "2 Estudos diferentes",
+  "2 distinct Microprocessor targets (direct overrides s4)": "2 alvos distintos do microprocessador (sobreposições diretas s4)",
+  "2. STUDY SPEED BONUSES": "2. BÔNUS DE VELOCIDADE DE ESTUDO",
+  "2nd Target": "Alvo secundário",
+  "2nd Target → {0}": "2o Alvo → {0}",
+  "2nd:": "2a:",
+  "33,336 digits. Print the whole joules at 3 mm per digit and you’ll need 100.008 meters of paper. Bring a second roll.": "33,336 dígitos. Se você imprimir os joules inteiros com 3 mm por dígito, vai precisar de 100.008 metros de papel. Traga um segundo rolo.",
+  "333.33 billion years.": "333.33 bilhões de anos.",
+  "5 Device Presets (persistent, accessible in Devices even without a1).": "5 predefinições de Dispositivos permanentes, acessíveis em Dispositivos mesmo sem a1.",
+  "5 switchable full automation profiles": "5 perfis de automação completa comutáveis",
+  "99^(max(early, late) × 0.8)": "99^(max(início, tarde) × 0.8)",
+  "A deep hum resonates through the floor as the Particle Generator synchronizes with your research.": "Um zumbido grave ressoa pelo chão enquanto o Gerador de Partículas se sincroniza com sua pesquisa.",
+  "A dry click sounds somewhere behind you.": "Um estalo seco soa em algum lugar atrás de você.",
+  "A full day of output from {0} one-gigawatt power stations.": "Um dia inteiro de saída de {0} um-gigawatt.",
+  "A heavy iron double door, previously hidden in the darkness, begins to glow faintly around its edges.": "Uma pesada porta dupla de ferro, até então escondida na escuridão, começa a brilhar levemente pelas bordas.",
+  "A huge screen lights up and reveals technology and knowledge to be obtained.": "Uma enorme tela se ilumina e revela tecnologia e conhecimento a serem obtidos.",
+  "A Little Goes a Long Way": "Um pouco já faz diferença",
+  "A NEW BRANCH REVEALS ITSELF": "UM NOVO RAMO SE REVELA",
+  "A new section illuminates on the control panel.": "Uma nova seção se ilumina no painel de controle.",
+  "A soft female voice fills the air.": "Uma voz feminina suave preenche o ambiente.",
+  "A year of output from {0} one-gigawatt power stations.": "Um ano de saída de {0} um-gigawatt.",
+  "A.Imp info": "Informações sobre A.Imp",
+  "A.Improvement": "A. Melhoramento",
+  "A.Rec info": "Informações sobre A.Rec",
+  "A.Recalculation": "A. Recálculo",
+  "A.Red info": "Informações sobre A.Red",
+  "A.Redesign": "A. Redesign",
+  "A.Redesigns": "A. Redesenha",
+  "A.Upg info": "Informações sobre A.Upg",
+  "a6 Presets": "a6 Predefinições",
+  "a9 Targets": "a9 Alvos",
+  "A:{0} W:{1} F:{2} Ab:{3} · Best: {4} · Last: {5}": "A:{0} W:{1} F:{2} Ab:{3} · Melhor: {4} · Último: {5}",
+  "Abandon": "Abandonar",
+  "ABANDON CHALLENGE": "DESAFIO DE ABANDON",
+  "Abandon Challenge": "Abandonar o Desafio",
+  "Abandon {0}?": "Abandonar {0}?",
+  "Abandoned": "Abandonado",
+  "Abandoned by player": "Abandonado pelo jogador",
+  "Abandoned Challenge {0}: {1}. Current run preserved.": "Desafio abandonado {0}: {1}. Execução atual preservada.",
+  "About {0} billion years of the Sun’s output at today’s rate.": "Cerca de {0} bilhões de anos da produção do Sol à taxa de hoje.",
+  "About {0} centuries of sunlight falling on Earth.": "Sobre {0} séculos de luz solar caindo na Terra.",
+  "About {0} food Calories. Your reactor has a nutrition label now.": "Cerca de {0} Calorias alimentares. Agora seu reator tem uma tabela nutricional.",
+  "About {0} kilowatt-hours. Finally a unit the electric company recognizes.": "Cerca de {0} quilowatts-hora. Finalmente uma unidade que a companhia de energia reconhece.",
+  "About {0} millennia of sunlight falling on Earth at today’s rate.": "Cerca de {0} milênios de luz solar caindo na Terra ao ritmo de hoje.",
+  "About {0} million years of sunlight reaching Earth at today’s rate.": "Cerca de {0} milhões de anos de luz solar alcançando a Terra ao ritmo atual.",
+  "About {0} million years of the Sun’s total output at today’s rate.": "Cerca de {0} milhões de anos da produção total do Sol à taxa de hoje.",
+  "About {0} thousand years of sunshine from the entire Sun.": "Cerca de {0} milhares de anos de sol de todo o Sol.",
+  "About {0} times the energy in Earth’s daily spin.": "Sobre {0} vezes a energia no giro diário da Terra.",
+  "About {0} times the energy in Earth’s motion around the Sun.": "Sobre {0} vezes a energia no movimento da Terra em torno do Sol.",
+  "About {0} times the energy in Jupiter’s motion around the Sun.": "Cerca de {0} vezes a energia no movimento de Júpiter em torno do Sol.",
+  "About {0} times the energy in the Moon’s motion around Earth.": "Cerca de {0} vezes a energia no movimento da Lua em torno da Terra.",
+  "About {0} times the energy radiated as gravitational waves in the first black hole merger LIGO detected.": "Cerca de {0} vezes a energia irradiada como ondas gravitacionais na primeira fusão do buraco negro LIGO detectado.",
+  "About {0} times the heat needed to warm 1.4 billion cubic kilometers of water by 1°C.": "Cerca de {0} vezes o calor necessário para aquecer 1.4 bilhões de quilômetros cúbicos de água por 1°C.",
+  "About {0} times the mass-energy of 100 billion Suns.": "Cerca de {0} vezes a energia em massa de 100 bilhões de Sóis.",
+  "About {0} times the mass-energy of 100 million Suns.": "Cerca de {0} vezes a energia em massa de 100 milhões de Sóis.",
+  "About {0} times the mass-energy of 100,000 Suns.": "Cerca de {0} vezes a energia em massa de 100.000 Sóis.",
+  "About {0} times the mass-energy of a billion galaxies of 100 billion Suns each.": "Cerca de {0} vezes a energia em massa de um bilhão de galáxias de 100 bilhões de Sóis cada.",
+  "About {0} times the mass-energy of a cluster of 1,000 Suns.": "Cerca de {0} vezes a energia em massa de um aglomerado de 1.000 Sóis.",
+  "About {0} times the mass-energy of a hundred billion galaxies of 100 billion Suns each.": "Cerca de {0} vezes a energia em massa de cem bilhões de galáxias de 100 bilhões de Sóis cada.",
+  "About {0} times the mass-energy of a million galaxies of 100 billion Suns each.": "Cerca de {0} vezes a energia em massa de um milhão de galáxias de 100 bilhões de Sóis cada.",
+  "About {0} times the mass-energy of a thousand galaxies of 100 billion Suns each.": "Cerca de {0} vezes a energia em massa de mil galáxias de 100 bilhões de Sóis cada.",
+  "About {0} times the mass-energy of ten billion galaxies of 100 billion Suns each.": "Cerca de {0} vezes a energia em massa de dez bilhões de galáxias de 100 bilhões de Sóis cada.",
+  "About {0} typical supernova blasts, counting the motion of the ejected gas.": "Sobre {0} as explosões típicas da supernova, contando o movimento do gás ejetado.",
+  "Above it, an old display flickers to life:": "Acima dela, um visor antigo pisca e se acende:",
+  "Academic Dropout": "Abandono acadêmico",
+  "Accelerates study speed when allocated.": "Acelera a velocidade do estudo quando alocado.",
+  "Accept": "Aceitar",
+  "Accept (Preview)": "Aceitar (Preview)",
+  "Accumulate enough algorithms of the same type to improve their Study Level.": "Acumule algoritmos suficientes do mesmo tipo para melhorar seu Nível de Estudo.",
+  "ACHIEVEMENT UNLOCKED: I AM SPEED": "CONQUISTA DESBLOQUEADA: I AM SPEED",
+  "Activate": "Ativar",
+  "Activate (+{0} SP)": "Ativar (+{0} SP)",
+  "Activate ({0} T)": "Ativar ({0} T)",
+  "Activate Overclocker": "Ativar Overclocker",
+  "Activate Synthesizer": "Ativar Sintetizador",
+  "Activations:": "Ativações:",
+  "Active": "Ativo",
+  "Active ({0}s)": "Activo ({0}s)",
+  "Active ({0}x)": "Activo ({0} x)",
+  "Active Challenge": "Desafio Activo",
+  "ACTIVE EFFECT PREVIEW": "ANTEVISÃO DO EFEITO ACTIVO",
+  "Active Multiplier:": "Multiplicador Activo:",
+  "Active on {0} ({1}/{2} consumed)": "Activo em {0} ({1}/{2} consumido)",
+  "Active Time:": "Tempo Activo:",
+  "ACTIVE · {0}": "Activo · {0}",
+  "Active:": "Activo:",
+  "Add": "Adicionar",
+  "Add ({0})": "Adicionar ({0})",
+  "Add Rule": "Adicionar uma Regra",
+  "Adds start/stop conditions per Device and Energy Reserve protection for your priority purchase.": "Adiciona condições de início/parada por dispositivo e proteção de reserva de energia para sua compra prioritária.",
+  "Advances Computer Level, strengthening Algorithm Features and conversion efficiency.": "Avança o nível do computador, fortalecendo as características do algoritmo e a eficiência de conversão.",
+  "Affects:": "Afeta:",
+  "after you click Accept, a random anonymous UUID is generated locally. Events are sent directly to the developer's private Supabase database protected by write-only Row-Level Security (other players cannot read any data).": "depois de clicar em Aceitar, um UUID anônimo aleatório é gerado localmente. Eventos são enviados diretamente para o banco de dados Supabase privado do desenvolvedor protegido apenas por Row-Level Security (outros jogadores não podem ler quaisquer dados).",
+  "AImp Data": "AImp Dados",
+  "AImp Data: +{0}% / +{1}% (+{2} Data)": "AImp Dados: +{0}% / +{1}% (+{2} Dados)",
+  "AImp, AUpg, ARec, and ARed reset to zero.": "AImp, AUpg, ARec, e ARed reset para zero.",
+  "Algorithm Data (XP)": "Dados do Algoritmo (XP)",
+  "Algorithm Fusion": "Fusão do Algoritmo",
+  "Algorithm Performance (AP)": "Desempenho do Algoritmo (AP)",
+  "Algorithms & Inventories:": "Algoritmos & Inventários:",
+  "All": "Todos",
+  "All (10)": "Todos (10)",
+  "All ({0})": "Todos ({0})",
+  "All current perk allocations will be cleared so": "Todas as alocações de benefícios atuais serão limpas então",
+  "All Device Prices": "Todos os Preços do Dispositivo",
+  "All Studies": "Todos os Estudos",
+  "All study improvements and milestones are reset.": "Todas as melhorias e marcos do estudo são reiniciados.",
+  "All the sunlight that hits Earth in {0} days.": "Toda a luz solar que atinge a Terra em {0} dias.",
+  "All the sunlight that hits Earth in {0} hours.": "Toda a luz solar que atinge a Terra em {0} horas.",
+  "All the sunlight that hits Earth in {0} minutes.": "Toda a luz solar que atinge a Terra em {0} minutos.",
+  "All the sunlight that hits Earth in {0} seconds.": "Toda a luz solar que atinge a Terra em {0} segundos.",
+  "All the sunlight that hits Earth in {0} years.": "Toda a luz solar que atinge a Terra em {0} anos.",
+  "Allocate": "Alocar",
+  "Allocate perks with a single click instead of double-clicking": "Alocar as vantagens com um único clique em vez de fazer duplo- clique",
+  "Allocate Preset": "Alocar a Predefinição",
+  "Allocated": "Alocado",
+  "Allocated on {0}:": "Alocado em {0}:",
+  "Allocated Transistors:": "Transistores alocados:",
+  "Allocated: {0}": "Alocado: {0}",
+  "ALLOCATION DISTRIBUTION": "DISTRIBUIÇÃO DE ALOCAÇÃO",
+  "Allocation:": "Atribuição:",
+  "Alpha (c, b, a, A, B, C)": "Alfa (c, b, a, A, B, C)",
+  "Already allocated": "Já alocado",
+  "Already fired ({0})": "Já disparado ({0})",
+  "Already selected": "Já selecionado",
+  "Also, I could learn from your clicks and gaming experience directly. I don't need any personal or identification data: if you allow me to save records of your clicks, your gaming time, the strategies you try, and so on, that would help a lot. All you have to do is click": "Também posso aprender diretamente com seus cliques e com sua experiência no jogo. Não preciso de dados pessoais nem de identificação: se você permitir que eu registre seus cliques, o tempo de jogo, as estratégias que você testa e coisas assim, isso ajudaria muito. Basta clicar em",
+  "Amplification": "Amplificação",
+  "Amplification (e5)": "Amplificação (e5)",
+  "Amplifies Algorithm Improvement energy strength, cascading across all tiers.": "Amplifica Algorithm Improvement energia, em cascata em todas as camadas.",
+  "Amplifies Cosmic Radiation Condenser energy output.": "Amplifica Cosmic Radiation Condenser saída de energia.",
+  "Amplifies study speed on the selected algorithm based on allocated Transistors.": "Amplifica a velocidade de estudo no algoritmo selecionado com base em transistores alocados.",
+  "Amplifies the energy contribution of the entire Algorithm Feature chain.": "Amplifica a contribuição energética de toda a cadeia de recursos do Algoritmo.",
+  "Amplifies the speed of the selected study.": "Amplifica a velocidade do estudo selecionado.",
+  "An error occurred while loading the game.": "Ocorreu um erro ao carregar o jogo.",
+  "An oddly familiar startup chime fills the room as the Stored Energy indicator reaches 100%.": "Um som de inicialização estranhamente familiar preenche a sala quando o indicador de Energia Armazenada chega a 100%.",
+  "AND": "E",
+  "and declining has no effect on the game. With your explicit consent, the game sends strictly": "e recusar não afeta o jogo. Com seu consentimento explícito, o jogo envia somente",
+  "and gradually consumes them as the boost progresses. Cannot be canceled.": "e gradualmente consome- os à medida que o impulso avança. Não pode ser cancelado.",
+  "And just a little dangerous.": "E só um pouquinho perigoso.",
+  "Anonymous Playtest Logs": "Registros anônimos do teste de jogo",
+  "anonymous session start, periodic active heartbeat (every 60 s while visible), and session end to measure play time.": "início anônimo da sessão, sinal periódico de atividade (a cada 60 s enquanto a página estiver visível) e fim da sessão para medir o tempo de jogo.",
+  "anonymous, de-identified gameplay logs": "registros anônimos e desidentificados da partida",
+  "Another challenge is already active. Abandon it first.": "Outro desafio já está ativo. Abandone-o primeiro.",
+  "Another preset rule fired this cycle": "Outra regra predefinida disparou este ciclo",
+  "Another secondary rule fired this cycle": "Outra regra secundária disparou este ciclo",
+  "Another target rule fired this cycle": "Outra regra de alvo disparou este ciclo",
+  "Applied above 1 J/s": "Aplicado acima de 1 J/s",
+  "Applies Microprocessor fully to a second distinct Study using its own Transistor allocation.": "Aplica totalmente o Microprocessador a um segundo Estudo distinto usando sua própria alocação de Transistor.",
+  "Applies the Processor multiplier once to CRC Energy production.": "Aplica o multiplicador de processador uma vez para CRC Produção de energia.",
+  "Apply": "Aplicar",
+  "are free to allocate directly on the tree.": "são livres para alocar diretamente na árvore.",
+  "ARec AutoCalculator is active — watch produced count carefully.": "ARec AutoCalculator está ativo — relógio produzido contagem cuidadosamente.",
+  "Artificial Intelligence": "Inteligência artificial",
+  "Artificial Intelligence (s12)": "Inteligência Artificial (s12)",
+  "At 3 mm per digit, the whole joules would stretch {0} m in print.": "A 3 mm por dígito, todo o joules esticaria {0} m na impressão.",
+  "At 80 digits per line, the whole joules would fill {0} lines, counting the last partial line.": "Em 80 dígitos por linha, todo o joules preencheria {0} linhas, contando a última linha parcial.",
+  "Attempts: {0} · Wins: {1} · Fails: {2}{3}": "Tentativas: {0} · Vence: {1} · Falha: {2}{3}",
+  "Auto Buyer": "Comprador Automático",
+  "Auto Buyer (a1)": "Comprador Automático (a1)",
+  "Auto Buyer (a1{0}{1})": "Comprador automático (a1{0}{1})",
+  "Auto ML (requires (a5 OR a11) AND EC08)": "Auto ML (requer (a5 OU a11) E EC08)",
+  "Auto ML / SO:": "ML / SO automáticos:",
+  "Auto SO (requires a12 AND EC09)": "Auto SO (requer a12 E EC09)",
+  "Auto-Allocation": "Alocação Automática",
+  "Auto-Allocation &amp; Transistors (a3)": "Auto- Alocação &amp; Transistores (a3)",
+  "Auto-Buy Actions / Units:": "Auto- Comprar as Ações / Unidades:",
+  "Auto-Relocation": "Relocalização Automática",
+  "Auto-Targeting": "Auto- Recarregando",
+  "AutoCalculator AImp info": "Informações sobre o AutoCalculator de AImp",
+  "AutoCalculator ARec info": "Informações sobre o AutoCalculator de ARec",
+  "AutoCalculator ARed info": "Informações sobre o AutoCalculator de ARed",
+  "AutoCalculator AUpg info": "Informações sobre o AutoCalculator de AUpg",
+  "AutoCalculator Chip": "AutoCalculator  Chip",
+  "AutoCalculator — Improvements": "AutoCalculator — Melhorias",
+  "AutoCalculator — Recalculations": "AutoCalculator — Recálculos",
+  "AutoCalculator — Redesigns": "AutoCalculator — Redesenha",
+  "AutoCalculator — Upgrades": "AutoCalculator — Atualizações",
+  "Automates Algorithm Improvement studies continuously in parallel.": "Automatiza Algorithm Improvement estudos continuamente em paralelo.",
+  "Automates Algorithm Improvement studies continuously.": "Automatiza Algorithm Improvement estudos continuamente.",
+  "Automates Algorithm Recalculation studies continuously in parallel.": "Automatiza Algorithm Recalculation estudos continuamente em paralelo.",
+  "Automates Algorithm Recalculation studies continuously.": "Automatiza Algorithm Recalculation estudos continuamente.",
+  "Automates Algorithm Redesign studies continuously in parallel.": "Automatiza Algorithm Redesign estudos continuamente em paralelo.",
+  "Automates Algorithm Redesign studies continuously.": "Automatiza Algorithm Redesign estudos continuamente.",
+  "Automates Algorithm Upgrade studies continuously in parallel.": "Automatiza Algorithm Upgrade estudos continuamente em paralelo.",
+  "Automates Algorithm Upgrade studies continuously.": "Automatiza Algorithm Upgrade estudos continuamente.",
+  "Automates studies of one selected A-Feature. Independent worker respecting conversion costs and duration.": "Automatiza estudos de uma A-Feature selecionada. Trabalhador independente respeitando os custos de conversão e duração.",
+  "Automatic cleanup:": "Limpeza automática:",
+  "Automatic Study Levels": "Níveis de Estudo Automáticos",
+  "Automatic Study Levels (global toggle; instantly claims eligible Study Levels on state changes, including offline).": "Níveis de Estudo Automáticos (opção global que resgata instantaneamente os Níveis de Estudo disponíveis a cada mudança de estado, inclusive offline).",
+  "Automatically performs studies of its assigned type.": "Realiza automaticamente estudos de seu tipo atribuído.",
+  "Automatically switches between your 5 Device Presets using trigger rules (fires once per selected scope).": "Alterna automaticamente entre as 5 predefinições do dispositivo usando regras de gatilho (fogos uma vez por escopo selecionado).",
+  "AUTOMATION": "AUTOMAÇÃO",
+  "Automation": "Automação",
+  "Automation (3)": "Automação (3)",
+  "Automation ({0})": "Automação ({0})",
+  "Automation Clock": "Relógio de Automação",
+  "Automation Controller": "Controlador de Automação",
+  "Automation Locked": "Automation Bloqueada",
+  "Automation Presets": "Predefinições de Automação",
+  "Automation Presets (a11)": "Predefinições de Automação (a11)",
+  "Automation:": "Automação:",
+  "AUTONOMOUS COMPUTATION": "COMPUTAÇÃO AUTÓNOMA",
+  "Autonomous facility systems simulated operations across your absence.": "Sistemas de instalações autónomas simularam operações durante a sua ausência.",
+  "Autosave Rate:": "Intervalo de salvamento automático:",
+  "AVAILABLE": "DISPONÍVEL",
+  "Available": "Disponível",
+  "Available for installation": "Disponível para instalação",
+  "Available SP:": "SP disponíveis:",
+  "Available:": "Disponível:",
+  "Awesome": "Incrível",
+  "Back": "Voltar",
+  "Backpropagation (Lv. 0)": "Backpropagation (Vv. 0)",
+  "Backpropagation (Lv. {0})": "Backpropagation (V. {0})",
+  "Backpropagation (Study)": "Backpropagation (Estudo)",
+  "BackpropBase = 3.75 (was 3.39)": "BackpropBase = 3.75 (foi 3.39)",
+  "Backup rotation warning: {0}": "Aviso de rotação de backup: {0}",
+  "Balanced": "Equilibrado",
+  "Base Data (no RAM):": "Dados de base (sem RAM):",
+  "Base Duration:": "Duração base:",
+  "Base Multiplier:": "Multiplicador de base:",
+  "Base Study Dur: {0} → 0.40s": "Duração base do Estudo: {0} → 0.40s",
+  "BaseDuration = 0.4 s (was 0.5 s)": "Duração da base = 0.4 s (foi 0.5 s)",
+  "Behind you, the iron double doors begin to open.": "Atrás de você, as portas duplas de ferro começam a se abrir.",
+  "Benefit:": "Benefício:",
+  "Best SP / Synthesis:": "Melhor SP / Síntese:",
+  "Beyond the heavy doors, a new chamber illuminates on the main terminal.": "Além das pesadas portas, uma nova câmara se ilumina no terminal principal.",
+  "Boosts ARed-based energy production. Each level raises the cap.": "Aumenta a produção de Energia baseada em ARed. Cada nível eleva o limite.",
+  "BOOT FAILURE": "FALHA NA INICIALIZAÇÃO",
+  "Boot is taking longer than expected. Verify that all project files are present, then reload.": "A inicialização está demorando mais que o esperado. Verifique se todos os arquivos do projeto estão presentes e recarregue a página.",
+  "Bought Lv. {0}": "Comprou o Nv. {0}",
+  "Bought {0}× T → {1}": "Comprado {0}× T → {1}",
+  "Build (1,024 A.Red)": "Construir (1.024 A.Red)",
+  "Build ({0} A.Red)": "Compilação ({0} A.Vermelho)",
+  "Build cost ({0} SP) exceeds available budget ({1} SP).": "O custo da combinação ({0} SP) excede o orçamento disponível ({1} SP).",
+  "Bulk move amount": "Quantidade de movimento em massa",
+  "Bulk Orders": "Ordens em massa",
+  "But even on energy terms you're still crawling.": "Mas, mesmo em termos de energia, você ainda está engatinhando.",
+  "But the next experiment is not ready.": "Mas o próximo experimento ainda não está pronto.",
+  "Buy": "Comprar",
+  "Buy 1": "Comprar 1",
+  "Buy 10": "Comprar 10",
+  "Buy Max": "Comprar Max",
+  "Buy Max ({0})": "Comprar o máximo ({0})",
+  "Buy Mode": "Modo de Compra",
+  "Buy Transistors": "Comprar Transistores",
+  "Buyer:": "Comprador:",
+  "Buys 1 unit per enabled Device type each cycle in priority order (includes RAM up to useful cap). Excludes Transistors, Backpropagator, Power Cells, and resets.": "Compra 1 unidade por dispositivo habilitado tipo cada ciclo em ordem de prioridade (inclui RAM até tampa útil). Exclui transistores, Backpropagator, Células de Energia e reinicialização.",
+  "Buys and allocates Transistors using the active preset (or a single Study before EC01). Separate buy/alloc toggles, cap, and bulk mode.": "Compra e aloca Transistores usando a predefinição ativa (ou um único Estudo antes de EC01). Separe o modo buy/alloc comuta, cap e bulk.",
+  "Buys up to 1 Backpropagator level per cycle in ARed with cap and Immediate, Safe (default), or Reserved mode.": "Compra até 1 Backpropagator nível por ciclo em ARed com tampa e imediato, seguro (padrão), ou modo reservado.",
+  "Cancel": "Cancelar",
+  "Cannot afford another Power Cell.": "Não posso pagar outra Célula de Energia.",
+  "Cannot allocate perk.": "Não é possível alocar a vantagem.",
+  "Cannot save empty state.": "Não é possível salvar um estado vazio.",
+  "Cannot save invalid or NaN energy value (existing save preserved).": "Não é possível salvar um valor de Energia inválido ou NaN (o save existente foi preservado).",
+  "Capacitor": "Condensador",
+  "Capacitor Cascade": "Cascata de Capacitores",
+  "Capacitor Cascade{0}": "Cascata de Capacitores{0}",
+  "Capacitor info": "Informações sobre o capacitor",
+  "Capacitors": "Condensadores",
+  "Capacitors (Flyback)": "Capacitores (Flyback)",
+  "Capacitors are disabled for the entire attempt.": "Os capacitores estão desativados durante toda a tentativa.",
+  "Capacitors scale exponentially instead of additively, with much faster price growth.": "Capacitores escala exponencialmente em vez de aditivo, com muito mais rápido crescimento de preços.",
+  "CAPACITY ACHIEVED": "CAPACIDADE ATINGIDA",
+  "CAPPED at {0}x (Lv. {1})": "CAPPED em {0}x (Lv. {1})",
+  "Cause": "Causa",
+  "Center": "Centro",
+  "CHAL": "CAL",
+  "Challenge Complete": "Desafio Completo",
+  "Challenge Complete: {0} — {1}": "Desafio concluído: {0} — {1}",
+  "Challenge Failed": "Falha no Desafio",
+  "Challenge Failed: {0} ({1})": "O desafio falhou: {0} ({1})",
+  "Challenge is locked.": "O desafio está bloqueado.",
+  "Challenge Requirement": "Desafio exigido",
+  "Challenge transition already in progress.": "Desafio de transição já em curso.",
+  "Challenges": "Desafios",
+  "CHALLENGES": "DESAFIOS",
+  "Chips, Transistors, Microprocessor, Overclocker, Capacitors, Processors, RAM, and Backpropagator removed.": "Chips, Transistores, Microprocessador, Overclocker, Capacitores, Processadores, RAM e Backpropagator removido.",
+  "Click card to allocate · Hover for details": "Clique cartão para alocar · Hover para detalhes",
+  "Click for Data (XP) details": "Clique para os dados (XP) detalhes",
+  "Click to allocate": "Clique para alocar",
+  "Click to claim Level {0} Improve ({1}x study speed)": "Clique para reivindicar o nível {0} Melhorar ({1}x velocidade de estudo)",
+  "Click to toggle automated studying": "Clique para alternar o estudo automático",
+  "Clock Divider": "Divisor de Relógios",
+  "Clock Divider (a4)": "Divisor de Relógios (a4)",
+  "Close": "Fechar",
+  "Close drawer": "Fechar a gaveta",
+  "Close Mechanics Guide": "Fechar o Guia Mecânico",
+  "Close modal": "Fechar o modal",
+  "Close tutorial": "Fechar tutorial",
+  "Come, I will leave you a hand. Welcome to the Science Tree. I hope you will learn more on every new try until you're ready for what comes next.\"": "Venha, vou dar uma mão. Boas-vindas à Árvore de Ciência. Espero que você aprenda mais a cada tentativa, até estar pronto para o que vem a seguir.\"",
+  "COMING SOON...": "EM BREVE...",
+  "Complete a Particle Synthesis to allocate SP": "Complete uma síntese de partículas para alocar SP",
+  "Complete EC01 (Make It Count) to unlock 5 Device Presets.": "Completar EC01 (Conte) para desbloquear 5 predefinições do dispositivo.",
+  "Complete EC01 (Make It Count) to unlock Device Presets.": "Completar EC01 (Fazer com que conte) para desbloquear as predefinições do dispositivo.",
+  "Complete self-contained constraint runs to permanently unlock AutoCalculators, presets, and advanced Automation perks. Only one Challenge can be active at a time.": "Conclua partidas independentes com restrições para desbloquear permanentemente AutoCalculators, predefinições e vantagens avançadas de Automação. Apenas um Desafio pode estar ativo por vez.",
+  "Complete your first Particle Synthesis to allocate SP.": "Complete sua primeira síntese de partículas para alocar SP.",
+  "Completed": "Concluído",
+  "COMPLETED ALGORITHM STUDIES": "ESTUDOS DE ALGORITMO COMPLETOS",
+  "Completed ✓": "Concluído ✓",
+  "Computation": "Computação",
+  "COMPUTATION & EFFICIENCY": "COMPUTAÇÃO & EFICIÊNCIA",
+  "Computation (4)": "Computação (4)",
+  "Computation ({0})": "Computação ({0})",
+  "COMPUTATIONAL STUDY": "ESTUDO COMPUTACIONAL",
+  "Computed Study Time:": "Tempo de Estudo calculado:",
+  "Computer Level & MLs:": "Nível de computador & MLs:",
+  "Condensed on Particle Synthesis at floor(Stored Energy / 100 GJ).": "Condensado em Síntese de Partículas em floor(Energia Armazenada / 100 GJ).",
+  "Conducts hands-free study cycles in the background.": "Conduz ciclos de estudo sem mãos em segundo plano.",
+  "Config": "Configurações",
+  "Configure": "Configurar",
+  "Configure target & preview bonuses": "Configurar os bônus de & antevisão de destino",
+  "Confirm": "Confirmar",
+  "Confirm Particle Synthesis": "Confirmar síntese de partículas",
+  "Confirm Restructuring (Lv. {0})": "Confirmar a reestruturação (Lv. {0})",
+  "Confirm Synthesis": "Confirmar Síntese",
+  "Consumed / Reserved:": "Consumido / Reservado:",
+  "Consumes {0} A.Imp &rarr; Produces 1 A.Upg.": "Consume {0} A.Imp &rarr; Produz 1 A.Upg.",
+  "Consumes {0} A.Rec &rarr; Produces 1 A.Red.": "Consume {0} A.Rec &rarr; Produz 1 A.Red.",
+  "Consumes {0} A.Upg &rarr; Produces 1 A.Rec.": "Consume {0} A.Ugg &rarr; Produz 1 A.Rec.",
+  "Contact:": "Contacto:",
+  "contribution (no Energy drain).": "contribuição (sem fuga de energia).",
+  "Conv. Cost: {0} → max(8, base − 2 − q3)": "Custo de conversão: {0} → max(8, base − 2 − q3)",
+  "Conventional Hardware:": "Hardware Convencional:",
+  "Conversion:": "Conversão:",
+  "ConversionCost -= 2 (output strength stays at base 12)": "ConversionCost -= 2 (a resistência à saída permanece na base 12)",
+  "Converted {0} Hard Disk(s) → {1} RAM (cap {2}). Obsolete buffer ({3}) &amp; drain removed.": "Convertida {0} Disco(s) Rígido(s) → {1} RAM (cap {2}). Tampão obstrutivo ({3}) &amp; dreno removido.",
+  "Copy Save Code": "Copiar código do save",
+  "CORE ENERGY ERA METRICS": "ENERGIA CORE ERA METRICS",
+  "Cosmic Blue": "Azul Cósmico",
+  "Cost for next Power Cell:": "Custo para a próxima Célula de Energia:",
+  "Could not decode save code: {0}": "Não foi possível decodificar o código de gravação: {0}",
+  "Could not persist imported save.": "Não foi possível persistir a gravação importada.",
+  "Could not save Challenge start: {0}": "Não foi possível salvar o início do Desafio: {0}",
+  "Could not wipe progress: {0}": "Não foi possível apagar o progresso: {0}",
+  "CRC Breakdown details": "CRC Detalhes da desagregação",
+  "CRC Gadget (Unique Device)": "CRC Gadget (Dispositivo Unico)",
+  "CRC Gadget info": "Informações sobre o CRC Gadget",
+  "CRC Production": "CRC Produção",
+  "CRC Production (Final)": "CRC Produção (Final)",
+  "CRC Resonance": "CRC Ressonância",
+  "Cumulative Transistor purchases are capped at 15. Overclock consumption and Setup Optimization do not refund this allowance.": "Você pode comprar no máximo 15 Transistores no total. O consumo por Overclock e o Setup Optimization não devolvem parte desse limite.",
+  "Current Balance:": "Saldo atual:",
+  "Current Bonus:": "Bônus atual:",
+  "Current bonus: {0}x": "Bônus atual: {0}x",
+  "Current Capacity:": "Capacidade atual:",
+  "Current cost mult: ×{0}": "Multiplicador de custo atual: ×{0}",
+  "Current discount: −{0}": "Desconto atual: −{0}",
+  "Current Quarks:": "Quarks atuais:",
+  "Current record:": "Registro atual:",
+  "Current Reserved:": "Reservado atual:",
+  "Custom Slot 5": "Fenda personalizada 5",
+  "Cycle Duration:": "Duração do Ciclo:",
+  "Cycle interval: 100 ms -> 10 ms (peak 1e53 J)": "Intervalo do ciclo: 100 ms -> 10 ms (pico 1e53 J)",
+  "Cycle interval: 2 s -> 500 ms (peak 1e23 J)": "Intervalo de ciclo: 2 s -> 500 ms (pico 1e23 J)",
+  "Cycle interval: 5 s -> 2 s (peak 1e14 J)": "Intervalo de ciclo: 5 s -> 2 s (pico 1e14 J)",
+  "Cycle interval: 500 ms -> 100 ms (peak 1e38 J)": "Intervalo de ciclo: 500 ms -> 100 ms (pico 1e38 J)",
+  "Cycle:": "Ciclo:",
+  "Cycles Executed:": "Ciclos Executados:",
+  "Danger: {0}/{1} ARec produced ({2} before failure).": "Perigo: {0}/{1} ARec produzido ({2} antes da falha).",
+  "Data Compression": "Compressão de Dados",
+  "Data Mining": "Mineração de dados",
+  "DATA, RAM &amp; ENERGY STABILITY": "DADOS, RAM &amp; ESTABILIDADE ENERGÉTICA",
+  "DataFromAlgorithms × 1.5": "Dados de Algoritmos × 1.5",
+  "Decay Loss (Era):": "Perda de decaimento (Era):",
+  "Decay Loss (Lifetime):": "Perda de decaimento (tempo de vida):",
+  "Decay:": "Decaimento:",
+  "Decline": "Recusar",
+  "Dedicated parallel calculation worker for algorithm studies.": "Trabalhador de cálculo paralelo dedicado para estudos de algoritmos.",
+  "Deep Learning": "Aprendizagem Profunda",
+  "Deep Push": "Empurrem fundo",
+  "Default deep space palette": "Paleta padrão do espaço profundo",
+  "Delete all simulation progress? This cannot be undone.": "Apagar todo o progresso da simulação? Essa ação é irreversível.",
+  "Description": "Descrição",
+  "Details": "Detalhes",
+  "Dev Mode is locked.": "O Modo Dev está bloqueado.",
+  "Dev Tools": "Ferramentas Dev",
+  "Developer SandBox & Cheats": "Desenvolvedor SandBox & Cheats",
+  "Development": "Desenvolvimento",
+  "Device Multiplier:": "Multiplicador de Dispositivos:",
+  "Device Presets": "Predefinições do dispositivo",
+  "Device Speed Mult:": "Multiplicador de velocidade dos dispositivos:",
+  "Devices": "Dispositivos",
+  "Devices (Locked)": "Dispositivos (fechados)",
+  "Dielectric": "Dielétricos",
+  "Disable &amp; Clear ID": "Desativar e apagar ID",
+  "Disabled": "Desativado",
+  "DISABLED": "DESATIVADO",
+  "Disabled by active challenge": "Desactivado por desafio activo",
+  "Discount = min(2, floor(log10(max(1, Q)) / 8))": "Desconto = min(2, floor(log10(max(1, Q)) / 8))",
+  "Dismiss": "Licenciamento",
+  "Dismiss hint": "Descartar a dica",
+  "Distribute Evenly": "Distribuir uniformemente",
+  "Distributes computational resources between studies. Includes 1 Transistor installed on AImp.": "Distribui recursos computacionais entre estudos. Inclui 1 Transistor instalado em AImp.",
+  "Done": "Concluir",
+  "Double-click card to allocate · Hover for details": "Cartão duplo-clique para alocar · Hover para detalhes",
+  "Double-click to allocate": "Clique duas vezes para alocar",
+  "Doubles gross Energy production.": "Dupla produção bruta de energia.",
+  "Doubles Overclocker duration and multiplies its additional bonus by 1.5x.": "Duplas Overclocker duração e multiplica seu bônus adicional em 1.5x.",
+  "Doubles the base multiplier of the CRC Gadget.": "Dobra o multiplicador de base do CRC Gadget.",
+  "Duration": "Duração",
+  "Duration:": "Duração:",
+  "Each allocated Transistor provides": "Cada transistor atribuído fornece",
+  "Each Computer Level above 1 multiplies Study speed by 1.15x.": "Cada nível de computador acima de 1 multiplica velocidade de estudo por 1.15x.",
+  "Each historical Science Point multiplies production by 1.12x.": "Cada ponto científico histórico multiplica a produção por 1.12x.",
+  "Each Processor multiplies the bonus portion (M − 1) of Capacitors by 1.05x.": "Cada Processador multiplica a porção bônus (M - 1) de Capacitores por 1.05x.",
+  "Each Setup Optimization in the current run multiplies production by 10x.": "Cada Setup Optimization na execução atual multiplica a produção por 10x.",
+  "Earned through Particle Synthesis. Reallocate freely inside the synthesis planning window.": "Ganhado através da Síntese de Partículas. Realocar livremente dentro da janela de planejamento de síntese.",
+  "Earth catches this much sunshine in about {0} months of 30 days.": "A Terra apanha este sol em cerca de {0} meses de 30 dias.",
+  "Edit perks only during Particle Synthesis.": "Edite as vantagens apenas durante a síntese de partículas.",
+  "Effective Microprocessor Multiplier:": "Multiplicador de Microprocessador Eficaz:",
+  "Effective Multiplier:": "Multiplicador eficaz:",
+  "Effective simulation time counts continuously from Start (including offline progress). Reach SO3 strictly before 60:00.": "O tempo de simulação eficaz conta continuamente desde o início (incluindo o progresso offline). Alcance o SO3 estritamente antes das 60:00.",
+  "Effective Target Speed:": "Velocidade do alvo eficaz:",
+  "Effective Target Study Speed:": "Velocidade de estudo de alvo eficaz:",
+  "EffectiveBase += floor(T_target / 10) × {0}": "Base Eficaz += floor(T_target / 10) × {0}",
+  "Efficient Computing": "Computação eficiente",
+  "Empty save code.": "Código de gravação vazio.",
+  "Empty save file.": "O frquivo de gravação está vazio.",
+  "Enable Anonymous Logs": "Ativar registros anônimos",
+  "Enable rule {0}": "Ativar a regra {0}",
+  "ENABLED": "ATIVADO",
+  "Energy": "Energia",
+  "Energy (2)": "Energia (2)",
+  "Energy ({0})": "Energia ({0})",
+  "Energy Challenges": "Desafios Energéticos",
+  "ENERGY CHALLENGES": "DESAFIOS ENERGÉTICOS",
+  "Energy Conservation": "Conservação da energia",
+  "Energy Conservation (e1)": "Conservação da energia (e1)",
+  "ENERGY DEVICES": "DISPOSITIVOS ENERGÉTICOS",
+  "Energy Dynamics: Learn about Gross Production, Active Drain, and Net Production": "Dinâmica de Energia: Aprenda sobre Produção Bruta, Dreno Ativo e Produção Líquida",
+  "Energy in perspective": "Energia em perspectiva",
+  "Energy reading unavailable.": "Leitura de Energia indisponível.",
+  "Energy Recursion": "Recursão de Energia",
+  "Energy Recursion (e10)": "Recursão de energia (e10)",
+  "Energy Telemetry &amp; Study Speed Breakdown": "Telemetria de Energia e detalhamento da velocidade de Estudo",
+  "Energy Telemetry details": "Detalhes da Telemetria de Energia",
+  "Engineering (m, u, n, p, K, M, G, T)": "Engenharia (m, u, n, p, K, M, G, T)",
+  "Engineering Numeric (-3, -6, -9, ...)": "Engenharia Numérica (-3, -6, -9, ...)",
+  "Entanglement": "Emaranhamento",
+  "Entanglement (q4):": "Emaranhamento (q4):",
+  "Entered ML{0} before reaching Backpropagator Level {1}.": "Introduzido ML{0} antes de atingir Backpropagator Nível {1}.",
+  "Equal Split": "Dividir Igual",
+  "Even crafted your own fundamental particle: a Quark. What are you going to do when you have enough of them?": "Até criou sua própria partícula fundamental: um Quark. O que você vai fazer quando tiver uma quantidade suficiente deles?",
+  "Every 10 allocated Transistors on the target add +0.012 to Microprocessor's base (playtest; control +0.005).": "Cada 10 transistores alocados no alvo adicionar +0.012 à base do Microprocessador (playtest; controle +0.005).",
+  "Every 10 allocated Transistors on the target add +{0} to Microprocessor's base (applies to target allocation only).": "A cada 10 transistores alocados no alvo adicionar +{0} à base do Microprocessador (aplica-se apenas à alocação do alvo).",
+  "Every 8 orders of magnitude of current Quarks reduces conversion cost by 1 (max 2, floor 8). Requires 100e12 Q.": "A cada 8 ordens de magnitude dos Quarks atuais reduz o custo de conversão em 1 (máximo 2, piso 8). Requer 100e12 Q.",
+  "Every ARec produced from SO1 onward counts (manual and automated, never current balance). Persists across ML and conversions. Producing the 200th ARec fails the challenge.": "Cada ARec produzido a partir de SO1 conta, seja manual ou automático. O saldo atual não entra na conta. O total é preservado durante ML e conversões. Produzir o 200º ARec faz o desafio fracassar.",
+  "Every possible order of a 52-card deck gets a one-watt light for {0} microseconds.": "Cada ordem possível de um baralho de 52 cartas recebe uma luz de um watt para {0} microssegundos.",
+  "Example: 30.00 dJ · 4.00 cJ · 1.50 J · 2.50 AJ · 10.00 BJ": "Exemplo: 30.00 dJ · 4.00 cJ · 1.50 J · 2.50 AJ · 10.00 BJ",
+  "Example: 30.00 pJ · 4.00 nJ · 1.50 J · 2.50 KJ · 10.00 MJ": "Exemplo: 30.00 pJ · 4.00 nJ · 1.50 J · 2.50 KJ · 10.00 MJ",
+  "Example: 30.00e-12 J · 4.00e-9 J · 1.50 J · 2.50e3 J · 10.00e6 J": "Exemplo: 30.00e-12 J · 4.00e-9 J · 1.50 J · 2.50e3 J · 10.00e6 J",
+  "executes a deep restructuring of the facility infrastructure (": "executa uma profunda reestruturação da infra-estrutura das instalações (",
+  "Explicit target overrides preset target": "Alvo explícito sobrepõe- se ao alvo predefinido",
+  "Exponential Flyback (base": "Exponencial Flyback (base",
+  "Export Old Save": "Exportar a Gravação Antiga",
+  "Export Save (.json)": "Exportar save (.json)",
+  "Extra AImp Data:": "Dados extra AImp:",
+  "Facility Instrumentation & Records": "Instrumento de Instrumentação e Registros",
+  "Facility Level": "Nível da facilidade",
+  "Facility Level {0} (Current: Level {1} · {2})": "Nível da facilidade {0} (Atual: Nível {1} · {2})",
+  "Facility Level, Science, Quarks, A.Rec unlock, and Statistics Display.": "Nível de facilidade, Ciência, Quarks, A. Rec desbloquear, e Exibir Estatísticas.",
+  "Facility Offline Recovery": "Recuperação Offline da instalação",
+  "Facility Optimization": "Otimização da Instalação",
+  "FACILITY PRESTIGE": "PRESTAÇÃO DE FACILIDADE",
+  "FACILITY SECTOR UNLOCKED": "SETOR DA INSTALAÇÃO DESBLOQUEADO",
+  "Facility Status Rail": "Caminhos-de-ferro do Estado da instalação",
+  "Failed": "Fracassado",
+  "Fastest 100e9 J Run:": "Correr mais rápido 100e9 J:",
+  "Fastest Synthesis:": "Síntese mais rápida:",
+  "Fill {0} electric car batteries rated at 60 kWh.": "Preencha {0}  baterias de carro elétrico com 60 kWh.",
+  "Fill {0} phone batteries rated at 15 Wh.": "Preencha {0}  baterias de telefone classificadas em 15 Wh.",
+  "Final E: {0} · Peak: {1} · 100e9 J: {2}": "Final E: {0} · Pico: {1} · 100e9 J: {2}",
+  "Finish or abandon {0} first": "Terminar ou abandonar {0} primeiro",
+  "Fired ({0})": "Despedido ({0})",
+  "Fit": "Ajustar",
+  "Flat gross multiplier": "Multiplicador fixo da produção bruta",
+  "Flyback {0}x ({1} owned)": "Flyback {0}x ({1})",
+  "Flyback ×{0}^n (0 owned)": "Flyback ×{0}^n (0 propriedade)",
+  "FlybackBase = 1.32 (was 1.25)": "FlybackBase = 1.32 (foi 1.25)",
+  "For game improvement, it would mean the world to me if you'd allow me to learn from your gaming. Email me at": "Para melhorar o jogo, seria muito importante para mim poder aprender com a sua experiência. Escreva para",
+  "For now.": "Por enquanto.",
+  "for questions or deletion requests, email": "para perguntas ou pedidos de exclusão, e-mail",
+  "Full details: what is tracked, why, and how": "Detalhes completos: o que é rastreado, por quê e como",
+  "Gameplay progression:": "Progressão do jogo:",
+  "generic device category (": "categoria genérica do dispositivo (",
+  "Give a 75 kg player {0} half-meter jumps. Landing sold separately.": "Dê a um jogador de 75 kg {0} saltos de meio metro. Aterragem vendida separadamente.",
+  "Give each digit a 10 cm tile and the whole joules would cover {0} m of floor.": "Dê a cada dígito uma telha de 10 cm e todo o joules cobriria {0} m de chão.",
+  "Give each possible order of a 52-card deck a 10 mW light for {0} seconds.": "Dê a cada ordem possível de um baralho de 52 cartas uma luz de 10 mW para {0} segundos.",
+  "Give each possible shuffle of a 52-card deck its own tiny LED at 1 mW for {0} seconds.": "Dê a cada possível embaralhamento de um baralho de 52 cartas seu próprio pequeno LED a 1 mW por {0} segundos.",
+  "Give every possible shuffle of a 52-card deck its own 1 W light for {0} nanoseconds.": "Dê a cada possível embaralhamento de um baralho de 52 cartas sua própria luz de 1 W para nanossegundos {0}.",
+  "Global Total:": "Total global:",
+  "Goal:": "Objetivo:",
+  "Good luck.\"": "Boa sorte.\"",
+  "Gross Energy since Synthesis (J)": "Energia bruta desde a síntese (J)",
+  "Gross Rate:": "Taxa bruta:",
+  "Gross:": "Nojento:",
+  "GrossProduction × 1.12^S_total": "Produção bruta × 1.12^S_total",
+  "GrossProduction × 10^SO_run": "Produção bruta × 10^SO_run",
+  "GrossProduction × 2": "Produção bruta × 2",
+  "GrossProduction × ProcessorMultiplier": "GrossProduction × ProcessadorMultiplier",
+  "Hard Disk system replaced by passive RAM. Obsolete energy-paid Power Cells are not converted to Quark-paid Cells.": "Sistema de disco rígido substituído por passivo RAM. Células de energia obsoletas não são convertidas em Células pagas por Quark.",
+  "HARD RESET of the Energy layer": "RESTAURAÇÃO DURANTE DA Camada de Energia",
+  "Heat {0} mugs of water from 20°C to 100°C. Tea is back on.": "Aqueça {0} canecas de água de 20°C a 100°C. O chá está de volta.",
+  "Here. Let's give your quarks some use until you reach their real purpose.\"": "Aqui. Vamos dar alguma utilidade aos seus quarks até que você chegue à verdadeira finalidade deles.\"",
+  "Hey! Thank you very much for testing": "Oi! Muito obrigado por testar",
+  "High-tier hardware revealed at 1 µJ, accelerating all study speed-efficiency devices.": "Hardware de alta qualidade revelado em 1 μJ, acelerando todos os dispositivos de eficiência de velocidade de estudo.",
+  "Higher Study Levels reduce research time without consuming your algorithms.": "Níveis de estudo mais elevados reduzem o tempo de pesquisa sem consumir seus algoritmos.",
+  "Highest Computer Level:": "Nível de computador mais elevado:",
+  "Highest Stored Energy:": "Energia Armazenada Mais Alta:",
+  "Historical SP": "SP históricos",
+  "Historical Total:": "Total Histórico:",
+  "Hit {0} tennis balls at 72 km/h.": "Bater {0} bolas de ténis a 72 km/h.",
+  "Hold A to study Algorithm Improvement": "Mantenha A para estudar Algorithm Improvement",
+  "Hold G to study Algorithm Redesign": "Segure G para estudar Algorithm Redesign",
+  "Hold R to study Algorithm Recalculation": "Mantenha R para estudar Algorithm Recalculation",
+  "Hold U to study Algorithm Upgrade": "Mantenha U para estudar Algorithm Upgrade",
+  "Hotkeys": "Teclas de atalho",
+  "I Am Speed (&lt; 1s to 100e9 J):": "I Am Speed (&lt; 1s a 100e9 J):",
+  "I hope you have fun while playing The Eternal Simulation! :D": "Espero que você se divirta enquanto joga The Eternal Simulation! :D",
+  "Idle": "Ocioso",
+  "If": "Se",
+  "if P > 1 J/s: P_final = (P / 1)^1.15 J/s": "se P > 1 J/s: P_final = (P / 1)^1.15 J/s",
+  "Immediate": "Imediato",
+  "Immediate mode ready.": "Modo imediato pronto.",
+  "immediately erased from your browser": "imediatamente apagado do seu navegador",
+  "Import Code": "Importar código",
+  "Import error: {0}": "Erro de importação: {0}",
+  "Import failed: {0}": "A importação falhou: {0}",
+  "Import Save (.json)": "Importar save (.json)",
+  "Improve Algorithm Improvement study speed": "Melhorar a velocidade de estudo Algorithm Improvement",
+  "Improve Algorithm Recalculation study speed": "Melhorar a velocidade de estudo Algorithm Recalculation",
+  "Improve Algorithm Redesign study speed": "Melhorar a velocidade de estudo Algorithm Redesign",
+  "Improve Algorithm Upgrade study speed": "Melhorar a velocidade de estudo Algorithm Upgrade",
+  "Improvements (AImp):": "Melhorias (AImp):",
+  "Improves the effectiveness of connected devices.": "Melhora a eficácia dos dispositivos conectados.",
+  "Improves the effectiveness of study speed-efficiency devices (+5% per unit).": "Melhora a eficácia dos dispositivos de eficiência de velocidade de estudo (+5% por unidade).",
+  "In Progress": "Em Progresso",
+  "In the Devices interface, a new control pulses softly.": "Na interface Dispositivos, um novo controle pulsa suavemente.",
+  "in the Life Quality branch to unlock cycle-based automation.": "no ramo Qualidade de Vida para desbloquear automação baseada em ciclo.",
+  "in the next window. But if you'd rather not share anything except your comments, I'll understand and that's totally okay.": "na próxima janela. Mas, se você preferir compartilhar só seus comentários, eu entendo e está tudo bem.",
+  "in under": "em menos de",
+  "Inactive": "Inativo",
+  "Inactive (<= 1 J/s)": "Inativo (<= 1 J/s)",
+  "Inactive (Requires Installation)": "Inativo (Requer Instalação)",
+  "Incorrect password.": "Senha incorreta.",
+  "Increases individual Transistor speed bonus by +20%.": "Aumenta o bônus de velocidade individual do transistor em +20%.",
+  "Induction": "Indução",
+  "Induction Bonus:": "Bônus de Indução:",
+  "Industrial Particle production, Matter, and Entropy systems are deferred to the next era update.": "Os sistemas de produção de partículas industriais, matéria e entropia são adiados para a próxima atualização da era.",
+  "Initial Reserved (T0):": "Reservado inicial (T0):",
+  "Install": "Instalar",
+  "Install ({0})": "Instalar ({0})",
+  "Install 1 Transistor into {0} (currently {1} installed)": "Instalar 1 transistor em {0} (atualmente {1} instalado)",
+  "Install Microprocessor ({0})": "Instalar o Microprocessador ({0})",
+  "Install Microprocessor for {0}": "Instalar o microprocessador para {0}",
+  "Install Transistor": "Instalar o Transistor",
+  "Install Transistor (T)": "Instalar o Transistor (T)",
+  "Install Transistor into Algorithm Improvement": "Instalar o transistor em Algorithm Improvement",
+  "Install Transistor into Algorithm Improvement (Hotkey: T)": "Instalar o transistor em Algorithm Improvement (Chave: T)",
+  "Install Transistor into Algorithm Recalculation": "Instalar o transistor em Algorithm Recalculation",
+  "Install Transistor into Algorithm Redesign": "Instalar o transistor em Algorithm Redesign",
+  "Install Transistor into Algorithm Upgrade": "Instalar o transistor em Algorithm Upgrade",
+  "Install Transistor — {0}": "Instalar o transistor — {0}",
+  "INSTALLATION": "INSTALAÇÃO",
+  "INSTALLATION STATUS": "ESTATUTO DE INSTALAÇÃO",
+  "Installed": "Instalado",
+  "Installed (1 of 1)": "Instalado (1 de 1)",
+  "Installed (Access granted via Stats button)": "Instalado (Acesso concedido através do botão Stats)",
+  "Installed (Unique Device)": "Instalado (Dispositivo Unico)",
+  "Installed first two Transistors on different Studies.": "Instalou dois primeiros transistores em diferentes estudos.",
+  "Installing or allocating Transistors onto AImp is disabled (including presets and automation). Microprocessor targeting remains allowed.": "A instalação e a alocação de Transistores em AImp estão desativadas, inclusive por predefinições e automação. Ainda é possível selecionar o alvo do Microprocessador.",
+  "Insufficient Energy ({0} required)": "Energia insuficiente ({0} exigido)",
+  "Insufficient Quarks (including synthesis gain) for planned Power Cells.": "Quarks insuficientes (incluindo ganho de síntese) para células de energia planejadas.",
+  "Insufficient Quarks.": "Quarks insuficientes.",
+  "Interface navigation:": "Navegação na interface:",
+  "Interval:": "Intervalo:",
+  "Invalid config patch.": "O patch de configuração é inválido.",
+  "Invalid preset slot.": "Espaço pré- definido inválido.",
+  "Invalid profile index.": "Índice de perfil inválido.",
+  "Invalid save code format (expected TES1:...).": "Formato de código de gravação inválido (TES1:... esperado).",
+  "Invalid save JSON object.": "O objeto JSON é inválido.",
+  "Invested:": "Investido:",
+  "is locked while reserved Transistors are gradually consumed over the boost duration.": "é bloqueado enquanto os transistores reservados são gradualmente consumidos ao longo da duração do impulso.",
+  "It seems you're making progress.": "Parece que você está progredindo.",
+  "Its design looks promising.": "O design parece promissor.",
+  "Keep a one-watt light on for {0} trillionths of a second.": "Mantenha uma luz de um watt acesa para {0} trilhões de segundos.",
+  "Keep a ten-watt LED on for {0} trillionths of a second.": "Mantenha um LED de 10 watts para {0} trilhões de segundos.",
+  "Keep circular touch hotkey buttons anchored at the bottom.": "Mantenha os botões circulares da tecla de atalho ancorados na parte inferior.",
+  "Kick {0} soccer balls at 72 km/h.": "Kick {0} bolas de futebol a 72 km/h.",
+  "Last ML / Last SO Time:": "Última ML / Última SO:",
+  "Last saved at: Never": "Último salvamento: nunca",
+  "Last saved at: {0}": "Último salvamento às {0}",
+  "Later": "Mais tarde",
+  "Launch a flea {0} times. No countdown required.": "Lance uma pulga {0} vezes. Sem precisar de contagem regressiva.",
+  "Layer Navigation": "Navegação de Camada",
+  "Learning": "Aprendizado",
+  "Learning (1)": "Aprendizagem (1)",
+  "Learning ({0})": "Aprendizagem ({0})",
+  "LEARNING INFRASTRUCTURE": "INFRA-ESTRUTURA DE APRENDIZAGEM",
+  "Leaves {0} ARed (>= {1} reserve).": "Folhas {0} ARed (>= {1} reserva).",
+  "Legal basis &amp; your rights": "Base jurídica &amp; os seus direitos",
+  "Legal basis:": "Base jurídica:",
+  "Less energy than one photon from a 1 GHz radio signal.": "Menos energia que um fóton de um sinal de rádio de 1 GHz.",
+  "Less Is More": "Menos é mais",
+  "Level 1": "Nível 1",
+  "Level 1 / 6": "O que é isso, 1 / 6",
+  "Level {0}": "Nível {0}",
+  "Life Quality": "Qualidade de Vida",
+  "Lifetime Earned:": "Ganhado o tempo da vida:",
+  "Lifetime Quarks:": "Quarks ao longo da vida:",
+  "Lift a 1 g paper clip {0} meters.": "Levante um clipe de papel de 1 g {0} metros.",
+  "Lift a 1 mg grain of sand {0} millimeters.": "Levantar um grão de areia de 1 mg {0} milímetros.",
+  "Lift a 1 mg speck of dust {0} meters.": "Levantar uma partícula de 1 mg de poeira {0} metros.",
+  "Lift a 100 g apple about {0} meters for every possible order of a 52-card deck.": "Levantar uma maçã de 100 g sobre {0} metros para cada ordem possível de um baralho de 52 cartas.",
+  "Lift a tiny 50 mg raindrop {0} meters.": "Levante uma pequena gota de chuva de 50 mg {0} metros.",
+  "Lift {0} five-gram dice to the top of a 2 m shelf.": "Levante {0} dados de cinco gramas para o topo de uma prateleira de 2 m.",
+  "Lift {0} metric tons one kilometer above the ground.": "Levantar {0} toneladas métricas um quilômetro acima do solo.",
+  "Lift {0} people weighing 75 kg each up ten 3 m floors.": "Levantar {0} pessoas pesando 75 kg cada um até dez pisos de 3 m.",
+  "Lift {0} small 100 g apples one meter.": "Levantar {0} pequenas maçãs de 100 g um metro.",
+  "Load": "Carregar",
+  "Loading": "Carregando",
+  "Locked": "Bloqueado",
+  "LOCKED": "BLOQUEADO",
+  "Logarithmic bonus (from {0}× to": "Bônus logarítmico (de {0}× para",
+  "LOW POWER": "ENERGIA BAIXA",
+  "LOW Q": "POUCOS Q",
+  "Lv. {0} before ML{1}": "Nv. {0} antes de ML{1}",
+  "Lv. {0} · R_eff {1} · Cap {2}x": "Nv. {0} · R_eff {1} · Limite {2}x",
+  "Machine Learning available": "Machine Learning disponível",
+  "Machine Learning info": "Informações sobre Machine Learning",
+  "Machine Learning levels, Setup Optimizations, Particle Syntheses (duration, SP/Quarks gained, perk build), perks allocated, Power Cell purchases, and challenge starts/completions/failures.": "níveis de Machine Learning, Setup Optimizations, Sínteses de Partículas (duração, SP e Quarks ganhos, combinação de vantagens), vantagens alocadas, compras de Células de Energia e desafios iniciados, concluídos ou fracassados.",
+  "Major Computational Milestone (SO3)!": "Milho Computacional Maior (SO3)!",
+  "Make It Count": "Faça valer a pena",
+  "Malformed save code structure.": "Estrutura de código de salvamento mal formada.",
+  "Matches primary target": "Corresponde ao alvo principal",
+  "Matrix": "Matriz",
+  "MAX": "MÁX.",
+  "Max": "Máx.",
+  "Max Backpropagator level ({0}) reached.": "Max Backpropagator nível ({0}) alcançado.",
+  "Max Level": "Nível Máxima",
+  "MAX level reached": "Nível MAX atingido",
+  "MAXED": "NO LIMITE",
+  "Maximum Power Cells reached ({0}/{1}).": "Células de Energia Máxima alcançadas ({0}/{1}).",
+  "Measure": "Medição",
+  "Measures the percentage change in gross Energy production per second.": "Mede a variação percentual da produção bruta de energia por segundo.",
+  "Mechanics Navigation": "Navegação Mecânica",
+  "Message from the Dev": "Mensagem do desenvolvedor",
+  "Micro Base: {0} → 1.21": "Base do Microprocessador: {0} → 1.21",
+  "Microarch. (s2):": "Microarca. (s2):",
+  "Microarchitecture": "Microarquitetura",
+  "MicroBase = 1.21 (was 1.12)": "MicroBase = 1.21 (foi 1.12)",
+  "Microprocessor": "Microprocessador",
+  "Microprocessor (Unique Device)": "Microprocessador (Dispositivo Unico)",
+  "Microprocessor / Overclocker": "Microprocessador / Overclocker",
+  "Microprocessor base rises from 1.12 to 1.21 (also applies to Overclocker).": "A base do microprocessador sobe de 1.12 para 1.21 (também se aplica a Overclocker).",
+  "Microprocessor Boost:": "Aumento do Microprocessador:",
+  "Microprocessor Configuration": "Configuração do Microprocessador",
+  "Microprocessor info": "Informação do microprocessador",
+  "Microprocessor is disabled for the entire attempt.": "O microprocessador está desativado para toda a tentativa.",
+  "Microprocessor not owned": "Microprocessador não pertencente",
+  "Migration save warning: {0}": "Aviso de salvamento de migração: {0}",
+  "Milestone Unlocks:": "Desbloqueia o Marco:",
+  "Min Interval (s)": "Intervalo mínimo (s)",
+  "Min ML": "Mín ML",
+  "Min:": "Mín.:",
+  "Minimum cycle interval is {0} ms until a faster clock perk is unlocked.": "Intervalo de ciclo mínimo é {0} ms até que um clock mais rápido seja desbloqueado.",
+  "Minimum {0} ms. Unlock Clock Divider (a4), Servo Motors (a7), Photonics (a10), or Singularity (a14) to run faster.": "Mínimo {0} ms. Desbloquear o Divisor do Relógio (a4), Servo Motors (a7), Fotônico (a10), ou Singularidade (a14) para correr mais rápido.",
+  "Missing prerequisites for {0}.": "Faltam pré-requisitos para {0}.",
+  "ML12 remains allowed with a warning. Entering ML12 before reaching Backpropagator Level 3 fails the challenge.": "O ML12 permanece permitido com um aviso. A entrada do ML12 antes de atingir Backpropagator Nível 3 falha no desafio.",
+  "ML: {0} · SO: {1} · Cells: {2} (spent {3} Q) · Ruleset: {4}": "ML: {0} · SO: {1} Células: {2} (espendido {3} Q) · Regras: {4}",
+  "ML{0}/3 · AImp Transistors disabled": "ML{0}/3 · AImp Transistores desactivados",
+  "ML{0}/4 · First 2 installs: {1}": "ML{0}/4 · Primeiras instalações: {1}",
+  "ML{0}/4 · No Transistor reassignment": "ML{0}/4 · Nenhuma reatribuição do transistor",
+  "ML{0}/8 · Transistors: {1}/{2} ({3} left)": "ML{0}/8 · Transistores: {1}/{2} ({3} esquerda)",
+  "ML{0}/9 · ARec produced since SO1: {1}/{2}": "ML{0}/9 · ARec produzido desde SO1: {1}/{2}",
+  "ML{0}/9 · Study Levels: {1}/{2}": "ML{0}/9 · Níveis de estudo: {1}/{2}",
+  "ML{0}/{1} · Microprocessor disabled": "ML{0}/{1} · Microprocessador desativado",
+  "Mobile Hotkeys": "Teclas de atalho móveis",
+  "Mode": "Modo",
+  "Move down": "Mover para baixo",
+  "Move up": "Subir",
+  "Move {0} electrons across a one-volt difference.": "Mover {0} elétrons através de uma diferença de um volt.",
+  "Move:": "Mover:",
+  "Moves Backpropagator softcap start from 63 to 120 ARed (scale 100 -> 150).": "Movimentos Backpropagator softcap começam de 63 para 120 ARed (escala 100 -> 150).",
+  "Mult at {0} SP: {1}x": "Mult em {0} SP: {1}x",
+  "Multiplier = ({0})": "Multiplicador = ({0})",
+  "Multiplies Available Data contributed by Algorithms by 1.5x.": "Multiplica os dados disponíveis contribuídos por Algoritmos por 1.5x.",
+  "Multiplies Study speed by Backpropagator multiplier raised to 0.15. Requires 100e9 Q.": "Multiplica a velocidade do estudo por Backpropagator multiplicador elevado para 0.15. Requer 100e9 Q.",
+  "Multiplies the ML pressure exponent max(early, late) by 0.8 (applied once).": "Multiplica o expoente de pressão ML max(início, tarde) por 0.8 (aplicado uma vez).",
+  "Need 100 Data": "Precisa de 100 Dados",
+  "Need 2+ T on {0}": "Preciso de 2+ T em {0}",
+  "Needs 2+ T": "Precisa de 2+ T",
+  "Needs more Transistors": "Precisa de mais transistores",
+  "Needs {0}": "Precisa de {0}",
+  "Needs {0} ARed (have {1}).": "Necessidades {0} ARed (tem {1}).",
+  "Needs {0} SP ({1} available)": "Necessidades {0} SP ({1} disponível)",
+  "Needs {0} SP ({1} free) & {2} Q": "Necessidades {0} SP ({1} livre) & {2} Q",
+  "Net Energy Stored:": "Energia líquida armazenada:",
+  "Net Production = Gross Production − Overflow Decay. Click for details.": "Produção líquida = Produção bruta − Decaimento do excesso. Clique para mais detalhes.",
+  "Net Rate:": "Taxa líquida:",
+  "Net:": "Líquido:",
+  "Neural Processor": "Processador Neural",
+  "New affordable device available": "Novo dispositivo acessível disponível",
+  "New Build: {0}": "Nova compilação: {0}",
+  "New Infrastructure Unlocked (SO1)!": "Nova Infraestrutura Desbloqueada (SO1)!",
+  "New Scientific Discovery (SO2)!": "Nova Descoberta Científica (SO2)!",
+  "New Total / Free SP": "Novo Total / Livre SP",
+  "Next": "Próximo",
+  "NEXT COST": "CUSTO PRÓXIMO",
+  "Next Level Cost:": "Custo do Próximo Nível:",
+  "Next SP at:": "Próximo SP em:",
+  "Next SP Req:": "Próxima SP Req:",
+  "Next SP: {0}": "Próximo SP: {0}",
+  "Next Transistor on a different Study completes EC01.": "Próximo Transistor em um Estudo diferente completa EC01.",
+  "Next Unit Cost:": "Custo da Unidade Seguinte:",
+  "No": "Não",
+  "No active challenge.": "Nenhum desafio activo.",
+  "No browser user-agent string, hardware specs, or equipment fingerprint — the data cannot identify you or your device.": "Nenhuma string de usuário-agente do navegador, especificações de hardware ou impressão digital do equipamento – os dados não podem identificar você ou seu dispositivo.",
+  "No cap": "Sem tampa",
+  "No eligible Study targets.": "Não existem alvos de estudo elegíveis.",
+  "No IP address stored in event records, no location data, and no cookies or cross-site tracking.": "Nenhum endereço IP armazenado em registros de eventos, sem dados de localização e sem cookies ou rastreamento entre sites.",
+  "No limit": "Sem limite",
+  "No moving, returning, swapping, rebalancing, Auto-Relocation, or preset redistribution of existing Transistors. Installing new Transistors directly and changing Microprocessor target remain allowed.": "É proibido mover, devolver, trocar, rebalancear, realocar automaticamente ou redistribuir por predefinição os Transistores existentes. Ainda é possível instalar novos Transistores diretamente e mudar o alvo do Microprocessador.",
+  "No name, email address, login, or personal identifier.": "Sem nome, endereço de e-mail, login ou identificador pessoal.",
+  "No personal information, names, emails, accounts, cookies, advertising trackers, or device fingerprints are collected. Unsent logs are automatically deleted from your browser as soon as delivery is confirmed.": "Não são coletadas informações pessoais, nomes, e-mails, contas, cookies, rastreadores de publicidade ou impressões digitais de dispositivos. Os registros não enviados são automaticamente excluídos do seu navegador assim que a entrega é confirmada.",
+  "No positive weight for unlocked non-locked Studies.": "Nenhum peso positivo para estudos desbloqueados não bloqueados.",
+  "No reward granted. Your current run has been preserved and all restrictions have been lifted.": "A sua execução actual foi preservada e todas as restrições foram levantadas.",
+  "No rules configured yet.": "Ainda não foram configuradas regras.",
+  "NO SP": "SEM SP",
+  "Node {0} is not reachable from root.": "Não é possível alcançar o nó {0} a partir de root.",
+  "None": "Nenhum",
+  "None (core node)": "Nenhum (nó central)",
+  "Not built (Lv. 0)": "Não construído (Nv. 0)",
+  "Not completed": "Não concluída",
+  "Not Installed": "Não instalado",
+  "Not Now": "Agora não",
+  "Not owned": "Não adquirido",
+  "Not recorded": "Não gravado",
+  "Not started": "Não iniciado",
+  "Not yet reached": "Ainda não alcançado",
+  "Note:": "Nota:",
+  "Note: 0 new SP will be gained at this Energy balance (Quarks{0} only).": "Observação: com esta quantidade de Energia, você ganhará 0 SP novos (apenas Quarks{0}).",
+  "Note: Machine Learning resets Study Levels without refunding purchases.": "Nota: Machine Learning redefinir Níveis de estudo sem reembolsar compras.",
+  "Observed:": "Observado:",
+  "Obsidian Purple": "Roxo Obsidiano",
+  "of a single run.": "em uma única partida.",
+  "Off": "Desligado",
+  "Offline simulation: {0} recovered, +{1} net energy{2}.": "Simulação desligada: {0} recuperado, +{1} energia líquida{2}.",
+  "Old Build: {0}": "Construção antiga: {0}",
+  "on GitHub.": "no GitHub.",
+  "on Instagram and Threads) and let me know what could be better!": "no Instagram e no Threads) e me conte o que pode melhorar!",
+  "On the Science Tree, a new branch reveals itself.": "Na Árvore de Ciência, um novo ramo se revela.",
+  "once confirmed received — your save file is never bloated or altered.": "uma vez confirmado recebido — seu arquivo de salvamento nunca é inchado ou alterado.",
+  "Once per ML": "Uma vez por ML",
+  "Once per SO": "Uma vez por SO",
+  "Once per Synthesis": "Uma vez por síntese",
+  "One hour of output from {0} one-gigawatt power stations.": "Uma hora de saída de {0} um-gigawatt.",
+  "One key per digit at 5 keys a second. Typing the whole joules would take {0} minutes.": "Uma chave por dígito a 5 teclas por segundo. Dactilografar os joules inteiros levaria {0} minutos.",
+  "Only {0} Transistors left before SO resets hardware.": "Apenas {0}  Transistores deixados antes de SO redefinir hardware.",
+  "only), game/ruleset version, and short JavaScript error messages if a bug occurs.": "apenas), versão do jogo e das regras, e mensagens curtas de erro em JavaScript caso ocorra um bug.",
+  "OPEN": "ABERTO",
+  "Operational metrics and status overview for {0}.": "métricas operacionais e visão geral de status para {0}.",
+  "Optional anonymous gameplay logs (no personal data). Confirmed logs are cleared from your browser immediately after upload.": "Registros anônimos opcionais das partidas, sem dados pessoais. Os registros confirmados são apagados do navegador imediatamente após o envio.",
+  "OR": "OU",
+  "or reach out on social media (": "ou me procure nas redes sociais (",
+  "Out of nowhere, a gentle, strangely captivating voice fills the silence.": "Do nada, uma voz suave e estranhamente cativante rompe o silêncio.",
+  "Output:": "Saída:",
+  "Overclock Bonus:": "Bônus do Overclock:",
+  "Overclocker (Unique Device)": "Overclocker (Dispositivo Unico)",
+  "Overclocker Active": "Overclocker Ativo",
+  "Overclocker active": "Overclocker ativo",
+  "Overclocker info": "Informações sobre o Overclocker",
+  "Overflow Decay": "Decaimento por Excedente",
+  "Overflow Decay is active after your first Particle Synthesis. Click to manage Power Cells in Science.": "Overflow Decay está ativo após sua primeira síntese de partículas. Clique para gerenciar Células de Energia na Ciência.",
+  "Overflow Decay:": "Decaimento por Excedente:",
+  "Owned": "Adquirido",
+  "OWNED": "ADQUIRIDO",
+  "Owned Units:": "Unidades Próprias:",
+  "Owned:": "Propriedade:",
+  "Participation is": "A participação é",
+  "Particle Generator": "Gerador de partículas",
+  "PARTICLE GENERATOR ONLINE": "GERADOR DE PARTÍCULAS ATIVO",
+  "Particle Generator:": "Gerador de partículas:",
+  "Particle Synthesis": "Síntese de Partículas",
+  "Particle Synthesis #{0}: +{1} SP, +{2} Quarks{3}.": "Síntese de partículas #{0}: +{1} SP, +{2} Quarks{3}.",
+  "Particle Synthesis is disabled during {0}. Abandon the challenge first.": "A síntese de partículas está desativada durante {0}. Abandone o desafio primeiro.",
+  "PARTICLE SYNTHESIZER": "SINTETIZADOR DE PARTÍCULAS",
+  "Particles": "Partículas",
+  "Particles Era": "Era das Partículas",
+  "PARTICLES ERA UNLOCKED": "ERA DAS PARTÍCULAS DESBLOQUEADA",
+  "Particles Era Unlocked": "Era de Partículas Desbloqueada",
+  "Passively boosts AImp Data (no energy drain).": "Aumenta passivamente AImp Dados (sem drenagem de energia).",
+  "Passively multiplies": "Multiplicar passivamente",
+  "Passively multiplies AImp Data contribution up to a cap scaled by Setup Optimizations (no energy drain).": "Multiplica passivamente AImp Contribuição de dados até um limite dimensionado por Setup Optimizations (sem drenagem de energia).",
+  "Paste TES1:... save code here to transfer across devices": "Cole o código TES1:... do save aqui para transferi-lo entre dispositivos",
+  "Pause": "Pausar",
+  "Paused": "Pausa",
+  "Peak E Since Synthesis:": "Pico E Desde a Síntese:",
+  "Peak Energy Gate (since Synthesis)": "Pico de Energia exigido (desde a Síntese)",
+  "Peak Gross Production Rate:": "Taxa de produção bruta máxima:",
+  "Pending next cycle": "Pendurando o ciclo seguinte",
+  "Per Unit (×SO):": "Por unidade (×SO):",
+  "Per-device mode: 1 | 10 | Max": "Modo por dispositivo: 1 .. 10 .. Max",
+  "Per-device rules & priority reserve": "Regras por dispositivo e reserva de prioridade",
+  "Perform Setup Optimization": "Realizar Setup Optimization",
+  "Perform Setup Optimization (Lv. 6)": "Execute Setup Optimization (Lv. 6)",
+  "Performing": "Realização",
+  "Perks": "Perfis",
+  "Permanent Multiplier:": "Multiplicador Permanente:",
+  "Permanent Reward Granted:": "Recompensa Permanente Concedido:",
+  "Permanent unlock; preserved across Machine Learning and Setup Optimization.": "Desbloqueamento permanente; preservado em Machine Learning e Setup Optimization.",
+  "Permanently improves operational device effectiveness across future cycles.": "Melhora permanentemente a eficácia do dispositivo operacional em ciclos futuros.",
+  "Permanently unlocked.": "Destrancada permanentemente.",
+  "Persistence failed: {0}": "Falha na persistência: {0}",
+  "Persistent AImp AutoCalculator (free after Synthesis, SO, and Challenge resets once unlocked).": "AutoCalculator de AImp permanente, gratuito após resets de Síntese, SO e Desafio depois de desbloqueado.",
+  "Persistent ARec AutoCalculator (free after Synthesis, SO, and Challenge resets once unlocked).": "AutoCalculator de ARec permanente, gratuito após resets de Síntese, SO e Desafio depois de desbloqueado.",
+  "Persistent ARed AutoCalculator (free after Synthesis, SO, and Challenge resets once unlocked).": "AutoCalculator de ARed permanente, gratuito após resets de Síntese, SO e Desafio depois de desbloqueado.",
+  "Persistent AUpg AutoCalculator (free after Synthesis, SO, and Challenge resets once unlocked).": "AutoCalculator de AUpg permanente, gratuito após resets de Síntese, SO e Desafio depois de desbloqueado.",
+  "Persists across Machine Learning. Resets on Setup Optimization and Synthesis.": "Persiste em Machine Learning. Reinicia em Setup Optimization e Síntese.",
+  "Phosphor green terminal": "Terminal verde de fósforo",
+  "Photonics": "Fotônicos",
+  "Photonics (a10)": "Fotônico (a10)",
+  "Planned Power Cells exceed the cap ({0}).": "Células de Energia Planejadas excedem o limite máximo ({0}).",
+  "Positive Feedback": "Feedback Positivo",
+  "Power a 100 W lamp for {0} seconds for each possible shuffle of a 52-card deck.": "Ativar uma lâmpada de 100 W para {0} segundos para cada possível embaralhamento de um baralho de 52 cartas.",
+  "Power Cell Amount:": "Quantidade de Células de Energia:",
+  "Power Cells": "Células de Energia",
+  "Power Cells (Cap):": "Células de alimentação (Cap):",
+  "Power Cells unlock after your first Particle Synthesis.": "Células de Energia desbloqueiam após sua primeira síntese de partículas.",
+  "Power House": "Central de Energia",
+  "Pre-migration backup warning: {0}": "Aviso de backup pré-migração: {0}",
+  "Prerequisites ({0})": "Pré-requisitos ({0})",
+  "Preserved": "Preservado",
+  "Preserves:": "Preserva:",
+  "Preset slot not found.": "Não foi encontrada a posição predefinida.",
+  "Preset Switches / Auto BP:": "Interruptores predefinidos / Auto BP:",
+  "Preset {0}": "Predefinição {0}",
+  "Preset {0} name": "Nome {0} predefinido",
+  "Press M to run Machine Learning": "Pressione M para executar Machine Learning",
+  "Press T to install Transistor into A.Imp": "Pressione T para instalar o Transistor em A.Imp",
+  "Prestige Multiplier:": "Multiplicador Prestige:",
+  "Preview Lv. {0} → {1}: ARed {2} → {3} · Mult {4}× → {5}× —": "Visualização Lv. {0} → {1}: ARed {2} → {3} · Mult {4}× → {5}×",
+  "Preview:": "Antevisão:",
+  "Previous": "Anterior",
+  "Priority Reserve (a5):": "Reserva Prioritária (a5):",
+  "Privacy &amp; Playtest Logs": "Privacidade e registros do teste de jogo",
+  "Processor": "Processador",
+  "Processor info": "Informações do processador",
+  "Processor mult ({0} owned)": "Multiplicador do Processador ({0} adquiridos)",
+  "Produced {0} or more Algorithm Recalculations since SO1.": "Produzido {0} ou mais Algorithm Recalculations desde SO1.",
+  "Produces 1 A.Imp unit upon each completion.": "Produz 1 unidade A.Imp após cada conclusão.",
+  "Production Multiplier:": "Multiplicador de Produção:",
+  "Profile not found.": "Perfil não encontrado.",
+  "Profile {0}": "Perfil {0}",
+  "PROGRESSION RECORDS": "REGISTO DE PROGRESSÃO",
+  "Purchase failed.": "A compra falhou.",
+  "Purchased 1 Power Cell": "Comprado 1 Célula de Energia",
+  "Purchased {0} Power Cell(s)": "Células de energia compradas {0}",
+  "Purchases and allocates one Transistor directly to {0}.": "Compras e aloca um Transistor diretamente para {0}.",
+  "Pure black & violet glow": "Puro brilho preto e violeta",
+  "Pure black with violet glow": "Preto puro com brilho violeta",
+  "Purpose:": "Objectivo:",
+  "Push Energy": "Impulsionar energia",
+  "Q Spent on Cells:": "Q Gastado em Células:",
+  "Quantum": "Quântico",
+  "Quantum Annealing": "Analisação Quântica",
+  "Quantum Calc (q1):": "Calc Quântico (q1):",
+  "Quantum Calculation": "Cálculo Quântico",
+  "Quantum Superposition": "Superposição Quântica",
+  "Quantum Superposition (q2)": "Superposição Quântica (q2)",
+  "Quantum Tunneling": "Túnel Quântico",
+  "Quarks Gained": "Ganharam Quarks",
+  "Quick hotkey controls": "Controles rápidos de teclas de atalho",
+  "Raises gross production above 1 J/s to the power of 1.15 (applied once).": "Aumenta a produção bruta acima de 1 J/s para o poder de 1.15 (aplicado uma vez).",
+  "Raises the Backpropagator resonance base from 3.39 to 3.75.": "Eleva a base de ressonância Backpropagator de 3.39 para 3.75.",
+  "Raises the Flyback exponential base from 1.25 to 1.32.": "Eleva a base exponencial Flyback de 1.25 para 1.32.",
+  "Raises the RAM AImp Data bonus cap from +300% (×4) to +500% (×6).": "Aumenta o limite de bônus RAM AImp de +300% (×4) para +500% (×6).",
+  "Raises the RAM AImp Data bonus cap from +300% (×4) to +{0}% (×{1}).": "Aumenta o limite de bônus RAM AImp de +300% (×4) para +{0}% (×{1}).",
+  "RAM bonus cap: 3.0 -> 5.0 (+500%, ×6 total)": "RAM Bonificação de bônus: 3.0 -> 5.0 (+500%, ×6 total)",
+  "RAM Extra Data:": "RAM Dados extras:",
+  "RAM Units (Bonus):": "RAM Unidades (Bonus):",
+  "Reach 3,000 A.Red to unlock the": "Alcançar 3.000 A.Red para desbloquear o",
+  "Reach 5 historical SP to reveal": "Alcance 5 SP históricos para revelar",
+  "Reach Backpropagator Level 3 before reaching ML12.": "Alcançar Backpropagator Nível 3 antes de atingir o ML12.",
+  "Reach Backpropagator Level {0} before reaching ML{1}.": "Alcançar Backpropagator Nível {0} antes de atingir ML{1}.",
+  "Reach ML3 without assigning Transistors to Algorithm Improvements.": "Alcançar o ML3 sem atribuir transistores a Algorithm Improvements.",
+  "Reach ML4 without reassigning Transistors, or install your first two Transistors on different Studies.": "Alcance o ML4 sem reatribuir Transistores, ou instale seus dois primeiros Transistores em estudos diferentes.",
+  "Reach ML4 without reassigning Transistors.": "Alcance ML4 sem realocar Transistores.",
+  "Reach ML6 without purchasing a Microprocessor.": "Alcançar o ML6 sem comprar um microprocessador.",
+  "Reach ML8 with at most 15 Transistors purchased across the entire challenge.": "Alcance o ML8 com, no máximo, 15 transistores comprados em todo o desafio.",
+  "Reach ML8 with at most {0} Transistors purchased across the entire challenge.": "Alcance o ML8 com, no máximo, {0} Transistores comprados em todo o desafio.",
+  "Reach ML9 with at most 5 Study Level purchases across all Studies and resets.": "Alcance o ML9 com, no máximo, 5 compras de nível de estudo em todos os estudos e resets.",
+  "Reach ML9 with at most {0} Study Level purchases across all Studies and resets.": "Alcance o ML9 com no máximo {0} Compras de Nível de Estudo em todos os Estudos e reinicialização.",
+  "Reach ML9 with fewer than 200 Algorithm Recalculations produced since SO1.": "Alcançar o ML9 com menos de 200 Algorithm Recalculations produzidos desde SO1.",
+  "Reach ML9 with fewer than {0} Algorithm Recalculations produced since SO1.": "Alcançar o ML9 com menos de {0} Algorithm Recalculations produzido desde SO1.",
+  "Reach ML{0} without purchasing a Microprocessor.": "Alcançar ML{0} sem comprar um microprocessador.",
+  "Reach SO1 without buying Capacitors.": "Alcance o SO1 sem comprar Capacitores.",
+  "Reach SO3 in under 60 minutes.": "Alcance o SO3 em menos de 60 minutos.",
+  "Reach SO{0} in under {1} minutes.": "Alcançar SO{0} em {1} minutos.",
+  "Reach {0} Stored Energy to initiate Particle Synthesis.": "Alcançar {0} Energia armazenada para iniciar a síntese de partículas.",
+  "Reached Backpropagator Level {0} before ML{1}.": "Atingido Backpropagator Nível {0} antes ML{1}.",
+  "Reached configured cap (Lv. {0}).": "Atingido o cap configurado (Lv. {0}).",
+  "Reached ML3 without assigning Transistors to AImp.": "Atingido ML3 sem atribuir transistores para AImp.",
+  "Reached ML4 without reassigning Transistors.": "Atingiu o ML4 sem reatribuir transistores.",
+  "Reached ML8 with {0}/{1} Transistors purchased.": "Atingido ML8 com {0}/{1} Transistores comprados.",
+  "Reached ML9 with {0} Algorithm Recalculations produced since SO1.": "Atingiu o ML9 com {0} Algorithm Recalculations produzido desde SO1.",
+  "Reached ML9 with {0}/{1} Study Level purchases.": "Atingido ML9 com {0}/{1} Compras de Nível de Estudo.",
+  "Reached ML{0} without purchasing a Microprocessor.": "Alcançado ML{0} sem comprar um microprocessador.",
+  "Reached SO1 without buying Capacitors.": "Atingiu o SO1 sem comprar Capacitores.",
+  "Reached SO{0} in under {1} minutes.": "Atingido SO{0} em {1} minutos.",
+  "Reached ✓": "Alcançado ✓",
+  "Read one digit per second and the whole joules would take {0} hours to read.": "Leia um dígito por segundo e todo o joules levaria {0} horas para ser lido.",
+  "Ready": "Pronto",
+  "Ready for synthesis": "Pronto para a síntese",
+  "Ready to synthesize: +{0} SP and +{1} Quarks. Opens Science planning.": "Pronto para sintetizar: +{0} SP e +{1} Quarks. Abre o planejamento da Ciência.",
+  "Ready!": "Pronto!",
+  "Reassign": "Reatribuir",
+  "Recalculations (ARec):": "Recálculos (ARec):",
+  "Recorded time:": "Tempo registrado:",
+  "RECORDS & ACHIEVEMENTS": "REGIÕES E REALIZAÇÕES",
+  "Recovering dormant systems…": "Reativando sistemas adormecidos…",
+  "Recursive AI": "IA recursiva",
+  "Recursive AI (s11):": "IA recursiva (s11):",
+  "Red": "Vermelho",
+  "Redesigns (ARed):": "Reprojetar (ARed):",
+  "Reduces base Study duration from 0.5 s to 0.4 s.": "Reduz a duração do estudo base de 0.5s para 0.4s.",
+  "Reduces Capacitor base price by 30%.": "Reduz o preço base do capacitor em 30%.",
+  "Reduces Device prices by 0.5% compounded per order of magnitude of current Quarks. Requires 100e21 Q.": "Reduz os preços do dispositivo em 0.5% composto por ordem de magnitude dos Quarks atuais. Requer 100e21 Q.",
+  "Reduces Machine Learning Data (XP) requirement by 25%.": "Reduz em 25% o requisito Machine Learning Dados (XP).",
+  "Reduces Study conversion cost from 12 to 10 units without reducing output strength.": "Reduz o custo de conversão do estudo de 12 para 10 unidades sem reduzir a força de saída.",
+  "Reduces the shared automation cycle interval from 100 ms to 10 ms (up to 100 cycles/s).": "Reduz o intervalo de ciclo de automação compartilhado de 100 ms para 10 ms (até 100 ciclos/s).",
+  "Reduces the shared automation cycle interval from 2 s to 500 ms.": "Reduz o intervalo de ciclo de automação compartilhado de 2 s para 500 ms.",
+  "Reduces the shared automation cycle interval from 5 s to 2 s.": "Reduz o intervalo de ciclo de automação compartilhado de 5 s para 2 s.",
+  "Reduces the shared automation cycle interval from 500 ms to 100 ms.": "Reduz o intervalo de ciclo de automação compartilhada de 500 ms para 100 ms.",
+  "Redundancy Elimination": "Eliminação da redundância",
+  "Redundancy Elimination (root) is required.": "Eliminação da Redundância (root) é obrigatória.",
+  "Refund all allocated SP on your next Particle Synthesis": "Reembolse todos os alocados SP na sua próxima Síntese de Partículas",
+  "Reinforcement": "Reforço",
+  "Req 1,024 A.Red": "Req 1.024 A.Red",
+  "Req:": "Requer:",
+  "Required Energy for Particles Binding": "Energia necessária para ligação de partículas",
+  "Required Quarks": "Quarks Obrigatórios",
+  "RequiredData × 0.75": "Dados Obrigatórios × 0.75",
+  "Requirement:": "Exigência:",
+  "Requires 100e9 J (1e11 J) Stored Energy.": "Requer 100e9 J (1e11 J) Energia armazenada.",
+  "Requires a6 & EC01": "Requer a6 e EC01",
+  "Requires a9": "Requer a9",
+  "Requires Artificial Intelligence (s12)": "Requer Inteligência Artificial (s12)",
+  "Requires at least 100e9 J (1e11 J) Stored Energy.": "Requer pelo menos 100e9 J (1e11 J) Energia Armazenada.",
+  "Requires AutoCalculator — Improvements": "Requer AutoCalculator — Improvements",
+  "Requires Automation Presets (a11).": "Requer predefinições de automação (a11).",
+  "Requires completing {0}": "Requer completar {0}",
+  "Requires Transistor Board": "Requer placa de transistor",
+  "Requires {0}": "Requer {0}",
+  "Requires {0} ARed to reveal.": "Requer {0} ARed para revelar.",
+  "Requires {0} historical SP (have {1})": "Requer {0} histórico SP (tem {1})",
+  "Requires {0} J peak Energy since Synthesis": "Requer {0} J pico de energia desde a síntese",
+  "Requires {0} Q": "Requer {0} Q",
+  "Reserve & Overclock": "Reserva & Overclock",
+  "Reserve ARed": "Reserva ARed",
+  "Reserved": "Reservado",
+  "Reserves all": "Reservas todas",
+  "Reset": "Reiniciar",
+  "Reset &amp; Start": "Reiniciar &amp; Iniciar",
+  "Reset Autobuyers": "Compradores automáticos de resets",
+  "Reset completely to zero.": "Reinicie completamente para zero.",
+  "Reset SP allocation on next Synthesis": "Reiniciar SP alocação na próxima síntese",
+  "Resets Stored Energy, Algorithms, Computer Level, Setup Optimizations, and Energy Era Devices (including RAM). Science Points, Quarks, Power Cells, Automation settings, Records, and Statistics Display access are preserved.": "Restaura Energia Armazenada, Algoritmos, Nível de Computador, Setup Optimizations e Dispositivos da Era Energética (incluindo RAM). Pontos de Ciência, Quarks, Células de Energia, Configurações de Automação, Registros e Estatísticas O acesso ao Visualizador está preservado.",
+  "Restrictions:": "Restrições:",
+  "Restructures your facility for a permanent device effectiveness boost.": "Reestrutura a sua instalação para um aumento permanente da eficácia do dispositivo.",
+  "Result": "Resultado",
+  "Resume": "Retomar",
+  "Resume Simulation": "Continuar Simulação",
+  "Reverse Engineering": "Engenharia Inversa",
+  "Review Details": "Rever detalhes",
+  "Reward Owned": "Recompensa obtida",
+  "Reward:": "Recompensa:",
+  "Roughly the seismic waves from {0} magnitude 6 earthquakes.": "Aproximadamente as ondas sísmicas de {0} magnitude 6 terremotos.",
+  "Roughly the seismic waves from {0} magnitude 7 earthquakes.": "Aproximadamente as ondas sísmicas de {0} magnitude 7 terremotos.",
+  "Roughly the seismic waves from {0} magnitude 8 earthquakes.": "Aproximadamente as ondas sísmicas de {0} magnitude 8 terremotos.",
+  "Roughly the seismic waves from {0} magnitude 9 earthquakes.": "Aproximadamente as ondas sísmicas de {0} magnitude 9 terremotos.",
+  "Routine": "Rotina",
+  "Rules": "Regras",
+  "Rules Editor ({0}{1}{2})": "Editor de Regras ({0}{1}{2})",
+  "Rules:": "Regras:",
+  "Run a 1 GW city grid for {0} days.": "Execute uma grade de cidade de 1 GW por {0} dias.",
+  "Run a 1 GW city grid for {0} hours.": "Execute uma grade de cidade de 1 GW por {0} horas.",
+  "Run a 1 GW city grid for {0} minutes.": "Execute uma grade de cidade de 1 GW por {0} minutos.",
+  "Run a 1 GW city grid for {0} seconds.": "Execute uma grade de cidade de 1 GW para {0} segundos.",
+  "Run a 1 GW city grid for {0} years.": "Execute uma grade de cidade de 1 GW por {0} anos.",
+  "Run a 1 MW server farm for {0} days.": "Execute uma fazenda de servidor de 1 MW para {0} dias.",
+  "Run a 1 MW server farm for {0} hours.": "Execute uma fazenda de servidores de 1 MW por {0} horas.",
+  "Run a 1 MW server farm for {0} minutes.": "Execute uma fazenda de servidores de 1 MW por {0} minutos.",
+  "Run a 1 MW server farm for {0} seconds.": "Execute uma fazenda de servidor de 1 MW para {0} segundos.",
+  "Run a 1 MW server farm for {0} years.": "Execute uma fazenda de servidores de 1 MW por {0} anos.",
+  "Run a 1,500 W kettle for {0} days.": "Execute uma chaleira de 1.500 W para {0} dias.",
+  "Run a 1,500 W kettle for {0} hours.": "Execute uma chaleira de 1.500 W por {0} horas.",
+  "Run a 1,500 W kettle for {0} minutes.": "Execute uma chaleira de 1.500 W por {0} minutos.",
+  "Run a 1,500 W kettle for {0} seconds.": "Execute uma chaleira de 1.500 W para {0} segundos.",
+  "Run a 1,500 W kettle for {0} years.": "Execute uma chaleira de 1.500 W por {0} anos.",
+  "Run a 10 W LED for {0} days.": "Execute um LED de 10 W para {0} dias.",
+  "Run a 10 W LED for {0} hours.": "Execute um LED de 10 W para {0} horas.",
+  "Run a 10 W LED for {0} microseconds for every possible shuffle of 52 cards.": "Execute um LED de 10 W para {0} microssegundos para cada possível embaralhamento de 52 cartas.",
+  "Run a 10 W LED for {0} minutes.": "Execute um LED de 10 W por {0} minutos.",
+  "Run a 10 W LED for {0} nanoseconds for every possible shuffle of 52 cards.": "Execute um LED de 10 W para {0} nanossegundos para cada possível embaralhamento de 52 cartas.",
+  "Run a 10 W LED for {0} seconds.": "Execute um LED de 10 W para {0} segundos.",
+  "Run a 10 W LED for {0} years.": "Execute um LED de 10 W para {0} anos.",
+  "Run a 350 W gaming PC for {0} days.": "Execute um PC de 350 W para {0} dias.",
+  "Run a 350 W gaming PC for {0} hours.": "Execute um PC de jogo de 350 W por {0} horas.",
+  "Run a 350 W gaming PC for {0} minutes.": "Execute um PC de jogo de 350 W por {0} minutos.",
+  "Run a 350 W gaming PC for {0} seconds.": "Execute um PC de jogo de 350 W para {0} segundos.",
+  "Run a 350 W gaming PC for {0} years.": "Execute um PC de 350 W para {0} anos.",
+  "Run a one-watt light for {0} nanoseconds. Blink and you’ll miss it.": "Execute uma luz de um watt para {0} nanossegundos. Pisque e você vai perdê-la.",
+  "Run Machine Learning": "Executar Machine Learning",
+  "Run Machine Learning (Hotkey: M)": "Executar Machine Learning (Hotkey: M)",
+  "Run {0} billion 100-watt light bulbs for one second. Anyone got a dimmer?": "Correr {0} bilhões de lâmpadas de 100 watts por um segundo. Alguém tem um dimmer?",
+  "Run {0} one-megawatt data centers for a full day.": "Executar {0} data centers de um megawatt para um dia inteiro.",
+  "Running": "Em execução",
+  "Runs Machine Learning automatically with max ML per SO stage and minimum interval between resets.": "Executa Machine Learning automaticamente com max ML por SO estágio e intervalo mínimo entre resets.",
+  "Runs Setup Optimization automatically with max SO, min ML, minimum interval, and energy stop threshold.": "Executa Setup Optimization automaticamente com limite máximo SO, min ML, intervalo mínimo e limite de parada de energia.",
+  "Safe (default)": "Seguro (por omissão)",
+  "Safe mode blocked: spending {0} ARed would drop mult from {1}× to {2}×.": "Modo seguro bloqueado: gasto {0} ARed cairia mult de {1}× para {2}×.",
+  "Safe mode waiting: no multiplier gain potential with current build.": "Modo seguro à espera: nenhum multiplicador ganha potencial com a compilação atual.",
+  "Safe simulates post-buy mult >= current (requires EC07)": "Seguro simula pós-compra mult >= corrente (requer EC07)",
+  "Safe: {0}× → {1}×.": "Seguro: {0}× → {1}×.",
+  "Save": "Gravar",
+  "Save code checksum mismatch (code may be incomplete or altered).": "Salvar código de verificação de erro (o código pode estar incompleto ou alterado).",
+  "Save code copied ({0} KB).": "Salvar código copiado ({0} KB).",
+  "Save code export failed: {0}": "A exportação do código de salvamento falhou: {0}",
+  "Save code generated in the box below — press Ctrl+C to copy.": "Código do save gerado no campo abaixo — pressione Ctrl+C para copiar.",
+  "Save Management": "Gerenciamento de saves",
+  "Save migrated (v{0} → v{1}):": "Salvar migrado (v{0} → v{1}):",
+  "Save or load 5 complete automation profiles.": "Salvar ou carregar 5 perfis de automação completos.",
+  "Saves 5 complete Automation Profiles (rules, buy order, limits, reserves, active preset, targets, toggles, BP, ML, SO).": "Salva 5 Perfis de Automação completos (regras, ordem de compra, limites, reservas, predefinição ativa, alvos, alternâncias, BP, ML, SO).",
+  "Scaling Mode:": "Modo de Escala:",
+  "Science": "Ciência",
+  "SCIENCE & QUARKS": "CIÊNCIA E QUARQUES",
+  "Science Points": "Pontos de Ciência",
+  "Science Points (SP)": "Pontos científicos (SP)",
+  "Science technology tree graph": "Gráfico da árvore da tecnologia científica",
+  "Science Tree & Automation": "Árvore & Automação da Ciência",
+  "SCIENCE TREE UNLOCKED": "ÁRVORE DE CIÊNCIA DESBLOQUEADA",
+  "Science, Quarks & Statistics Display:": "Exposição de Ciência, Quarks e Estatísticas:",
+  "Select": "Seleccionar",
+  "Select a second distinct Microprocessor target (receives full direct bonus using its own Transistors).": "Selecione um segundo alvo distinto do Microprocessador (recebe bônus direto completo usando seus próprios Transistores).",
+  "Selected Study balance": "Equilíbrio selecionado do estudo",
+  "Selected Study Level": "Nível de Estudo Seleccionado",
+  "Selected Target:": "Alvo selecionado:",
+  "Separate Transistor buy & allocate per cycle": "Compra e alocação de transistor separado por ciclo",
+  "Serve {0} ping-pong balls at 3 m/s.": "Sirva bolas de ping-pong {0} a 3 m/s.",
+  "Servo Motors": "Motores Servo",
+  "Servo Motors (a7)": "Motores Servo (a7)",
+  "Session activity:": "Atividade da sessão:",
+  "Settings": "Configurações",
+  "Settings → Privacy &amp; Playtest Logs": "Configurações → Privacidade &amp; Logs Playtest",
+  "Setup Optimization (Facility Restructure)": "Setup Optimization (Reestruturação da Facilidade)",
+  "Setup Optimization (Hard Reset)": "Setup Optimization (Reset difícil)",
+  "Setup Optimization Disclaimer": "Aviso sobre Setup Optimization",
+  "Setup Optimization info": "Informações sobre Setup Optimization",
+  "Shared allowance of 5 total Study Level upgrades across all Studies and ML resets. Basic Studies remain allowed.": "O limite de 5 melhorias de Nível de Estudo é compartilhado por todos os Estudos e permanece após resets de ML. Os Estudos normais continuam disponíveis.",
+  "Show Added": "Mostrar Adicionado",
+  "Show Hotkeys Bar (Mobile)": "Mostrar a Barra de Teclas (Mobile)",
+  "Show Unavailable": "Mostrar Indisponível",
+  "Simulated Duration:": "Duração simulada:",
+  "Simulation Statistics": "Estatísticas de Simulação",
+  "Single-click allocate": "Alocar com um clique",
+  "Singularity": "Singularidade",
+  "Singularity (a14)": "Singularidade (a14)",
+  "Slot {0}: {1}": "Espaço {0}: {1}",
+  "Slow override (ms, min {0}):": "Sobreposição lenta (ms, min {0}):",
+  "Smart Procurement": "Aquisição Inteligente",
+  "SO1 &rarr; RAM &amp; device multiplier · SO2 &rarr; A.Red · 3,000 A.Red &rarr; Backpropagator.": "SO1 &rarr; RAM &amp; multiplicador de dispositivo · SO2 &rarr; A.Red · 3.000 A.Red &rarr; Backpropagator.",
+  "SO{0} in < {1} s": "So{0} < {1}",
+  "SO{0}/1 · Capacitors disabled": "SO{0}/1 · Capacitores desativados",
+  "SP (Free / Total):": "SP (Livre / Total):",
+  "SP Gained": "SP Ganhado",
+  "SP If Now:": "SP Se agora:",
+  "Speed": "Velocidade",
+  "Speed Multiplier:": "Multiplicador de Velocidade:",
+  "Speed × (1 + 0.03 × log10(max(1, Q)))": "Velocidade × (1 + 0.03 × log10(max(1, Q))",
+  "Speed × BackpropagatorMult^0.15": "Velocidade × BackpropagatorMult^0.15",
+  "Start Challenge": "Iniciar o Desafio",
+  "Start with 1 joule. Double it every second. You’d pass this total after {0} seconds ({1} hours).": "Comece com 1 joule. Dobre a cada segundo. Você passaria este total após {0} segundos ({1} horas).",
+  "Started Challenge {0}: {1} — {2}": "Desafio iniciado {0}: {1} — {2}",
+  "Starting this challenge will reset your current run. You won’t earn Science Points or Quarks for this reset. Your permanent progress and loadout will be kept.": "Iniciar este desafio irá reiniciar a sua execução atual. Você não vai ganhar Pontos de Ciência ou Quarks para esta redefinição. Seu progresso permanente e carregamento serão mantidos.",
+  "Static Electricity": "Eletricidade estática",
+  "Statistics Display": "Painel de Estatísticas",
+  "Statistics Display info": "Estatísticas Exibir informações",
+  "Stats": "Estatísticas",
+  "Status": "Estado",
+  "Status:": "Estado:",
+  "Storage:": "Armazenamento:",
+  "Stored Energy (J)": "Energia armazenada (J)",
+  "Stored Energy (will reset)": "Energia armazenada (será reiniciada)",
+  "Stored Energy crossed": "A Energia Armazenada ultrapassou",
+  "Stored Energy:": "Energia armazenada:",
+  "strictly for balancing game pacing, identifying confusing UI, and fixing bugs in": "estritamente para equilibrar o ritmo do jogo, identificar a UI confusa, e corrigir erros em",
+  "Strip the electron from {0} hydrogen atoms in their lowest energy state.": "Retire o elétron de átomos de hidrogênio {0} em seu estado de menor energia.",
+  "Study": "Estudo",
+  "Study A.Imp (A)": "Estudo A.Imp (A)",
+  "Study A.Rec (R)": "Estudo A.Rec (R)",
+  "Study A.Red (G)": "Estudo A.Red (G)",
+  "Study A.Upg (U)": "Estudo A.Upg (U)",
+  "Study Algorithm Improvement (Hotkey: A)": "Estudo Algorithm Improvement (Hotkey: A)",
+  "Study Algorithm Redesign (Hotkey: G)": "Estudo Algorithm Redesign (Hotkey: G)",
+  "Study Conversions": "Conversões do Estudo",
+  "Study Improve": "Melhoria de Estudo",
+  "Study Improve:": "Melhoria de Estudo:",
+  "Study Improve: Accelerate study speed": "Melhorar o Estudo: Acelerar a velocidade do estudo",
+  "Study Improve: {0}{1} / {2} current studies": "Melhorar o estudo: {0}{1} / {2}",
+  "Study Improvements:": "Melhorias do Estudo:",
+  "Study Level — {0}": "Nível de estudo — {0}",
+  "Study Levels": "Níveis do estudo",
+  "Study Levels reset after Machine Learning or Setup Optimization.": "Níveis de estudo reiniciados após Machine Learning ou Setup Optimization.",
+  "Study locked": "Estudo bloqueado",
+  "Study Progress": "Progresso do Estudo",
+  "Study revealed at": "Estudo revelado em",
+  "Study revealed upon reaching 3,000 A.Red.": "Estudo revelado ao chegar a 3.000 A. Red.",
+  "Study Speed Breakdown": "Detalhamento da velocidade de Estudo",
+  "Study Speed-Efficiency Bonus:": "Bônus de eficiência de velocidade de estudo:",
+  "Study unlocked at 3,000 A.Red. Spent in A.Red to cap resonance potential at 10^N (R = max(0, A.Red - 1000)).": "Estudo desbloqueado a 3.000 A.Red. Gastado em A.Red para potencial de ressonância de cap em 10^N (R = max(0, A.Red - 1000)).",
+  "study!": "estude!",
+  "StudySpeed × 1.15^(L − 1)": "Velocidade de estudo × 1.15^(L − 1)",
+  "Supercapacitors": "Supercapacitores",
+  "Switch 2nd Target": "Mudar para o 2o Alvo",
+  "Switch Micro Target": "Mudar de Micro Alvo",
+  "Switch Preset": "Mudar a Predefinição",
+  "Switches Microprocessor target (and s12 secondary target) by trigger rules independently of Transistor allocation.": "Alterna o alvo do microprocessador (e s12 secundary target) por regras de gatilho independentemente da alocação do transistor.",
+  "Synced Preset {0}": "Sincronizado {0}",
+  "Syntheses:": "Síntese:",
+  "Syntheses: {0} · Total SP: {1} · Quarks: {2}": "Síntese: {0} · Total SP: {1} · Quarks: {2}",
+  "Synthesis already in progress.": "Síntese já em curso.",
+  "Synthesis complete: +{0} SP, +{1} Q": "Síntese concluída: +{0} SP, +{1} Q",
+  "Synthesis failed.": "A síntese falhou.",
+  "SYNTHESIS HISTORY (LAST {0})": "HISTÓRIA DE SÍNTESE (ÚLTIMO {0})",
+  "Synthesis ready: +{0} SP · +{1} Q": "Síntese pronta: +{0} SP · +{1} Q",
+  "Synthesis rolled back: could not persist save ({0}).": "Síntese rolada para trás: não foi possível persistir salvar ({0}).",
+  "Synthesize": "Sintetizar",
+  "SYSTEM BOOT": "INICIALIZAÇÃO DO SISTEMA",
+  "System Settings": "Configurações do Sistema",
+  "Target": "Alvo",
+  "Target A.Imp": "Alvo A.Imp",
+  "Target A.Rec": "Alvo A.Rec",
+  "Target A.Red": "Alvo A.Red",
+  "Target A.Upg": "Alvo A.Upg",
+  "TARGET ALGORITHM": "ALGORITMO- ALVO",
+  "Target Algorithm:": "Algoritmo- alvo:",
+  "Target Study": "Estudo-alvo",
+  "Target → {0}": "Alvo → {0}",
+  "Target:": "Alvo:",
+  "Target: AImp": "Alvo: AImp",
+  "Target: {0}": "Alvo: {0}",
+  "Target: {0} ({1}x)": "Alvo: {0} ({1}x)",
+  "Technical health:": "Funcionamento técnico:",
+  "Telemetry & Measurement": "Telemetria e Medição",
+  "Telemetry Information": "Informação sobre Telemetria",
+  "Temporarily accelerates the selected computation.": "Acelera temporariamente o cálculo seleccionado.",
+  "Temporarily supercharges the Microprocessor target by reserving and gradually consuming its allocated Transistors (T0).": "Sobrecarrega temporariamente o alvo do Microprocessador reservando e consumindo gradualmente seus Transistores alocados (T0).",
+  "The Automation branch was redesigned. {0} legacy Automation perk(s) were removed and {1} SP returned to your free SP balance for redistribution.": "O branch Automation foi redesenhado. {0} legive Automation perk(s) foram removidos e {1} SP retornou ao seu saldo livre SP para redistribuição.",
+  "The doors remain shut.": "As portas permanecem fechadas.",
+  "The energy in the mass of {0} Earths, by E = mc².": "A energia na massa de {0} Terras, por E = mc².",
+  "The energy in the mass of {0} electrons.": "A energia na massa de {0} elétrons.",
+  "The energy in the mass of {0} family cars of 1.5 tonnes each, by E = mc².": "A energia na massa de {0} carros familiares de 1.5 toneladas cada, por E = mc².",
+  "The energy in the mass of {0} giant stars, each as massive as 30 Suns.": "A energia na massa de {0} estrelas gigantes, cada uma tão maciça quanto 30 Sóis.",
+  "The energy in the mass of {0} grams of matter, by E = mc².": "A energia na massa de {0} gramas de matéria, por E = mc².",
+  "The energy in the mass of {0} Jupiters, by E = mc².": "A energia na massa de {0} Júpiters, por E = mc².",
+  "The energy in the mass of {0} kilograms of matter, by E = mc².": "A energia na massa de {0} quilogramas de matéria, por E = mc².",
+  "The energy in the mass of {0} Moons, by E = mc².": "A energia na massa de {0} Luas, por E = mc².",
+  "The energy in the mass of {0} protons.": "A energia na massa de {0} prótons.",
+  "The energy in the mass of {0} quadrillion kilograms of ice, by E = mc².": "A energia na massa de {0} quatrilhões de quilogramas de gelo, por E = mc².",
+  "The energy in the mass of {0} sets of Earth’s oceans, by E = mc².": "A energia na massa de {0} conjuntos de oceanos da Terra, por E = mc².",
+  "The energy in the mass of {0} skyscrapers weighing 400,000 tonnes each, by E = mc².": "A energia na massa de arranha-céus {0} pesando 400.000 toneladas cada, por E = mc².",
+  "The energy in the mass of {0} small stars, each a tenth of the Sun’s mass.": "A energia na massa de {0} pequenas estrelas, cada um um décimo da massa do Sol.",
+  "The energy in the mass of {0} Suns, by E = mc².": "A energia na massa de {0} Sóis, por E = mc².",
+  "The energy in the mass of {0} trillion kilograms of rock, by E = mc².": "A energia na massa de {0} trilhões de quilogramas de rocha, por E = mc².",
+  "The energy of {0} infrared photons at 1 terahertz.": "A energia de {0} fótons infravermelhos em 1 terahertz.",
+  "The energy of {0} infrared photons at 10 terahertz.": "A energia de {0} fótons infravermelhos em 10 terahertz.",
+  "The energy of {0} photons at 100 GHz, in the microwave band.": "A energia de {0} fótons a 100 GHz, na banda de microondas.",
+  "The energy of {0} photons from a 1 GHz radio signal.": "A energia de fótons {0} de um sinal de rádio de 1 GHz.",
+  "The energy of {0} photons of green light at 530 nm.": "A energia de {0} fótons de luz verde a 530 nm.",
+  "The energy of {0} X-ray photons at 1,000 electron volts each.": "A energia de {0} fótons de raios X a 1.000 volts de elétrons cada.",
+  "The energy of {0} X-ray photons at 100,000 electron volts each.": "A energia de {0} fótons de raios X a 100.000 volts de elétrons cada.",
+  "The facility did not respond.": "A instalação não respondeu.",
+  "The flea is on the starting line.": "A pulga está na linha de largada.",
+  "The fourth computation tier will be unlocked:": "O quarto nível de computação será desbloqueado:",
+  "The heavy iron doors have unlocked. High-voltage chambers hum with unknown potential.": "As portas de ferro estão destrancadas, câmaras de alta tensão com potencial desconhecido.",
+  "the local event queue is capped in size and": "a fila de eventos local é fechada em tamanho e",
+  "The mass-energy of {0} copies of the black hole at the center of our galaxy.": "A energia em massa de {0} cópias do buraco negro no centro da nossa galáxia.",
+  "The motion of {0} family cars at 100 km/h, at 1.5 tonnes each.": "O movimento de {0} carros familiares a 100 km/h, em 1.5 toneladas cada.",
+  "The motion of {0} loaded 400-tonne trains at 288 km/h.": "O movimento de {0} carregado 400 toneladas de comboios a 288 km/h.",
+  "The Particle Synthesizer is responding.": "O Sintetizador de Partículas está respondendo.",
+  "The simulation will continue.": "A simulação vai continuar.",
+  "The soft voice echoes again.": "A voz suave ecoa novamente.",
+  "The sound of ancient machinery echoes through the facility.": "O som de máquinas antigas ecoa pela instalação.",
+  "The Sun’s entire light output for {0} days. Every direction included.": "Toda a saída de luz do Sol para {0} dias. Todas as direções incluídas.",
+  "The Sun’s entire light output for {0} hours. Every direction included.": "Toda a saída de luz do Sol para {0} horas. Todas as direções incluídas.",
+  "The Sun’s entire light output for {0} minutes. Every direction included.": "Toda a saída de luz do Sol para {0} minutos. Todas as direções incluídas.",
+  "The Sun’s entire light output for {0} seconds. Every direction included.": "Toda a saída de luz do Sol para {0} segundos. Todas as direções incluídas.",
+  "The Sun’s entire light output for {0} years. Every direction included.": "Toda a saída de luz do Sol para {0} anos. Todas as direções incluídas.",
+  "The voice disappears as suddenly as it arrived.": "A voz desaparece tão de repente quanto surgiu.",
+  "Theme:": "Tema:",
+  "This is the Science Tree. Every time you finish a run, you will be granted Science Points (SP) and Quarks (Q) according to your progress. Quarks are granted for each 100e9 J you produce, as SP costs scale for each SP you get. Spend them on the Science tab for boosts for your next push.": "Esta é a Árvore de Ciência. Sempre que terminar uma partida, você receberá Pontos de Ciência (SP) e Quarks (Q) de acordo com seu progresso. Você ganha Quarks a cada 100e9 J que produz, e o custo de SP aumenta a cada SP que você obtém. Gaste-os na aba Ciência para ganhar bônus na próxima partida.",
+  "This marks the current playable boundary of the Science Era. Industrial Particle production, Matter, and Entropy systems are not yet ready.": "Este é o limite do conteúdo jogável da Era da Ciência. A produção industrial de Partículas e os sistemas de Matéria e Entropia ainda não estão prontos.",
+  "Thought experiment: split the energy into 10⁸⁰ equal shares, {0} levels deep. Each final share: {1}": "Experimento mental: divida a energia em 10⁸⁰ partes iguais, por {0} níveis. Cada parte final: {1}",
+  "Thought experiment: split the energy into 10⁸⁰ equal shares. Each final share: {0}": "Experimento mental: divida a energia em 10⁸⁰ partes iguais. Cada parte final: {0}",
+  "Throw {0} baseballs at 144 km/h.": "Arremesse {0} bolas de beisebol a 144 km/h.",
+  "Tier I": "Nível I",
+  "Tier II": "Nível II",
+  "Tier III": "Nível III",
+  "Time Away:": "Intervalo de tempo:",
+  "Time in Current Era:": "Tempo na Era Actual:",
+  "Time left: {0}": "Tempo restante: {0}",
+  "Time limit of {0} minutes expired before reaching SO{1}.": "O prazo de {0} minutos expirou antes de atingir SO{1}.",
+  "Time Since Last Setup Optimization:": "Tempo desde a última Setup Optimization:",
+  "Time since ML (s)": "Tempo desde ML (s)",
+  "Time since SO (s)": "Tempo desde SO (s)",
+  "Time since Synthesis (s)": "Tempo desde a síntese (s)",
+  "to help balance progression and fix bugs.": "para ajudar a equilibrar a progressão e corrigir bugs.",
+  "to its target algorithm.\n                  Purchasing increments a shared global geometric price.": "a aquisição aumenta um preço geométrico global partilhado.",
+  "TOTAL ENERGY PRODUCED — CURRENT ENERGY ERA": "TOTAL DE ENERGIA PRODUZIDA — ERA ENERGÉTICO CORRENTE",
+  "Total Hardware Purchases:": "Total de compras de hardware:",
+  "Total Machine Learnings:": "Total de Machine Learnings:",
+  "Total Playtime:": "Tempo total de reprodução:",
+  "TOTAL PURCHASED": "TOTAL RECEPIDO",
+  "Total Setup Optimizations:": "Total de Setup Optimizations:",
+  "Total Speed": "Velocidade total",
+  "Transfers 15% of Microprocessor's bonus (M − 1) to the next Study tier (no recursion).": "Transfere 15% do bônus do Microprocessador (M − 1) para o próximo nível de Estudo (sem recursão).",
+  "Transistor Board": "Placa de Transistores",
+  "Transistor Board info": "Informações do Conselho de Transistores",
+  "Transistor Fleet Management": "Gestão de frotas de transistores",
+  "Transistors": "Transistores",
+  "Transistors Burned:": "Transistores queimados:",
+  "Transistors, Microprocessor, and Overclocker.": "Transistores, microprocessador e Overclocker.",
+  "TRANSMISSION RECEIVED": "TRANSMISSÃO RECEBIDA",
+  "Trigger -> Device Preset swap (requires EC01)": "Trigger -> Troca predefinida do dispositivo (obrigatório EC01)",
+  "Tunnel Vision": "Visão de túnel",
+  "Uncapped Potential:": "Potencial sem tampa:",
+  "Under {0} min remaining!": "Sob {0} min restante!",
+  "Uninstalled": "Não instalado",
+  "Uninstalled (Cost: {0})": "Desinstalado (Custo: {0})",
+  "Unique": "Único",
+  "Unique device permanently amplifying Cosmic Radiation Condenser output.": "Dispositivo único amplificando permanentemente Cosmic Radiation Condenser saída.",
+  "Unique hardware providing exponential speed scaling on the targeted study.": "Hardware único que fornece escala de velocidade exponencial no estudo direcionado.",
+  "Unit Cascade Bonus:": "Bônus da Cascata da Unidade:",
+  "UNIT COST": "CUSTO UNITÁRIO",
+  "Unit Cost:": "Custo unitário:",
+  "Unknown challenge.": "Desafio desconhecido.",
+  "Unknown locked system": "Sistema bloqueado desconhecido",
+  "Unknown perk id: {0}": "ID de vantagem desconhecido: {0}",
+  "Unknown technology": "Tecnologia desconhecida",
+  "Unlock Particles Era (requires 1e62 J milestone + q1 AND q2)": "Desbloquear a Era das Partículas (requer 1e62 marco J + q1 E q2)",
+  "Unlock via Particle Synthesis": "Desbloquear através da Síntese de Partículas",
+  "Unlock via Particle Synthesis (100e9 J)": "Desbloquear através da Síntese de Partículas (100e9 J)",
+  "Unlocked": "Desbloqueado",
+  "Unlocked ({0} SP)": "Desbloqueado ({0} SP)",
+  "Unlocked ({0}s)": "Desbloqueado ({0}s)",
+  "Unlocked ✓": "Desbloqueado 文",
+  "Unlocks": "Desbloquear",
+  "Unlocks advanced facility statistics and energy production records.": "Desbloqueia estatísticas de instalações avançadas e registros de produção de energia.",
+  "Unlocks advanced facility statistics and energy records.": "Desbloqueia estatísticas de instalações avançadas e registros de energia.",
+  "Unlocks at {0} historical SP ({1}/{2})": "Desbloqueia {0} histórico SP ({1}/{2})",
+  "Unlocks Buy 1, Buy 10, and Buy Max modes per Device, respecting balance, reserves, limits, and Challenge rules.": "Desbloqueia Compre 1, Compre 10 e Compre modos Max por Dispositivo, respeitando o equilíbrio, reservas, limites e regras de Desafio.",
+  "Unlocks purchasing Auto Backpropagation (a8) in the Science Tree.": "Desbloqueia a compra de Auto Backpropagation (a8) na Árvore de Ciência.",
+  "Unlocks purchasing Machine Learning Autobuyer (a12) in the Science Tree.": "Desbloqueia a compra Machine Learning Autobuyer (a12) na Árvore de Ciência.",
+  "Unlocks purchasing Setup Optimization Autobuyer (a13) in the Science Tree.": "Desbloqueia a compra Setup Optimization Autobuyer (a13) na Árvore de Ciência.",
+  "Unlocks the Particles Era after reaching 100e60 J (1e62 J). Quantum Tunneling is optional.": "Desbloqueia a Era das Partículas após atingir 100e60 J (1e62 J). O Túnel Quântico é opcional.",
+  "Unsupervised Learning": "Aprendizado Inpervisível",
+  "Upgrade ({0} A.Red)": "Actualização ({0} A.Vermelho)",
+  "Upgrade affordable": "Atualização acessível",
+  "Upgrades (AUpg):": "Atualizações (AUpg):",
+  "Using Device Preset": "Usar a Predefinição do Dispositivo",
+  "Vacuum Energy": "Energia de vácuo",
+  "Vacuum Energy (e11)": "Energia de vácuo (e11)",
+  "Value": "Valor",
+  "View Stats": "Ver Estatísticas",
+  "View {0}": "Ver {0}",
+  "Visual Theme": "Tema Visual",
+  "voluntary, informed opt-in consent (LGPD / GDPR aligned).": "consentimento voluntário e informado de opt-in (LGPD/GDPR alinhado).",
+  "Waiting for {0} {1} {2}": "À espera de {0} {1} {2}",
+  "Warm {0} grams of water by 1°C.": "Calor {0}g de água por 1°C.",
+  "Warm {0} mugs of water by 1°C. Each holds 250 mL.": "Calor {0} canecas de água por 1°C. Cada uma contém 250 ml.",
+  "Warm {0} Olympic-size pools by 1°C, assuming 2.5 million liters each.": "Aqueça {0} piscinas olímpicas em 1°C, considerando 2.5 milhões de litros em cada uma.",
+  "Warning: entering ML{0} before Lv. {1} fails EC07!": "Aviso: entrar em ML{0} antes que o Lv. {1} falhe EC07!",
+  "What is NOT recorded": "O que NÃO é registrado",
+  "What IS recorded": "O que É registrado",
+  "which tabs (Energy, Devices, Science, Challenges) and drawers/modals you open.": "quais abas (Energia, Dispositivos, Ciência, Desafios), painéis e janelas você abre.",
+  "Why &amp; how data is stored": "Por que &amp; como os dados são armazenados",
+  "Wipe Simulation Progress": "Apagar progresso da simulação",
+  "Withdrawal:": "Retirada:",
+  "Would leave {0} ARed (below {1} reserve).": "Deixaria {0} ARed (abaixo {1} reserva).",
+  "Yes": "Sim",
+  "you can disable logging and delete your local anonymous ID at any time under": "você pode desativar o registro e excluir seu ID anônimo local a qualquer momento em",
+  "You have reached 100e60 J (1e62 J) and activated the Particle Generator. This is the current playable limit of the Science Era build.": "Você chegou a 100e60 J (1e62 J) e ativou o Gerador de Partículas. Este é o limite atual jogável da construção da Era da Ciência.",
+  "You turn.": "Você se vira.",
+  "You've already gone further than a few others. But there's still a very long way to go.": "Você já foi mais longe do que alguns outros. Mas ainda há um longo caminho pela frente.",
+  "Your current run, Energy, and devices will be preserved. No reward will be granted, and restrictions will be removed immediately.": "Sua execução atual, Energia e dispositivos serão preservados. Nenhuma recompensa será concedida, e as restrições serão removidas imediatamente.",
+  "Your existing perk build will be kept. Allocate new SP directly on the Science Tree (double-click a card).": "A sua compilação de vantagens será mantida. Alocar o novo SP diretamente na Árvore de Ciência (clique duas vezes em uma carta).",
+  "Zero Point Energy": "Energia de Ponto Zero",
+  "Zero Point Energy (e12)": "Energia de ponto zero (e12)",
+  "Zoom in": "Ampliar",
+  "Zoom out": "Reduzir",
+  "{0} (A.Red: {1}{2})": "{0} (A.Vermelho: {1}{2})",
+  "{0} (shared global pricing)": "{0} (preço global partilhado)",
+  "{0} (statistics only)": "{0} (somente estatística)",
+  "{0} (used by all Quantum perks)": "{0} (utilizado por todas as vantagens quânticas)",
+  "{0} ({1} Transistors)": "{0} ({1} Transistores)",
+  "{0} ({1}/{2} Study Levels used)": "{0} ({1}/{2} Níveis de estudo utilizados)",
+  "{0} ({1}/{2} used)": "{0} ({1}/{2} usado)",
+  "{0} / {1} ({2} reserved)": "{0} / {1} ({2} reservada)",
+  "{0} / {1} Data": "{0} / {1} Dados",
+  "{0} / {1} useful {2}": "{0} / {1} útil {2}",
+  "{0} A.Red": "{0} A. Vermelho",
+  "{0} ARec produced": "{0} ARec produzido",
+  "{0} bought": "{0} comprado",
+  "{0} digits.": "{0} dígitos.",
+  "{0} from AImp": "{0} de AImp",
+  "{0} from ARec": "{0} de ARec",
+  "{0} from ARed": "{0} de ARed",
+  "{0} from AUpg": "{0} de AUpg",
+  "{0} is not yet unlocked.": "{0} ainda não foi desbloqueada.",
+  "{0} left": "{0} esquerda",
+  "{0} not unlocked": "{0} não desbloqueado",
+  "{0} not unlocked yet": "{0} ainda não desbloqueado",
+  "{0} owned · SO/Dev mult {1}x{2}{3}": "{0} adquiridos · multiplicador de SO/Dispositivos {1}x{2}{3}",
+  "{0} purchased": "{0} comprado",
+  "{0} purchased across all studies.": "{0} comprado em todos os estudos.",
+  "{0} requires completing {1}.": "{0} exige concluir {1}.",
+  "{0} requires reaching {1} J peak Energy since Synthesis.": "{0} exige atingir um pico de {1} J de Energia desde a Síntese.",
+  "{0} requires {1} Quarks.": "{0} exige {1} Quarks.",
+  "{0} Transistors": "{0} Transistores",
+  "{0} Transistors (+{1}%/ea)": "{0} Transistores (+{1}%/ea)",
+  "{0} units (Speed: {1}x)": "{0} unidades (velocidade: {1}x)",
+  "{0} {1} — Particle Synthesis is disabled until you finish or abandon this attempt.": "{0} {1} — A síntese de partículas está desativada até que você termine ou abandone esta tentativa.",
+  "{0} · Slow override ({1} s)": "{0} · Sobreposição lenta ({1} s)",
+  "{0}.pre-migration.": "{0}.pre-migração.",
+  "{0}.pre-migration.v": "{0}.pré-migração.v",
+  "{0}s per cycle": "{0}s por ciclo",
+  "{0}SO/Dev mult {1}x": "{0}multiplicador de SO/Dispositivos {1}x",
+  "{0}x (+{1}% total cascade bonus across all tiers)": "{0}x (+{1}% de bônus em cascata total em todas as camadas)",
+  "{0}x ({1}x base × {2}x SO bonus)": "{0}x ({1}x base × {2}x SO bônus)",
+  "{0}x global energy production boost.": "{0}x aumento global da produção de energia.",
+  "{0}x OC bonus for {1}s{2}": "{0}x bônus OC para {1}s{2}",
+  "{0}x Processor": "{0}x Processador",
+  "{0}× &rarr; Next:": "{0}× &rarr; Próximo:",
+  "· Current:": "· Atual:",
+  "· Now:": "· Agora:",
+  "· Peak:": "· Pico:",
+  "×{0} on bonus portion ({1} Processor{2})": "×{0} na porção bônus ({1} Processador{2})",
+  "→ Next: {0}x": "→ Próximo: {0}x",
+  "≥ {0} Transistors on target (currently {1} T on {2}).": "≥ {0} Transistores no alvo (atualmente {1} T em {2}).",
+  "⚠ What will be reset (HARD RESET):": "□ O que será reiniciado (HARD RESET):",
+  "⚡ Persistence:": "• Persistência:",
+  "✓ What is PRESERVED:": "✓ O que é PRESERVADO:",
+  "📊 Facility Telemetry:": "□ Telemetria de instalação:",
+  "🔒 Status:": "Estado:",
+});
+
+const PT_BR_COPY_KEYS = Object.freeze({
+  "Algorithm": "tip.data.colAlg",
+  "Algorithm Recalculation": "tip.arec.title",
+  "Algorithm Upgrade": "tip.aupg.title",
+  "Auto: Locked": "study.autoLocked",
+  "Choose your display language. Applied immediately.": "settings.languageDesc",
+  "Continue": "common.gotIt",
+  "Cosmic Radiation Condenser": "tip.crc.title",
+  "Data": "ml.dataSuffix",
+  "Don't automatically show new tutorials": "mech.dontAutoOpenTutorials",
+  "Engineering Notation": "settings.notation",
+  "Got it": "common.gotIt",
+  "Machine Learning": "tip.ml.title",
+  "Mechanics Guide": "mech.title",
+  "Requires Machine Learning": "study.requiresMl",
+  "Study Algorithm Recalculation (Hotkey: R)": "study.arec.title",
+  "Study Algorithm Upgrade (Hotkey: U)": "study.aupg.title",
+  "Total Stored Energy Required": "energy.requiredLabel",
+  "TUTORIAL": "common.tutorial",
+  "Unlocks after your first Machine Learning.": "nav.devicesTitleLocked",
+});
+
+const PT_BR_MESSAGE_TEMPLATES = Object.freeze([
+  "The Automation branch was redesigned. {0} legacy Automation perk(s) were removed and {1} SP returned to your free SP balance for redistribution.",
+  "Every 10 allocated Transistors on the target add +{0} to Microprocessor's base (applies to target allocation only).",
+  "Reach ML9 with at most {0} Study Level purchases across all Studies and resets.",
+  "Reach ML8 with at most {0} Transistors purchased across the entire challenge.",
+  "Reach ML9 with fewer than {0} Algorithm Recalculations produced since SO1.",
+  "Particle Synthesis is disabled during {0}. Abandon the challenge first.",
+  "Reached ML9 with {0} Algorithm Recalculations produced since SO1.",
+  "Safe mode blocked: spending {0} ARed would drop mult from {1}× to {2}×.",
+  "Raises the RAM AImp Data bonus cap from +300% (×4) to +{0}% (×{1}).",
+  "Produced {0} or more Algorithm Recalculations since SO1.",
+  "{0} requires reaching {1} J peak Energy since Synthesis.",
+  "Time limit of {0} minutes expired before reaching SO{1}.",
+  "Entered ML{0} before reaching Backpropagator Level {1}.",
+  "Synthesis rolled back: could not persist save ({0}).",
+  "Only {0} Transistors left before SO resets hardware.",
+  "Build cost ({0} SP) exceeds available budget ({1} SP).",
+  "Reach Backpropagator Level {0} before reaching ML{1}.",
+  "Reached ML{0} without purchasing a Microprocessor.",
+  "Abandoned Challenge {0}: {1}. Current run preserved.",
+  "Reach ML{0} without purchasing a Microprocessor.",
+  "Offline simulation: {0} recovered, +{1} net energy{2}.",
+  "Warning: entering ML{0} before Lv. {1} fails EC07!",
+  "Danger: {0}/{1} ARec produced ({2} before failure).",
+  "Reached ML8 with {0}/{1} Transistors purchased.",
+  "Reached ML9 with {0}/{1} Study Level purchases.",
+  "EffectiveBase += floor(T_target / 10) × {0}",
+  "Reached Backpropagator Level {0} before ML{1}.",
+  "Requires {0} J peak Energy since Synthesis",
+  "Planned Power Cells exceed the cap ({0}).",
+  "Particle Synthesis #{0}: +{1} SP, +{2} Quarks{3}.",
+  "Max Backpropagator level ({0}) reached.",
+  "Would leave {0} ARed (below {1} reserve).",
+  "Node {0} is not reachable from root.",
+  "ML{0}/4 · No Transistor reassignment",
+  "ML{0}/9 · ARec produced since SO1: {1}/{2}",
+  "ML{0}/3 · AImp Transistors disabled",
+  "Maximum Power Cells reached ({0}/{1}).",
+  "Could not save Challenge start: {0}",
+  "Reached configured cap (Lv. {0}).",
+  "Pre-migration backup warning: {0}",
+  "Reached SO{0} in under {1} minutes.",
+  "ML{0}/8 · Transistors: {1}/{2} ({3} left)",
+  "ML{0}/{1} · Microprocessor disabled",
+  "Could not decode save code: {0}",
+  "Missing prerequisites for {0}.",
+  "Reach SO{0} in under {1} minutes.",
+  "Leaves {0} ARed (>= {1} reserve).",
+  "SO{0}/1 · Capacitors disabled",
+  "ML{0}/4 · First 2 installs: {1}",
+  "Requires {0} ARed to reveal.",
+  "Backup rotation warning: {0}",
+  "Migration save warning: {0}",
+  "Challenge Complete: {0} — {1}",
+  "Started Challenge {0}: {1} — {2}",
+  "Needs {0} SP ({1} free) & {2} Q",
+  "Needs {0} SP ({1} available)",
+  "{0} requires completing {1}.",
+  "{0} ({1}/{2} Study Levels used)",
+  "ML{0}/9 · Study Levels: {1}/{2}",
+  "{0} is not yet unlocked.",
+  "{0} · Slow override ({1} s)",
+  "Challenge Failed: {0} ({1})",
+  "Under {0} min remaining!",
+  "Requires completing {0}",
+  "Needs {0} ARed (have {1}).",
+  "Persistence failed: {0}",
+  "{0} requires {1} Quarks.",
+  "Unknown perk id: {0}",
+  "{0} not unlocked yet",
+  "Already fired ({0})",
+  "{0}.pre-migration.v",
+  "{0}.pre-migration.",
+  "{0} ARec produced",
+  "Lv. {0} before ML{1}",
+  "Waiting for {0} {1} {2}",
+  "Synced Preset {0}",
+  "2nd Target → {0}",
+  "Bought {0}× T → {1}",
+  "{0} not unlocked",
+  "Safe: {0}× → {1}×.",
+  "Requires {0} Q",
+  "Bought Lv. {0}",
+  "{0} purchased",
+  "SO{0} in < {1} s",
+  "Requires {0}",
+  "{0} ({1}/{2} used)",
+  "Target → {0}",
+  "Fired ({0})",
+  "Preset {0}",
+  "{0} bought",
+  "Level {0}",
+]);
+
+
 // ---- js/i18n.js ----
 /**
  * js/i18n.js
@@ -7952,6 +9489,11 @@ function t(key, params = null, fallback = "") {
     if (dict && Object.prototype.hasOwnProperty.call(dict, key)) {
       return interpolate(dict[key], params);
     }
+    if (currentLanguage === "pt-BR") {
+      const alias = Object.hasOwn(PT_BR_COPY_KEYS, key) ? PT_BR_COPY_KEYS[key] : null;
+      if (alias) return interpolate(dict[alias], params);
+      if (Object.hasOwn(PT_BR_COPY, key)) return interpolate(PT_BR_COPY[key], params);
+    }
   }
   return interpolate(fallback || key, params);
 }
@@ -7964,6 +9506,48 @@ function isPtBr() {
   return currentLanguage === "pt-BR";
 }
 
+/**
+ * Localize display copy that does not already have a named message key.
+ * A tagged template keeps its dynamic values separate from translatable text.
+ */
+function translateCopy(source, ...values) {
+  if (typeof source === "string") return t(source);
+  if (currentLanguage === "en") return String.raw({ raw: source }, ...values);
+  const message = source.reduce((text, piece, index) => text + `{${index - 1}}` + piece);
+  return t(message, values);
+}
+
+let messagePatterns;
+
+/**
+ * Some simulation messages are stored as English text in existing saves.
+ * Localize them at display time, leaving the saved value and its parameters intact.
+ */
+function translateMessage(source) {
+  if (typeof source !== "string" || !isPtBr() || !source) return source;
+  const exact = translateCopy(source);
+  if (exact !== source) return exact;
+  messagePatterns ??= PT_BR_MESSAGE_TEMPLATES.map((template) => {
+    const fields = [];
+    const pattern = template.split(/(\{\d+\})/).map((part, index) => {
+      if (index % 2 === 0) return part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      fields.push(part.slice(1, -1));
+      return "(.+?)";
+    }).join("");
+    return { template, fields, regex: new RegExp(`^${pattern}$`) };
+  });
+  for (const { template, fields, regex } of messagePatterns) {
+    const match = regex.exec(source);
+    if (match) {
+      return t(template, Object.fromEntries(fields.map((field, i) => [field, match[i + 1]])));
+    }
+  }
+  return source;
+}
+
+const staticTextSources = new WeakMap();
+const localizedAttributes = ["title", "placeholder", "aria-label", "aria-description", "alt"];
+
 function applyI18nAttributes(rootEl) {
   if (!rootEl || typeof rootEl.querySelectorAll !== "function") return;
   rootEl.querySelectorAll("[data-i18n]").forEach((el) => {
@@ -7975,24 +9559,26 @@ function applyI18nAttributes(rootEl) {
     const next = t(key, null, el.dataset.i18nFallback);
     if (el.textContent !== next) el.textContent = next;
   });
-  rootEl.querySelectorAll("[data-i18n-title]").forEach((el) => {
-    const key = el.getAttribute("data-i18n-title");
-    if (!key) return;
-    if (!el.dataset.i18nTitleFallback) {
-      el.dataset.i18nTitleFallback = el.getAttribute("title") || "";
+  rootEl.querySelectorAll("[data-i18n-text]").forEach((el) => {
+    for (const node of el.childNodes) {
+      if (node.nodeType !== 3) continue;
+      if (!staticTextSources.has(node)) staticTextSources.set(node, node.nodeValue);
+      const original = staticTextSources.get(node);
+      const message = original.trim();
+      const next = message ? original.replace(message, () => translateCopy(message)) : original;
+      if (node.nodeValue !== next) node.nodeValue = next;
     }
-    const next = t(key, null, el.dataset.i18nTitleFallback);
-    if (el.getAttribute("title") !== next) el.setAttribute("title", next);
   });
-  rootEl.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
-    const key = el.getAttribute("data-i18n-placeholder");
-    if (!key) return;
-    if (!el.dataset.i18nPlaceholderFallback) {
-      el.dataset.i18nPlaceholderFallback = el.getAttribute("placeholder") || "";
-    }
-    const next = t(key, null, el.dataset.i18nPlaceholderFallback);
-    if (el.getAttribute("placeholder") !== next) el.setAttribute("placeholder", next);
-  });
+  for (const attr of localizedAttributes) {
+    const marker = `data-i18n-${attr}`;
+    rootEl.querySelectorAll(`[${marker}]`).forEach((el) => {
+      const fallback = `${marker}-fallback`;
+      if (!el.hasAttribute(fallback)) el.setAttribute(fallback, el.getAttribute(attr) || "");
+      const original = el.getAttribute(fallback);
+      const next = t(el.getAttribute(marker) || original, null, original);
+      if (el.getAttribute(attr) !== next) el.setAttribute(attr, next);
+    });
+  }
 }
 
 
@@ -14655,8 +16241,9 @@ function computeRamMaxUsefulUnitsForMigration(soCount, hasS7, config) {
   return Math.ceil(cap / perUnit - 1e-12);
 }
 
-function normalizeState(raw = {}, config = {}, { isLegacyMigration = false } = {}) {
+function normalizeState(raw = {}, config = {}, { isLegacyMigration = false, fallbackLanguage = "en" } = {}) {
   const initial = createInitialState(config);
+  initial.settings.language = fallbackLanguage === "pt-BR" ? "pt-BR" : "en";
   if (!raw || typeof raw !== "object") return initial;
 
   // Migrate Overclocker state safely (detect pre-v5 saves where transistors were burned upfront)
@@ -15397,7 +16984,7 @@ function normalizeState(raw = {}, config = {}, { isLegacyMigration = false } = {
         : true,
       language: ["en", "pt-BR"].includes(raw.settings?.language)
         ? raw.settings.language
-        : "en",
+        : initial.settings.language,
     },
 
     devMode: raw.devMode !== undefined ? Boolean(raw.devMode) : false,
@@ -15572,7 +17159,7 @@ function getPreMigrationSaveRaw(developmentMode = false) {
   return latestKey ? storage.getItem(latestKey) : null;
 }
 
-function loadState(config, developmentMode) {
+function loadState(config, developmentMode, { fallbackLanguage = "en" } = {}) {
   const storage = getStorage();
   const saveKey = getSaveKey(developmentMode);
   lastSaveError = null;
@@ -15616,7 +17203,7 @@ function loadState(config, developmentMode) {
       try {
         const candidate = JSON.parse(raw);
         if (candidate?.saveVersion === SAVE_VERSION) {
-          const state = normalizeState(candidate, config);
+          const state = normalizeState(candidate, config, { fallbackLanguage });
           if (primaryAccidentallyEmpty && !hasMeaningfulProgress(candidate) && !isBackup) {
             emptyPrimaryFallback = state;
             continue;
@@ -15654,7 +17241,7 @@ function loadState(config, developmentMode) {
         try {
           candidate = JSON.parse(raw);
           if (!candidate?.saveVersion || candidate.saveVersion >= SAVE_VERSION) continue;
-          state = normalizeState(candidate, config, { isLegacyMigration: true, legacyKey });
+          state = normalizeState(candidate, config, { isLegacyMigration: true, fallbackLanguage });
         } catch (error) {
           lastSaveError = error?.message || String(error);
           console.warn(`Legacy save ${key} could not be parsed.`, error);
@@ -15712,11 +17299,11 @@ function loadState(config, developmentMode) {
       return emptyPrimaryFallback;
     }
 
-    return normalizeState(null, config);
+    return normalizeState(null, config, { fallbackLanguage });
   } catch (error) {
     lastSaveError = error?.message || String(error);
     console.warn("The save could not be accessed.", error);
-    return normalizeState(null, config);
+    return normalizeState(null, config, { fallbackLanguage });
   }
 }
 
@@ -19184,7 +20771,7 @@ function kvGrid(rows) {
 }
 
 function linkTo(id, label) {
-  return `<button type="button" class="tes-mech-inline-link" data-mech-action="select" data-article="${esc(id)}">${esc(label)}</button>`;
+  return `<button type="button" class="tes-mech-inline-link" data-mech-action="select" data-article="${esc(id)}">${esc(translateCopy(label))}</button>`;
 }
 
 const MECHANICS_CATEGORIES = Object.freeze([
@@ -20225,7 +21812,7 @@ function createArticleDefinitions() {
             ? `<p>Aloque Pontos de Ciência em vantagens permanentes distribuídas em ramos especializados.</p>`
             : `<p>Allocate Science Points into permanent perks across specialized branches.</p>`),
           section(`Active Perks (${active.length})`, active.length > 0
-            ? `<ul class="tes-mech-list">${active.map((n) => `<li><strong>${esc(n.name)}</strong> (${n.cost} SP): ${esc(n.description || n.summary || "")}</li>`).join("")}</ul>`
+            ? `<ul class="tes-mech-list">${active.map((n) => `<li><strong>${esc(translateCopy(n.name))}</strong> ${translateCopy`(${n.cost} SP): ${esc(n.description || n.summary || "")}`}</li>`).join("")}</ul>`
             : `<p class="muted">${pt ? "Nenhuma vantagem alocada ainda." : "No perks allocated yet."}</p>`),
         ].join("");
       },
@@ -20338,7 +21925,7 @@ function createArticleDefinitions() {
           section("Purpose", pt
             ? `<p>Modelos reutilizáveis de distribuição de Transistores usando alocação inteira de maior resto, respeitando bloqueios do Overclocker.</p>`
             : `<p>Reusable Transistor distribution templates using largest-remainder integer allocation, respecting Overclocker locks.</p>`),
-          section("Configured Slots", kvGrid(slots.map((p, i) => [`Slot ${i + 1}: ${esc(p.name)}`, `${p.weights?.AImp ?? 0}/${p.weights?.AUpg ?? 0}/${p.weights?.ARec ?? 0}/${p.weights?.ARed ?? 0}`]))),
+          section("Configured Slots", kvGrid(slots.map((p, i) => [translateCopy`Slot ${i + 1}: ${esc(p.name)}`, `${p.weights?.AImp ?? 0}/${p.weights?.AUpg ?? 0}/${p.weights?.ARec ?? 0}/${p.weights?.ARed ?? 0}`]))),
         ].join("");
       },
     },
@@ -20358,7 +21945,7 @@ function createArticleDefinitions() {
             ? `<p>Execuções opcionais com restrições que concedem recompensas permanentes como Predefinições de Dispositivos, AutoCalculators persistentes, Níveis de Estudo automáticos e desbloqueios avançados de Automação.</p>`
             : `<p>Optional restriction runs that grant permanent rewards such as Device Presets, persistent AutoCalculators, Automatic Study Levels, and advanced Automation unlocks.</p>`),
           section("Discovered Challenges", visible.length > 0
-            ? `<ul class="tes-mech-list">${visible.map((ch) => `<li><strong>${ch.code}: ${esc(ch.name)}</strong>${isChallengeCompleted(state, ch.id) ? " ✓" : ""} — ${esc(getChallengeGoalText(ch, config))}</li>`).join("")}</ul>`
+            ? `<ul class="tes-mech-list">${visible.map((ch) => `<li><strong>${ch.code}: ${esc(translateMessage(ch.name))}</strong>${isChallengeCompleted(state, ch.id) ? " ✓" : ""} — ${esc(translateMessage(getChallengeGoalText(ch, config)))}</li>`).join("")}</ul>`
             : `<p class="muted">${pt ? "Ganhe mais Pontos de Ciência para desbloquear níveis de desafio." : "Earn more Science Points to unlock challenge tiers."}</p>`),
         ].join("");
       },
@@ -20736,14 +22323,14 @@ function getTooltipContent(topic, context = {}) {
       const isEligible = curLevel >= reqLevel;
 
       return {
-        title: "Setup Optimization (Facility Restructure)",
+        title: translateCopy("Setup Optimization (Facility Restructure)"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px; line-height: 1.4;">
-            <div>Restructures your facility for a permanent device effectiveness boost.</div>
-            <div><strong>Requirement:</strong> Facility Level ${reqLevel} (Current: Level ${curLevel} · ${isEligible ? "<span style='color: #c084fc; font-weight: bold;'>Ready</span>" : "In Progress"})</div>
-            <div><strong>Device Multiplier:</strong> ${curBonus.toFixed(2)}× &rarr; Next: <strong style="color: #c084fc;">${nextBonus.toFixed(2)}×</strong></div>
-            <div><strong>Preserves:</strong> Facility Level, Science, Quarks, A.Rec unlock, and Statistics Display.</div>
-            <div><strong>Milestone Unlocks:</strong> SO1 &rarr; RAM &amp; device multiplier · SO2 &rarr; A.Red · 3,000 A.Red &rarr; Backpropagator.</div>
+            <div>${translateCopy("Restructures your facility for a permanent device effectiveness boost.")}</div>
+            <div><strong>${translateCopy("Requirement:")}</strong> ${translateCopy`Facility Level ${reqLevel} (Current: Level ${curLevel} · ${isEligible ? `<span style='color: #c084fc; font-weight: bold;'>${translateCopy("Ready")}</span>` : translateCopy("In Progress")})`}</div>
+            <div><strong>${translateCopy("Device Multiplier:")}</strong> ${translateCopy`${curBonus.toFixed(2)}× &rarr; Next:`} <strong style="color: #c084fc;">${nextBonus.toFixed(2)}×</strong></div>
+            <div><strong>${translateCopy("Preserves:")}</strong> ${translateCopy("Facility Level, Science, Quarks, A.Rec unlock, and Statistics Display.")}</div>
+            <div><strong>${translateCopy("Milestone Unlocks:")}</strong> ${translateCopy("SO1 &rarr; RAM &amp; device multiplier · SO2 &rarr; A.Red · 3,000 A.Red &rarr; Backpropagator.")}</div>
             ${infoFooter("fo")}
           </div>
         `,
@@ -20769,14 +22356,14 @@ function getTooltipContent(topic, context = {}) {
       const isEligible = owned >= nextMilestone;
 
       return {
-        title: topic === "study-levels" ? "Study Levels" : `Study Level — ${name}`,
+        title: topic === "study-levels" ? translateCopy("Study Levels") : translateCopy`Study Level — ${name}`,
         body: `
           <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45;">
-            <div>Accumulate enough algorithms of the same type to improve their Study Level.</div>
-            <div>Higher Study Levels reduce research time without consuming your algorithms.</div>
-            <div>Study Levels reset after Machine Learning or Setup Optimization.</div>
+            <div>${translateCopy("Accumulate enough algorithms of the same type to improve their Study Level.")}</div>
+            <div>${translateCopy("Higher Study Levels reduce research time without consuming your algorithms.")}</div>
+            <div>${translateCopy("Study Levels reset after Machine Learning or Setup Optimization.")}</div>
             ${topic !== "study-levels" ? `
-              <div style="font-size: 11.5px; color: var(--tes-text-secondary);"><strong>${name}:</strong> Lv. ${curLevel} (${curMult.toFixed(3)}x) · ${formatInteger(owned)} / ${formatInteger(nextMilestone)} ${isEligible ? "(<span style='color: var(--tes-cyan); font-weight: bold;'>Ready!</span>)" : `→ Next: ${nextMult.toFixed(3)}x`}</div>
+              <div style="font-size: 11.5px; color: var(--tes-text-secondary);"><strong>${name}:</strong> ${translateCopy`Lv. ${curLevel} (${curMult.toFixed(3)}x) · ${formatInteger(owned)} / ${formatInteger(nextMilestone)} ${isEligible ? `(<span style='color: var(--tes-cyan); font-weight: bold;'>${translateCopy("Ready!")}</span>)` : translateCopy`→ Next: ${nextMult.toFixed(3)}x`}`}</div>
             ` : ""}
             ${infoFooter("study-levels")}
           </div>
@@ -20799,13 +22386,13 @@ function getTooltipContent(topic, context = {}) {
       const speedMult = calculateEffectiveStudySpeed(featureId, state, config, resolver);
 
       return {
-        title: `Install Transistor — ${name}`,
+        title: translateCopy`Install Transistor — ${name}`,
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Purchases and allocates one Transistor directly to ${name}.</div>
-            <div><strong>Unit Cost:</strong> ${formatEnergy(cost)} (shared global pricing)</div>
-            <div><strong>Allocated on ${name}:</strong> ${formatInteger(allocatedT)} units (Speed: ${speedMult.toFixed(2)}x)</div>
-            <div><strong>Global Total:</strong> ${formatInteger(totalT)} purchased across all studies.</div>
+            <div>${translateCopy`Purchases and allocates one Transistor directly to ${name}.`}</div>
+            <div><strong>${translateCopy("Unit Cost:")}</strong> ${translateCopy`${formatEnergy(cost)} (shared global pricing)`}</div>
+            <div><strong>${translateCopy`Allocated on ${name}:`}</strong> ${translateCopy`${formatInteger(allocatedT)} units (Speed: ${speedMult.toFixed(2)}x)`}</div>
+            <div><strong>${translateCopy("Global Total:")}</strong> ${translateCopy`${formatInteger(totalT)} purchased across all studies.`}</div>
             ${infoFooter(topic)}
           </div>
         `,
@@ -20819,12 +22406,12 @@ function getTooltipContent(topic, context = {}) {
     case "autoCalculator_AImp": {
       const dur = calculateEffectiveStudyDuration("AImp", state, config, resolver);
       return {
-        title: "AutoCalculator — Improvements",
+        title: translateCopy("AutoCalculator — Improvements"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Automates Algorithm Improvement studies continuously in parallel.</div>
-            <div><strong>Cycle Duration:</strong> ${dur.toFixed(2)}s per cycle</div>
-            <div><strong>Output:</strong> Produces 1 A.Imp unit upon each completion.</div>
+            <div>${translateCopy("Automates Algorithm Improvement studies continuously in parallel.")}</div>
+            <div><strong>${translateCopy("Cycle Duration:")}</strong> ${translateCopy`${dur.toFixed(2)}s per cycle`}</div>
+            <div><strong>${translateCopy("Output:")}</strong> ${translateCopy("Produces 1 A.Imp unit upon each completion.")}</div>
             ${infoFooter(topic)}
           </div>
         `,
@@ -20835,12 +22422,12 @@ function getTooltipContent(topic, context = {}) {
     case "autoCalculator_AUpg": {
       const dur = calculateEffectiveStudyDuration("AUpg", state, config, resolver);
       return {
-        title: "AutoCalculator — Upgrades",
+        title: translateCopy("AutoCalculator — Upgrades"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Automates Algorithm Upgrade studies continuously in parallel.</div>
-            <div><strong>Cycle Duration:</strong> ${dur.toFixed(2)}s per cycle</div>
-            <div><strong>Conversion:</strong> Consumes ${conversionFactor} A.Imp &rarr; Produces 1 A.Upg.</div>
+            <div>${translateCopy("Automates Algorithm Upgrade studies continuously in parallel.")}</div>
+            <div><strong>${translateCopy("Cycle Duration:")}</strong> ${translateCopy`${dur.toFixed(2)}s per cycle`}</div>
+            <div><strong>${translateCopy("Conversion:")}</strong> ${translateCopy`Consumes ${conversionFactor} A.Imp &rarr; Produces 1 A.Upg.`}</div>
             ${infoFooter(topic)}
           </div>
         `,
@@ -20851,12 +22438,12 @@ function getTooltipContent(topic, context = {}) {
     case "autoCalculator_ARec": {
       const dur = calculateEffectiveStudyDuration("ARec", state, config, resolver);
       return {
-        title: "AutoCalculator — Recalculations",
+        title: translateCopy("AutoCalculator — Recalculations"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Automates Algorithm Recalculation studies continuously in parallel.</div>
-            <div><strong>Cycle Duration:</strong> ${dur.toFixed(2)}s per cycle</div>
-            <div><strong>Conversion:</strong> Consumes ${conversionFactor} A.Upg &rarr; Produces 1 A.Rec.</div>
+            <div>${translateCopy("Automates Algorithm Recalculation studies continuously in parallel.")}</div>
+            <div><strong>${translateCopy("Cycle Duration:")}</strong> ${translateCopy`${dur.toFixed(2)}s per cycle`}</div>
+            <div><strong>${translateCopy("Conversion:")}</strong> ${translateCopy`Consumes ${conversionFactor} A.Upg &rarr; Produces 1 A.Rec.`}</div>
             ${infoFooter(topic)}
           </div>
         `,
@@ -20867,12 +22454,12 @@ function getTooltipContent(topic, context = {}) {
     case "autoCalculator_ARed": {
       const dur = calculateEffectiveStudyDuration("ARed", state, config, resolver);
       return {
-        title: "AutoCalculator — Redesigns",
+        title: translateCopy("AutoCalculator — Redesigns"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Automates Algorithm Redesign studies continuously in parallel.</div>
-            <div><strong>Cycle Duration:</strong> ${dur.toFixed(2)}s per cycle</div>
-            <div><strong>Conversion:</strong> Consumes ${conversionFactor} A.Rec &rarr; Produces 1 A.Red.</div>
+            <div>${translateCopy("Automates Algorithm Redesign studies continuously in parallel.")}</div>
+            <div><strong>${translateCopy("Cycle Duration:")}</strong> ${translateCopy`${dur.toFixed(2)}s per cycle`}</div>
+            <div><strong>${translateCopy("Conversion:")}</strong> ${translateCopy`Consumes ${conversionFactor} A.Rec &rarr; Produces 1 A.Red.`}</div>
             ${infoFooter(topic)}
           </div>
         `,
@@ -20881,11 +22468,11 @@ function getTooltipContent(topic, context = {}) {
 
     case "chip": {
       return {
-        title: "AutoCalculator Chip",
+        title: translateCopy("AutoCalculator Chip"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Dedicated parallel calculation worker for algorithm studies.</div>
-            <div><strong>Automation:</strong> Conducts hands-free study cycles in the background.</div>
+            <div>${translateCopy("Dedicated parallel calculation worker for algorithm studies.")}</div>
+            <div><strong>${translateCopy("Automation:")}</strong> ${translateCopy("Conducts hands-free study cycles in the background.")}</div>
             ${infoFooter(topic)}
           </div>
         `,
@@ -20914,7 +22501,7 @@ function getTooltipContent(topic, context = {}) {
               : "Manages and distributes computational Transistors across study targets. Your first purchase includes <strong>1 Transistor</strong> already installed on Algorithm Improvement (AImp)."}</div>
             <div><strong>${isPtBr() ? "Transistores Adquiridos:" : "Purchased Transistors:"}</strong> ${formatInteger(totalT)} ${isPtBr() ? "unidades" : "total units"}</div>
             ${hasPrestigeBonus ? `
-              <div><strong>${isPtBr() ? "Bônus Efetivo de Velocidade:" : "Effective Speed Bonus:"}</strong> +${effectiveBonusPercent.toFixed(2)}% ${isPtBr() ? "por Transistor" : "per Transistor"} (+${baseBonusPercent.toFixed(1)}% base × ${studySpeedMult.toFixed(2)}x ${isPtBr() ? "bônus de prestígio" : "prestige bonus"})</div>
+              <div><strong>${isPtBr() ? "Bônus Efetivo de Velocidade:" : "Effective Speed Bonus:"}</strong> ${translateCopy`+${effectiveBonusPercent.toFixed(2)}% ${isPtBr() ? "por Transistor" : "per Transistor"} (+${baseBonusPercent.toFixed(1)}% base × ${studySpeedMult.toFixed(2)}x ${isPtBr() ? "bônus de prestígio" : "prestige bonus"})`}</div>
             ` : `
               <div><strong>${isPtBr() ? "Bônus Base de Velocidade:" : "Base Speed Bonus:"}</strong> +${baseBonusPercent.toFixed(1)}% ${isPtBr() ? "Velocidade de Estudo por Transistor alocado" : "Study Speed per allocated Transistor"}</div>
             `}
@@ -20950,23 +22537,23 @@ function getTooltipContent(topic, context = {}) {
       const hasPrestigeBonus = studySpeedMult > 1.0001;
 
       return {
-        title: "Microprocessor (Unique Device)",
+        title: translateCopy("Microprocessor (Unique Device)"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Unique hardware providing exponential speed scaling on the targeted study.</div>
-            <div><strong>Status:</strong> ${isOwned ? `<span style="color: var(--tes-teal); font-weight: 600;">Installed (1 of 1)</span>` : `Uninstalled (Cost: ${formatEnergy(cost)})`}</div>
-            <div><strong>Selected Target:</strong> ${target} (${formatInteger(allocatedT)} Transistors)</div>
+            <div>${translateCopy("Unique hardware providing exponential speed scaling on the targeted study.")}</div>
+            <div><strong>${translateCopy("Status:")}</strong> ${isOwned ? `<span style="color: var(--tes-teal); font-weight: 600;">${translateCopy("Installed (1 of 1)")}</span>` : translateCopy`Uninstalled (Cost: ${formatEnergy(cost)})`}</div>
+            <div><strong>${translateCopy("Selected Target:")}</strong> ${translateCopy`${target} (${formatInteger(allocatedT)} Transistors)`}</div>
             ${isOwned ? (hasPrestigeBonus ? `
-              <div><strong>Base Multiplier:</strong> ${rawMult.toFixed(2)}x (${baseFmt}<sup>${allocatedT}</sup>)</div>
-              <div><strong>Prestige Multiplier:</strong> ${studySpeedMult.toFixed(2)}x (${foMult > 1.0001 ? `${foMult.toFixed(2)}x SO` : ""}${foMult > 1.0001 && procMult > 1.0001 ? " × " : ""}${procMult > 1.0001 ? `${procMult.toFixed(2)}x Processor` : ""})</div>
-              <div><strong>Effective Microprocessor Multiplier:</strong> <span style="color: var(--tes-teal); font-weight: 600;">${effectiveMicroMult.toFixed(2)}x</span></div>
+              <div><strong>${translateCopy("Base Multiplier:")}</strong> ${rawMult.toFixed(2)}x (${baseFmt}<sup>${allocatedT}</sup>)</div>
+              <div><strong>${translateCopy("Prestige Multiplier:")}</strong> ${studySpeedMult.toFixed(2)}x (${foMult > 1.0001 ? `${foMult.toFixed(2)}x SO` : ""}${foMult > 1.0001 && procMult > 1.0001 ? " × " : ""}${procMult > 1.0001 ? translateCopy`${procMult.toFixed(2)}x Processor` : ""})</div>
+              <div><strong>${translateCopy("Effective Microprocessor Multiplier:")}</strong> <span style="color: var(--tes-teal); font-weight: 600;">${effectiveMicroMult.toFixed(2)}x</span></div>
             ` : `
-              <div><strong>Speed Multiplier:</strong> ${rawMult.toFixed(2)}x (${baseFmt}<sup>${allocatedT}</sup>)</div>
-              <div style="margin-top: 2px; font-family: monospace; font-size: 11px;">Multiplier = (${baseFmt})<sup>T</sup></div>
+              <div><strong>${translateCopy("Speed Multiplier:")}</strong> ${rawMult.toFixed(2)}x (${baseFmt}<sup>${allocatedT}</sup>)</div>
+              <div style="margin-top: 2px; font-family: monospace; font-size: 11px;">${translateCopy`Multiplier = (${baseFmt})`}<sup>T</sup></div>
             `) : `
-              <div><strong>Speed Multiplier:</strong> Inactive (Requires Installation)</div>
+              <div><strong>${translateCopy("Speed Multiplier:")}</strong> ${translateCopy("Inactive (Requires Installation)")}</div>
             `}
-            <div><strong>Effective Target Study Speed:</strong> ${speedMult.toFixed(2)}x</div>
+            <div><strong>${translateCopy("Effective Target Study Speed:")}</strong> ${speedMult.toFixed(2)}x</div>
             ${infoFooter(topic)}
           </div>
         `,
@@ -20984,13 +22571,13 @@ function getTooltipContent(topic, context = {}) {
       const procMult = calculateProcessorDeviceMultiplier(owned, config);
 
       return {
-        title: "Processor",
+        title: translateCopy("Processor"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>High-tier hardware revealed at 1 µJ, accelerating all study speed-efficiency devices.</div>
-            <div><strong>Owned Units:</strong> ${formatInteger(owned)}</div>
-            <div><strong>Study Speed-Efficiency Bonus:</strong> +${bonusPerUnit.toFixed(1)}% per unit (+${totalBonus.toFixed(1)}% total · ${procMult.toFixed(2)}x multiplier)</div>
-            <div><strong>Affects:</strong> Transistors, Microprocessor, and Overclocker.</div>
+            <div>${translateCopy("High-tier hardware revealed at 1 µJ, accelerating all study speed-efficiency devices.")}</div>
+            <div><strong>${translateCopy("Owned Units:")}</strong> ${formatInteger(owned)}</div>
+            <div><strong>${translateCopy("Study Speed-Efficiency Bonus:")}</strong> ${translateCopy`+${bonusPerUnit.toFixed(1)}% per unit (+${totalBonus.toFixed(1)}% total · ${procMult.toFixed(2)}x multiplier)`}</div>
+            <div><strong>${translateCopy("Affects:")}</strong> ${translateCopy("Transistors, Microprocessor, and Overclocker.")}</div>
             ${infoFooter(topic)}
           </div>
         `,
@@ -21008,13 +22595,13 @@ function getTooltipContent(topic, context = {}) {
       const oc = state.devices?.overclocker;
 
       return {
-        title: "Overclocker (Unique Device)",
+        title: translateCopy("Overclocker (Unique Device)"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Temporarily supercharges the Microprocessor target by reserving and gradually consuming its allocated Transistors (T0).</div>
-            <div><strong>Status:</strong> ${oc?.active ? `Active on ${oc.target} (${oc.consumedTransistors}/${oc.initialTransistors} consumed)` : isOwned ? "Installed" : "Uninstalled"}</div>
-            <div><strong>Requirement:</strong> ≥ ${prev.minT} Transistors on target (currently ${formatInteger(prev.T0)} T on ${target}).</div>
-            <div><strong>Preview:</strong> ${prev.eligible || prev.T0 >= prev.minT ? `${prev.bonusMult.toFixed(2)}x OC bonus for ${prev.duration.toFixed(2)}s${prev.hasOverdrive ? " (Overdrive)" : ""}` : "Needs more Transistors"}</div>
+            <div>${translateCopy("Temporarily supercharges the Microprocessor target by reserving and gradually consuming its allocated Transistors (T0).")}</div>
+            <div><strong>${translateCopy("Status:")}</strong> ${oc?.active ? translateCopy`Active on ${oc.target} (${oc.consumedTransistors}/${oc.initialTransistors} consumed)` : isOwned ? translateCopy("Installed") : translateCopy("Uninstalled")}</div>
+            <div><strong>${translateCopy("Requirement:")}</strong> ${translateCopy`≥ ${prev.minT} Transistors on target (currently ${formatInteger(prev.T0)} T on ${target}).`}</div>
+            <div><strong>${translateCopy("Preview:")}</strong> ${prev.eligible || prev.T0 >= prev.minT ? translateCopy`${prev.bonusMult.toFixed(2)}x OC bonus for ${prev.duration.toFixed(2)}s${prev.hasOverdrive ? " (Overdrive)" : ""}` : translateCopy("Needs more Transistors")}</div>
             ${infoFooter(topic)}
           </div>
         `,
@@ -21033,15 +22620,15 @@ function getTooltipContent(topic, context = {}) {
       const hasPrestigeBonus = deviceMult > 1.0001;
 
       return {
-        title: "CRC Gadget (Unique Device)",
+        title: translateCopy("CRC Gadget (Unique Device)"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Unique device permanently amplifying Cosmic Radiation Condenser output.</div>
-            <div><strong>Status:</strong> ${isOwned ? "Installed" : "Available"}</div>
+            <div>${translateCopy("Unique device permanently amplifying Cosmic Radiation Condenser output.")}</div>
+            <div><strong>${translateCopy("Status:")}</strong> ${isOwned ? translateCopy("Installed") : translateCopy("Available")}</div>
             ${hasPrestigeBonus ? `
-              <div><strong>Production Multiplier:</strong> ${crcMult.toFixed(2)}x (${baseMult.toFixed(2)}x base × ${deviceMult.toFixed(2)}x SO bonus)</div>
+              <div><strong>${translateCopy("Production Multiplier:")}</strong> ${translateCopy`${crcMult.toFixed(2)}x (${baseMult.toFixed(2)}x base × ${deviceMult.toFixed(2)}x SO bonus)`}</div>
             ` : `
-              <div><strong>Production Multiplier:</strong> ${baseMult.toFixed(2)}x global energy production boost.</div>
+              <div><strong>${translateCopy("Production Multiplier:")}</strong> ${translateCopy`${baseMult.toFixed(2)}x global energy production boost.`}</div>
             `}
             ${infoFooter(topic)}
           </div>
@@ -21060,19 +22647,19 @@ function getTooltipContent(topic, context = {}) {
       const capStatus = bp.level <= 0
         ? "Not built (Lv. 0)"
         : bp.isCapped
-          ? `<span style="color: #fbbf24; font-weight: 600;">CAPPED at ${formatNumber(bp.capMult, 0)}x (Lv. ${bp.level})</span>`
-          : `<span style="color: var(--tes-teal); font-weight: 600;">Lv. ${bp.level} (Cap: ${formatNumber(bp.capMult, 0)}x)</span>`;
+          ? `<span style="color: #fbbf24; font-weight: 600;">${translateCopy`CAPPED at ${formatNumber(bp.capMult, 0)}x (Lv. ${bp.level})`}</span>`
+          : `<span style="color: var(--tes-teal); font-weight: 600;">${translateCopy`Lv. ${bp.level} (Cap: ${formatNumber(bp.capMult, 0)}x)`}</span>`;
 
       return {
-        title: "Backpropagation (Study)",
+        title: translateCopy("Backpropagation (Study)"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Study revealed at <strong>${formatInteger(revealARed)} A.Red</strong>. Each level raises the resonance capacity cap of your <strong>A.Redesigns</strong>: <code>M = min(${bp.resonanceBase}^&radic;R_eff, ${bp.capBase}^N)</code></div>
-            <div><strong>Status:</strong> ${capStatus}</div>
-            <div><strong>Next Level Cost:</strong> ${formatInteger(nextCostARed)} A.Red (Cap &rarr; ${formatNumber(bp.nextCapMult, 0)}x)</div>
-            <div><strong>R = max(0, A.Red &minus; ${formatInteger(bp.offset)}):</strong> ${formatInteger(bp.rawR)} (A.Red: ${formatInteger(bp.aRed)}${bp.rawR > bp.softcapStart ? `, R_eff: ${bp.effectiveR.toFixed(1)}` : ""})</div>
-            <div><strong>Uncapped Potential:</strong> ${formatNumber(bp.uncappedMult, 2)}x</div>
-            <div><strong>Active Multiplier:</strong> <span style="color: var(--tes-teal); font-weight: 600;">${bp.level > 0 ? `${formatNumber(bp.activeMult, 2)}x` : "1.00x (Build Lv. 1)"}</span></div>
+            <div>${translateCopy("Study revealed at")} <strong>${translateCopy`${formatInteger(revealARed)} A.Red`}</strong>${translateCopy(". Each level raises the resonance capacity cap of your")} <strong>${translateCopy("A.Redesigns")}</strong>: <code>${translateCopy`M = min(${bp.resonanceBase}^&radic;R_eff, ${bp.capBase}^N)`}</code></div>
+            <div><strong>${translateCopy("Status:")}</strong> ${capStatus}</div>
+            <div><strong>${translateCopy("Next Level Cost:")}</strong> ${translateCopy`${formatInteger(nextCostARed)} A.Red (Cap &rarr; ${formatNumber(bp.nextCapMult, 0)}x)`}</div>
+            <div><strong>${translateCopy`R = max(0, A.Red &minus; ${formatInteger(bp.offset)}):`}</strong> ${translateCopy`${formatInteger(bp.rawR)} (A.Red: ${formatInteger(bp.aRed)}${bp.rawR > bp.softcapStart ? translateCopy`, R_eff: ${bp.effectiveR.toFixed(1)}` : ""})`}</div>
+            <div><strong>${translateCopy("Uncapped Potential:")}</strong> ${formatNumber(bp.uncappedMult, 2)}x</div>
+            <div><strong>${translateCopy("Active Multiplier:")}</strong> <span style="color: var(--tes-teal); font-weight: 600;">${bp.level > 0 ? `${formatNumber(bp.activeMult, 2)}x` : translateCopy("1.00x (Build Lv. 1)")}</span></div>
             ${infoFooter(topic)}
           </div>
         `,
@@ -21099,20 +22686,20 @@ function getTooltipContent(topic, context = {}) {
       const indMult = hasInduction ? (Number(config.science?.perks?.e6InductionBase ?? 1.05) ** procs) : 1;
 
       return {
-        title: hasFlyback ? "Capacitor (Flyback)" : "Capacitor",
+        title: hasFlyback ? translateCopy("Capacitor (Flyback)") : translateCopy("Capacitor"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Amplifies Algorithm Improvement energy strength, cascading across all tiers.</div>
-            <div><strong>Owned Units:</strong> ${formatInteger(owned)}</div>
+            <div>${translateCopy("Amplifies Algorithm Improvement energy strength, cascading across all tiers.")}</div>
+            <div><strong>${translateCopy("Owned Units:")}</strong> ${formatInteger(owned)}</div>
             ${hasFlyback ? `
-              <div><strong>Scaling Mode:</strong> Exponential Flyback (base <strong>${fbBase.toFixed(2)}</strong>${hasSupercaps ? " · Supercapacitors" : ""})${hasPrestigeBonus ? ` · ${deviceMult.toFixed(2)}x SO bonus` : ""}</div>
-              ${hasInduction ? `<div><strong>Induction Bonus:</strong> ×${indMult.toFixed(2)} on bonus portion (${formatInteger(procs)} Processor${procs === 1 ? "" : "s"})</div>` : ""}
+              <div><strong>${translateCopy("Scaling Mode:")}</strong> ${translateCopy("Exponential Flyback (base")} <strong>${fbBase.toFixed(2)}</strong>${hasSupercaps ? translateCopy(" · Supercapacitors") : ""})${hasPrestigeBonus ? translateCopy` · ${deviceMult.toFixed(2)}x SO bonus` : ""}</div>
+              ${hasInduction ? `<div><strong>${translateCopy("Induction Bonus:")}</strong> ${translateCopy`×${indMult.toFixed(2)} on bonus portion (${formatInteger(procs)} Processor${procs === 1 ? "" : "s"})`}</div>` : ""}
             ` : hasPrestigeBonus ? `
-              <div><strong>Unit Cascade Bonus:</strong> +${effectivePerUnit.toFixed(1)}% per unit (+${basePerUnit.toFixed(0)}% base × ${deviceMult.toFixed(2)}x SO bonus)</div>
+              <div><strong>${translateCopy("Unit Cascade Bonus:")}</strong> ${translateCopy`+${effectivePerUnit.toFixed(1)}% per unit (+${basePerUnit.toFixed(0)}% base × ${deviceMult.toFixed(2)}x SO bonus)`}</div>
             ` : `
-              <div><strong>Unit Cascade Bonus:</strong> +${basePerUnit.toFixed(0)}% per unit</div>
+              <div><strong>${translateCopy("Unit Cascade Bonus:")}</strong> ${translateCopy`+${basePerUnit.toFixed(0)}% per unit`}</div>
             `}
-            <div><strong>Effective Multiplier:</strong> ${formatNumber(capacitorMult, 2)}x (+${totalBonusPct}% total cascade bonus across all tiers)</div>
+            <div><strong>${translateCopy("Effective Multiplier:")}</strong> ${translateCopy`${formatNumber(capacitorMult, 2)}x (+${totalBonusPct}% total cascade bonus across all tiers)`}</div>
             ${infoFooter(topic)}
           </div>
         `,
@@ -21139,13 +22726,13 @@ function getTooltipContent(topic, context = {}) {
         title: "RAM",
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Passively multiplies <strong>AImp Data</strong> contribution (no Energy drain).</div>
-            <div><strong>Owned:</strong> ${formatInteger(owned)} / ${formatInteger(maxUseful)} useful ${owned >= maxUseful && maxUseful > 0 ? "(MAX)" : ""}</div>
-            <div><strong>Current Bonus:</strong> +${(bonus * 100).toFixed(1)}% (cap +${Math.round(cap * 100)}%, ×${Math.round((1 + cap) * 10) / 10} total)</div>
-            <div><strong>Per Unit (×SO):</strong> +${(perUnit * 100).toFixed(1)}% AImp Data</div>
-            <div><strong>Extra AImp Data:</strong> +${formatNumber(extraData, 1)} Data</div>
-            <div><strong>Next Unit Cost:</strong> ${owned >= maxUseful && maxUseful > 0 ? "MAXED" : formatEnergy(nextCost)}</div>
-            <div style="font-size: 11px; color: var(--tes-text-tertiary);">Persists across Machine Learning. Resets on Setup Optimization and Synthesis.</div>
+            <div>${translateCopy("Passively multiplies")} <strong>${translateCopy("AImp Data")}</strong> ${translateCopy("contribution (no Energy drain).")}</div>
+            <div><strong>${translateCopy("Owned:")}</strong> ${translateCopy`${formatInteger(owned)} / ${formatInteger(maxUseful)} useful ${owned >= maxUseful && maxUseful > 0 ? "(MAX)" : ""}`}</div>
+            <div><strong>${translateCopy("Current Bonus:")}</strong> ${translateCopy`+${(bonus * 100).toFixed(1)}% (cap +${Math.round(cap * 100)}%, ×${Math.round((1 + cap) * 10) / 10} total)`}</div>
+            <div><strong>${translateCopy("Per Unit (×SO):")}</strong> ${translateCopy`+${(perUnit * 100).toFixed(1)}% AImp Data`}</div>
+            <div><strong>${translateCopy("Extra AImp Data:")}</strong> ${translateCopy`+${formatNumber(extraData, 1)} Data`}</div>
+            <div><strong>${translateCopy("Next Unit Cost:")}</strong> ${owned >= maxUseful && maxUseful > 0 ? translateCopy("MAXED") : formatEnergy(nextCost)}</div>
+            <div style="font-size: 11px; color: var(--tes-text-tertiary);">${translateCopy("Persists across Machine Learning. Resets on Setup Optimization and Synthesis.")}</div>
             ${infoFooter(topic)}
           </div>
         `,
@@ -21160,12 +22747,12 @@ function getTooltipContent(topic, context = {}) {
     case "statistics_display": {
       const isOwned = (state.devices?.statisticsDisplay?.owned ?? 0) >= 1;
       return {
-        title: "Statistics Display",
+        title: translateCopy("Statistics Display"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; line-height: 1.45;">
-            <div><strong style="color: var(--tes-cyan);">📊 Facility Telemetry:</strong> Unlocks advanced facility statistics and energy records.</div>
-            <div><strong style="color: var(--tes-teal);">🔒 Status:</strong> ${isOwned ? "Installed (Access granted via Stats button)" : "Available for installation"}</div>
-            <div><strong style="color: #a78bfa;">⚡ Persistence:</strong> Permanent unlock; preserved across Machine Learning and Setup Optimization.</div>
+            <div><strong style="color: var(--tes-cyan);">${translateCopy("📊 Facility Telemetry:")}</strong> ${translateCopy("Unlocks advanced facility statistics and energy records.")}</div>
+            <div><strong style="color: var(--tes-teal);">${translateCopy("🔒 Status:")}</strong> ${isOwned ? translateCopy("Installed (Access granted via Stats button)") : translateCopy("Available for installation")}</div>
+            <div><strong style="color: #a78bfa;">${translateCopy("⚡ Persistence:")}</strong> ${translateCopy("Permanent unlock; preserved across Machine Learning and Setup Optimization.")}</div>
             ${infoFooter(topic)}
           </div>
         `,
@@ -21181,12 +22768,12 @@ function getTooltipContent(topic, context = {}) {
       }, 0);
       const free = Math.max(0, total - used);
       return {
-        title: "Science Points (SP)",
+        title: translateCopy("Science Points (SP)"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Earned through Particle Synthesis. Reallocate freely inside the synthesis planning window.</div>
-            <div><strong>Available:</strong> ${free} SP · <strong>Invested:</strong> ${used} SP · <strong>Historical Total:</strong> ${total} SP</div>
-            <div><strong>Note:</strong> Edit perks only during Particle Synthesis.</div>
+            <div>${translateCopy("Earned through Particle Synthesis. Reallocate freely inside the synthesis planning window.")}</div>
+            <div><strong>${translateCopy("Available:")}</strong> ${free} SP · <strong>${translateCopy("Invested:")}</strong> ${used} SP · <strong>${translateCopy("Historical Total:")}</strong> ${total} SP</div>
+            <div><strong>${translateCopy("Note:")}</strong> ${translateCopy("Edit perks only during Particle Synthesis.")}</div>
           </div>
         `,
       };
@@ -21195,22 +22782,22 @@ function getTooltipContent(topic, context = {}) {
       const q = big(state.science?.quarks ?? 0);
       const life = big(state.science?.lifetimeQuarks ?? 0);
       return {
-        title: "Quarks",
+        title: translateCopy("Quarks"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Condensed on Particle Synthesis at floor(Stored Energy / 100 GJ).</div>
-            <div><strong>Current Balance:</strong> ${formatNumber(q, 2)} (used by all Quantum perks)</div>
-            <div><strong>Lifetime Earned:</strong> ${formatNumber(life, 2)} (statistics only)</div>
+            <div>${translateCopy("Condensed on Particle Synthesis at floor(Stored Energy / 100 GJ).")}</div>
+            <div><strong>${translateCopy("Current Balance:")}</strong> ${translateCopy`${formatNumber(q, 2)} (used by all Quantum perks)`}</div>
+            <div><strong>${translateCopy("Lifetime Earned:")}</strong> ${translateCopy`${formatNumber(life, 2)} (statistics only)`}</div>
           </div>
         `,
       };
     }
     case "devices-locked": {
       return {
-        title: "Devices (Locked)",
+        title: translateCopy("Devices (Locked)"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45;">
-            <div>Unlocks after your first Machine Learning.</div>
+            <div>${translateCopy("Unlocks after your first Machine Learning.")}</div>
             ${infoFooter("machine-learning")}
           </div>
         `,
@@ -21219,10 +22806,10 @@ function getTooltipContent(topic, context = {}) {
 
     default: {
       return {
-        title: "Telemetry Information",
+        title: translateCopy("Telemetry Information"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>Operational metrics and status overview for ${topic}.</div>
+            <div>${translateCopy`Operational metrics and status overview for ${topic}.`}</div>
             ${infoFooter(topic)}
           </div>
         `,
@@ -21283,7 +22870,7 @@ function escapeHtml(str) {
 
 function getBranchLabel(branchId, quantumRevealed) {
   if (branchId === "quantum" && !quantumRevealed) return "???";
-  return BRANCH_LABEL_MAP.get(branchId) || (branchId ? branchId[0].toUpperCase() + branchId.slice(1) : "");
+  return translateCopy(BRANCH_LABEL_MAP.get(branchId) || (branchId ? branchId[0].toUpperCase() + branchId.slice(1) : ""));
 }
 
 /**
@@ -21398,7 +22985,7 @@ function buildGraphEdgesSvg(visibleNodes, layout, hoveredId, activeSet) {
       badges.push({
         x: tx,
         y: ty - 20,
-        label: "AND",
+        label: translateCopy("AND"),
         met: q1Met && q2Met,
       });
       continue;
@@ -21453,7 +23040,7 @@ function buildGraphEdgesSvg(visibleNodes, layout, hoveredId, activeSet) {
       badges.push({
         x: tx,
         y: junctionY,
-        label: node.requiresMode === "OR" ? "OR" : "AND",
+        label: node.requiresMode === "OR" ? translateCopy("OR") : translateCopy("AND"),
         met: node.requiresMode === "OR" ? anyMet : allMet,
       });
     }
@@ -21476,7 +23063,7 @@ function createScienceController(engine, rootContainer) {
   let subtab = "perks"; // 'perks' | 'automation'
   let branchFilter = "all";
   let confirmModalOpen = false;
-  let lastFeedback = "";
+  let lastFeedback = null;
   let lastFeedbackTone = ""; // 'ok' | 'err' | ''
   let hoveredNodeId = null;
 
@@ -21582,23 +23169,23 @@ function createScienceController(engine, rootContainer) {
 
     switch (node.id) {
       case "root":
-        return `Micro Base: ${activeNow.has("root") ? "1.21" : "1.12"} → 1.21`;
+        return translateCopy`Micro Base: ${activeNow.has("root") ? "1.21" : "1.12"} → 1.21`;
       case "s1":
-        return `Base Study Dur: ${activeNow.has("s1") ? "0.40s" : "0.50s"} → 0.40s`;
+        return translateCopy`Base Study Dur: ${activeNow.has("s1") ? "0.40s" : "0.50s"} → 0.40s`;
       case "s10":
-        return `Conv. Cost: ${calculateEffectiveConversionFactor(state, engine.config)} → max(8, base − 2 − q3)`;
+        return translateCopy`Conv. Cost: ${calculateEffectiveConversionFactor(state, engine.config)} → max(8, base − 2 − q3)`;
       case "e10": {
         const sp = state.science?.totalSp ?? 0;
-        return `Mult at ${sp} SP: ${formatNumber(big(1.12).pow(sp), 2)}x`;
+        return translateCopy`Mult at ${sp} SP: ${formatNumber(big(1.12).pow(sp), 2)}x`;
       }
       case "q1":
-        return `Current bonus: ${qNow.q1StudyMult.toFixed(3)}x`;
+        return translateCopy`Current bonus: ${qNow.q1StudyMult.toFixed(3)}x`;
       case "q2":
-        return `Current bonus: ${qNow.q2ProdMult.toFixed(3)}x`;
+        return translateCopy`Current bonus: ${qNow.q2ProdMult.toFixed(3)}x`;
       case "q3":
-        return `Current discount: −${qNow.q3Discount}`;
+        return translateCopy`Current discount: −${qNow.q3Discount}`;
       case "q5":
-        return `Current cost mult: ×${qNow.q5CostMult.toFixed(4)}`;
+        return translateCopy`Current cost mult: ×${qNow.q5CostMult.toFixed(4)}`;
       default:
         return "";
     }
@@ -21626,67 +23213,67 @@ function createScienceController(engine, rootContainer) {
     const singleClick = Boolean(state.science?.singleClickAllocate);
 
     const statusLabel = owned
-      ? `<span class="sci-tip-badge sci-tip-badge--owned">OWNED</span>`
+      ? `<span class="sci-tip-badge sci-tip-badge--owned">${translateCopy("OWNED")}</span>`
       : addCheck.ok
-        ? `<span class="sci-tip-badge sci-tip-badge--avail">AVAILABLE</span>`
-        : `<span class="sci-tip-badge">${escapeHtml(addCheck.blockType === "quarks" ? "LOW Q" : addCheck.blockType === "sp" || addCheck.blockType === "sp_and_quarks" ? "NO SP" : "LOCKED")}</span>`;
+        ? `<span class="sci-tip-badge sci-tip-badge--avail">${translateCopy("AVAILABLE")}</span>`
+        : `<span class="sci-tip-badge">${escapeHtml(addCheck.blockType === "quarks" ? translateCopy("LOW Q") : addCheck.blockType === "sp" || addCheck.blockType === "sp_and_quarks" ? translateCopy("NO SP") : translateCopy("LOCKED"))}</span>`;
 
     const prereqHtml =
       node.requires.length === 0
-        ? `<span class="muted">None (core node)</span>`
+        ? `<span class="muted">${translateCopy("None (core node)")}</span>`
         : node.requires
             .map((reqId) => {
               const rn = SCIENCE_NODE_MAP.get(reqId);
               const rMet = budget.activeSet.has(reqId);
               const rRev = isNodeRevealed(rn, revealCtx);
-              return `<span class="sci-tip-prereq ${rMet ? "sci-tip-prereq--met" : ""}">${escapeHtml(rRev ? rn.name : "???")} ${rMet ? "✓" : "✗"}</span>`;
+              return `<span class="sci-tip-prereq ${rMet ? "sci-tip-prereq--met" : ""}">${escapeHtml(rRev ? translateCopy(rn.name) : "???")} ${rMet ? "✓" : "✗"}</span>`;
             })
-            .join(`<span class="sci-prereq-op">${node.requiresMode}</span>`);
+            .join(`<span class="sci-prereq-op">${translateCopy(node.requiresMode)}</span>`);
 
     const actionHint = owned
-      ? `<div class="sci-tip-hint sci-tip-hint--owned">Already allocated</div>`
+      ? `<div class="sci-tip-hint sci-tip-hint--owned">${translateCopy("Already allocated")}</div>`
       : !state.science?.unlocked
-        ? `<div class="sci-tip-hint">Complete a Particle Synthesis to allocate SP</div>`
+        ? `<div class="sci-tip-hint">${translateCopy("Complete a Particle Synthesis to allocate SP")}</div>`
         : addCheck.ok
-          ? `<div class="sci-tip-hint sci-tip-hint--ready">${singleClick ? "Click to allocate" : "Double-click to allocate"} (${node.cost} SP)</div>`
-          : `<div class="sci-tip-hint sci-tip-hint--blocked">${escapeHtml(addCheck.reason)}</div>`;
+          ? `<div class="sci-tip-hint sci-tip-hint--ready">${translateCopy`${singleClick ? translateCopy("Click to allocate") : translateCopy("Double-click to allocate")} (${node.cost} SP)`}</div>`
+          : `<div class="sci-tip-hint sci-tip-hint--blocked">${escapeHtml(translateMessage(addCheck.reason))}</div>`;
 
     el.innerHTML = `
       <div class="sci-tip-head">
         <span class="sci-branch-text--${node.branch} sci-tip-branch">${escapeHtml(getBranchLabel(node.branch, quantumRevealed).toUpperCase())}</span>
         ${statusLabel}
       </div>
-      <div class="sci-tip-title">${escapeHtml(node.name)} <span class="sci-tip-cost tabular">(${node.cost} SP)</span></div>
+      <div class="sci-tip-title">${escapeHtml(translateMessage(node.name))} <span class="sci-tip-cost tabular">${translateCopy`(${node.cost} SP)`}</span></div>
       <div class="sci-tip-block">
-        <div class="sci-tip-label">Description</div>
-        <p class="sci-tip-desc">${escapeHtml(displayInfo.effectSummary)}</p>
+        <div class="sci-tip-label">${translateCopy("Description")}</div>
+        <p class="sci-tip-desc">${escapeHtml(translateMessage(displayInfo.effectSummary))}</p>
       </div>
       ${minQ > 0 ? `
         <div class="sci-tip-block tabular">
-          <div class="sci-tip-label">Required Quarks</div>
-          <div>Min: <strong>${formatNumber(minQ, 0)} Q</strong> · Current: <strong style="color:${curQ.gte(minQ) ? "var(--tes-teal)" : "var(--tes-danger)"};">${formatNumber(curQ, 2)} Q</strong></div>
+          <div class="sci-tip-label">${translateCopy("Required Quarks")}</div>
+          <div>${translateCopy("Min:")} <strong>${formatNumber(minQ, 0)} Q</strong> ${translateCopy("· Current:")} <strong style="color:${curQ.gte(minQ) ? "var(--tes-teal)" : "var(--tes-danger)"};">${formatNumber(curQ, 2)} Q</strong></div>
         </div>
       ` : ""}
       ${reqPeak > 0 ? `
         <div class="sci-tip-block tabular">
-          <div class="sci-tip-label">Peak Energy Gate (since Synthesis)</div>
-          <div>Req: <strong>${formatEnergy(reqPeak)}</strong> · Peak: <strong style="color:${peakE.gte(reqPeak) || owned ? "var(--tes-teal)" : "var(--tes-danger)"};">${formatEnergy(peakE)}</strong></div>
+          <div class="sci-tip-label">${translateCopy("Peak Energy Gate (since Synthesis)")}</div>
+          <div>${translateCopy("Req:")} <strong>${formatEnergy(reqPeak)}</strong> ${translateCopy("· Peak:")} <strong style="color:${peakE.gte(reqPeak) || owned ? "var(--tes-teal)" : "var(--tes-danger)"};">${formatEnergy(peakE)}</strong></div>
         </div>
       ` : ""}
       ${reqCh ? `
         <div class="sci-tip-block">
-          <div class="sci-tip-label">Challenge Requirement</div>
-          <div>${reqCh.toUpperCase()}: <strong style="color:${state.challenges?.completed?.[reqCh] ? "var(--tes-teal)" : "var(--tes-danger)"};">${state.challenges?.completed?.[reqCh] ? "Completed ✓" : "Not completed"}</strong></div>
+          <div class="sci-tip-label">${translateCopy("Challenge Requirement")}</div>
+          <div>${reqCh.toUpperCase()}: <strong style="color:${state.challenges?.completed?.[reqCh] ? "var(--tes-teal)" : "var(--tes-danger)"};">${state.challenges?.completed?.[reqCh] ? translateCopy("Completed ✓") : translateCopy("Not completed")}</strong></div>
         </div>
       ` : ""}
       ${node.requiresMilestone === "energy1e62" ? `
         <div class="sci-tip-block">
-          <div class="sci-tip-label">Era Milestone</div>
-          <div>100e60 J (1e62 J): ${revealCtx.milestone1e62 ? "Reached ✓" : "Not yet reached"}</div>
+          <div class="sci-tip-label">${translateCopy("Era Milestone")}</div>
+          <div>100e60 J (1e62 J): ${revealCtx.milestone1e62 ? translateCopy("Reached ✓") : translateCopy("Not yet reached")}</div>
         </div>
       ` : ""}
       <div class="sci-tip-block">
-        <div class="sci-tip-label">Prerequisites (${node.requiresMode})</div>
+        <div class="sci-tip-label">${translateCopy`Prerequisites (${translateCopy(node.requiresMode)})`}</div>
         <div class="sci-tip-prereqs">${prereqHtml}</div>
       </div>
       ${actionHint}
@@ -21740,7 +23327,7 @@ function createScienceController(engine, rootContainer) {
     const res = engine.openSynthesisPlanning();
     if (!res.ok) return res;
     confirmModalOpen = true;
-    lastFeedback = "";
+    lastFeedback = null;
     lastFeedbackTone = "";
     hideTooltip();
     render(true);
@@ -21750,7 +23337,7 @@ function createScienceController(engine, rootContainer) {
   function closeSynthesisModal() {
     engine.cancelSynthesisPlanning();
     confirmModalOpen = false;
-    lastFeedback = "";
+    lastFeedback = null;
     lastFeedbackTone = "";
     render(true);
   }
@@ -21759,7 +23346,7 @@ function createScienceController(engine, rootContainer) {
     const res = engine.allocateSciencePerk(nodeId);
     if (res.ok) {
       const nodeName = SCIENCE_NODE_MAP.get(nodeId)?.name ?? nodeId;
-      lastFeedback = `Allocated: ${nodeName}`;
+      lastFeedback = () => translateCopy`Allocated: ${translateCopy(nodeName)}`;
       lastFeedbackTone = "ok";
       hideTooltip();
       if (res.unlockedGeneratorNow) {
@@ -21768,11 +23355,11 @@ function createScienceController(engine, rootContainer) {
       window.__TES_RENDERER__?.render?.();
       render(true);
     } else {
-      lastFeedback = res.reason || "Cannot allocate perk.";
+      lastFeedback = () => res.reason ? translateMessage(res.reason) : translateCopy("Cannot allocate perk.");
       lastFeedbackTone = "err";
       const fb = hostEl?.querySelector('[data-sci-field="feedback"]');
       if (fb) {
-        fb.textContent = lastFeedback;
+        fb.textContent = lastFeedback?.() ?? "";
         fb.className = "sci-feedback sci-feedback--err";
         fb.style.display = "inline-flex";
       }
@@ -21788,28 +23375,28 @@ function createScienceController(engine, rootContainer) {
     const addCheck = canAddNode(node.id, budget.activeSet, budget.total, revealCtx);
 
     let statusKey = "locked";
-    let statusText = "LOCKED";
+    let statusText = translateCopy("LOCKED");
     if (owned) {
       statusKey = "owned";
-      statusText = "OWNED";
+      statusText = translateCopy("OWNED");
     } else if (addCheck.ok) {
       statusKey = "available";
-      statusText = "OPEN";
+      statusText = translateCopy("OPEN");
     } else if (addCheck.blockType === "challenge") {
       statusKey = "locked";
-      statusText = reqCh ? reqCh.toUpperCase() : "CHAL";
+      statusText = reqCh ? reqCh.toUpperCase() : translateCopy("CHAL");
     } else if (addCheck.blockType === "peak_energy") {
       statusKey = "locked";
-      statusText = "PEAK E";
+      statusText = translateCopy("PEAK E");
     } else if (addCheck.blockType === "sp_and_quarks") {
       statusKey = "nosp";
       statusText = "SP+Q";
     } else if (addCheck.blockType === "quarks") {
       statusKey = "lowq";
-      statusText = "LOW Q";
+      statusText = translateCopy("LOW Q");
     } else if (prereqsMet && addCheck.blockType === "sp") {
       statusKey = "nosp";
-      statusText = "NO SP";
+      statusText = translateCopy("NO SP");
     }
 
     const qPart = minQ > 0 ? ` · ${formatNumber(minQ, 0)}Q` : "";
@@ -21826,14 +23413,14 @@ function createScienceController(engine, rootContainer) {
         style="left:${pos.x}px; top:${pos.y}px; width:${NODE_W}px; height:${NODE_H}px;"
         data-sci-action="node-click"
         data-node-id="${node.id}"
-        aria-label="${escapeHtml(`${node.name} (${node.cost} SP${qPart}${extraBadge}) — ${statusText}`)}"
+        aria-label="${escapeHtml(translateCopy`${translateCopy(node.name)} (${node.cost} SP${qPart}${extraBadge}) — ${statusText}`)}"
       >
         <div class="sci-node-top">
           <span class="sci-node-cost tabular">${node.cost} SP${qPart}${extraBadge}</span>
           <span class="sci-node-badge">${statusText}</span>
         </div>
         <div class="sci-node-bottom">
-          <div class="sci-node-name">${escapeHtml(node.name)}</div>
+          <div class="sci-node-name">${escapeHtml(translateMessage(node.name))}</div>
           <span class="sci-node-id" aria-hidden="true">${escapeHtml(node.id)}</span>
         </div>
       </button>
@@ -21863,8 +23450,8 @@ function createScienceController(engine, rootContainer) {
     if (!hasA1 && !hasS12) {
       return `
         <div class="sci-auto-empty">
-          <h3>Automation Locked</h3>
-          <p>Allocate <strong>Auto Buyer (a1)</strong> in the Life Quality branch to unlock cycle-based automation.</p>
+          <h3>${translateCopy("Automation Locked")}</h3>
+          <p>${translateCopy("Allocate")} <strong>${translateCopy("Auto Buyer (a1)")}</strong> ${translateCopy("in the Life Quality branch to unlock cycle-based automation.")}</p>
         </div>
       `;
     }
@@ -21880,27 +23467,27 @@ function createScienceController(engine, rootContainer) {
           <div class="sci-auto-device-row">
             <label class="sci-auto-check">
               <input type="checkbox" data-sci-auto-device-enable="${deviceId}" ${checked ? "checked" : ""} />
-              <span>${escapeHtml(el.name)}</span>
+              <span>${escapeHtml(translateMessage(el.name))}</span>
             </label>
             ${hasA2 && !el.unique ? `
               <select class="sci-input sci-input--sm" data-sci-auto-device-mode="${deviceId}">
-                <option value="unit" ${curMode === "unit" ? "selected" : ""}>Buy 1</option>
-                <option value="bulk10" ${curMode === "bulk10" ? "selected" : ""}>Buy 10</option>
-                <option value="max" ${curMode === "max" ? "selected" : ""}>Buy Max</option>
+                <option value="unit" ${curMode === "unit" ? "selected" : ""}>${translateCopy("Buy 1")}</option>
+                <option value="bulk10" ${curMode === "bulk10" ? "selected" : ""}>${translateCopy("Buy 10")}</option>
+                <option value="max" ${curMode === "max" ? "selected" : ""}>${translateCopy("Buy Max")}</option>
               </select>
-            ` : `<span class="muted" style="font-size:0.75rem;">${el.unique ? "Unique" : "1 / cycle"}</span>`}
+            ` : `<span class="muted" style="font-size:0.75rem;">${el.unique ? translateCopy("Unique") : translateCopy("1 / cycle")}</span>`}
             <input
               type="number"
               min="0"
-              placeholder="${el.unique ? "1" : "No limit"}"
+              placeholder="${el.unique ? "1" : translateCopy("No limit")}"
               value="${limitVal}"
               class="sci-input sci-input--sm"
               data-sci-auto-device-limit="${deviceId}"
               ${el.unique ? "disabled" : ""}
             />
             <div class="sci-btn-row">
-              <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="move-auto-device" data-device-id="${deviceId}" data-dir="-1" ${idx === 0 ? "disabled" : ""} aria-label="Move up">↑</button>
-              <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="move-auto-device" data-device-id="${deviceId}" data-dir="1" ${idx === auto.buyOrder.length - 1 ? "disabled" : ""} aria-label="Move down">↓</button>
+              <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="move-auto-device" data-device-id="${deviceId}" data-dir="-1" ${idx === 0 ? "disabled" : ""} aria-label="${translateCopy("Move up")}">↑</button>
+              <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="move-auto-device" data-device-id="${deviceId}" data-dir="1" ${idx === auto.buyOrder.length - 1 ? "disabled" : ""} aria-label="${translateCopy("Move down")}">↓</button>
             </div>
           </div>
         `;
@@ -21910,14 +23497,14 @@ function createScienceController(engine, rootContainer) {
     const bpPreview = hasA8 ? evaluateBackpropagatorAutoBuy(state, engine.config, auto) : null;
 
     const rulesRows = (auto.rules ?? []).map((r, idx) => {
-      const waitMsg = auto.ruleWaitReasons?.[r.id] || "Pending next cycle";
+      const waitMsg = auto.ruleWaitReasons?.[r.id] || translateCopy("Pending next cycle");
       return `
         <div class="sci-routing-row" style="grid-template-columns: auto 1fr auto auto auto auto;">
-          <input type="checkbox" data-sci-rule-toggle="${r.id}" ${r.enabled ? "checked" : ""} aria-label="Enable rule ${idx + 1}" />
+          <input type="checkbox" data-sci-rule-toggle="${r.id}" ${r.enabled ? "checked" : ""} aria-label="${translateCopy`Enable rule ${idx + 1}`}" />
           <span class="tabular" style="font-size:0.78rem;">
-            <strong>${idx + 1}.</strong> If <em>${escapeHtml(r.trigger)}</em> ${escapeHtml(r.op)} ${r.value} →
-            <strong>${r.action === "switchPreset" ? `Preset ${Number(r.targetValue) + 1}` : `${r.action === "switchSecondaryTarget" ? "2nd Target" : "Target"} ${escapeHtml(r.targetValue)}`}</strong>
-            <span class="muted">(${escapeHtml(r.scope)} · ${escapeHtml(waitMsg)})</span>
+            <strong>${idx + 1}.</strong> ${translateCopy("If")} <em>${escapeHtml(isPtBr() ? translateCopy(RULE_TRIGGER_TYPES.find(type => type.id === r.trigger)?.label ?? r.trigger) : r.trigger)}</em> ${escapeHtml(r.op)} ${r.value} →
+            <strong>${r.action === "switchPreset" ? translateCopy`Preset ${Number(r.targetValue) + 1}` : `${r.action === "switchSecondaryTarget" ? translateCopy("2nd Target") : translateCopy("Target")} ${escapeHtml(r.targetValue)}`}</strong>
+            <span class="muted">(${escapeHtml(isPtBr() ? translateCopy(RULE_SCOPES.find(scope => scope.id === r.scope)?.label ?? r.scope) : r.scope)} · ${escapeHtml(translateMessage(waitMsg))})</span>
           </span>
           <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="move-rule" data-rule-id="${r.id}" data-dir="-1" ${idx === 0 ? "disabled" : ""}>↑</button>
           <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="move-rule" data-rule-id="${r.id}" data-dir="1" ${idx === auto.rules.length - 1 ? "disabled" : ""}>↓</button>
@@ -21930,41 +23517,41 @@ function createScienceController(engine, rootContainer) {
       <div class="sci-auto-grid">
         <section class="sci-auto-card">
           <div class="sci-auto-card-head">
-            <h3>Automation Controller</h3>
+            <h3>${translateCopy("Automation Controller")}</h3>
             <label class="sci-toggle">
               <input type="checkbox" data-sci-auto-toggle="masterEnabled" ${auto.masterEnabled ? "checked" : ""} ${hasA1 ? "" : "disabled"} />
               <span>${auto.masterEnabled ? "ON" : "OFF"}</span>
             </label>
           </div>
           <div class="sci-auto-status-row tabular">
-            <span>Cycle: <strong>${intervalInfo.intervalMs} ms</strong> (${escapeHtml(intervalInfo.source)})</span>
-            <span>Global: <strong>${intervalInfo.globalIntervalMs} ms</strong></span>
+            <span>${translateCopy("Cycle:")} <strong>${intervalInfo.intervalMs} ms</strong> (${escapeHtml(translateMessage(intervalInfo.source))})</span>
+            <span>${translateCopy("Global:")} <strong>${intervalInfo.globalIntervalMs} ms</strong></span>
           </div>
           <div class="sci-btn-row" style="margin-top:6px; gap:8px; align-items:center;">
-            <span class="muted" style="font-size:0.75rem;">Slow override (ms, min ${intervalInfo.globalIntervalMs}):</span>
-            <input type="number" min="${intervalInfo.globalIntervalMs}" step="100" placeholder="Global (${intervalInfo.globalIntervalMs})" value="${auto.cycleOverrideMs != null && auto.cycleOverrideMs > intervalInfo.globalIntervalMs ? auto.cycleOverrideMs : ""}" title="Minimum ${intervalInfo.globalIntervalMs} ms. Unlock Clock Divider (a4), Servo Motors (a7), Photonics (a10), or Singularity (a14) to run faster." class="sci-input sci-input--sm" data-sci-auto-override />
+            <span class="muted" style="font-size:0.75rem;">${translateCopy`Slow override (ms, min ${intervalInfo.globalIntervalMs}):`}</span>
+            <input type="number" min="${intervalInfo.globalIntervalMs}" step="100" placeholder="${translateCopy`Global (${intervalInfo.globalIntervalMs})`}" value="${auto.cycleOverrideMs != null && auto.cycleOverrideMs > intervalInfo.globalIntervalMs ? auto.cycleOverrideMs : ""}" title="${translateCopy`Minimum ${intervalInfo.globalIntervalMs} ms. Unlock Clock Divider (a4), Servo Motors (a7), Photonics (a10), or Singularity (a14) to run faster.`}" class="sci-input sci-input--sm" data-sci-auto-override />
           </div>
           <div class="sci-cycle-bar"><div class="sci-cycle-bar-fill" style="width:${pct.toFixed(1)}%"></div></div>
           <div class="sci-last-results">
-            <div>Buyer: <strong>${escapeHtml(auto.lastResults.buyer)}</strong></div>
-            <div>Allocation: <strong>${escapeHtml(auto.lastResults.allocation)}</strong></div>
-            <div>Rules: <strong>${escapeHtml(auto.lastResults.rules ?? "Idle")}</strong></div>
-            <div>BP: <strong>${escapeHtml(auto.lastResults.backprop ?? "Idle")}</strong></div>
-            <div>ML: <strong>${escapeHtml(auto.lastResults.ml)}</strong> · SO: <strong>${escapeHtml(auto.lastResults.so)}</strong></div>
+            <div>${translateCopy("Buyer:")} <strong>${escapeHtml(translateMessage(auto.lastResults.buyer))}</strong></div>
+            <div>${translateCopy("Allocation:")} <strong>${escapeHtml(translateMessage(auto.lastResults.allocation))}</strong></div>
+            <div>${translateCopy("Rules:")} <strong>${escapeHtml(translateMessage(auto.lastResults.rules ?? translateCopy("Idle")))}</strong></div>
+            <div>BP: <strong>${escapeHtml(translateMessage(auto.lastResults.backprop ?? translateCopy("Idle")))}</strong></div>
+            <div>ML: <strong>${escapeHtml(translateMessage(auto.lastResults.ml))}</strong> · SO: <strong>${escapeHtml(translateMessage(auto.lastResults.so))}</strong></div>
           </div>
         </section>
 
         ${hasA11 ? `
           <section class="sci-auto-card">
-            <h3>Automation Presets (a11)</h3>
-            <p class="muted">Save or load 5 complete automation profiles.</p>
+            <h3>${translateCopy("Automation Presets (a11)")}</h3>
+            <p class="muted">${translateCopy("Save or load 5 complete automation profiles.")}</p>
             <div style="display:flex; flex-direction:column; gap:6px;">
               ${(auto.profiles ?? []).map((p, i) => `
                 <div class="sci-btn-row" style="justify-content:space-between; align-items:center;">
-                  <span>${i === auto.activeProfileIndex ? "● " : ""}${escapeHtml(p.name)}</span>
+                  <span>${i === auto.activeProfileIndex ? "● " : ""}${escapeHtml(p.name === `Profile ${i + 1}` ? translateCopy`Profile ${i + 1}` : p.name)}</span>
                   <div class="sci-btn-row">
-                    <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="save-profile" data-idx="${i}">Save</button>
-                    <button type="button" class="btn-primary sci-btn-xs" data-sci-action="load-profile" data-idx="${i}">Load</button>
+                    <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="save-profile" data-idx="${i}">${translateCopy("Save")}</button>
+                    <button type="button" class="btn-primary sci-btn-xs" data-sci-action="load-profile" data-idx="${i}">${translateCopy("Load")}</button>
                   </div>
                 </div>
               `).join("")}
@@ -21974,10 +23561,10 @@ function createScienceController(engine, rootContainer) {
 
         ${hasS12 ? `
           <section class="sci-auto-card">
-            <h3>Artificial Intelligence (s12)</h3>
-            <p class="muted">Select a second distinct Microprocessor target (receives full direct bonus using its own Transistors).</p>
+            <h3>${translateCopy("Artificial Intelligence (s12)")}</h3>
+            <p class="muted">${translateCopy("Select a second distinct Microprocessor target (receives full direct bonus using its own Transistors).")}</p>
             <select class="sci-input" data-sci-s12-target>
-              <option value="">None</option>
+              <option value="">${translateCopy("None")}</option>
               ${STUDY_TIE_BREAK.filter((t) => t !== state.devices?.microprocessor?.target && (t === "AImp" || t === "AUpg" || state.unlocks?.[t])).map((t) => `
                 <option value="${t}" ${state.devices?.microprocessor?.secondaryTarget === t ? "selected" : ""}>${t}</option>
               `).join("")}
@@ -21988,7 +23575,7 @@ function createScienceController(engine, rootContainer) {
         ${hasA1 ? `
           <section class="sci-auto-card sci-auto-card--wide">
             <div class="sci-auto-card-head">
-              <h3>Auto Buyer (a1${hasA2 ? ", a2" : ""}${hasA5 ? ", a5" : ""})</h3>
+              <h3>${translateCopy`Auto Buyer (a1${hasA2 ? ", a2" : ""}${hasA5 ? ", a5" : ""})`}</h3>
               <label class="sci-toggle">
                 <input type="checkbox" data-sci-auto-toggle="autoBuyerEnabled" ${auto.autoBuyerEnabled ? "checked" : ""} />
                 <span>${auto.autoBuyerEnabled ? "ON" : "OFF"}</span>
@@ -21998,11 +23585,11 @@ function createScienceController(engine, rootContainer) {
               <div class="sci-btn-row" style="margin-bottom:10px; flex-wrap:wrap; align-items:center;">
                 <label class="sci-toggle">
                   <input type="checkbox" data-sci-auto-toggle="energyReserveEnabled" ${auto.energyReserveEnabled ? "checked" : ""} />
-                  <span>Priority Reserve (a5):</span>
+                  <span>${translateCopy("Priority Reserve (a5):")}</span>
                 </label>
                 <select class="sci-input sci-input--sm" data-sci-reserve-device>
-                  <option value="">None</option>
-                  ${AUTOMATION_DEVICE_ORDER.map((id) => `<option value="${id}" ${auto.energyReserveDeviceId === id ? "selected" : ""}>${escapeHtml(getElement(id)?.name ?? id)}</option>`).join("")}
+                  <option value="">${translateCopy("None")}</option>
+                  ${AUTOMATION_DEVICE_ORDER.map((id) => `<option value="${id}" ${auto.energyReserveDeviceId === id ? "selected" : ""}>${escapeHtml(translateMessage(getElement(id)?.name ?? id))}</option>`).join("")}
                 </select>
               </div>
             ` : ""}
@@ -22013,38 +23600,38 @@ function createScienceController(engine, rootContainer) {
         ${hasA3 ? `
           <section class="sci-auto-card sci-auto-card--wide">
             <div class="sci-auto-card-head">
-              <h3>Auto-Allocation &amp; Transistors (a3)</h3>
+              <h3>${translateCopy("Auto-Allocation &amp; Transistors (a3)")}</h3>
               <div class="sci-btn-row" style="gap:12px;">
                 <label class="sci-toggle">
                   <input type="checkbox" data-sci-auto-toggle="transistorBuyEnabled" ${auto.transistorBuyEnabled ? "checked" : ""} />
-                  <span>Buy Transistors</span>
+                  <span>${translateCopy("Buy Transistors")}</span>
                 </label>
                 <label class="sci-toggle">
                   <input type="checkbox" data-sci-auto-toggle="transistorAllocEnabled" ${auto.transistorAllocEnabled ? "checked" : ""} />
-                  <span>Allocate Preset</span>
+                  <span>${translateCopy("Allocate Preset")}</span>
                 </label>
               </div>
             </div>
             <div class="sci-btn-row" style="flex-wrap:wrap; gap:10px; align-items:center;">
               ${hasA2 ? `
-                <label class="sci-weight-field"><span>Buy Mode</span>
+                <label class="sci-weight-field"><span>${translateCopy("Buy Mode")}</span>
                   <select class="sci-input sci-input--sm" data-sci-auto-select="transistorBuyMode">
-                    <option value="unit" ${auto.transistorBuyMode === "unit" ? "selected" : ""}>Buy 1</option>
-                    <option value="bulk10" ${auto.transistorBuyMode === "bulk10" ? "selected" : ""}>Buy 10</option>
-                    <option value="max" ${auto.transistorBuyMode === "max" ? "selected" : ""}>Buy Max</option>
+                    <option value="unit" ${auto.transistorBuyMode === "unit" ? "selected" : ""}>${translateCopy("Buy 1")}</option>
+                    <option value="bulk10" ${auto.transistorBuyMode === "bulk10" ? "selected" : ""}>${translateCopy("Buy 10")}</option>
+                    <option value="max" ${auto.transistorBuyMode === "max" ? "selected" : ""}>${translateCopy("Buy Max")}</option>
                   </select>
                 </label>
               ` : ""}
-              <label class="sci-weight-field"><span>Cap</span>
-                <input type="number" min="0" placeholder="No cap" value="${auto.transistorCap ?? ""}" class="sci-input sci-input--sm" data-sci-auto-optnum="transistorCap" />
+              <label class="sci-weight-field"><span>${translateCopy("Cap")}</span>
+                <input type="number" min="0" placeholder="${translateCopy("No cap")}" value="${auto.transistorCap ?? ""}" class="sci-input sci-input--sm" data-sci-auto-optnum="transistorCap" />
               </label>
               ${!hasEC01 ? `
-                <label class="sci-weight-field"><span>Target Study</span>
+                <label class="sci-weight-field"><span>${translateCopy("Target Study")}</span>
                   <select class="sci-input sci-input--sm" data-sci-auto-select="transistorSingleTarget">
                     ${STUDY_TIE_BREAK.map((t) => `<option value="${t}" ${auto.transistorSingleTarget === t ? "selected" : ""}>${t}</option>`).join("")}
                   </select>
                 </label>
-              ` : `<span class="muted" style="font-size:0.78rem;">Using Device Preset <strong>${escapeHtml(state.devicePresets?.[auto.activePresetIndex]?.name ?? `Preset ${auto.activePresetIndex + 1}`)}</strong> (manage in Devices tab).</span>`}
+              ` : `<span class="muted" style="font-size:0.78rem;">${translateCopy("Using Device Preset")} <strong>${escapeHtml(state.devicePresets?.[auto.activePresetIndex]?.name ?? translateCopy`Preset ${auto.activePresetIndex + 1}`)}</strong> ${translateCopy("(manage in Devices tab).")}</span>`}
             </div>
           </section>
         ` : ""}
@@ -22052,31 +23639,31 @@ function createScienceController(engine, rootContainer) {
         ${hasA8 && bpPreview ? `
           <section class="sci-auto-card sci-auto-card--wide">
             <div class="sci-auto-card-head">
-              <h3>Auto Backpropagation (a8)</h3>
+              <h3>${translateCopy("Auto Backpropagation (a8)")}</h3>
               <label class="sci-toggle">
                 <input type="checkbox" data-sci-auto-toggle="backpropEnabled" ${auto.backpropEnabled ? "checked" : ""} />
                 <span>${auto.backpropEnabled ? "ON" : "OFF"}</span>
               </label>
             </div>
             <div class="sci-btn-row" style="flex-wrap:wrap; gap:10px; align-items:center;">
-              <label class="sci-weight-field"><span>Mode</span>
+              <label class="sci-weight-field"><span>${translateCopy("Mode")}</span>
                 <select class="sci-input sci-input--sm" data-sci-auto-select="backpropMode">
-                  <option value="safe" ${auto.backpropMode === "safe" ? "selected" : ""}>Safe (default)</option>
-                  <option value="immediate" ${auto.backpropMode === "immediate" ? "selected" : ""}>Immediate</option>
-                  <option value="reserved" ${auto.backpropMode === "reserved" ? "selected" : ""}>Reserved</option>
+                  <option value="safe" ${auto.backpropMode === "safe" ? "selected" : ""}>${translateCopy("Safe (default)")}</option>
+                  <option value="immediate" ${auto.backpropMode === "immediate" ? "selected" : ""}>${translateCopy("Immediate")}</option>
+                  <option value="reserved" ${auto.backpropMode === "reserved" ? "selected" : ""}>${translateCopy("Reserved")}</option>
                 </select>
               </label>
-              <label class="sci-weight-field"><span>Max Level</span>
+              <label class="sci-weight-field"><span>${translateCopy("Max Level")}</span>
                 <input type="number" min="0" max="12" value="${auto.backpropCap ?? 12}" class="sci-input sci-input--sm" data-sci-auto-num="backpropCap" />
               </label>
               ${auto.backpropMode === "reserved" ? `
-                <label class="sci-weight-field"><span>Reserve ARed</span>
+                <label class="sci-weight-field"><span>${translateCopy("Reserve ARed")}</span>
                   <input type="number" min="0" value="${auto.backpropReserveARed ?? 1500}" class="sci-input sci-input--sm" data-sci-auto-num="backpropReserveARed" />
                 </label>
               ` : ""}
             </div>
             <div class="tabular muted" style="margin-top:8px; font-size:0.8rem;">
-              Preview Lv. ${bpPreview.level} → ${bpPreview.nextLevel}: ARed ${bpPreview.curARed} → ${bpPreview.afterARed} · Mult ${bpPreview.beforeMult.toNumber().toFixed(2)}× → ${bpPreview.afterMult.toNumber().toFixed(2)}× — <strong>${escapeHtml(bpPreview.reason)}</strong>
+              ${translateCopy`Preview Lv. ${bpPreview.level} → ${bpPreview.nextLevel}: ARed ${bpPreview.curARed} → ${bpPreview.afterARed} · Mult ${bpPreview.beforeMult.toNumber().toFixed(2)}× → ${bpPreview.afterMult.toNumber().toFixed(2)}× —`} <strong>${escapeHtml(translateMessage(bpPreview.reason))}</strong>
             </div>
           </section>
         ` : ""}
@@ -22084,51 +23671,51 @@ function createScienceController(engine, rootContainer) {
         ${hasA6 || hasA9 ? `
           <section class="sci-auto-card sci-auto-card--wide">
             <div class="sci-auto-card-head">
-              <h3>Rules Editor (${hasA6 ? "a6 Presets" : ""}${hasA6 && hasA9 ? " · " : ""}${hasA9 ? "a9 Targets" : ""})</h3>
+              <h3>${translateCopy`Rules Editor (${hasA6 ? translateCopy("a6 Presets") : ""}${hasA6 && hasA9 ? " · " : ""}${hasA9 ? translateCopy("a9 Targets") : ""})`}</h3>
               <label class="sci-toggle">
                 <input type="checkbox" data-sci-auto-toggle="rulesEnabled" ${auto.rulesEnabled ? "checked" : ""} />
                 <span>${auto.rulesEnabled ? "ON" : "OFF"}</span>
               </label>
             </div>
-            <div class="sci-routing-list">${rulesRows || `<div class="muted" style="font-size:0.8rem;">No rules configured yet.</div>`}</div>
+            <div class="sci-routing-list">${rulesRows || `<div class="muted" style="font-size:0.8rem;">${translateCopy("No rules configured yet.")}</div>`}</div>
             <div class="sci-btn-row" style="margin-top:10px; flex-wrap:wrap; gap:6px; align-items:center;" id="sci-rule-builder">
               <select class="sci-input sci-input--sm" data-rule-new="trigger">
-                ${RULE_TRIGGER_TYPES.map((t) => `<option value="${t.id}">${escapeHtml(t.label)}</option>`).join("")}
+                ${RULE_TRIGGER_TYPES.map((t) => `<option value="${t.id}">${escapeHtml(translateMessage(t.label))}</option>`).join("")}
               </select>
               <select class="sci-input sci-input--sm" data-rule-new="op">
-                <option value=">=">&gt;=</option><option value="<=">&lt;=</option><option value=">">&gt;</option><option value="<">&lt;</option><option value="==">==</option>
+                <option value=">=">${translateCopy("&gt;=")}</option><option value="<=">${translateCopy("&lt;=")}</option><option value=">">${translateCopy("&gt;")}</option><option value="<">${translateCopy("&lt;")}</option><option value="==">==</option>
               </select>
-              <input type="number" value="1" class="sci-input sci-input--sm" style="width:90px;" data-rule-new="value" placeholder="Value" />
+              <input type="number" value="1" class="sci-input sci-input--sm" style="width:90px;" data-rule-new="value" placeholder="${translateCopy("Value")}" />
               <select class="sci-input sci-input--sm" data-rule-new="action">
-                ${hasA6 ? `<option value="switchPreset">Switch Preset</option>` : ""}
-                ${hasA9 ? `<option value="switchMicroTarget">Switch Micro Target</option>` : ""}
-                ${hasA9 && hasS12 ? `<option value="switchSecondaryTarget">Switch 2nd Target</option>` : ""}
+                ${hasA6 ? `<option value="switchPreset">${translateCopy("Switch Preset")}</option>` : ""}
+                ${hasA9 ? `<option value="switchMicroTarget">${translateCopy("Switch Micro Target")}</option>` : ""}
+                ${hasA9 && hasS12 ? `<option value="switchSecondaryTarget">${translateCopy("Switch 2nd Target")}</option>` : ""}
               </select>
-              <input type="text" value="0" class="sci-input sci-input--sm" style="width:80px;" data-rule-new="targetValue" placeholder="0-4 or AImp" />
+              <input type="text" value="0" class="sci-input sci-input--sm" style="width:80px;" data-rule-new="targetValue" placeholder="${translateCopy("0-4 or AImp")}" />
               <select class="sci-input sci-input--sm" data-rule-new="scope">
-                ${RULE_SCOPES.map((s) => `<option value="${s.id}">${escapeHtml(s.label)}</option>`).join("")}
+                ${RULE_SCOPES.map((s) => `<option value="${s.id}">${escapeHtml(translateMessage(s.label))}</option>`).join("")}
               </select>
-              <button type="button" class="btn-primary sci-btn-xs" data-sci-action="add-rule">Add Rule</button>
+              <button type="button" class="btn-primary sci-btn-xs" data-sci-action="add-rule">${translateCopy("Add Rule")}</button>
             </div>
           </section>
         ` : ""}
 
         ${hasA12 || hasA13 ? `
           <section class="sci-auto-card sci-auto-card--wide">
-            <h3>Reset Autobuyers</h3>
+            <h3>${translateCopy("Reset Autobuyers")}</h3>
             <div class="sci-reset-auto-grid">
               ${hasA12 ? `
                 <div class="sci-mini-ctrl">
                   <label class="sci-toggle">
                     <input type="checkbox" data-sci-auto-toggle="autoMlEnabled" ${auto.autoMlEnabled ? "checked" : ""} />
-                    <span>Auto ML (a12)</span>
+                    <span>${translateCopy("Auto ML (a12)")}</span>
                   </label>
-                  <label class="sci-weight-field"><span>Min Interval (s)</span>
+                  <label class="sci-weight-field"><span>${translateCopy("Min Interval (s)")}</span>
                     <input type="number" min="0" step="1" value="${auto.autoMlMinInterval ?? 0}" class="sci-input sci-input--sm" data-sci-auto-num="autoMlMinInterval" />
                   </label>
                   <div class="sci-btn-row" style="flex-wrap:wrap; gap:6px;">
                     ${["0", "1", "2", "3"].map((so) => `
-                      <label class="sci-weight-field"><span>SO${so}${so === "3" ? "+" : ""} Max</span>
+                      <label class="sci-weight-field"><span>${translateCopy`SO${so}${so === "3" ? "+" : ""} Max`}</span>
                         <input type="number" min="1" value="${auto.autoMlMaxBySo?.[so] ?? 6}" class="sci-input sci-input--sm" style="width:58px;" data-sci-ml-by-so="${so}" />
                       </label>
                     `).join("")}
@@ -22139,16 +23726,16 @@ function createScienceController(engine, rootContainer) {
                 <div class="sci-mini-ctrl">
                   <label class="sci-toggle">
                     <input type="checkbox" data-sci-auto-toggle="autoSoEnabled" ${auto.autoSoEnabled ? "checked" : ""} />
-                    <span>Auto SO (a13)</span>
+                    <span>${translateCopy("Auto SO (a13)")}</span>
                   </label>
                   <div class="sci-btn-row" style="flex-wrap:wrap; gap:6px;">
-                    <label class="sci-weight-field"><span>Max SO</span>
+                    <label class="sci-weight-field"><span>${translateCopy("Max SO")}</span>
                       <input type="number" min="0" value="${auto.autoSoMax ?? 3}" class="sci-input sci-input--sm" style="width:58px;" data-sci-auto-num="autoSoMax" />
                     </label>
-                    <label class="sci-weight-field"><span>Min ML</span>
+                    <label class="sci-weight-field"><span>${translateCopy("Min ML")}</span>
                       <input type="number" min="1" value="${auto.autoSoMinMl ?? 6}" class="sci-input sci-input--sm" style="width:58px;" data-sci-auto-num="autoSoMinMl" />
                     </label>
-                    <label class="sci-weight-field"><span>Min Int (s)</span>
+                    <label class="sci-weight-field"><span>${translateCopy("Min Int (s)")}</span>
                       <input type="number" min="0" value="${auto.autoSoMinInterval ?? 0}" class="sci-input sci-input--sm" style="width:64px;" data-sci-auto-num="autoSoMinInterval" />
                     </label>
                   </div>
@@ -22175,20 +23762,20 @@ function createScienceController(engine, rootContainer) {
     const curQ = big(sc?.quarks ?? 0);
     const nextCost = owned < maxCells ? calculatePowerCellCost(owned, engine.config) : big(0);
     const maxBuyLive = calculateMaxAffordablePowerCells(owned, curQ, engine.config);
-    const costLabel = owned >= maxCells ? "MAXED" : `${formatNumber(nextCost, 2)} Quarks`;
+    const costLabel = owned >= maxCells ? translateCopy("MAXED") : translateCopy`${formatNumber(nextCost, 2)} Quarks`;
 
     return `
-      <section class="sci-cells-bar" aria-label="Power Cells">
+      <section class="sci-cells-bar" aria-label="${translateCopy("Power Cells")}">
         <div class="sci-cells-simple tabular">
-          <span class="sci-cells-label">Power Cell Amount: <strong data-sci-field="cell-amount">${owned}</strong></span>
+          <span class="sci-cells-label">${translateCopy("Power Cell Amount:")} <strong data-sci-field="cell-amount">${owned}</strong></span>
           <span class="sci-cells-sep">·</span>
-          <span>Current Capacity: <strong data-sci-field="cell-capacity">${formatEnergy(cap)}</strong></span>
+          <span>${translateCopy("Current Capacity:")} <strong data-sci-field="cell-capacity">${formatEnergy(cap)}</strong></span>
           <span class="sci-cells-sep">·</span>
-          <span>Cost for next Power Cell: <strong data-sci-field="cell-next-cost">${costLabel}</strong></span>
+          <span>${translateCopy("Cost for next Power Cell:")} <strong data-sci-field="cell-next-cost">${costLabel}</strong></span>
         </div>
         <div class="sci-btn-row">
-          <button type="button" class="btn-primary sci-btn-xs" data-sci-action="buy-cell-1" data-sci-field="buy-cell-1" ${owned >= maxCells || curQ.lt(nextCost) ? "disabled" : ""}>Buy 1</button>
-          <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="buy-cell-max" data-sci-field="buy-cell-max" ${maxBuyLive <= 0 ? "disabled" : ""}>Buy Max (${maxBuyLive})</button>
+          <button type="button" class="btn-primary sci-btn-xs" data-sci-action="buy-cell-1" data-sci-field="buy-cell-1" ${owned >= maxCells || curQ.lt(nextCost) ? "disabled" : ""}>${translateCopy("Buy 1")}</button>
+          <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="buy-cell-max" data-sci-field="buy-cell-max" ${maxBuyLive <= 0 ? "disabled" : ""}>${translateCopy`Buy Max (${maxBuyLive})`}</button>
         </div>
       </section>
     `;
@@ -22209,34 +23796,34 @@ function createScienceController(engine, rootContainer) {
       <div class="tes-modal-overlay tes-modal-overlay--active" data-sci-overlay="confirm">
         <div class="tes-modal-card sci-confirm-card" role="dialog" aria-modal="true" aria-labelledby="sci-confirm-title">
           <div class="tes-modal-header">
-            <h3 id="sci-confirm-title">Confirm Particle Synthesis</h3>
-            <button type="button" class="btn-icon-only" data-sci-action="close-confirm" aria-label="Close">✕</button>
+            <h3 id="sci-confirm-title">${translateCopy("Confirm Particle Synthesis")}</h3>
+            <button type="button" class="btn-icon-only" data-sci-action="close-confirm" aria-label="${translateCopy("Close")}">✕</button>
           </div>
           <div class="sci-confirm-body">
             <div class="sci-confirm-stats tabular">
-              <div><span>Stored Energy (will reset)</span><strong>${formatEnergy(preview.energy)}</strong></div>
-              <div><span>SP Gained</span><strong style="color:var(--tes-cyan);">+${preview.spGain} SP</strong></div>
-              <div><span>New Total / Free SP</span><strong>${preview.projectedTotalSp} / ${freeAfter}</strong></div>
-              <div><span>Quarks Gained</span><strong style="color:var(--tes-purple-light);">+${formatNumber(preview.quarksGain, 2)} Q</strong></div>
+              <div><span>${translateCopy("Stored Energy (will reset)")}</span><strong>${formatEnergy(preview.energy)}</strong></div>
+              <div><span>${translateCopy("SP Gained")}</span><strong style="color:var(--tes-cyan);">+${preview.spGain} SP</strong></div>
+              <div><span>${translateCopy("New Total / Free SP")}</span><strong>${preview.projectedTotalSp} / ${freeAfter}</strong></div>
+              <div><span>${translateCopy("Quarks Gained")}</span><strong style="color:var(--tes-purple-light);">+${formatNumber(preview.quarksGain, 2)} Q</strong></div>
             </div>
             <label class="sci-toggle sci-modal-toggle">
               <input type="checkbox" data-sci-pref="resetSpOnNextSynthesis" ${resetSp ? "checked" : ""} />
-              <span>Reset SP allocation on next Synthesis</span>
+              <span>${translateCopy("Reset SP allocation on next Synthesis")}</span>
             </label>
             <p class="muted" style="font-size:12px; margin:0;">
               ${resetSp
-                ? `All current perk allocations will be cleared so <strong>${preview.projectedTotalSp} SP</strong> are free to allocate directly on the tree.`
-                : `Your existing perk build will be kept. Allocate new SP directly on the Science Tree (double-click a card).`}
+                ? `${translateCopy("All current perk allocations will be cleared so")} <strong>${preview.projectedTotalSp} SP</strong> ${translateCopy("are free to allocate directly on the tree.")}`
+                : translateCopy`Your existing perk build will be kept. Allocate new SP directly on the Science Tree (double-click a card).`}
             </p>
             <p class="muted" style="font-size:12px; margin:0;">
-              Resets Stored Energy, Algorithms, Computer Level, Setup Optimizations, and Energy Era Devices (including RAM). Science Points, Quarks, Power Cells, Automation settings, Records, and Statistics Display access are preserved.
+              ${translateCopy("Resets Stored Energy, Algorithms, Computer Level, Setup Optimizations, and Energy Era Devices (including RAM). Science Points, Quarks, Power Cells, Automation settings, Records, and Statistics Display access are preserved.")}
             </p>
-            ${preview.spGain === 0 ? `<div class="sci-warn-text">Note: 0 new SP will be gained at this Energy balance (Quarks${resetSp ? " &amp; SP reset" : ""} only).</div>` : ""}
-            ${lastFeedback && lastFeedbackTone === "err" ? `<div class="sci-warn-text">${escapeHtml(lastFeedback)}</div>` : ""}
+            ${preview.spGain === 0 ? `<div class="sci-warn-text">${translateCopy`Note: 0 new SP will be gained at this Energy balance (Quarks${resetSp ? translateCopy(" &amp; SP reset") : ""} only).`}</div>` : ""}
+            ${lastFeedback && lastFeedbackTone === "err" ? `<div class="sci-warn-text">${escapeHtml(lastFeedback?.() ?? "")}</div>` : ""}
           </div>
           <div class="tes-modal-footer sci-btn-row" style="justify-content:flex-end;">
-            <button type="button" class="btn-secondary" data-sci-action="close-confirm">Cancel</button>
-            <button type="button" class="btn-primary" data-sci-action="execute-synthesis" ${preview.canSynthesize ? "" : "disabled"}>Confirm Synthesis</button>
+            <button type="button" class="btn-secondary" data-sci-action="close-confirm">${translateCopy("Cancel")}</button>
+            <button type="button" class="btn-primary" data-sci-action="execute-synthesis" ${preview.canSynthesize ? "" : "disabled"}>${translateCopy("Confirm Synthesis")}</button>
           </div>
         </div>
       </div>
@@ -22292,44 +23879,44 @@ function createScienceController(engine, rootContainer) {
       <div class="sci-shell">
         <header class="sci-header">
           <div class="sci-header-left">
-            <h2 class="sci-title">Science</h2>
+            <h2 class="sci-title">${translateCopy("Science")}</h2>
             <div class="sci-subtabs" role="tablist">
-              <button type="button" class="sci-subtab ${subtab === "perks" ? "sci-subtab--active" : ""}" data-sci-action="set-subtab" data-subtab="perks">Perks</button>
-              <button type="button" class="sci-subtab ${subtab === "automation" ? "sci-subtab--active" : ""}" data-sci-action="set-subtab" data-subtab="automation">Automation</button>
+              <button type="button" class="sci-subtab ${subtab === "perks" ? "sci-subtab--active" : ""}" data-sci-action="set-subtab" data-subtab="perks">${translateCopy("Perks")}</button>
+              <button type="button" class="sci-subtab ${subtab === "automation" ? "sci-subtab--active" : ""}" data-sci-action="set-subtab" data-subtab="automation">${translateCopy("Automation")}</button>
             </div>
           </div>
           <div class="sci-header-stats tabular">
-            <span>Available SP: <strong data-sci-field="free-sp">${budget.free}</strong></span>
-            <span>Invested: <strong data-sci-field="invested-sp">${budget.invested}</strong></span>
-            <span>Total: <strong data-sci-field="total-sp">${budget.total}</strong></span>
-            <span>Quarks: <strong data-sci-field="quarks">${formatNumber(sc?.quarks ?? 0, 2)}</strong></span>
+            <span>${translateCopy("Available SP:")} <strong data-sci-field="free-sp">${budget.free}</strong></span>
+            <span>${translateCopy("Invested:")} <strong data-sci-field="invested-sp">${budget.invested}</strong></span>
+            <span>${translateCopy("Total:")} <strong data-sci-field="total-sp">${budget.total}</strong></span>
+            <span>${translateCopy("Quarks:")} <strong data-sci-field="quarks">${formatNumber(sc?.quarks ?? 0, 2)}</strong></span>
           </div>
         </header>
 
         <div class="sci-binding-card">
           <div class="tes-energy-era-header">
-            <span class="tes-energy-era-label">Required Energy for Particles Binding</span>
+            <span class="tes-energy-era-label">${translateCopy("Required Energy for Particles Binding")}</span>
             <span class="tes-energy-era-percent tabular" data-sci-field="binding-pct">${bindingPct.toFixed(1)}%</span>
           </div>
-          <div class="tes-energy-era-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${bindingPct.toFixed(1)}" aria-label="Required Energy for Particles Binding" data-sci-field="binding-track">
+          <div class="tes-energy-era-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${bindingPct.toFixed(1)}" aria-label="${translateCopy("Required Energy for Particles Binding")}" data-sci-field="binding-track">
             <div class="tes-energy-era-fill" data-sci-field="binding-fill" style="width: ${bindingPct.toFixed(1)}%;"></div>
           </div>
         </div>
 
         <div class="sci-status-bar tabular">
           <div class="sci-next-sp" data-sci-field="next-sp-text">
-            Next SP at: <strong>${formatEnergy(nextReq)}</strong> · Now: <strong>+${livePreview.spGain} SP</strong>
+            ${translateCopy("Next SP at:")} <strong>${formatEnergy(nextReq)}</strong> ${translateCopy("· Now:")} <strong>+${livePreview.spGain} SP</strong>
           </div>
           <div class="sci-status-controls">
-            <label class="sci-toggle sci-toggle--compact" title="Allocate perks with a single click instead of double-clicking">
+            <label class="sci-toggle sci-toggle--compact" title="${translateCopy("Allocate perks with a single click instead of double-clicking")}">
               <input type="checkbox" data-sci-pref="singleClickAllocate" ${singleClick ? "checked" : ""} />
-              <span>Single-click allocate</span>
+              <span>${translateCopy("Single-click allocate")}</span>
             </label>
-            <label class="sci-toggle sci-toggle--compact" title="Refund all allocated SP on your next Particle Synthesis">
+            <label class="sci-toggle sci-toggle--compact" title="${translateCopy("Refund all allocated SP on your next Particle Synthesis")}">
               <input type="checkbox" data-sci-pref="resetSpOnNextSynthesis" ${resetNext ? "checked" : ""} />
-              <span>Reset SP allocation on next Synthesis</span>
+              <span>${translateCopy("Reset SP allocation on next Synthesis")}</span>
             </label>
-            <button type="button" class="btn-primary tes-pulse-btn sci-btn-xs" data-sci-action="open-synthesis" data-sci-field="synthesize-btn" style="${livePreview.canSynthesize ? "" : "display:none;"}">Synthesize</button>
+            <button type="button" class="btn-primary tes-pulse-btn sci-btn-xs" data-sci-action="open-synthesis" data-sci-field="synthesize-btn" style="${livePreview.canSynthesize ? "" : "display:none;"}">${translateCopy("Synthesize")}</button>
           </div>
         </div>
 
@@ -22340,14 +23927,14 @@ function createScienceController(engine, rootContainer) {
             <div class="sci-filters">
               ${FILTER_TABS.map((f) => {
                 const isQuantumLocked = f.id === "quantum" && !quantumRevealed;
-                const label = isQuantumLocked ? "???" : f.label;
+                const label = isQuantumLocked ? "???" : translateCopy(f.label);
                 return `
                   <button
                     type="button"
                     class="sci-filter-btn ${branchFilter === f.id ? "sci-filter-btn--active" : ""}"
                     data-sci-action="set-filter"
                     data-filter="${f.id}"
-                    ${isQuantumLocked ? 'disabled title="Reach 5 historical SP to reveal"' : ""}
+                    ${isQuantumLocked ? `disabled title="${translateCopy("Reach 5 historical SP to reveal")}"` : ""}
                   >
                     ${label}
                   </button>
@@ -22355,20 +23942,20 @@ function createScienceController(engine, rootContainer) {
               }).join("")}
             </div>
             <div class="sci-toolbar-right">
-              <span class="sci-feedback ${lastFeedbackTone === "err" ? "sci-feedback--err" : lastFeedbackTone === "ok" ? "sci-feedback--ok" : ""}" data-sci-field="feedback" style="${lastFeedback ? "display:inline-flex;" : "display:none;"}">${escapeHtml(lastFeedback)}</span>
-              <span class="sci-alloc-hint muted">${singleClick ? "Click card to allocate · Hover for details" : "Double-click card to allocate · Hover for details"}</span>
+              <span class="sci-feedback ${lastFeedbackTone === "err" ? "sci-feedback--err" : lastFeedbackTone === "ok" ? "sci-feedback--ok" : ""}" data-sci-field="feedback" style="${lastFeedback ? "display:inline-flex;" : "display:none;"}">${escapeHtml(lastFeedback?.() ?? "")}</span>
+              <span class="sci-alloc-hint muted">${singleClick ? translateCopy("Click card to allocate · Hover for details") : translateCopy("Double-click card to allocate · Hover for details")}</span>
               <div class="sci-zoom-controls">
-                <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="zoom-out" aria-label="Zoom out">−</button>
+                <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="zoom-out" aria-label="${translateCopy("Zoom out")}">−</button>
                 <span class="sci-zoom-pct tabular" data-sci-field="zoom-pct">${Math.round(zoom * 100)}%</span>
-                <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="zoom-in" aria-label="Zoom in">+</button>
-                <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="zoom-fit">Fit</button>
-                <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="zoom-center">Center</button>
+                <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="zoom-in" aria-label="${translateCopy("Zoom in")}">+</button>
+                <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="zoom-fit">${translateCopy("Fit")}</button>
+                <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="zoom-center">${translateCopy("Center")}</button>
               </div>
             </div>
           </div>
 
           <div class="sci-workspace">
-            <div class="sci-graph-viewport" tabindex="0" aria-label="Science technology tree graph">
+            <div class="sci-graph-viewport" tabindex="0" aria-label="${translateCopy("Science technology tree graph")}">
               <div class="sci-graph-pan">
                 <div class="sci-graph-canvas" style="width:${lastLayout.width}px; height:${lastLayout.height}px;">
                   ${edgesHtml}
@@ -22437,7 +24024,7 @@ function createScienceController(engine, rootContainer) {
 
     const nextEl = hostEl.querySelector('[data-sci-field="next-sp-text"]');
     if (nextEl) {
-      const html = `Next SP at: <strong>${formatEnergy(nextReq)}</strong> · Now: <strong>+${livePreview.spGain} SP</strong>`;
+      const html = `${translateCopy("Next SP at:")} <strong>${formatEnergy(nextReq)}</strong> ${translateCopy("· Now:")} <strong>+${livePreview.spGain} SP</strong>`;
       if (nextEl.innerHTML !== html) nextEl.innerHTML = html;
     }
 
@@ -22456,14 +24043,14 @@ function createScienceController(engine, rootContainer) {
 
     setTxt('[data-sci-field="cell-amount"]', String(owned));
     setTxt('[data-sci-field="cell-capacity"]', formatEnergy(cap));
-    setTxt('[data-sci-field="cell-next-cost"]', owned >= maxCells ? "MAXED" : `${formatNumber(nextCost, 2)} Quarks`);
+    setTxt('[data-sci-field="cell-next-cost"]', owned >= maxCells ? translateCopy("MAXED") : translateCopy`${formatNumber(nextCost, 2)} Quarks`);
 
     const buy1 = hostEl.querySelector('[data-sci-field="buy-cell-1"]');
     if (buy1) buy1.disabled = owned >= maxCells || curQ.lt(nextCost);
     const buyMax = hostEl.querySelector('[data-sci-field="buy-cell-max"]');
     if (buyMax) {
       buyMax.disabled = maxBuyLive <= 0;
-      const lbl = `Buy Max (${maxBuyLive})`;
+      const lbl = translateCopy`Buy Max (${maxBuyLive})`;
       if (buyMax.textContent !== lbl) buyMax.textContent = lbl;
     }
   }
@@ -22536,7 +24123,7 @@ function createScienceController(engine, rootContainer) {
           if (result.ok) {
             confirmModalOpen = false;
             subtab = "perks";
-            lastFeedback = `Synthesis complete: +${result.spGain} SP, +${formatNumber(result.quarksGain, 2)} Q`;
+            lastFeedback = () => translateCopy`Synthesis complete: +${result.spGain} SP, +${formatNumber(result.quarksGain, 2)} Q`;
             lastFeedbackTone = "ok";
             hideTooltip();
             if (result.unlockedGeneratorNow) {
@@ -22547,7 +24134,9 @@ function createScienceController(engine, rootContainer) {
             window.__TES_RENDERER__?.render?.();
             render(true);
           } else {
-            lastFeedback = result.reason || "Synthesis failed.";
+            lastFeedback = () => result.errors?.length
+              ? result.errors.map(translateMessage).join(" ")
+              : translateMessage(result.reason) || translateCopy("Synthesis failed.");
             lastFeedbackTone = "err";
             render(true);
           }
@@ -22555,7 +24144,7 @@ function createScienceController(engine, rootContainer) {
         }
         case "buy-cell-1": {
           const res = engine.purchasePowerCells(1);
-          lastFeedback = res.ok ? "Purchased 1 Power Cell" : (res.reason || "Purchase failed.");
+          lastFeedback = () => res.ok ? translateCopy("Purchased 1 Power Cell") : (translateMessage(res.reason) || translateCopy("Purchase failed."));
           lastFeedbackTone = res.ok ? "ok" : "err";
           window.__TES_RENDERER__?.render?.();
           render(true);
@@ -22563,7 +24152,7 @@ function createScienceController(engine, rootContainer) {
         }
         case "buy-cell-max": {
           const res = engine.purchaseMaxPowerCells();
-          lastFeedback = res.ok ? `Purchased ${res.bought ?? "max"} Power Cell(s)` : (res.reason || "Purchase failed.");
+          lastFeedback = () => res.ok ? translateCopy`Purchased ${res.bought ?? "max"} Power Cell(s)` : (translateMessage(res.reason) || translateCopy("Purchase failed."));
           lastFeedbackTone = res.ok ? "ok" : "err";
           window.__TES_RENDERER__?.render?.();
           render(true);
@@ -22695,12 +24284,12 @@ function createScienceController(engine, rootContainer) {
             auto.cycleOverrideMs = null;
             el.value = "";
             if (Number.isFinite(parsed) && parsed < minMs) {
-              lastFeedback = `Minimum cycle interval is ${minMs} ms until a faster clock perk is unlocked.`;
+              lastFeedback = () => translateCopy`Minimum cycle interval is ${minMs} ms until a faster clock perk is unlocked.`;
               lastFeedbackTone = "err";
             }
           } else {
             auto.cycleOverrideMs = parsed;
-            lastFeedback = "";
+            lastFeedback = null;
             lastFeedbackTone = "";
           }
         }
@@ -22812,6 +24401,19 @@ function createScienceController(engine, rootContainer) {
 
   return {
     render,
+    refreshLanguage: () => {
+      if (engine.state.ui?.activeTab !== "science" && !confirmModalOpen) {
+        hideTooltip();
+        return;
+      }
+      const nodeId = hoveredNodeId;
+      render(true);
+      if (nodeId) {
+        const anchor = hostEl?.querySelector(`.sci-node[data-node-id="${nodeId}"]`);
+        if (anchor) showNodeTooltip(nodeId, NaN, NaN, anchor);
+        else hideTooltip();
+      }
+    },
     updateLiveSummary,
     updateCycleBarOnly,
     enterPlanningMode: openSynthesisModal,
@@ -22899,24 +24501,24 @@ function createChallengesController(engine, rootContainer) {
     }
     const info = getChallengeProgressInfo(engine.state, active, engine.config);
     const clockHtml = active.isTimed
-      ? `<span class="ch-banner-clock tabular" data-ch-clock="1">Time left: ${formatChallengeClock(info.remainingSeconds ?? 0)}</span>`
+      ? `<span class="ch-banner-clock tabular" data-ch-clock="1">${translateCopy`Time left: ${formatChallengeClock(info.remainingSeconds ?? 0)}`}</span>`
       : "";
     const warnHtml = info.warning
-      ? `<span class="ch-banner-warn">${escapeChHtml(info.warning)}</span>`
+      ? `<span class="ch-banner-warn">${escapeChHtml(translateMessage(info.warning))}</span>`
       : "";
 
     bannerEl.style.display = "flex";
     bannerEl.innerHTML = `
       <div class="ch-banner-main">
-        <span class="ch-banner-badge">ACTIVE · ${escapeChHtml(active.code)}</span>
-        <strong class="ch-banner-name">${escapeChHtml(active.name)}</strong>
-        <span class="ch-banner-goal">${escapeChHtml(info.label)}</span>
+        <span class="ch-banner-badge">${translateCopy`ACTIVE · ${escapeChHtml(active.code)}`}</span>
+        <strong class="ch-banner-name">${escapeChHtml(translateMessage(active.name))}</strong>
+        <span class="ch-banner-goal">${escapeChHtml(translateMessage(info.label))}</span>
         ${clockHtml}
         ${warnHtml}
       </div>
       <div class="ch-banner-actions">
-        <button type="button" class="btn-utility btn-sm" data-action="set-tab" data-tab="challenges">Details</button>
-        <button type="button" class="btn-utility btn-sm ch-btn-danger" data-ch-action="open-abandon">Abandon</button>
+        <button type="button" class="btn-utility btn-sm" data-action="set-tab" data-tab="challenges">${translateCopy("Details")}</button>
+        <button type="button" class="btn-utility btn-sm ch-btn-danger" data-ch-action="open-abandon">${translateCopy("Abandon")}</button>
       </div>
     `;
   }
@@ -22927,7 +24529,7 @@ function createChallengesController(engine, rootContainer) {
     const clockEl = rootContainer.querySelector("[data-ch-clock='1']");
     if (!clockEl) return;
     const info = getChallengeProgressInfo(engine.state, active, engine.config);
-    clockEl.textContent = `Time left: ${formatChallengeClock(info.remainingSeconds ?? 0)}`;
+    clockEl.textContent = translateCopy`Time left: ${formatChallengeClock(info.remainingSeconds ?? 0)}`;
   }
 
   function renderTab() {
@@ -22947,17 +24549,17 @@ function createChallengesController(engine, rootContainer) {
           const goalText = getChallengeGoalText(ch, config);
           const stat = state.challenges?.stats?.[ch.id];
           const progress = status === "active" ? getChallengeProgressInfo(state, ch, config) : null;
-          const statusLabel = status.charAt(0).toUpperCase() + status.slice(1);
+          const statusLabel = translateCopy(status.charAt(0).toUpperCase() + status.slice(1));
 
           let actionHtml = "";
           if (status === "active") {
-            actionHtml = `<button type="button" class="btn-secondary btn-sm ch-btn-danger" data-ch-action="open-abandon">Abandon</button>`;
+            actionHtml = `<button type="button" class="btn-secondary btn-sm ch-btn-danger" data-ch-action="open-abandon">${translateCopy("Abandon")}</button>`;
           } else if (status === "completed") {
             const perkLinkHtml = ch.perkLink
-              ? `<button type="button" class="btn-utility btn-sm" data-ch-action="jump-perk" data-perk-id="${ch.perkLink}">View ${escapeChHtml(ch.perkLink)}</button>`
+              ? `<button type="button" class="btn-utility btn-sm" data-ch-action="jump-perk" data-perk-id="${ch.perkLink}">${translateCopy`View ${escapeChHtml(ch.perkLink)}`}</button>`
               : "";
             actionHtml = `
-              <span class="ch-reward-badge">Reward Owned</span>
+              <span class="ch-reward-badge">${translateCopy("Reward Owned")}</span>
               ${perkLinkHtml}
             `;
           } else if (status === "available") {
@@ -22968,25 +24570,25 @@ function createChallengesController(engine, rootContainer) {
                 class="btn-primary btn-sm"
                 data-ch-action="open-start"
                 data-challenge-id="${ch.id}"
-                ${disabledOther ? `disabled title="Finish or abandon ${escapeChHtml(activeCh.name)} first"` : ""}
-              >Start Challenge</button>
+                ${disabledOther ? `disabled title="${translateCopy`Finish or abandon ${escapeChHtml(translateMessage(activeCh.name))} first`}"` : ""}
+              >${translateCopy("Start Challenge")}</button>
             `;
           } else {
-            actionHtml = `<span class="ch-lock-reason">Requires ${reqSp} historical SP (have ${totalSp})</span>`;
+            actionHtml = `<span class="ch-lock-reason">${translateCopy`Requires ${reqSp} historical SP (have ${totalSp})`}</span>`;
           }
 
           const progressHtml = progress
             ? `
               <div class="ch-card-progress tabular">
-                <span>${escapeChHtml(progress.label)}</span>
-                ${ch.isTimed ? `<span class="ch-card-clock" data-ch-clock="1">${formatChallengeClock(progress.remainingSeconds ?? 0)} left</span>` : ""}
+                <span>${escapeChHtml(translateMessage(progress.label))}</span>
+                ${ch.isTimed ? `<span class="ch-card-clock" data-ch-clock="1">${translateCopy`${formatChallengeClock(progress.remainingSeconds ?? 0)} left`}</span>` : ""}
               </div>
-              ${progress.warning ? `<div class="ch-card-warning">${escapeChHtml(progress.warning)}</div>` : ""}
+              ${progress.warning ? `<div class="ch-card-warning">${escapeChHtml(translateMessage(progress.warning))}</div>` : ""}
             `
             : "";
 
           const statLine = stat && (stat.attempts > 0 || stat.wins > 0)
-            ? `<div class="ch-card-meta tabular">Attempts: ${stat.attempts} · Wins: ${stat.wins} · Fails: ${stat.fails}${stat.bestTime != null ? ` · Best: ${formatChallengeClock(stat.bestTime)}` : ""}</div>`
+            ? `<div class="ch-card-meta tabular">${translateCopy`Attempts: ${stat.attempts} · Wins: ${stat.wins} · Fails: ${stat.fails}${stat.bestTime != null ? translateCopy` · Best: ${formatChallengeClock(stat.bestTime)}` : ""}`}</div>`
             : "";
 
           return `
@@ -22994,13 +24596,13 @@ function createChallengesController(engine, rootContainer) {
               <div class="ch-card-top">
                 <div class="ch-card-heading">
                   <span class="ch-card-code">${escapeChHtml(ch.code)}</span>
-                  <h4 class="ch-card-title">${escapeChHtml(ch.name)}</h4>
+                  <h4 class="ch-card-title">${escapeChHtml(translateMessage(ch.name))}</h4>
                 </div>
                 <span class="ch-status-pill ch-status-pill--${status}">${statusLabel}</span>
               </div>
-              <p class="ch-card-goal">${escapeChHtml(goalText)}</p>
-              <p class="ch-card-restrictions"><strong>Restrictions:</strong> ${escapeChHtml(ch.restrictions)}</p>
-              <p class="ch-card-reward"><strong>Reward:</strong> ${escapeChHtml(ch.rewardText)}</p>
+              <p class="ch-card-goal">${escapeChHtml(translateMessage(goalText))}</p>
+              <p class="ch-card-restrictions"><strong>${translateCopy("Restrictions:")}</strong> ${escapeChHtml(translateMessage(ch.restrictions))}</p>
+              <p class="ch-card-reward"><strong>${translateCopy("Reward:")}</strong> ${escapeChHtml(translateMessage(ch.rewardText))}</p>
               ${progressHtml}
               ${statLine}
               <div class="ch-card-actions">${actionHtml}</div>
@@ -23012,9 +24614,9 @@ function createChallengesController(engine, rootContainer) {
       return `
         <section class="ch-tier-section">
           <div class="ch-tier-header">
-            <h3>${escapeChHtml(tier.label)}</h3>
+            <h3>${escapeChHtml(translateMessage(tier.label))}</h3>
             <span class="ch-tier-gate ${unlocked ? "ch-tier-gate--open" : ""}">
-              ${unlocked ? `Unlocked (${reqSp} SP)` : `Unlocks at ${reqSp} historical SP (${totalSp}/${reqSp})`}
+              ${unlocked ? translateCopy`Unlocked (${reqSp} SP)` : translateCopy`Unlocks at ${reqSp} historical SP (${totalSp}/${reqSp})`}
             </span>
           </div>
           <div class="ch-grid">${cards}</div>
@@ -23026,16 +24628,16 @@ function createChallengesController(engine, rootContainer) {
       <div class="ch-panel">
         <div class="ch-header">
           <div>
-            <p class="eyebrow">CHALLENGES</p>
-            <h2>Energy Challenges</h2>
-            <p class="muted">Complete self-contained constraint runs to permanently unlock AutoCalculators, presets, and advanced Automation perks. Only one Challenge can be active at a time.</p>
+            <p class="eyebrow">${translateCopy("CHALLENGES")}</p>
+            <h2>${translateCopy("Energy Challenges")}</h2>
+            <p class="muted">${translateCopy("Complete self-contained constraint runs to permanently unlock AutoCalculators, presets, and advanced Automation perks. Only one Challenge can be active at a time.")}</p>
           </div>
           <div class="ch-header-summary tabular">
-            <div><span class="muted">Completed</span> <strong>${Object.keys(state.challenges?.completed ?? {}).length} / ${ENERGY_CHALLENGES.length}</strong></div>
-            <div><span class="muted">Historical SP</span> <strong>${totalSp} SP</strong></div>
+            <div><span class="muted">${translateCopy("Completed")}</span> <strong>${Object.keys(state.challenges?.completed ?? {}).length} / ${ENERGY_CHALLENGES.length}</strong></div>
+            <div><span class="muted">${translateCopy("Historical SP")}</span> <strong>${totalSp} SP</strong></div>
           </div>
         </div>
-        ${activeCh ? `<div class="ch-active-callout"><strong>Active:</strong> ${escapeChHtml(activeCh.code)} ${escapeChHtml(activeCh.name)} — Particle Synthesis is disabled until you finish or abandon this attempt.</div>` : ""}
+        ${activeCh ? `<div class="ch-active-callout"><strong>${translateCopy("Active:")}</strong> ${translateCopy`${escapeChHtml(activeCh.code)} ${escapeChHtml(translateMessage(activeCh.name))} — Particle Synthesis is disabled until you finish or abandon this attempt.`}</div>` : ""}
         ${tierBlocks}
       </div>
     `;
@@ -23054,15 +24656,15 @@ function createChallengesController(engine, rootContainer) {
         host.innerHTML = `
           <div class="ch-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="ch-start-title">
             <div class="ch-modal">
-              <p class="eyebrow">${escapeChHtml(def.code)} · TIER ${def.tier}</p>
-              <h3 id="ch-start-title">${escapeChHtml(def.name)}</h3>
-              <p><strong>Goal:</strong> ${escapeChHtml(getChallengeGoalText(def, config))}</p>
-              <p><strong>Restrictions:</strong> ${escapeChHtml(def.restrictions)}</p>
-              <p><strong>Reward:</strong> ${escapeChHtml(def.rewardText)}</p>
-              <div class="ch-warning-box">${escapeChHtml(CHALLENGE_START_WARNING)}</div>
+              <p class="eyebrow">${translateCopy`${escapeChHtml(def.code)} · TIER ${def.tier}`}</p>
+              <h3 id="ch-start-title">${escapeChHtml(translateMessage(def.name))}</h3>
+              <p><strong>${translateCopy("Goal:")}</strong> ${escapeChHtml(translateMessage(getChallengeGoalText(def, config)))}</p>
+              <p><strong>${translateCopy("Restrictions:")}</strong> ${escapeChHtml(translateMessage(def.restrictions))}</p>
+              <p><strong>${translateCopy("Reward:")}</strong> ${escapeChHtml(translateMessage(def.rewardText))}</p>
+              <div class="ch-warning-box">${escapeChHtml(translateMessage(CHALLENGE_START_WARNING))}</div>
               <div class="ch-modal-actions">
-                <button type="button" class="btn-secondary" id="ch-modal-cancel" data-ch-action="cancel-start">Cancel</button>
-                <button type="button" class="btn-primary ch-btn-danger" id="ch-modal-confirm" data-ch-action="confirm-start" data-challenge-id="${def.id}">Reset &amp; Start</button>
+                <button type="button" class="btn-secondary" id="ch-modal-cancel" data-ch-action="cancel-start">${translateCopy("Cancel")}</button>
+                <button type="button" class="btn-primary ch-btn-danger" id="ch-modal-confirm" data-ch-action="confirm-start" data-challenge-id="${def.id}">${translateCopy("Reset &amp; Start")}</button>
               </div>
             </div>
           </div>
@@ -23078,12 +24680,12 @@ function createChallengesController(engine, rootContainer) {
         host.innerHTML = `
           <div class="ch-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="ch-abandon-title">
             <div class="ch-modal">
-              <p class="eyebrow">ABANDON CHALLENGE</p>
-              <h3 id="ch-abandon-title">Abandon ${escapeChHtml(active.name)}?</h3>
-              <p>Your current run, Energy, and devices will be preserved. No reward will be granted, and restrictions will be removed immediately.</p>
+              <p class="eyebrow">${translateCopy("ABANDON CHALLENGE")}</p>
+              <h3 id="ch-abandon-title">${translateCopy`Abandon ${escapeChHtml(translateMessage(active.name))}?`}</h3>
+              <p>${translateCopy("Your current run, Energy, and devices will be preserved. No reward will be granted, and restrictions will be removed immediately.")}</p>
               <div class="ch-modal-actions">
-                <button type="button" class="btn-secondary" id="ch-abandon-cancel" data-ch-action="cancel-abandon">Cancel</button>
-                <button type="button" class="btn-primary ch-btn-danger" data-ch-action="confirm-abandon">Abandon Challenge</button>
+                <button type="button" class="btn-secondary" id="ch-abandon-cancel" data-ch-action="cancel-abandon">${translateCopy("Cancel")}</button>
+                <button type="button" class="btn-primary ch-btn-danger" data-ch-action="confirm-abandon">${translateCopy("Abandon Challenge")}</button>
               </div>
             </div>
           </div>
@@ -23100,12 +24702,12 @@ function createChallengesController(engine, rootContainer) {
         <div class="ch-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="ch-result-title">
           <div class="ch-modal ch-modal--${isWin ? "win" : "fail"}">
             <p class="eyebrow">${escapeChHtml(pending.code)}</p>
-            <h3 id="ch-result-title">${isWin ? "Challenge Complete" : "Challenge Failed"}: ${escapeChHtml(pending.name)}</h3>
-            <p><strong>${isWin ? "Result" : "Cause"}:</strong> ${escapeChHtml(pending.cause || "")}</p>
-            ${pending.observed ? `<p class="tabular"><strong>Observed:</strong> ${escapeChHtml(pending.observed)} · <strong>Target:</strong> ${escapeChHtml(pending.target || "")}</p>` : ""}
-            ${isWin ? `<div class="ch-reward-box"><strong>Permanent Reward Granted:</strong> ${escapeChHtml(pending.rewardText || "")}</div>` : `<p class="muted">No reward granted. Your current run has been preserved and all restrictions have been lifted.</p>`}
+            <h3 id="ch-result-title">${isWin ? translateCopy("Challenge Complete") : translateCopy("Challenge Failed")}: ${escapeChHtml(translateMessage(pending.name))}</h3>
+            <p><strong>${isWin ? translateCopy("Result") : translateCopy("Cause")}:</strong> ${escapeChHtml(translateMessage(pending.cause || ""))}</p>
+            ${pending.observed ? `<p class="tabular"><strong>${translateCopy("Observed:")}</strong> ${escapeChHtml(translateMessage(pending.observed))} · <strong>${translateCopy("Target:")}</strong> ${escapeChHtml(translateMessage(pending.target || ""))}</p>` : ""}
+            ${isWin ? `<div class="ch-reward-box"><strong>${translateCopy("Permanent Reward Granted:")}</strong> ${escapeChHtml(translateMessage(pending.rewardText || ""))}</div>` : `<p class="muted">${translateCopy("No reward granted. Your current run has been preserved and all restrictions have been lifted.")}</p>`}
             <div class="ch-modal-actions">
-              <button type="button" class="btn-primary" data-ch-action="dismiss-result">Continue</button>
+              <button type="button" class="btn-primary" data-ch-action="dismiss-result">${translateCopy("Continue")}</button>
             </div>
           </div>
         </div>
@@ -23167,7 +24769,7 @@ function createChallengesController(engine, rootContainer) {
 
     const presetsHtml = `
       <div class="ch-presets-header">
-        <h4>Device Presets <span class="muted">(EC01 Reward — 5 persistent slots)</span></h4>
+        <h4>${translateCopy("Device Presets")} <span class="muted">${translateCopy("(EC01 Reward — 5 persistent slots)")}</span></h4>
       </div>
       <div class="ch-presets-grid">
         ${presets.map((p, i) => {
@@ -23176,8 +24778,8 @@ function createChallengesController(engine, rootContainer) {
           return `
             <div class="ch-preset-slot ${i === activeIdx ? "ch-preset-slot--active" : ""}" data-preset-slot="${i}">
               <div class="ch-preset-top">
-                <input type="text" class="ch-preset-name" data-preset-field="name" data-idx="${i}" value="${escapeChHtml(p.name)}" maxlength="32" aria-label="Preset ${i + 1} name" />
-                <button type="button" class="btn-primary btn-sm" data-ch-action="apply-device-preset" data-idx="${i}">Apply</button>
+                <input type="text" class="ch-preset-name" data-preset-field="name" data-idx="${i}" value="${escapeChHtml(p.name)}" maxlength="32" aria-label="${translateCopy`Preset ${i + 1} name`}" />
+                <button type="button" class="btn-primary btn-sm" data-ch-action="apply-device-preset" data-idx="${i}">${translateCopy("Apply")}</button>
               </div>
               <div class="ch-preset-weights">
                 ${STUDY_TIE_BREAK.map((t) => `
@@ -23189,21 +24791,21 @@ function createChallengesController(engine, rootContainer) {
               </div>
               <div class="ch-preset-targets">
                 <label>
-                  <span>Micro:</span>
+                  <span>${translateCopy("Micro:")}</span>
                   <select data-preset-field="micro" data-idx="${i}">
                     ${STUDY_TIE_BREAK.map((t) => `<option value="${t}" ${p.microTarget === t ? "selected" : ""}>${t}</option>`).join("")}
                   </select>
                 </label>
                 ${hasS12 ? `
                   <label>
-                    <span>2nd:</span>
+                    <span>${translateCopy("2nd:")}</span>
                     <select data-preset-field="secondary" data-idx="${i}">
-                      <option value="" ${!p.secondaryTarget ? "selected" : ""}>None</option>
+                      <option value="" ${!p.secondaryTarget ? "selected" : ""}>${translateCopy("None")}</option>
                       ${STUDY_TIE_BREAK.map((t) => `<option value="${t}" ${p.secondaryTarget === t ? "selected" : ""}>${t}</option>`).join("")}
                     </select>
                   </label>
                 ` : ""}
-                <button type="button" class="btn-utility btn-sm" data-ch-action="save-device-preset" data-idx="${i}">Save</button>
+                <button type="button" class="btn-utility btn-sm" data-ch-action="save-device-preset" data-idx="${i}">${translateCopy("Save")}</button>
               </div>
               <div class="ch-preset-preview tabular">${escapeChHtml(previewStr)}</div>
             </div>
@@ -23347,6 +24949,7 @@ function createChallengesController(engine, rootContainer) {
  *    are immediately deleted from memory & localStorage without ever touching the game save.
  *  - Revocable anytime in Settings -> Privacy & Playtest Logs.
  */
+
 
 const TELEMETRY_CONSENT_KEY = "tes.telemetry.consent";
 const TELEMETRY_PLAYER_ID_KEY = "tes.telemetry.playerId";
@@ -24124,65 +25727,65 @@ function createTelemetryClient(engine, config = {}, options = {}) {
     if (modalStep === "dev-message") {
       overlay.innerHTML = `
         <div class="tes-narrative-modal tes-telemetry-modal">
-          <h3 class="tes-narrative-title">Message from the Dev</h3>
+          <h3 class="tes-narrative-title">${translateCopy("Message from the Dev")}</h3>
           <div class="tes-narrative-body">
-            <p>Hey! Thank you very much for testing <strong>The Eternal Simulation</strong>.</p>
-            <p>For game improvement, it would mean the world to me if you'd allow me to learn from your gaming. Email me at <a class="tes-tel-link" href="mailto:carlos@epyatis.com.br">carlos@epyatis.com.br</a> or reach out on social media (<strong>@cescheuer</strong> on Instagram and Threads) and let me know what could be better! <strong>Scheuer12</strong> on GitHub.</p>
-            <p>Also, I could learn from your clicks and gaming experience directly. I don't need any personal or identification data: if you allow me to save records of your clicks, your gaming time, the strategies you try, and so on, that would help a lot. All you have to do is click <strong>"Accept"</strong> in the next window. But if you'd rather not share anything except your comments, I'll understand and that's totally okay.</p>
-            <p>I hope you have fun while playing The Eternal Simulation! :D</p>
+            <p>${translateCopy("Hey! Thank you very much for testing")} <strong>The Eternal Simulation</strong>.</p>
+            <p>${translateCopy("For game improvement, it would mean the world to me if you'd allow me to learn from your gaming. Email me at")} <a class="tes-tel-link" href="mailto:carlos@epyatis.com.br">carlos@epyatis.com.br</a> ${translateCopy("or reach out on social media (")}<strong>@cescheuer</strong> ${translateCopy("on Instagram and Threads) and let me know what could be better!")} <strong>${translateCopy("Scheuer12")}</strong> ${translateCopy("on GitHub.")}</p>
+            <p>${translateCopy("Also, I could learn from your clicks and gaming experience directly. I don't need any personal or identification data: if you allow me to save records of your clicks, your gaming time, the strategies you try, and so on, that would help a lot. All you have to do is click")} <strong>${translateCopy("\"Accept\"")}</strong> ${translateCopy("in the next window. But if you'd rather not share anything except your comments, I'll understand and that's totally okay.")}</p>
+            <p>${translateCopy("I hope you have fun while playing The Eternal Simulation! :D")}</p>
           </div>
           <div class="tes-narrative-actions">
-            <button type="button" class="btn-secondary" data-tel-action="${modalIsPreview ? "close-preview" : "decline"}">Not Now</button>
-            <button type="button" class="btn-primary tes-pulse-btn" data-tel-action="next-step">Continue</button>
+            <button type="button" class="btn-secondary" data-tel-action="${modalIsPreview ? "close-preview" : "decline"}">${translateCopy("Not Now")}</button>
+            <button type="button" class="btn-primary tes-pulse-btn" data-tel-action="next-step">${translateCopy("Continue")}</button>
           </div>
         </div>
       `;
     } else {
       overlay.innerHTML = `
         <div class="tes-narrative-modal tes-telemetry-modal">
-          <h3 class="tes-narrative-title">Anonymous Playtest Logs</h3>
+          <h3 class="tes-narrative-title">${translateCopy("Anonymous Playtest Logs")}</h3>
           <div class="tes-narrative-body">
-            <p>Participation is <strong>100% optional</strong> and declining has no effect on the game. With your explicit consent, the game sends strictly <strong>anonymous, de-identified gameplay logs</strong> to help balance progression and fix bugs.</p>
-            <p>No personal information, names, emails, accounts, cookies, advertising trackers, or device fingerprints are collected. Unsent logs are automatically deleted from your browser as soon as delivery is confirmed.</p>
+            <p>${translateCopy("Participation is")} <strong>${translateCopy("100% optional")}</strong> ${translateCopy("and declining has no effect on the game. With your explicit consent, the game sends strictly")} <strong>${translateCopy("anonymous, de-identified gameplay logs")}</strong> ${translateCopy("to help balance progression and fix bugs.")}</p>
+            <p>${translateCopy("No personal information, names, emails, accounts, cookies, advertising trackers, or device fingerprints are collected. Unsent logs are automatically deleted from your browser as soon as delivery is confirmed.")}</p>
 
             <details class="tes-tel-details">
-              <summary>Full details: what is tracked, why, and how</summary>
+              <summary>${translateCopy("Full details: what is tracked, why, and how")}</summary>
               <div class="tes-tel-details-body">
-                <h4>What IS recorded</h4>
+                <h4>${translateCopy("What IS recorded")}</h4>
                 <ul>
-                  <li><strong>Session activity:</strong> anonymous session start, periodic active heartbeat (every 60 s while visible), and session end to measure play time.</li>
-                  <li><strong>Interface navigation:</strong> which tabs (Energy, Devices, Science, Challenges) and drawers/modals you open.</li>
-                  <li><strong>Gameplay progression:</strong> Machine Learning levels, Setup Optimizations, Particle Syntheses (duration, SP/Quarks gained, perk build), perks allocated, Power Cell purchases, and challenge starts/completions/failures.</li>
-                  <li><strong>Technical health:</strong> generic device category (<em>desktop</em> or <em>mobile</em> only), game/ruleset version, and short JavaScript error messages if a bug occurs.</li>
+                  <li><strong>${translateCopy("Session activity:")}</strong> ${translateCopy("anonymous session start, periodic active heartbeat (every 60 s while visible), and session end to measure play time.")}</li>
+                  <li><strong>${translateCopy("Interface navigation:")}</strong> ${translateCopy("which tabs (Energy, Devices, Science, Challenges) and drawers/modals you open.")}</li>
+                  <li><strong>${translateCopy("Gameplay progression:")}</strong> ${translateCopy("Machine Learning levels, Setup Optimizations, Particle Syntheses (duration, SP/Quarks gained, perk build), perks allocated, Power Cell purchases, and challenge starts/completions/failures.")}</li>
+                  <li><strong>${translateCopy("Technical health:")}</strong> ${translateCopy("generic device category (")}<em>desktop</em> or <em>mobile</em> ${translateCopy("only), game/ruleset version, and short JavaScript error messages if a bug occurs.")}</li>
                 </ul>
 
-                <h4>What is NOT recorded</h4>
+                <h4>${translateCopy("What is NOT recorded")}</h4>
                 <ul>
-                  <li>No name, email address, login, or personal identifier.</li>
-                  <li>No IP address stored in event records, no location data, and no cookies or cross-site tracking.</li>
-                  <li>No browser user-agent string, hardware specs, or equipment fingerprint — the data cannot identify you or your device.</li>
+                  <li>${translateCopy("No name, email address, login, or personal identifier.")}</li>
+                  <li>${translateCopy("No IP address stored in event records, no location data, and no cookies or cross-site tracking.")}</li>
+                  <li>${translateCopy("No browser user-agent string, hardware specs, or equipment fingerprint — the data cannot identify you or your device.")}</li>
                 </ul>
 
-                <h4>Why &amp; how data is stored</h4>
+                <h4>${translateCopy("Why &amp; how data is stored")}</h4>
                 <ul>
-                  <li><strong>Purpose:</strong> strictly for balancing game pacing, identifying confusing UI, and fixing bugs in <em>The Eternal Simulation</em>.</li>
-                  <li><strong>Storage:</strong> after you click Accept, a random anonymous UUID is generated locally. Events are sent directly to the developer's private Supabase database protected by write-only Row-Level Security (other players cannot read any data).</li>
-                  <li><strong>Automatic cleanup:</strong> the local event queue is capped in size and <strong>immediately erased from your browser</strong> once confirmed received — your save file is never bloated or altered.</li>
+                  <li><strong>${translateCopy("Purpose:")}</strong> ${translateCopy("strictly for balancing game pacing, identifying confusing UI, and fixing bugs in")} <em>The Eternal Simulation</em>.</li>
+                  <li><strong>${translateCopy("Storage:")}</strong> ${translateCopy("after you click Accept, a random anonymous UUID is generated locally. Events are sent directly to the developer's private Supabase database protected by write-only Row-Level Security (other players cannot read any data).")}</li>
+                  <li><strong>${translateCopy("Automatic cleanup:")}</strong> ${translateCopy("the local event queue is capped in size and")} <strong>${translateCopy("immediately erased from your browser")}</strong> ${translateCopy("once confirmed received — your save file is never bloated or altered.")}</li>
                 </ul>
 
-                <h4>Legal basis &amp; your rights</h4>
+                <h4>${translateCopy("Legal basis &amp; your rights")}</h4>
                 <ul>
-                  <li><strong>Legal basis:</strong> voluntary, informed opt-in consent (LGPD / GDPR aligned).</li>
-                  <li><strong>Withdrawal:</strong> you can disable logging and delete your local anonymous ID at any time under <strong>Settings → Privacy &amp; Playtest Logs</strong>.</li>
-                  <li><strong>Contact:</strong> for questions or deletion requests, email <a class="tes-tel-link" href="mailto:carlos@epyatis.com.br">carlos@epyatis.com.br</a>.</li>
+                  <li><strong>${translateCopy("Legal basis:")}</strong> ${translateCopy("voluntary, informed opt-in consent (LGPD / GDPR aligned).")}</li>
+                  <li><strong>${translateCopy("Withdrawal:")}</strong> ${translateCopy("you can disable logging and delete your local anonymous ID at any time under")} <strong>${translateCopy("Settings → Privacy &amp; Playtest Logs")}</strong>.</li>
+                  <li><strong>${translateCopy("Contact:")}</strong> ${translateCopy("for questions or deletion requests, email")} <a class="tes-tel-link" href="mailto:carlos@epyatis.com.br">carlos@epyatis.com.br</a>.</li>
                 </ul>
               </div>
             </details>
           </div>
           <div class="tes-narrative-actions">
-            <button type="button" class="btn-secondary" data-tel-action="back-step">Back</button>
-            <button type="button" class="btn-secondary" data-tel-action="${modalIsPreview ? "close-preview" : "decline"}">Decline</button>
-            <button type="button" class="btn-primary" data-tel-action="accept">${modalIsPreview ? "Accept (Preview)" : "Accept"}</button>
+            <button type="button" class="btn-secondary" data-tel-action="back-step">${translateCopy("Back")}</button>
+            <button type="button" class="btn-secondary" data-tel-action="${modalIsPreview ? "close-preview" : "decline"}">${translateCopy("Decline")}</button>
+            <button type="button" class="btn-primary" data-tel-action="accept">${modalIsPreview ? translateCopy("Accept (Preview)") : translateCopy("Accept")}</button>
           </div>
         </div>
       `;
@@ -24249,6 +25852,7 @@ function createTelemetryClient(engine, config = {}, options = {}) {
     revoke,
     openConsentModal,
     closeConsentModal,
+    refreshConsentModal: () => { if (modalOpen) renderConsentModal(); },
     isEnabled,
     isModalOpen: () => modalOpen,
     getConsentStatus,
@@ -24326,17 +25930,17 @@ function buildMeasureBodyHtml(state, config, engine) {
   const e11Mult = hasE11 && so > 0 ? big(perks.e11VacuumEnergyBase ?? 10).pow(so) : big(1);
 
   const energyRows = [
-    ["Algorithm Performance (AP)", `${formatEnergy(ap)}/s`, `AImp: ${formatInteger(state.algorithms?.AImp?.owned ?? 0)} · AUpg: ${formatInteger(state.algorithms?.AUpg?.owned ?? 0)} · ARec: ${formatInteger(state.algorithms?.ARec?.owned ?? 0)} · ARed: ${formatInteger(state.algorithms?.ARed?.owned ?? 0)}`],
-    [`Capacitor Cascade${hasE2 ? " (Flyback)" : ""}`, `${formatNumber(capMult, 2)}x`, `${formatInteger(caps)} owned · SO/Dev mult ${deviceMult.toFixed(2)}x${hasE2 ? (hasE8 ? " · Supercaps (e8)" : " · Flyback (e2)") : ""}${hasE6 ? " · Induction (e6)" : ""}`],
-    ["CRC Gadget", `${crcMult.toFixed(2)}x`, (state.devices?.crcGadget?.owned ?? 0) > 0 ? `${hasSciencePerk(state, "e3") ? "CRC Resonance (e3) · " : ""}SO/Dev mult ${deviceMult.toFixed(2)}x` : "Not owned"],
-    ["Backpropagation", `${formatNumber(bp.activeMult, 2)}x`, bp.level > 0 ? `Lv. ${bp.level} · R_eff ${bp.effectiveR.toFixed(1)} · Cap ${formatNumber(bp.capMult, 0)}x` : "Not built (Lv. 0)"],
+    [translateCopy("Algorithm Performance (AP)"), `${formatEnergy(ap)}/s`, `AImp: ${formatInteger(state.algorithms?.AImp?.owned ?? 0)} · AUpg: ${formatInteger(state.algorithms?.AUpg?.owned ?? 0)} · ARec: ${formatInteger(state.algorithms?.ARec?.owned ?? 0)} · ARed: ${formatInteger(state.algorithms?.ARed?.owned ?? 0)}`],
+    [translateCopy`Capacitor Cascade${hasE2 ? " (Flyback)" : ""}`, `${formatNumber(capMult, 2)}x`, translateCopy`${formatInteger(caps)} owned · SO/Dev mult ${deviceMult.toFixed(2)}x${hasE2 ? (hasE8 ? " · Supercaps (e8)" : " · Flyback (e2)") : ""}${hasE6 ? " · Induction (e6)" : ""}`],
+    [translateCopy("CRC Gadget"), `${crcMult.toFixed(2)}x`, (state.devices?.crcGadget?.owned ?? 0) > 0 ? translateCopy`${hasSciencePerk(state, "e3") ? "CRC Resonance (e3) · " : ""}SO/Dev mult ${deviceMult.toFixed(2)}x` : translateCopy("Not owned")],
+    ["Backpropagation", `${formatNumber(bp.activeMult, 2)}x`, bp.level > 0 ? translateCopy`Lv. ${bp.level} · R_eff ${bp.effectiveR.toFixed(1)} · Cap ${formatNumber(bp.capMult, 0)}x` : translateCopy("Not built (Lv. 0)")],
   ];
-  if (hasE1) energyRows.push(["Energy Conservation (e1)", `${(perks.e1GrossProductionMult ?? 2).toFixed(2)}x`, "Flat gross multiplier"]);
-  if (hasE5) energyRows.push(["Amplification (e5)", `${procMult.toFixed(2)}x`, `Processor mult (${formatInteger(procs)} owned)`]);
-  if (hasE10) energyRows.push(["Energy Recursion (e10)", `${formatNumber(e10Mult, 2)}x`, `1.12^${totalSp} total SP`]);
-  if (hasE11) energyRows.push(["Vacuum Energy (e11)", `${formatNumber(e11Mult, 2)}x`, `10^${so} SO in run`]);
-  if (hasQ2) energyRows.push(["Quantum Superposition (q2)", `${qBonuses.q2ProdMult.toFixed(2)}x`, `log10(Q) = ${qBonuses.logQ.toFixed(2)}`]);
-  if (hasE12) energyRows.push(["Zero Point Energy (e12)", `^${(perks.e12ZeroPointExponent ?? 1.15).toFixed(2)}`, grossProd.gt(1) ? "Applied above 1 J/s" : "Inactive (<= 1 J/s)"]);
+  if (hasE1) energyRows.push([translateCopy("Energy Conservation (e1)"), `${(perks.e1GrossProductionMult ?? 2).toFixed(2)}x`, translateCopy("Flat gross multiplier")]);
+  if (hasE5) energyRows.push([translateCopy("Amplification (e5)"), `${procMult.toFixed(2)}x`, translateCopy`Processor mult (${formatInteger(procs)} owned)`]);
+  if (hasE10) energyRows.push([translateCopy("Energy Recursion (e10)"), `${formatNumber(e10Mult, 2)}x`, translateCopy`1.12^${totalSp} total SP`]);
+  if (hasE11) energyRows.push([translateCopy("Vacuum Energy (e11)"), `${formatNumber(e11Mult, 2)}x`, translateCopy`10^${so} SO in run`]);
+  if (hasQ2) energyRows.push([translateCopy("Quantum Superposition (q2)"), `${qBonuses.q2ProdMult.toFixed(2)}x`, translateCopy`log10(Q) = ${qBonuses.logQ.toFixed(2)}`]);
+  if (hasE12) energyRows.push([translateCopy("Zero Point Energy (e12)"), `^${(perks.e12ZeroPointExponent ?? 1.15).toFixed(2)}`, grossProd.gt(1) ? translateCopy("Applied above 1 J/s") : translateCopy("Inactive (<= 1 J/s)")]);
 
   const baseStudyDur = hasS1
     ? (perks.s1EfficientStudyBaseDuration ?? 0.4)
@@ -24364,7 +25968,7 @@ function buildMeasureBodyHtml(state, config, engine) {
       <tr>
         <td data-label="Study" style="font-weight: 600;">${t}${tags.length ? ` <span style="font-size:10px; color:var(--tes-cyan);">(${tags.join(", ")})</span>` : ""}</td>
         <td data-label="Transistors" class="tabular">${formatInteger(tAlloc)} T (${formatNumber(tMult, 2)}x)</td>
-        <td data-label="Study Improve" class="tabular">Lv.${impClaimed} (${formatNumber(impMult, 2)}x)</td>
+        <td data-label="Study Improve" class="tabular">${translateCopy`Lv.${impClaimed} (${formatNumber(impMult, 2)}x)`}</td>
         <td data-label="Total Speed" class="tabular" style="color:var(--tes-teal); font-weight:600;">${formatNumber(effSpeed, 2)}x</td>
         <td data-label="Duration" class="tabular">${formatStudyDuration(effDur)}</td>
       </tr>
@@ -24374,7 +25978,7 @@ function buildMeasureBodyHtml(state, config, engine) {
   return `
     <div>
       <div class="tes-section-header">
-        <span class="tes-section-title">1. ENERGY PRODUCTION COMPOSITION</span>
+        <span class="tes-section-title">${translateCopy("1. ENERGY PRODUCTION COMPOSITION")}</span>
         <div class="tes-section-line"></div>
       </div>
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px;">
@@ -24389,29 +25993,29 @@ function buildMeasureBodyHtml(state, config, engine) {
         `).join("")}
       </div>
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; margin-top: 10px;">
-        <div class="tes-stat-box"><span class="muted">Gross Rate:</span><strong class="tabular" style="color: var(--tes-cyan);">${formatRate(grossProd)}</strong></div>
-        ${decayActive ? `<div class="tes-stat-box"><span class="muted">Overflow Decay:</span><strong class="tabular" style="color: var(--tes-danger);">${decayRate.gt(0) ? formatRate(decayRate.neg()) : "0 J/s"}</strong></div>` : ""}
-        <div class="tes-stat-box"><span class="muted">Net Rate:</span><strong class="tabular" style="color: ${netProd.lt(0) ? "var(--tes-danger)" : "var(--tes-teal)"};">${formatRate(netProd)}</strong></div>
+        <div class="tes-stat-box"><span class="muted">${translateCopy("Gross Rate:")}</span><strong class="tabular" style="color: var(--tes-cyan);">${formatRate(grossProd)}</strong></div>
+        ${decayActive ? `<div class="tes-stat-box"><span class="muted">${translateCopy("Overflow Decay:")}</span><strong class="tabular" style="color: var(--tes-danger);">${decayRate.gt(0) ? formatRate(decayRate.neg()) : "0 J/s"}</strong></div>` : ""}
+        <div class="tes-stat-box"><span class="muted">${translateCopy("Net Rate:")}</span><strong class="tabular" style="color: ${netProd.lt(0) ? "var(--tes-danger)" : "var(--tes-teal)"};">${formatRate(netProd)}</strong></div>
       </div>
     </div>
 
     <div>
       <div class="tes-section-header">
-        <span class="tes-section-title">2. STUDY SPEED BONUSES</span>
+        <span class="tes-section-title">${translateCopy("2. STUDY SPEED BONUSES")}</span>
         <div class="tes-section-line"></div>
       </div>
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 8px; margin-bottom: 10px;">
-        <div class="tes-stat-box"><span class="muted">Base Duration:</span><strong class="tabular">${baseStudyDur.toFixed(2)} s${hasS1 ? " (s1)" : ""}</strong></div>
-        <div class="tes-stat-box"><span class="muted">Device Speed Mult:</span><strong class="tabular">${studySpeedDeviceMult.toFixed(2)}x</strong></div>
-        ${hasS2 ? `<div class="tes-stat-box"><span class="muted">Microarch. (s2):</span><strong class="tabular">+20% / T</strong></div>` : ""}
-        ${hasS11 ? `<div class="tes-stat-box"><span class="muted">Recursive AI (s11):</span><strong class="tabular">${formatNumber(s11Mult, 2)}x</strong></div>` : ""}
-        ${hasQ1 ? `<div class="tes-stat-box"><span class="muted">Quantum Calc (q1):</span><strong class="tabular">${qBonuses.q1StudyMult.toFixed(2)}x</strong></div>` : ""}
-        ${hasQ4 ? `<div class="tes-stat-box"><span class="muted">Entanglement (q4):</span><strong class="tabular">${formatNumber(q4Mult, 2)}x</strong></div>` : ""}
+        <div class="tes-stat-box"><span class="muted">${translateCopy("Base Duration:")}</span><strong class="tabular">${baseStudyDur.toFixed(2)} s${hasS1 ? " (s1)" : ""}</strong></div>
+        <div class="tes-stat-box"><span class="muted">${translateCopy("Device Speed Mult:")}</span><strong class="tabular">${studySpeedDeviceMult.toFixed(2)}x</strong></div>
+        ${hasS2 ? `<div class="tes-stat-box"><span class="muted">${translateCopy("Microarch. (s2):")}</span><strong class="tabular">+20% / T</strong></div>` : ""}
+        ${hasS11 ? `<div class="tes-stat-box"><span class="muted">${translateCopy("Recursive AI (s11):")}</span><strong class="tabular">${formatNumber(s11Mult, 2)}x</strong></div>` : ""}
+        ${hasQ1 ? `<div class="tes-stat-box"><span class="muted">${translateCopy("Quantum Calc (q1):")}</span><strong class="tabular">${qBonuses.q1StudyMult.toFixed(2)}x</strong></div>` : ""}
+        ${hasQ4 ? `<div class="tes-stat-box"><span class="muted">${translateCopy("Entanglement (q4):")}</span><strong class="tabular">${formatNumber(q4Mult, 2)}x</strong></div>` : ""}
       </div>
-      <div class="tes-measure-table-wrap" tabindex="0" role="region" aria-label="Study Speed Breakdown">
+      <div class="tes-measure-table-wrap" tabindex="0" role="region" aria-label="${translateCopy("Study Speed Breakdown")}">
         <table class="tes-table tes-measure-table" style="font-size: 12px; width: 100%;">
           <thead>
-            <tr><th>Study</th><th>Transistors</th><th>Study Improve</th><th>Total Speed</th><th>Duration</th></tr>
+            <tr><th>${translateCopy("Study")}</th><th>${translateCopy("Transistors")}</th><th>${translateCopy("Study Improve")}</th><th>${translateCopy("Total Speed")}</th><th>${translateCopy("Duration")}</th></tr>
           </thead>
           <tbody>${studyRowsHtml}</tbody>
         </table>
@@ -24520,6 +26124,7 @@ function createRenderer(container, engine) {
   let achievementCount = -1;
   let activeTutorialArticleId = null;
   let isNarrativePreview = false;
+  let showingNarrativeEpilogue = false;
   let narrativeOpenedAt = 0;
   let hotkeyHintTimer = null;
   let mechanicsArticleId = "energy";
@@ -24870,6 +26475,7 @@ function createRenderer(container, engine) {
     if (activeNarrativeMilestone && !isPreview) return;
     activeNarrativeMilestone = milestone;
     isNarrativePreview = isPreview;
+    showingNarrativeEpilogue = false;
     narrativeOpenedAt = Date.now();
     // Clear held hotkeys so holding A/U/R/G/T/M stops immediately and never dismisses modal
     if (!isPreview) {
@@ -24880,6 +26486,13 @@ function createRenderer(container, engine) {
     if (activeTutorialArticleId) {
       closeTutorialModal();
     }
+    if (milestone === "ml2-automation" && !isPreview) {
+      engine._emitMilestone?.("ml2_narrative_shown", { level: engine.state?.computerLevel ?? 2 });
+    }
+    renderNarrativeModal(milestone);
+  }
+
+  function renderNarrativeModal(milestone) {
     const overlay = dom?.narrativeOverlay || container.querySelector("#narrative-overlay");
     const titleEl = dom?.narrativeTitle || container.querySelector("#narrative-title");
     const bodyEl = dom?.narrativeBody || container.querySelector("#narrative-body");
@@ -24954,121 +26567,118 @@ function createRenderer(container, engine) {
         actionsEl.innerHTML = `
           <button class="btn-primary" data-action="close-narrative" data-milestone="ml2-automation">${t("common.continue", null, "Continue")}</button>
         `;
-        if (!isPreview) {
-          engine._emitMilestone?.("ml2_narrative_shown", { level: engine.state?.computerLevel ?? 2 });
-        }
         break;
       }
       case "so1": {
-        titleEl.textContent = "TRANSMISSION RECEIVED";
+        titleEl.textContent = translateCopy("TRANSMISSION RECEIVED");
         bodyEl.innerHTML = `
-          <p>Out of nowhere, a gentle, strangely captivating voice fills the silence.</p>
-          <p>"Congratulations.</p>
-          <p>It seems you're making progress.</p>
-          <p>You've already gone further than a few others. But there's still a very long way to go.</p>
-          <p>Current record:</p>
-          <p><strong style="color: var(--tes-cyan); letter-spacing: 1px;">333.33 billion years.</strong></p>
-          <p>Good luck."</p>
-          <p>The voice disappears as suddenly as it arrived.</p>
+          <p>${translateCopy("Out of nowhere, a gentle, strangely captivating voice fills the silence.")}</p>
+          <p>${translateCopy("\"Congratulations.")}</p>
+          <p>${translateCopy("It seems you're making progress.")}</p>
+          <p>${translateCopy("You've already gone further than a few others. But there's still a very long way to go.")}</p>
+          <p>${translateCopy("Current record:")}</p>
+          <p><strong style="color: var(--tes-cyan); letter-spacing: 1px;">${translateCopy("333.33 billion years.")}</strong></p>
+          <p>${translateCopy("Good luck.\"")}</p>
+          <p>${translateCopy("The voice disappears as suddenly as it arrived.")}</p>
         `;
         actionsEl.innerHTML = `
-          <button class="btn-primary" data-action="close-narrative" data-milestone="so1">Continue</button>
+          <button class="btn-primary" data-action="close-narrative" data-milestone="so1">${translateCopy("Continue")}</button>
         `;
         break;
       }
       case "so2": {
-        titleEl.textContent = "FACILITY SECTOR UNLOCKED";
+        titleEl.textContent = translateCopy("FACILITY SECTOR UNLOCKED");
         bodyEl.innerHTML = `
-          <p>A dry click sounds somewhere behind you.</p>
-          <p>You turn.</p>
-          <p>A heavy iron double door, previously hidden in the darkness, begins to glow faintly around its edges.</p>
-          <p>Above it, an old display flickers to life:</p>
-          <p><strong style="color: var(--tes-cyan); letter-spacing: 1px;">PARTICLE SYNTHESIZER</strong></p>
-          <p><strong style="color: var(--tes-danger); letter-spacing: 1px;">LOW POWER</strong></p>
-          <p>The doors remain shut.</p>
-          <p>For now.</p>
+          <p>${translateCopy("A dry click sounds somewhere behind you.")}</p>
+          <p>${translateCopy("You turn.")}</p>
+          <p>${translateCopy("A heavy iron double door, previously hidden in the darkness, begins to glow faintly around its edges.")}</p>
+          <p>${translateCopy("Above it, an old display flickers to life:")}</p>
+          <p><strong style="color: var(--tes-cyan); letter-spacing: 1px;">${translateCopy("PARTICLE SYNTHESIZER")}</strong></p>
+          <p><strong style="color: var(--tes-danger); letter-spacing: 1px;">${translateCopy("LOW POWER")}</strong></p>
+          <p>${translateCopy("The doors remain shut.")}</p>
+          <p>${translateCopy("For now.")}</p>
         `;
         actionsEl.innerHTML = `
-          <button class="btn-primary" data-action="close-narrative" data-milestone="so2">Continue</button>
+          <button class="btn-primary" data-action="close-narrative" data-milestone="so2">${translateCopy("Continue")}</button>
         `;
         break;
       }
       case "energy100e9": {
-        titleEl.textContent = "CAPACITY ACHIEVED";
+        titleEl.textContent = translateCopy("CAPACITY ACHIEVED");
         bodyEl.innerHTML = `
-          <p>An oddly familiar startup chime fills the room as the Stored Energy indicator reaches 100%.</p>
-          <p>Behind you, the iron double doors begin to open.</p>
-          <p>The sound of ancient machinery echoes through the facility.</p>
-          <p>A new section illuminates on the control panel.</p>
-          <p>In the Devices interface, a new control pulses softly.</p>
-          <p>Its design looks promising.</p>
-          <p>And just a little dangerous.</p>
+          <p>${translateCopy("An oddly familiar startup chime fills the room as the Stored Energy indicator reaches 100%.")}</p>
+          <p>${translateCopy("Behind you, the iron double doors begin to open.")}</p>
+          <p>${translateCopy("The sound of ancient machinery echoes through the facility.")}</p>
+          <p>${translateCopy("A new section illuminates on the control panel.")}</p>
+          <p>${translateCopy("In the Devices interface, a new control pulses softly.")}</p>
+          <p>${translateCopy("Its design looks promising.")}</p>
+          <p>${translateCopy("And just a little dangerous.")}</p>
         `;
         actionsEl.innerHTML = `
-          <button class="btn-primary tes-pulse-btn" data-action="open-synthesis-from-modal">Activate Synthesizer</button>
-          <button class="btn-secondary" data-action="close-narrative" data-milestone="energy100e9">Later</button>
+          <button class="btn-primary tes-pulse-btn" data-action="open-synthesis-from-modal">${translateCopy("Activate Synthesizer")}</button>
+          <button class="btn-secondary" data-action="close-narrative" data-milestone="energy100e9">${translateCopy("Later")}</button>
         `;
         break;
       }
       case "first-synthesis": {
-        titleEl.textContent = "SCIENCE TREE UNLOCKED";
+        titleEl.textContent = translateCopy("SCIENCE TREE UNLOCKED");
         bodyEl.innerHTML = `
-          <p>A soft female voice fills the air.</p>
-          <p style="font-style: italic; color: var(--tes-purple-light);">"You're making progress, aren't you?<br />Even crafted your own fundamental particle: a Quark. What are you going to do when you have enough of them?<br />But even on energy terms you're still crawling.</p>
-          <p style="font-style: italic; color: var(--tes-purple-light);">Come, I will leave you a hand. Welcome to the Science Tree. I hope you will learn more on every new try until you're ready for what comes next."</p>
-          <p>A huge screen lights up and reveals technology and knowledge to be obtained.</p>
-          <p style="border-left: 2px solid var(--tes-cyan); padding-left: 10px; color: var(--tes-text);">This is the Science Tree. Every time you finish a run, you will be granted Science Points (SP) and Quarks (Q) according to your progress. Quarks are granted for each 100e9 J you produce, as SP costs scale for each SP you get. Spend them on the Science tab for boosts for your next push.</p>
+          <p>${translateCopy("A soft female voice fills the air.")}</p>
+          <p style="font-style: italic; color: var(--tes-purple-light);">${translateCopy("\"You're making progress, aren't you?")}<br />${translateCopy("Even crafted your own fundamental particle: a Quark. What are you going to do when you have enough of them?")}<br />${translateCopy("But even on energy terms you're still crawling.")}</p>
+          <p style="font-style: italic; color: var(--tes-purple-light);">${translateCopy("Come, I will leave you a hand. Welcome to the Science Tree. I hope you will learn more on every new try until you're ready for what comes next.\"")}</p>
+          <p>${translateCopy("A huge screen lights up and reveals technology and knowledge to be obtained.")}</p>
+          <p style="border-left: 2px solid var(--tes-cyan); padding-left: 10px; color: var(--tes-text);">${translateCopy("This is the Science Tree. Every time you finish a run, you will be granted Science Points (SP) and Quarks (Q) according to your progress. Quarks are granted for each 100e9 J you produce, as SP costs scale for each SP you get. Spend them on the Science tab for boosts for your next push.")}</p>
         `;
         actionsEl.innerHTML = `
-          <button class="btn-primary tes-pulse-btn" data-action="close-narrative" data-milestone="first-synthesis">Continue</button>
+          <button class="btn-primary tes-pulse-btn" data-action="close-narrative" data-milestone="first-synthesis">${translateCopy("Continue")}</button>
         `;
         break;
       }
       case "quantum-reveal": {
-        titleEl.textContent = "A NEW BRANCH REVEALS ITSELF";
+        titleEl.textContent = translateCopy("A NEW BRANCH REVEALS ITSELF");
         bodyEl.innerHTML = `
-          <p>The soft voice echoes again.</p>
-          <p style="font-style: italic; color: var(--tes-purple-light);">"Keep going, Sample #0333.<br />Here. Let's give your quarks some use until you reach their real purpose."</p>
-          <p>On the Science Tree, a new branch reveals itself.</p>
+          <p>${translateCopy("The soft voice echoes again.")}</p>
+          <p style="font-style: italic; color: var(--tes-purple-light);">${translateCopy("\"Keep going, Sample #0333.")}<br />${translateCopy("Here. Let's give your quarks some use until you reach their real purpose.\"")}</p>
+          <p>${translateCopy("On the Science Tree, a new branch reveals itself.")}</p>
         `;
         actionsEl.innerHTML = `
-          <button class="btn-primary tes-pulse-btn" data-action="close-narrative" data-milestone="quantum-reveal">Continue</button>
+          <button class="btn-primary tes-pulse-btn" data-action="close-narrative" data-milestone="quantum-reveal">${translateCopy("Continue")}</button>
         `;
         break;
       }
       case "particle-generator": {
-        titleEl.textContent = "PARTICLE GENERATOR ONLINE";
+        titleEl.textContent = translateCopy("PARTICLE GENERATOR ONLINE");
         bodyEl.innerHTML = `
-          <p>A deep hum resonates through the floor as the Particle Generator synchronizes with your research.</p>
-          <p>Beyond the heavy doors, a new chamber illuminates on the main terminal.</p>
-          <p><strong style="color: var(--tes-cyan); letter-spacing: 1px;">PARTICLES ERA UNLOCKED</strong></p>
-          <p>This marks the current playable boundary of the Science Era. Industrial Particle production, Matter, and Entropy systems are not yet ready.</p>
+          <p>${translateCopy("A deep hum resonates through the floor as the Particle Generator synchronizes with your research.")}</p>
+          <p>${translateCopy("Beyond the heavy doors, a new chamber illuminates on the main terminal.")}</p>
+          <p><strong style="color: var(--tes-cyan); letter-spacing: 1px;">${translateCopy("PARTICLES ERA UNLOCKED")}</strong></p>
+          <p>${translateCopy("This marks the current playable boundary of the Science Era. Industrial Particle production, Matter, and Entropy systems are not yet ready.")}</p>
         `;
         actionsEl.innerHTML = `
-          <button class="btn-primary" data-action="close-narrative" data-milestone="particle-generator">Continue</button>
+          <button class="btn-primary" data-action="close-narrative" data-milestone="particle-generator">${translateCopy("Continue")}</button>
         `;
         break;
       }
       case "i-am-speed": {
-        titleEl.textContent = "ACHIEVEMENT UNLOCKED: I AM SPEED";
+        titleEl.textContent = translateCopy("ACHIEVEMENT UNLOCKED: I AM SPEED");
         bodyEl.innerHTML = `
-          <p>Stored Energy crossed <strong>100 GJ (1e11 J)</strong> in under <strong>1.000 second</strong> of a single run.</p>
-          <p>Recorded time: <strong style="color: var(--tes-teal);">${(engine.state.science?.records?.iAmSpeedTime ?? 0).toFixed(3)}s</strong></p>
+          <p>${translateCopy("Stored Energy crossed")} <strong>${translateCopy("100 GJ (1e11 J)")}</strong> ${translateCopy("in under")} <strong>${translateCopy("1.000 second")}</strong> ${translateCopy("of a single run.")}</p>
+          <p>${translateCopy("Recorded time:")} <strong style="color: var(--tes-teal);">${(engine.state.science?.records?.iAmSpeedTime ?? 0).toFixed(3)}s</strong></p>
         `;
         actionsEl.innerHTML = `
-          <button class="btn-primary" data-action="close-narrative" data-milestone="i-am-speed">Awesome</button>
+          <button class="btn-primary" data-action="close-narrative" data-milestone="i-am-speed">${translateCopy("Awesome")}</button>
         `;
         break;
       }
       case "coming-soon": {
-        titleEl.textContent = "COMING SOON...";
+        titleEl.textContent = translateCopy("COMING SOON...");
         bodyEl.innerHTML = `
-          <p>The Particle Synthesizer is responding.</p>
-          <p>But the next experiment is not ready.</p>
-          <p>The simulation will continue.</p>
+          <p>${translateCopy("The Particle Synthesizer is responding.")}</p>
+          <p>${translateCopy("But the next experiment is not ready.")}</p>
+          <p>${translateCopy("The simulation will continue.")}</p>
         `;
         actionsEl.innerHTML = `
-          <button class="btn-primary" data-action="close-narrative" data-milestone="coming-soon">Close</button>
+          <button class="btn-primary" data-action="close-narrative" data-milestone="coming-soon">${translateCopy("Close")}</button>
         `;
         break;
       }
@@ -25081,24 +26691,28 @@ function createRenderer(container, engine) {
   }
 
   function transitionNarrativeComingSoon() {
+    if (!isNarrativePreview && engine.state.narrative) {
+      engine.state.narrative.energy100e9Completed = true;
+      engine.state.narrative.synthTeaserUnlocked = true;
+    }
+    showingNarrativeEpilogue = true;
+    renderNarrativeEpilogue();
+  }
+
+  function renderNarrativeEpilogue() {
     const titleEl = dom?.narrativeTitle || container.querySelector("#narrative-title");
     const bodyEl = dom?.narrativeBody || container.querySelector("#narrative-body");
     const actionsEl = dom?.narrativeActions || container.querySelector("#narrative-actions");
     if (!titleEl || !bodyEl || !actionsEl) return;
 
-    if (!isNarrativePreview && engine.state.narrative) {
-      engine.state.narrative.energy100e9Completed = true;
-      engine.state.narrative.synthTeaserUnlocked = true;
-    }
-
-    titleEl.textContent = "COMING SOON...";
+    titleEl.textContent = translateCopy("COMING SOON...");
     bodyEl.innerHTML = `
-      <p>The Particle Synthesizer is responding.</p>
-      <p>But the next experiment is not ready.</p>
-      <p>The simulation will continue.</p>
+      <p>${translateCopy("The Particle Synthesizer is responding.")}</p>
+      <p>${translateCopy("But the next experiment is not ready.")}</p>
+      <p>${translateCopy("The simulation will continue.")}</p>
     `;
     actionsEl.innerHTML = `
-      <button class="btn-primary" data-action="close-narrative" data-milestone="energy100e9">Close</button>
+      <button class="btn-primary" data-action="close-narrative" data-milestone="energy100e9">${translateCopy("Close")}</button>
     `;
     const btn = actionsEl.querySelector("button");
     if (btn) btn.focus();
@@ -25329,12 +26943,38 @@ function createRenderer(container, engine) {
   }
 
   function render() {
+    const state = engine.state;
+    const language = state.settings?.language ?? "en";
+    const languageChanged = renderedLanguage !== language;
+    if (languageChanged) renderedLanguage = setLanguage(language);
     if (!isMounted) {
       mountStructure();
       startNewsCarousel();
+    } else if (languageChanged) {
+      applyI18nAttributes(container);
+      if (activeNarrativeMilestone) {
+        if (showingNarrativeEpilogue) renderNarrativeEpilogue();
+        else renderNarrativeModal(activeNarrativeMilestone);
+      } else if (activeTutorialArticleId) {
+        showTutorialModal(activeTutorialArticleId);
+      }
+      if (activePopover) refreshInfoPopover();
+      const achievementToast = document.querySelector(".tes-achievement-toast[data-achievement-id]");
+      if (achievementToast) updateAchievementToastCopy(achievementToast);
+      scienceController?.refreshLanguage();
+      challengesController?.renderDevicePresetsSection(true);
+      globalThis.__TES_TELEMETRY__?.refreshConsentModal?.();
     }
-    updateDynamicValues(engine.state);
-    updateFirstStudyLevelTip(engine.state);
+    if (languageChanged || lastRenderedState !== state) {
+      clearDomWriteCaches();
+      lastActiveDrawer = null;
+      dom._lastChSig = null;
+      dom._lastSciSig = null;
+      dom.migrationBannerLanguage = null;
+      lastRenderedState = state;
+    }
+    updateDynamicValues(state);
+    updateFirstStudyLevelTip(state);
   }
 
   function mountStructure() {
@@ -25348,7 +26988,7 @@ function createRenderer(container, engine) {
             <div class="tes-brand">
               <img src="${tesIconPath("brand-orbit")}" alt="" class="tes-brand-icon" aria-hidden="true" onerror="this.style.display='none'" />
               <span class="tes-brand-title">The Eternal Simulation</span>
-              <span class="tes-beta-tag">(BETA V0)</span>
+              <span data-i18n-text class="tes-beta-tag">(BETA V0)</span>
             </div>
 
             <!-- Utility Controls -->
@@ -25357,11 +26997,11 @@ function createRenderer(container, engine) {
                 <img src="${tesIconPath("icon-settings")}" alt="" class="btn-utility-icon" aria-hidden="true" />
                 <span data-field="dev-btn-label">DEV MODE</span>
               </button>
-              <button class="btn-utility" id="btn-mechanics-info" data-action="open-mechanics" title="Mechanics Guide">
+              <button data-i18n-title class="btn-utility" id="btn-mechanics-info" data-action="open-mechanics" title="Mechanics Guide">
                 <img src="${tesIconPath("icon-info")}" alt="" class="btn-utility-icon" aria-hidden="true" />
                 <span data-i18n="nav.mechanicsGuide">Mechanics Guide</span>
               </button>
-              <button class="btn-utility" data-action="open-drawer" data-drawer="settings" title="System Settings">
+              <button data-i18n-title class="btn-utility" data-action="open-drawer" data-drawer="settings" title="System Settings">
                 <img src="${tesIconPath("icon-power")}" alt="" class="btn-utility-icon" aria-hidden="true" />
                 <span data-i18n="nav.settings">Config</span>
               </button>
@@ -25381,7 +27021,7 @@ function createRenderer(container, engine) {
           </div>
 
           <!-- Layer Navigation Bar (Section 4) -->
-          <nav class="tes-nav-bar" aria-label="Layer Navigation">
+          <nav class="tes-nav-bar" data-i18n-aria-label aria-label="Layer Navigation">
             <button class="tes-nav-tab tes-nav-tab--active" data-action="set-tab" data-tab="energy">
               <img src="${tesIconPath("nav-energy")}" alt="" class="tes-nav-icon" aria-hidden="true" />
               <span data-i18n="nav.energy">Energy</span>
@@ -25391,49 +27031,49 @@ function createRenderer(container, engine) {
               <span data-i18n="nav.devices">Devices</span>
               <span class="tes-nav-indicator" data-field="devices-nav-indicator" style="display: none;" aria-hidden="true"></span>
             </button>
-            <button class="tes-nav-tab tes-nav-tab--disabled" id="nav-tab-science" data-action="set-tab" data-tab="science" disabled aria-label="Unknown locked system" title="Unlock via Particle Synthesis">
+            <button data-i18n-aria-label data-i18n-title class="tes-nav-tab tes-nav-tab--disabled" id="nav-tab-science" data-action="set-tab" data-tab="science" disabled aria-label="Unknown locked system" title="Unlock via Particle Synthesis">
               <img src="${tesIconPath("nav-science")}" alt="" class="tes-nav-icon" aria-hidden="true" />
               <span data-field="nav-science-label">???</span>
             </button>
-            <button class="tes-nav-tab tes-nav-tab--disabled" id="nav-tab-particles" data-action="set-tab" data-tab="particles" disabled aria-label="Unknown locked system" title="Locked">
+            <button data-i18n-aria-label data-i18n-title class="tes-nav-tab tes-nav-tab--disabled" id="nav-tab-particles" data-action="set-tab" data-tab="particles" disabled aria-label="Unknown locked system" title="Locked">
               <img src="${tesIconPath("nav-particles")}" alt="" class="tes-nav-icon" aria-hidden="true" />
               <span data-field="nav-particles-label">???</span>
             </button>
-            <button class="tes-nav-tab tes-nav-tab--disabled" id="nav-tab-challenges" data-action="set-tab" data-tab="challenges" disabled aria-label="Unknown locked system" title="Unlock via Particle Synthesis">
+            <button data-i18n-aria-label data-i18n-title class="tes-nav-tab tes-nav-tab--disabled" id="nav-tab-challenges" data-action="set-tab" data-tab="challenges" disabled aria-label="Unknown locked system" title="Unlock via Particle Synthesis">
               <img src="${tesIconPath("icon-target")}" alt="" class="tes-nav-icon" aria-hidden="true" />
               <span data-field="nav-challenges-label">???</span>
             </button>
-            <button class="tes-nav-tab" id="nav-btn-measure" data-action="open-drawer" data-drawer="measure" aria-label="Measure" title="Telemetry & Measurement">
+            <button data-i18n-aria-label data-i18n-title class="tes-nav-tab" id="nav-btn-measure" data-action="open-drawer" data-drawer="measure" aria-label="Measure" title="Telemetry & Measurement">
               <img src="${tesIconPath("icon-measure")}" alt="" class="tes-nav-icon" aria-hidden="true" />
               <span data-i18n="nav.measure">Measure</span>
             </button>
-            <button class="tes-nav-tab" id="btn-stats" data-action="open-drawer" data-drawer="stats" aria-label="Stats" title="Simulation Statistics">
+            <button data-i18n-aria-label data-i18n-title class="tes-nav-tab" id="btn-stats" data-action="open-drawer" data-drawer="stats" aria-label="Stats" title="Simulation Statistics">
               <img src="${tesIconPath("icon-statistics")}" alt="" class="tes-nav-icon" aria-hidden="true" />
               <span data-i18n="nav.stats">Stats</span>
             </button>
-            <button class="tes-nav-tab" id="nav-btn-settings" data-action="open-drawer" data-drawer="settings" aria-label="Settings" title="Settings">
+            <button data-i18n-aria-label data-i18n-title class="tes-nav-tab" id="nav-btn-settings" data-action="open-drawer" data-drawer="settings" aria-label="Settings" title="Settings">
               <img src="${tesIconPath("icon-settings")}" alt="" class="tes-nav-icon" aria-hidden="true" />
               <span data-i18n="nav.settings">Settings</span>
             </button>
           </nav>
-          <div class="ch-active-banner" id="ch-active-banner" style="display: none;" role="region" aria-label="Active Challenge"></div>
+          <div data-i18n-aria-label class="ch-active-banner" id="ch-active-banner" style="display: none;" role="region" aria-label="Active Challenge"></div>
         </header>
 
         <!-- MAIN SHELL: Sticky Rail + Content (Section 5) -->
         <main class="tes-main-layout">
           <!-- 1. PERSISTENT STICKY FACILITY & CURRENCY RAIL (Section 5) -->
-          <aside class="tes-rail" id="facility-rail" aria-label="Facility Status Rail">
+          <aside data-i18n-aria-label class="tes-rail" id="facility-rail" aria-label="Facility Status Rail">
             <!-- Facility Level -->
             <div class="tes-rail-header">
               <img src="${tesIconPath("facility-level")}" alt="" class="tes-rail-level-icon" aria-hidden="true" />
               <div>
                 <span class="eyebrow" data-i18n="rail.facilityLevel">FACILITY LEVEL</span>
-                <div class="tes-rail-level-title" data-field="rail-facility-level">Level 1</div>
+                <div data-i18n-text class="tes-rail-level-title" data-field="rail-facility-level">Level 1</div>
               </div>
             </div>
 
             <!-- Machine Learning Progress -->
-            <div class="tes-rail-progress-section" style="cursor: pointer;" data-action="show-info" data-topic="data-xp" title="Click for Data (XP) details">
+            <div data-i18n-title class="tes-rail-progress-section" style="cursor: pointer;" data-action="show-info" data-topic="data-xp" title="Click for Data (XP) details">
               <div class="tes-rail-progress-label">
                 <span data-i18n="rail.dataXp">Data (XP)</span>
                 <span data-field="rail-data-fraction">0 / 100</span>
@@ -25456,21 +27096,21 @@ function createRenderer(container, engine) {
                 <img src="${tesIconPath("resource-energy")}" alt="" class="tes-rail-currency-icon" aria-hidden="true" />
                 <div class="tes-rail-currency-details">
                   <span class="tes-rail-currency-label" data-i18n="rail.storedEnergy">Stored Energy</span>
-                  <span class="tes-rail-currency-val" data-field="rail-energy">0.00 pJ</span>
+                  <span data-i18n-text class="tes-rail-currency-val" data-field="rail-energy">0.00 pJ</span>
                 </div>
               </div>
               <!-- Optional additional unlocked currencies -->
               <div class="tes-rail-currency-item" id="rail-row-sp" style="display: none; cursor: pointer;" data-action="show-info" data-topic="science-sp">
                 <img src="${tesIconPath("resource-science-points")}" alt="" class="tes-rail-currency-icon" aria-hidden="true" />
                 <div class="tes-rail-currency-details">
-                  <span class="tes-rail-currency-label">Science Points</span>
+                  <span data-i18n-text class="tes-rail-currency-label">Science Points</span>
                   <span class="tes-rail-currency-val tabular" data-field="rail-sp" style="color: var(--tes-purple-light);">0 SP</span>
                 </div>
               </div>
               <div class="tes-rail-currency-item" id="rail-row-quarks" style="display: none; cursor: pointer;" data-action="show-info" data-topic="science-quarks">
                 <img src="${tesIconPath("nav-particles")}" alt="" class="tes-rail-currency-icon" aria-hidden="true" />
                 <div class="tes-rail-currency-details">
-                  <span class="tes-rail-currency-label">Quarks</span>
+                  <span data-i18n-text class="tes-rail-currency-label">Quarks</span>
                   <span class="tes-rail-currency-val tabular" data-field="rail-quarks" style="color: var(--tes-cyan);">0</span>
                 </div>
               </div>
@@ -25490,12 +27130,12 @@ function createRenderer(container, engine) {
                       <img src="${tesIconPath("stored-energy")}" alt="" class="tes-card-icon-mini" aria-hidden="true" />
                       <span data-i18n="energy.storedTitle">Stored Energy</span>
                     </div>
-                    <button class="btn-icon-only" data-action="show-info" data-topic="energy-summary" aria-label="Energy Telemetry details" title="Energy Dynamics: Learn about Gross Production, Active Drain, and Net Production">
+                    <button data-i18n-aria-label data-i18n-title class="btn-icon-only" data-action="show-info" data-topic="energy-summary" aria-label="Energy Telemetry details" title="Energy Dynamics: Learn about Gross Production, Active Drain, and Net Production">
                       <img src="${tesIconPath("icon-info")}" alt="" />
                     </button>
                   </div>
 
-                  <div class="tes-big-energy-val tabular" data-field="stored-energy-main">0.00 pJ</div>
+                  <div data-i18n-text class="tes-big-energy-val tabular" data-field="stored-energy-main">0.00 pJ</div>
 
                   <!-- Energy Era Progression Bar (Progressive disclosure: hidden until first ML) -->
                   <div class="tes-energy-era-section tes-energy-era-section--hidden">
@@ -25503,12 +27143,12 @@ function createRenderer(container, engine) {
                       <span class="tes-energy-era-label" data-i18n="energy.requiredLabel">Total Stored Energy Required</span>
                       <span class="tes-energy-era-percent tabular" data-field="energy-era-percent">0.0%</span>
                     </div>
-                    <div class="tes-energy-era-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Total Stored Energy Required">
+                    <div data-i18n-aria-label class="tes-energy-era-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Total Stored Energy Required">
                       <div class="tes-energy-era-fill" data-field="energy-era-fill" style="width: 0%;"></div>
                     </div>
                     <div class="tes-synth-energy-cta" id="energy-synth-cta" style="display: none; margin-top: 6px; justify-content: space-between; align-items: center; gap: 8px;">
-                      <span class="tabular" data-field="energy-synth-preview" style="font-size: 12px; color: var(--tes-purple-light);">Ready for synthesis</span>
-                      <button type="button" class="btn-primary tes-pulse-btn sci-btn-xs" data-action="activate-synth-teaser">Synthesize</button>
+                      <span data-i18n-text class="tabular" data-field="energy-synth-preview" style="font-size: 12px; color: var(--tes-purple-light);">Ready for synthesis</span>
+                      <button data-i18n-text type="button" class="btn-primary tes-pulse-btn sci-btn-xs" data-action="activate-synth-teaser">Synthesize</button>
                     </div>
                   </div>
                 </article>
@@ -25520,31 +27160,31 @@ function createRenderer(container, engine) {
                       <img src="${tesIconPath("crc")}" alt="" class="tes-crc-icon" aria-hidden="true" />
                       <div class="tes-crc-meta">
                         <div class="tes-crc-title-line">
-                          <h3 class="tes-crc-title">Cosmic Radiation Condenser</h3>
-                          <span class="badge-status badge-status--active" data-field="crc-level-mult">Level 1</span>
+                          <h3 data-i18n-text class="tes-crc-title">Cosmic Radiation Condenser</h3>
+                          <span data-i18n-text class="badge-status badge-status--active" data-field="crc-level-mult">Level 1</span>
                         </div>
                         <span class="tes-crc-desc" data-i18n="energy.crcDesc">Converts algorithmic performance into Energy.</span>
                       </div>
                     </div>
-                    <button class="btn-icon-only" data-action="show-info" data-topic="crc" aria-label="CRC Breakdown details">
+                    <button data-i18n-aria-label class="btn-icon-only" data-action="show-info" data-topic="crc" aria-label="CRC Breakdown details">
                       <img src="${tesIconPath("icon-info")}" alt="" />
                     </button>
                   </div>
 
                   <div class="tes-crc-rates-block">
                     <div class="tes-crc-rate-line" id="crc-gross-line">
-                      <span class="telemetry-label" data-field="crc-gross-label" style="display: none;">Gross:</span>
-                      <div class="tes-crc-production tabular" data-field="crc-rate">+0.00 pJ/s</div>
-                      <span class="tes-crc-growth tabular" data-field="crc-growth" title="Measures the percentage change in gross Energy production per second.">(+0.00%/sec)</span>
+                      <span data-i18n-text class="telemetry-label" data-field="crc-gross-label" style="display: none;">Gross:</span>
+                      <div data-i18n-text class="tes-crc-production tabular" data-field="crc-rate">+0.00 pJ/s</div>
+                      <span data-i18n-title data-i18n-text class="tes-crc-growth tabular" data-field="crc-growth" title="Measures the percentage change in gross Energy production per second.">(+0.00%/sec)</span>
                     </div>
-                    <div class="tes-crc-rate-line" id="energy-net-item" data-action="show-info" data-topic="energy-summary" style="display: none; cursor: pointer;" title="Net Production = Gross Production − Overflow Decay. Click for details.">
-                      <span class="telemetry-label">Net:</span>
-                      <span class="telemetry-val--net tabular" data-field="energy-net">+0.00 pJ/s</span>
+                    <div data-i18n-title class="tes-crc-rate-line" id="energy-net-item" data-action="show-info" data-topic="energy-summary" style="display: none; cursor: pointer;" title="Net Production = Gross Production − Overflow Decay. Click for details.">
+                      <span data-i18n-text class="telemetry-label">Net:</span>
+                      <span data-i18n-text class="telemetry-val--net tabular" data-field="energy-net">+0.00 pJ/s</span>
                     </div>
-                    <div class="telemetry-item tes-crc-decay-line" id="energy-decay-item" data-action="set-tab" data-tab="science" style="display: none; cursor: pointer;" title="Overflow Decay is active after your first Particle Synthesis. Click to manage Power Cells in Science.">
-                      <span class="telemetry-label">Cap:</span>
-                      <span class="tabular" data-field="energy-cap">100.00 TJ</span>
-                      <span class="telemetry-label" style="margin-left: 8px;">Decay:</span>
+                    <div data-i18n-title class="telemetry-item tes-crc-decay-line" id="energy-decay-item" data-action="set-tab" data-tab="science" style="display: none; cursor: pointer;" title="Overflow Decay is active after your first Particle Synthesis. Click to manage Power Cells in Science.">
+                      <span data-i18n-text class="telemetry-label">Cap:</span>
+                      <span data-i18n-text class="tabular" data-field="energy-cap">100.00 TJ</span>
+                      <span data-i18n-text class="telemetry-label" style="margin-left: 8px;">Decay:</span>
                       <span class="tabular" data-field="energy-decay" style="color: var(--tes-danger);">−0 J/s</span>
                     </div>
                   </div>
@@ -25556,7 +27196,7 @@ function createRenderer(container, engine) {
                 <div class="ch-reward-strip" id="auto-study-levels-strip" style="display: none;">
                   <label class="ch-toggle-row">
                     <input type="checkbox" data-ch-action="toggle-auto-study-levels" data-field="auto-study-levels-checkbox" />
-                    <span><strong>Automatic Study Levels</strong> <span class="muted">(EC06 Reward — instantly claims eligible Study Levels on state changes, including offline)</span></span>
+                    <span><strong data-i18n-text>Automatic Study Levels</strong> <span data-i18n-text class="muted">(EC06 Reward — instantly claims eligible Study Levels on state changes, including offline)</span></span>
                   </label>
                 </div>
                 <!-- 1. Algorithm Improvement (AImp) -->
@@ -25566,20 +27206,20 @@ function createRenderer(container, engine) {
                       <img src="${tesIconPath("algorithm-improvement")}" alt="" class="tes-study-icon" aria-hidden="true" />
                       <div class="tes-study-info">
                         <div class="tes-study-title-line">
-                          <div class="tes-study-name" data-field="aimp-title">Algorithm Improvement (0)</div>
+                          <div data-i18n-text class="tes-study-name" data-field="aimp-title">Algorithm Improvement (0)</div>
                         </div>
                         <span class="tes-study-desc" data-i18n="study.aimp.desc">Generates Energy through computational improvements.</span>
                       </div>
                     </div>
 
                     <div class="tes-study-center">
-                      <button class="btn-study-improve btn-study-improve--disabled" data-action="claim-study-improve" data-target="AImp" data-field="aimp-improve-btn" aria-disabled="true" aria-label="Improve Algorithm Improvement study speed" title="Study Improve: Accelerate study speed">
+                      <button data-i18n-aria-label data-i18n-title class="btn-study-improve btn-study-improve--disabled" data-action="claim-study-improve" data-target="AImp" data-field="aimp-improve-btn" aria-disabled="true" aria-label="Improve Algorithm Improvement study speed" title="Study Improve: Accelerate study speed">
                         <span class="improve-arrow">▲</span>
                         <span class="improve-level-badge" data-field="aimp-improve-badge" style="display: none;">0</span>
                         <span class="improve-milestone-hint tabular" data-field="aimp-improve-milestone">0/21</span>
                       </button>
                       <span class="tes-study-duration" data-field="aimp-dur">0.50s</span>
-                      <div class="tes-progress-circle-wrap" title="Study Progress">
+                      <div data-i18n-title class="tes-progress-circle-wrap" title="Study Progress">
                         <svg class="tes-progress-svg" width="22" height="22" viewBox="0 0 24 24">
                           <circle cx="12" cy="12" r="9" stroke="rgba(255,255,255,0.12)" stroke-width="2.5" fill="none"></circle>
                           <circle cx="12" cy="12" r="9" stroke="var(--tes-cyan)" stroke-width="2.5" fill="none"
@@ -25589,23 +27229,23 @@ function createRenderer(container, engine) {
                     </div>
 
                     <div class="tes-study-right">
-                      <button class="btn-primary" data-action="study-feature" data-target="AImp" data-count="1" data-field="aimp-study-btn" title="Study Algorithm Improvement (Hotkey: A)">
+                      <button data-i18n-title data-i18n-text class="btn-primary" data-action="study-feature" data-target="AImp" data-count="1" data-field="aimp-study-btn" title="Study Algorithm Improvement (Hotkey: A)">
                         Study <kbd class="tes-hotkey-hint">A</kbd>
                       </button>
                       <!-- Auto Toggle -->
-                      <div class="badge-auto" data-action="toggle-auto-study" data-target="AImp" data-field="aimp-auto-badge">
+                      <div data-i18n-text class="badge-auto" data-action="toggle-auto-study" data-target="AImp" data-field="aimp-auto-badge">
                         Auto: Locked
                       </div>
-                      <button class="btn-icon-only" data-action="show-info" data-topic="aimp" aria-label="A.Imp info">
+                      <button data-i18n-aria-label class="btn-icon-only" data-action="show-info" data-topic="aimp" aria-label="A.Imp info">
                         <img src="${tesIconPath("icon-info")}" alt="" />
                       </button>
                     </div>
                   </article>
 
                   <!-- Install Transistor Card (Section 3) -->
-                  <button class="tes-install-transistor-card" data-action="install-transistor" data-target="AImp" data-field="aimp-install-transistor" style="${boardOwned ? '' : 'display: none;'}" aria-label="Install Transistor into Algorithm Improvement" title="Install Transistor into Algorithm Improvement (Hotkey: T)">
-                    <span class="tes-install-transistor-label">Install Transistor <kbd class="tes-hotkey-hint">T</kbd></span>
-                    <span class="tes-install-transistor-cost tabular" data-field="aimp-transistor-cost">250 pJ</span>
+                  <button data-i18n-aria-label data-i18n-title class="tes-install-transistor-card" data-action="install-transistor" data-target="AImp" data-field="aimp-install-transistor" style="${boardOwned ? '' : 'display: none;'}" aria-label="Install Transistor into Algorithm Improvement" title="Install Transistor into Algorithm Improvement (Hotkey: T)">
+                    <span data-i18n-text class="tes-install-transistor-label">Install Transistor <kbd class="tes-hotkey-hint">T</kbd></span>
+                    <span data-i18n-text class="tes-install-transistor-cost tabular" data-field="aimp-transistor-cost">250 pJ</span>
                   </button>
                 </div>
 
@@ -25616,20 +27256,20 @@ function createRenderer(container, engine) {
                       <img src="${tesIconPath("algorithm-upgrade")}" alt="" class="tes-study-icon" aria-hidden="true" />
                       <div class="tes-study-info">
                         <div class="tes-study-title-line">
-                          <div class="tes-study-name" data-field="aupg-title">Algorithm Upgrade</div>
+                          <div data-i18n-text class="tes-study-name" data-field="aupg-title">Algorithm Upgrade</div>
                         </div>
-                        <span class="tes-study-desc" data-field="aupg-desc">Accelerate energy production: convert <strong class="tes-conv-num">12</strong> Algorithm Improvements into a more powerful version!</span>
+                        <span class="tes-study-desc" data-field="aupg-desc"></span>
                       </div>
                     </div>
 
                     <div class="tes-study-center">
-                      <button class="btn-study-improve btn-study-improve--disabled" data-action="claim-study-improve" data-target="AUpg" data-field="aupg-improve-btn" aria-disabled="true" aria-label="Improve Algorithm Upgrade study speed" title="Study Improve: Accelerate study speed">
+                      <button data-i18n-aria-label data-i18n-title class="btn-study-improve btn-study-improve--disabled" data-action="claim-study-improve" data-target="AUpg" data-field="aupg-improve-btn" aria-disabled="true" aria-label="Improve Algorithm Upgrade study speed" title="Study Improve: Accelerate study speed">
                         <span class="improve-arrow">▲</span>
                         <span class="improve-level-badge" data-field="aupg-improve-badge" style="display: none;">0</span>
                         <span class="improve-milestone-hint tabular" data-field="aupg-improve-milestone">0/21</span>
                       </button>
                       <span class="tes-study-duration" data-field="aupg-dur">0.50s</span>
-                      <div class="tes-progress-circle-wrap" title="Study Progress">
+                      <div data-i18n-title class="tes-progress-circle-wrap" title="Study Progress">
                         <svg class="tes-progress-svg" width="22" height="22" viewBox="0 0 24 24">
                           <circle cx="12" cy="12" r="9" stroke="rgba(255,255,255,0.12)" stroke-width="2.5" fill="none"></circle>
                           <circle cx="12" cy="12" r="9" stroke="var(--tes-purple-light)" stroke-width="2.5" fill="none"
@@ -25639,23 +27279,23 @@ function createRenderer(container, engine) {
                     </div>
 
                     <div class="tes-study-right">
-                      <span class="tes-study-locked-slot" data-field="aupg-locked-hint">Requires Machine Learning</span>
-                      <button class="btn-primary" data-action="study-feature" data-target="AUpg" data-count="1" data-field="aupg-study-btn" style="display: none;" title="Study Algorithm Upgrade (Hotkey: U)">
+                      <span data-i18n-text class="tes-study-locked-slot" data-field="aupg-locked-hint">Requires Machine Learning</span>
+                      <button data-i18n-title data-i18n-text class="btn-primary" data-action="study-feature" data-target="AUpg" data-count="1" data-field="aupg-study-btn" style="display: none;" title="Study Algorithm Upgrade (Hotkey: U)">
                         Study <kbd class="tes-hotkey-hint">U</kbd>
                       </button>
-                      <div class="badge-auto" data-action="toggle-auto-study" data-target="AUpg" data-field="aupg-auto-badge" style="display: none;">
+                      <div data-i18n-text class="badge-auto" data-action="toggle-auto-study" data-target="AUpg" data-field="aupg-auto-badge" style="display: none;">
                         Auto: Locked
                       </div>
-                      <button class="btn-icon-only" data-action="show-info" data-topic="aupg" aria-label="A.Upg info">
+                      <button data-i18n-aria-label class="btn-icon-only" data-action="show-info" data-topic="aupg" aria-label="A.Upg info">
                         <img src="${tesIconPath("icon-info")}" alt="" />
                       </button>
                     </div>
                   </article>
 
                   <!-- Install Transistor Card (Section 3) -->
-                  <button class="tes-install-transistor-card" data-action="install-transistor" data-target="AUpg" data-field="aupg-install-transistor" style="${boardOwned ? '' : 'display: none;'}" aria-label="Install Transistor into Algorithm Upgrade">
-                    <span class="tes-install-transistor-label">Install Transistor</span>
-                    <span class="tes-install-transistor-cost tabular" data-field="aupg-transistor-cost">250 pJ</span>
+                  <button data-i18n-aria-label class="tes-install-transistor-card" data-action="install-transistor" data-target="AUpg" data-field="aupg-install-transistor" style="${boardOwned ? '' : 'display: none;'}" aria-label="Install Transistor into Algorithm Upgrade">
+                    <span data-i18n-text class="tes-install-transistor-label">Install Transistor</span>
+                    <span data-i18n-text class="tes-install-transistor-cost tabular" data-field="aupg-transistor-cost">250 pJ</span>
                   </button>
                 </div>
 
@@ -25666,20 +27306,20 @@ function createRenderer(container, engine) {
                       <img src="${tesIconPath("algorithm-recalculation")}" alt="" class="tes-study-icon" aria-hidden="true" />
                       <div class="tes-study-info">
                         <div class="tes-study-title-line">
-                          <div class="tes-study-name" data-field="arec-title">Algorithm Recalculation (0)</div>
+                          <div data-i18n-text class="tes-study-name" data-field="arec-title">Algorithm Recalculation (0)</div>
                         </div>
-                        <span class="tes-study-desc" data-field="arec-desc">Accelerate energy production: convert <strong class="tes-conv-num">12</strong> Algorithm Upgrades into a more powerful version!</span>
+                        <span class="tes-study-desc" data-field="arec-desc"></span>
                       </div>
                     </div>
 
                     <div class="tes-study-center">
-                      <button class="btn-study-improve btn-study-improve--disabled" data-action="claim-study-improve" data-target="ARec" data-field="arec-improve-btn" aria-disabled="true" aria-label="Improve Algorithm Recalculation study speed" title="Study Improve: Accelerate study speed">
+                      <button data-i18n-aria-label data-i18n-title class="btn-study-improve btn-study-improve--disabled" data-action="claim-study-improve" data-target="ARec" data-field="arec-improve-btn" aria-disabled="true" aria-label="Improve Algorithm Recalculation study speed" title="Study Improve: Accelerate study speed">
                         <span class="improve-arrow">▲</span>
                         <span class="improve-level-badge" data-field="arec-improve-badge" style="display: none;">0</span>
                         <span class="improve-milestone-hint tabular" data-field="arec-improve-milestone">0/21</span>
                       </button>
                       <span class="tes-study-duration" data-field="arec-dur">0.50s</span>
-                      <div class="tes-progress-circle-wrap" title="Study Progress">
+                      <div data-i18n-title class="tes-progress-circle-wrap" title="Study Progress">
                         <svg class="tes-progress-svg" width="22" height="22" viewBox="0 0 24 24">
                           <circle cx="12" cy="12" r="9" stroke="rgba(255,255,255,0.12)" stroke-width="2.5" fill="none"></circle>
                           <circle cx="12" cy="12" r="9" stroke="var(--tes-teal)" stroke-width="2.5" fill="none"
@@ -25689,23 +27329,23 @@ function createRenderer(container, engine) {
                     </div>
 
                     <div class="tes-study-right">
-                      <span class="tes-study-locked-slot" data-field="arec-locked-hint">Requires Machine Learning</span>
-                      <button class="btn-primary" data-action="study-feature" data-target="ARec" data-count="1" data-field="arec-study-btn" style="display: none;" title="Study Algorithm Recalculation (Hotkey: R)">
+                      <span data-i18n-text class="tes-study-locked-slot" data-field="arec-locked-hint">Requires Machine Learning</span>
+                      <button data-i18n-title data-i18n-text class="btn-primary" data-action="study-feature" data-target="ARec" data-count="1" data-field="arec-study-btn" style="display: none;" title="Study Algorithm Recalculation (Hotkey: R)">
                         Study <kbd class="tes-hotkey-hint">R</kbd>
                       </button>
-                      <div class="badge-auto" data-action="toggle-auto-study" data-target="ARec" data-field="arec-auto-badge" style="display: none;">
+                      <div data-i18n-text class="badge-auto" data-action="toggle-auto-study" data-target="ARec" data-field="arec-auto-badge" style="display: none;">
                         Auto: Locked
                       </div>
-                      <button class="btn-icon-only" data-action="show-info" data-topic="arec" aria-label="A.Rec info">
+                      <button data-i18n-aria-label class="btn-icon-only" data-action="show-info" data-topic="arec" aria-label="A.Rec info">
                         <img src="${tesIconPath("icon-info")}" alt="" />
                       </button>
                     </div>
                   </article>
 
                   <!-- Install Transistor Card (Section 3) -->
-                  <button class="tes-install-transistor-card" data-action="install-transistor" data-target="ARec" data-field="arec-install-transistor" style="${boardOwned ? '' : 'display: none;'}" aria-label="Install Transistor into Algorithm Recalculation">
-                    <span class="tes-install-transistor-label">Install Transistor</span>
-                    <span class="tes-install-transistor-cost tabular" data-field="arec-transistor-cost">250 pJ</span>
+                  <button data-i18n-aria-label class="tes-install-transistor-card" data-action="install-transistor" data-target="ARec" data-field="arec-install-transistor" style="${boardOwned ? '' : 'display: none;'}" aria-label="Install Transistor into Algorithm Recalculation">
+                    <span data-i18n-text class="tes-install-transistor-label">Install Transistor</span>
+                    <span data-i18n-text class="tes-install-transistor-cost tabular" data-field="arec-transistor-cost">250 pJ</span>
                   </button>
                 </div>
 
@@ -25716,20 +27356,20 @@ function createRenderer(container, engine) {
                       <img src="${tesIconPath("algorithm-redesign")}" alt="" class="tes-study-icon" aria-hidden="true" />
                       <div class="tes-study-info">
                         <div class="tes-study-title-line">
-                          <div class="tes-study-name" data-field="ared-title">Algorithm Redesign (0)</div>
+                          <div data-i18n-text class="tes-study-name" data-field="ared-title">Algorithm Redesign (0)</div>
                         </div>
-                        <span class="tes-study-desc" data-field="ared-desc">Accelerate energy production: convert <strong class="tes-conv-num">12</strong> Algorithm Recalculations into a more powerful version!</span>
+                        <span class="tes-study-desc" data-field="ared-desc"></span>
                       </div>
                     </div>
 
                     <div class="tes-study-center">
-                      <button class="btn-study-improve btn-study-improve--disabled" data-action="claim-study-improve" data-target="ARed" data-field="ared-improve-btn" aria-disabled="true" aria-label="Improve Algorithm Redesign study speed" title="Study Improve: Accelerate study speed">
+                      <button data-i18n-aria-label data-i18n-title class="btn-study-improve btn-study-improve--disabled" data-action="claim-study-improve" data-target="ARed" data-field="ared-improve-btn" aria-disabled="true" aria-label="Improve Algorithm Redesign study speed" title="Study Improve: Accelerate study speed">
                         <span class="improve-arrow">▲</span>
                         <span class="improve-level-badge" data-field="ared-improve-badge" style="display: none;">0</span>
                         <span class="improve-milestone-hint tabular" data-field="ared-improve-milestone">0/21</span>
                       </button>
                       <span class="tes-study-duration" data-field="ared-dur">0.50s</span>
-                      <div class="tes-progress-circle-wrap" title="Study Progress">
+                      <div data-i18n-title class="tes-progress-circle-wrap" title="Study Progress">
                         <svg class="tes-progress-svg" width="22" height="22" viewBox="0 0 24 24">
                           <circle cx="12" cy="12" r="9" stroke="rgba(255,255,255,0.12)" stroke-width="2.5" fill="none"></circle>
                           <circle cx="12" cy="12" r="9" stroke="var(--tes-teal)" stroke-width="2.5" fill="none"
@@ -25739,22 +27379,22 @@ function createRenderer(container, engine) {
                     </div>
 
                     <div class="tes-study-right">
-                      <button class="btn-primary" data-action="study-feature" data-target="ARed" data-count="1" data-field="ared-study-btn" title="Study Algorithm Redesign (Hotkey: G)">
+                      <button data-i18n-title data-i18n-text class="btn-primary" data-action="study-feature" data-target="ARed" data-count="1" data-field="ared-study-btn" title="Study Algorithm Redesign (Hotkey: G)">
                         Study <kbd class="tes-hotkey-hint">G</kbd>
                       </button>
-                      <div class="badge-auto" data-action="toggle-auto-study" data-target="ARed" data-field="ared-auto-badge">
+                      <div data-i18n-text class="badge-auto" data-action="toggle-auto-study" data-target="ARed" data-field="ared-auto-badge">
                         Auto: Locked
                       </div>
-                      <button class="btn-icon-only" data-action="show-info" data-topic="ared" aria-label="A.Red info">
+                      <button data-i18n-aria-label class="btn-icon-only" data-action="show-info" data-topic="ared" aria-label="A.Red info">
                         <img src="${tesIconPath("icon-info")}" alt="" />
                       </button>
                     </div>
                   </article>
 
                   <!-- Install Transistor Card (Section 3) -->
-                  <button class="tes-install-transistor-card" data-action="install-transistor" data-target="ARed" data-field="ared-install-transistor" style="${boardOwned ? '' : 'display: none;'}" aria-label="Install Transistor into Algorithm Redesign">
-                    <span class="tes-install-transistor-label">Install Transistor</span>
-                    <span class="tes-install-transistor-cost tabular" data-field="ared-transistor-cost">250 pJ</span>
+                  <button data-i18n-aria-label class="tes-install-transistor-card" data-action="install-transistor" data-target="ARed" data-field="ared-install-transistor" style="${boardOwned ? '' : 'display: none;'}" aria-label="Install Transistor into Algorithm Redesign">
+                    <span data-i18n-text class="tes-install-transistor-label">Install Transistor</span>
+                    <span data-i18n-text class="tes-install-transistor-cost tabular" data-field="ared-transistor-cost">250 pJ</span>
                   </button>
                 </div>
 
@@ -25764,20 +27404,20 @@ function createRenderer(container, engine) {
                     <div class="tes-study-left">
                       <img src="${tesIconPath("backpropagator")}" alt="" class="tes-study-icon" aria-hidden="true" />
                       <div class="tes-study-info">
-                        <span class="eyebrow">COMPUTATIONAL STUDY</span>
+                        <span data-i18n-text class="eyebrow">COMPUTATIONAL STUDY</span>
                         <div class="tes-study-title-line">
-                          <div class="tes-study-name" data-field="bp-study-title">Backpropagation (Lv. 0)</div>
+                          <div data-i18n-text class="tes-study-name" data-field="bp-study-title">Backpropagation (Lv. 0)</div>
                         </div>
-                        <span class="tes-study-desc" data-field="bp-study-desc" style="font-size: 11px; color: var(--tes-text-secondary);">Boosts ARed-based energy production. Each level raises the cap.</span>
-                        <span class="tes-study-cost-hint" data-field="bp-study-cost-hint">Req 1,024 A.Red</span>
+                        <span data-i18n-text class="tes-study-desc" data-field="bp-study-desc" style="font-size: 11px; color: var(--tes-text-secondary);">Boosts ARed-based energy production. Each level raises the cap.</span>
+                        <span data-i18n-text class="tes-study-cost-hint" data-field="bp-study-cost-hint">Req 1,024 A.Red</span>
                       </div>
                     </div>
 
                     <div class="tes-study-right">
-                      <button class="btn-primary" data-action="buy-element" data-element-id="backpropagator" data-count="1" data-field="bp-study-btn">
+                      <button data-i18n-text class="btn-primary" data-action="buy-element" data-element-id="backpropagator" data-count="1" data-field="bp-study-btn">
                         Build (1,024 A.Red)
                       </button>
-                      <button class="btn-icon-only" data-action="show-info" data-topic="device-backpropagator" aria-label="Backpropagation info">
+                      <button data-i18n-aria-label class="btn-icon-only" data-action="show-info" data-topic="device-backpropagator" aria-label="Backpropagation info">
                         <img src="${tesIconPath("icon-info")}" alt="" />
                       </button>
                     </div>
@@ -25800,7 +27440,7 @@ function createRenderer(container, engine) {
                         <h4 class="tes-ml-title" data-i18n="ml.title">Machine Learning (Soft Reset)</h4>
                       </div>
                     </div>
-                    <button class="btn-icon-only" data-action="show-info" data-topic="ml" aria-label="Machine Learning info">
+                    <button data-i18n-aria-label class="btn-icon-only" data-action="show-info" data-topic="ml" aria-label="Machine Learning info">
                       <img src="${tesIconPath("icon-info")}" alt="" />
                     </button>
                   </div>
@@ -25810,14 +27450,14 @@ function createRenderer(container, engine) {
                   <div class="tes-rail-progress-section">
                     <div class="tes-rail-progress-label tes-ml-progress-label">
                       <span data-i18n="ml.availableData">Available Data (XP)</span>
-                      <span class="tes-ml-data-text tabular" data-field="ml-progress-text"><span class="tes-ml-data-cur" data-field="ml-data-current">0</span> / <span data-field="ml-data-req">100</span> Data</span>
+                      <span data-i18n-text class="tes-ml-data-text tabular" data-field="ml-progress-text"><span class="tes-ml-data-cur" data-field="ml-data-current">0</span> / <span data-field="ml-data-req">100</span> Data</span>
                     </div>
                     <div class="tes-rail-progress-bar">
                       <div class="tes-rail-progress-fill" data-field="ml-progress-bar" style="width: 0%;"></div>
                     </div>
                   </div>
 
-                  <button class="btn-primary tes-ml-action-btn" data-action="run-machine-learning" data-field="ml-action-btn" title="Run Machine Learning (Hotkey: M)">
+                  <button data-i18n-title data-i18n-text class="btn-primary tes-ml-action-btn" data-action="run-machine-learning" data-field="ml-action-btn" title="Run Machine Learning (Hotkey: M)">
                     Need 100 Data <kbd class="tes-hotkey-hint">M</kbd>
                   </button>
                 </article>
@@ -25828,11 +27468,11 @@ function createRenderer(container, engine) {
                     <div class="tes-fo-title-group">
                       <img src="${tesIconPath("facility-optimization")}" alt="" class="tes-fo-icon" aria-hidden="true" />
                       <div>
-                        <span class="eyebrow eyebrow--purple">FACILITY PRESTIGE</span>
-                        <h4 class="tes-fo-title" data-field="fo-title">Setup Optimization (Hard Reset)</h4>
+                        <span data-i18n-text class="eyebrow eyebrow--purple">FACILITY PRESTIGE</span>
+                        <h4 data-i18n-text class="tes-fo-title" data-field="fo-title">Setup Optimization (Hard Reset)</h4>
                       </div>
                     </div>
-                    <button class="btn-icon-only" data-action="show-info" data-topic="fo" aria-label="Setup Optimization info">
+                    <button data-i18n-aria-label class="btn-icon-only" data-action="show-info" data-topic="fo" aria-label="Setup Optimization info">
                       <img src="${tesIconPath("icon-info")}" alt="" />
                     </button>
                   </div>
@@ -25841,15 +27481,15 @@ function createRenderer(container, engine) {
 
                   <div class="tes-rail-progress-section">
                     <div class="tes-rail-progress-label">
-                      <span>Facility Level</span>
-                      <span data-field="fo-progress-text">Level 1 / 6</span>
+                      <span data-i18n-text>Facility Level</span>
+                      <span data-i18n-text data-field="fo-progress-text">Level 1 / 6</span>
                     </div>
                     <div class="tes-rail-progress-bar">
                       <div class="tes-rail-progress-fill tes-rail-progress-fill--purple" data-field="fo-progress-bar" style="width: 0%;"></div>
                     </div>
                   </div>
 
-                  <button class="btn-primary btn-primary--purple" data-action="open-modal" data-modal="fo-confirm" data-field="fo-action-btn" title="Perform Setup Optimization">
+                  <button data-i18n-title data-i18n-text class="btn-primary btn-primary--purple" data-action="open-modal" data-modal="fo-confirm" data-field="fo-action-btn" title="Perform Setup Optimization">
                     Perform Setup Optimization (Lv. 6)
                   </button>
                 </article>
@@ -25863,11 +27503,11 @@ function createRenderer(container, engine) {
                 <div class="tes-synth-teaser-left">
                   <img src="${tesIconPath("nav-particles")}" alt="" class="tes-device-icon" aria-hidden="true" />
                   <div class="tes-synth-teaser-info">
-                    <div class="tes-synth-teaser-title">PARTICLE SYNTHESIZER</div>
-                    <div class="tes-synth-teaser-desc">The heavy iron doors have unlocked. High-voltage chambers hum with unknown potential.</div>
+                    <div data-i18n-text class="tes-synth-teaser-title">PARTICLE SYNTHESIZER</div>
+                    <div data-i18n-text class="tes-synth-teaser-desc">The heavy iron doors have unlocked. High-voltage chambers hum with unknown potential.</div>
                   </div>
                 </div>
-                <button class="btn-primary tes-pulse-btn" data-action="activate-synth-teaser" id="btn-activate-synth">
+                <button data-i18n-text class="btn-primary tes-pulse-btn" data-action="activate-synth-teaser" id="btn-activate-synth">
                   Activate
                 </button>
               </div>
@@ -25878,19 +27518,19 @@ function createRenderer(container, engine) {
               <!-- Filter Bar (Section 7.3) -->
               <div class="tes-filter-bar">
                 <div class="tes-category-pills">
-                  <button class="tes-filter-pill tes-filter-pill--active" data-action="set-device-filter" data-filter="all" data-field="filter-all-btn">
+                  <button data-i18n-text class="tes-filter-pill tes-filter-pill--active" data-action="set-device-filter" data-filter="all" data-field="filter-all-btn">
                     All (10)
                   </button>
-                  <button class="tes-filter-pill" data-action="set-device-filter" data-filter="automation" data-field="filter-automation-btn">
+                  <button data-i18n-text class="tes-filter-pill" data-action="set-device-filter" data-filter="automation" data-field="filter-automation-btn">
                     Automation (3)
                   </button>
-                  <button class="tes-filter-pill" data-action="set-device-filter" data-filter="computation" data-field="filter-computation-btn">
+                  <button data-i18n-text class="tes-filter-pill" data-action="set-device-filter" data-filter="computation" data-field="filter-computation-btn">
                     Computation (4)
                   </button>
-                  <button class="tes-filter-pill" data-action="set-device-filter" data-filter="energy" data-field="filter-energy-btn">
+                  <button data-i18n-text class="tes-filter-pill" data-action="set-device-filter" data-filter="energy" data-field="filter-energy-btn">
                     Energy (2)
                   </button>
-                  <button class="tes-filter-pill" data-action="set-device-filter" data-filter="learning" data-field="filter-learning-btn">
+                  <button data-i18n-text class="tes-filter-pill" data-action="set-device-filter" data-filter="learning" data-field="filter-learning-btn">
                     Learning (1)
                   </button>
                 </div>
@@ -25898,11 +27538,11 @@ function createRenderer(container, engine) {
                 <div class="tes-filter-toggles">
                   <label class="tes-checkbox-label">
                     <input type="checkbox" data-action="toggle-filter-added" checked id="toggle-show-added" />
-                    <span>Show Added</span>
+                    <span data-i18n-text>Show Added</span>
                   </label>
                   <label class="tes-checkbox-label">
                     <input type="checkbox" data-action="toggle-filter-unavailable" checked id="toggle-show-unavailable" />
-                    <span>Show Unavailable</span>
+                    <span data-i18n-text>Show Unavailable</span>
                   </label>
                 </div>
               </div>
@@ -25914,7 +27554,7 @@ function createRenderer(container, engine) {
                   <!-- Section 1: AUTOMATION -->
                   <div class="tes-device-group" id="group-automation">
                     <div class="tes-section-header">
-                      <span class="tes-section-title">AUTOMATION</span>
+                      <span data-i18n-text class="tes-section-title">AUTOMATION</span>
                       <div class="tes-section-line"></div>
                     </div>
 
@@ -25924,17 +27564,17 @@ function createRenderer(container, engine) {
                         <img src="${tesIconPath("auto-calculator-imp")}" alt="" class="tes-device-icon" aria-hidden="true" />
                         <div class="tes-device-main-info">
                           <div class="tes-device-title-line">
-                            <span class="tes-device-name">AutoCalculator — Improvements</span>
-                            <span class="badge-status badge-status--off" data-field="chip-aimp-badge">30.00 pJ</span>
+                            <span data-i18n-text class="tes-device-name">AutoCalculator — Improvements</span>
+                            <span data-i18n-text class="badge-status badge-status--off" data-field="chip-aimp-badge">30.00 pJ</span>
                           </div>
-                          <span class="tes-device-desc">Automatically performs studies of its assigned type.</span>
+                          <span data-i18n-text class="tes-device-desc">Automatically performs studies of its assigned type.</span>
                         </div>
                       </div>
                       <div class="tes-device-row-right">
-                        <button class="btn-primary" data-action="buy-element" data-element-id="autoCalculator_AImp" data-field="chip-aimp-action-btn">
+                        <button data-i18n-text class="btn-primary" data-action="buy-element" data-element-id="autoCalculator_AImp" data-field="chip-aimp-action-btn">
                           Add
                         </button>
-                        <button class="btn-icon-only" data-action="show-info" data-topic="device-chip-aimp" aria-label="AutoCalculator AImp info">
+                        <button data-i18n-aria-label class="btn-icon-only" data-action="show-info" data-topic="device-chip-aimp" aria-label="AutoCalculator AImp info">
                           <img src="${tesIconPath("icon-info")}" alt="" />
                         </button>
                       </div>
@@ -25946,17 +27586,17 @@ function createRenderer(container, engine) {
                         <img src="${tesIconPath("auto-calculator-upg")}" alt="" class="tes-device-icon" aria-hidden="true" />
                         <div class="tes-device-main-info">
                           <div class="tes-device-title-line">
-                            <span class="tes-device-name">AutoCalculator — Upgrades</span>
-                            <span class="badge-status badge-status--off" data-field="chip-aupg-badge">120.00 pJ</span>
+                            <span data-i18n-text class="tes-device-name">AutoCalculator — Upgrades</span>
+                            <span data-i18n-text class="badge-status badge-status--off" data-field="chip-aupg-badge">120.00 pJ</span>
                           </div>
-                          <span class="tes-device-desc">Automatically performs studies of its assigned type.</span>
+                          <span data-i18n-text class="tes-device-desc">Automatically performs studies of its assigned type.</span>
                         </div>
                       </div>
                       <div class="tes-device-row-right">
-                        <button class="btn-primary" data-action="buy-element" data-element-id="autoCalculator_AUpg" data-field="chip-aupg-action-btn">
+                        <button data-i18n-text class="btn-primary" data-action="buy-element" data-element-id="autoCalculator_AUpg" data-field="chip-aupg-action-btn">
                           Add
                         </button>
-                        <button class="btn-icon-only" data-action="show-info" data-topic="device-chip-aupg" aria-label="AutoCalculator AUpg info">
+                        <button data-i18n-aria-label class="btn-icon-only" data-action="show-info" data-topic="device-chip-aupg" aria-label="AutoCalculator AUpg info">
                           <img src="${tesIconPath("icon-info")}" alt="" />
                         </button>
                       </div>
@@ -25968,17 +27608,17 @@ function createRenderer(container, engine) {
                         <img src="${tesIconPath("auto-calculator-rec")}" alt="" class="tes-device-icon" aria-hidden="true" />
                         <div class="tes-device-main-info">
                           <div class="tes-device-title-line">
-                            <span class="tes-device-name">AutoCalculator — Recalculations</span>
+                            <span data-i18n-text class="tes-device-name">AutoCalculator — Recalculations</span>
                             <span class="badge-status badge-status--off" data-field="chip-arec-badge">${formatEnergy(1.92e-9)}</span>
                           </div>
-                          <span class="tes-device-desc">Automatically performs studies of its assigned type.</span>
+                          <span data-i18n-text class="tes-device-desc">Automatically performs studies of its assigned type.</span>
                         </div>
                       </div>
                       <div class="tes-device-row-right">
-                        <button class="btn-primary" data-action="buy-element" data-element-id="autoCalculator_ARec" data-field="chip-arec-action-btn">
+                        <button data-i18n-text class="btn-primary" data-action="buy-element" data-element-id="autoCalculator_ARec" data-field="chip-arec-action-btn">
                           Add
                         </button>
-                        <button class="btn-icon-only" data-action="show-info" data-topic="device-chip-arec" aria-label="AutoCalculator ARec info">
+                        <button data-i18n-aria-label class="btn-icon-only" data-action="show-info" data-topic="device-chip-arec" aria-label="AutoCalculator ARec info">
                           <img src="${tesIconPath("icon-info")}" alt="" />
                         </button>
                       </div>
@@ -25990,17 +27630,17 @@ function createRenderer(container, engine) {
                         <img src="${tesIconPath("auto-calculator-red")}" alt="" class="tes-device-icon" aria-hidden="true" />
                         <div class="tes-device-main-info">
                           <div class="tes-device-title-line">
-                            <span class="tes-device-name">AutoCalculator — Redesigns</span>
+                            <span data-i18n-text class="tes-device-name">AutoCalculator — Redesigns</span>
                             <span class="badge-status badge-status--off" data-field="chip-ared-badge">${formatEnergy(1.92e-9)}</span>
                           </div>
-                          <span class="tes-device-desc">Automatically performs studies of its assigned type.</span>
+                          <span data-i18n-text class="tes-device-desc">Automatically performs studies of its assigned type.</span>
                         </div>
                       </div>
                       <div class="tes-device-row-right">
-                        <button class="btn-primary" data-action="buy-element" data-element-id="autoCalculator_ARed" data-field="chip-ared-action-btn">
+                        <button data-i18n-text class="btn-primary" data-action="buy-element" data-element-id="autoCalculator_ARed" data-field="chip-ared-action-btn">
                           Add
                         </button>
-                        <button class="btn-icon-only" data-action="show-info" data-topic="device-chip-ared" aria-label="AutoCalculator ARed info">
+                        <button data-i18n-aria-label class="btn-icon-only" data-action="show-info" data-topic="device-chip-ared" aria-label="AutoCalculator ARed info">
                           <img src="${tesIconPath("icon-info")}" alt="" />
                         </button>
                       </div>
@@ -26010,7 +27650,7 @@ function createRenderer(container, engine) {
                   <!-- Section 2: COMPUTATION & EFFICIENCY -->
                   <div class="tes-device-group" id="group-computation">
                     <div class="tes-section-header">
-                      <span class="tes-section-title">COMPUTATION & EFFICIENCY</span>
+                      <span data-i18n-text class="tes-section-title">COMPUTATION & EFFICIENCY</span>
                       <div class="tes-section-line"></div>
                     </div>
 
@@ -26020,17 +27660,17 @@ function createRenderer(container, engine) {
                         <img src="${tesIconPath("transistor-board")}" alt="" class="tes-device-icon" aria-hidden="true" />
                         <div class="tes-device-main-info">
                           <div class="tes-device-title-line">
-                            <span class="tes-device-name">Transistor Board</span>
+                            <span data-i18n-text class="tes-device-name">Transistor Board</span>
                             <span class="badge-status badge-status--off" data-field="board-badge">${formatEnergy(2e-10)}</span>
                           </div>
                           <span class="tes-device-desc" data-i18n="device.board.desc">Distributes computational resources between studies. Includes 1 Transistor installed on AImp.</span>
                         </div>
                       </div>
                       <div class="tes-device-row-right">
-                        <button class="btn-primary" data-action="buy-element" data-element-id="transistorBoard" data-field="board-action-btn">
+                        <button data-i18n-text class="btn-primary" data-action="buy-element" data-element-id="transistorBoard" data-field="board-action-btn">
                           Add
                         </button>
-                        <button class="btn-icon-only" data-action="show-info" data-topic="device-board" aria-label="Transistor Board info">
+                        <button data-i18n-aria-label class="btn-icon-only" data-action="show-info" data-topic="device-board" aria-label="Transistor Board info">
                           <img src="${tesIconPath("icon-info")}" alt="" />
                         </button>
                       </div>
@@ -26042,20 +27682,20 @@ function createRenderer(container, engine) {
                         <img src="${tesIconPath("microprocessor")}" alt="" class="tes-device-icon" aria-hidden="true" />
                         <div class="tes-device-main-info">
                           <div class="tes-device-title-line">
-                            <span class="tes-device-name">Microprocessor</span>
-                            <span class="tes-device-data-pill" data-field="micro-data-pill">Target: AImp</span>
+                            <span data-i18n-text class="tes-device-name">Microprocessor</span>
+                            <span data-i18n-text class="tes-device-data-pill" data-field="micro-data-pill">Target: AImp</span>
                           </div>
-                          <span class="tes-device-desc">Amplifies the speed of the selected study.</span>
+                          <span data-i18n-text class="tes-device-desc">Amplifies the speed of the selected study.</span>
                         </div>
                       </div>
                       <div class="tes-device-row-right">
-                        <button class="btn-primary" data-action="buy-element" data-element-id="microprocessor" data-count="1" data-field="micro-action-btn">
+                        <button data-i18n-text class="btn-primary" data-action="buy-element" data-element-id="microprocessor" data-count="1" data-field="micro-action-btn">
                           Add
                         </button>
-                        <button class="btn-secondary" data-action="open-drawer" data-drawer="microprocessor" data-field="micro-configure-btn" title="Configure target & preview bonuses">
+                        <button data-i18n-title data-i18n-text class="btn-secondary" data-action="open-drawer" data-drawer="microprocessor" data-field="micro-configure-btn" title="Configure target & preview bonuses">
                           Configure
                         </button>
-                        <button class="btn-icon-only" data-action="show-info" data-topic="device-micro" aria-label="Microprocessor info">
+                        <button data-i18n-aria-label class="btn-icon-only" data-action="show-info" data-topic="device-micro" aria-label="Microprocessor info">
                           <img src="${tesIconPath("icon-info")}" alt="" />
                         </button>
                       </div>
@@ -26067,17 +27707,17 @@ function createRenderer(container, engine) {
                         <img src="${tesIconPath("processor")}" alt="" class="tes-device-icon" aria-hidden="true" />
                         <div class="tes-device-main-info">
                           <div class="tes-device-title-line">
-                            <span class="tes-device-name">Processor</span>
-                            <span class="tes-device-data-pill" data-field="processor-data-pill">+5.0% Study Speed/ea</span>
+                            <span data-i18n-text class="tes-device-name">Processor</span>
+                            <span data-i18n-text class="tes-device-data-pill" data-field="processor-data-pill">+5.0% Study Speed/ea</span>
                           </div>
-                          <span class="tes-device-desc">Improves the effectiveness of connected devices.</span>
+                          <span data-i18n-text class="tes-device-desc">Improves the effectiveness of connected devices.</span>
                         </div>
                       </div>
                       <div class="tes-device-row-right">
-                        <button class="btn-primary" data-action="buy-element" data-element-id="processor" data-count="1" data-field="processor-action-btn">
+                        <button data-i18n-text class="btn-primary" data-action="buy-element" data-element-id="processor" data-count="1" data-field="processor-action-btn">
                           Add
                         </button>
-                        <button class="btn-icon-only" data-action="show-info" data-topic="device-processor" aria-label="Processor info">
+                        <button data-i18n-aria-label class="btn-icon-only" data-action="show-info" data-topic="device-processor" aria-label="Processor info">
                           <img src="${tesIconPath("icon-info")}" alt="" />
                         </button>
                       </div>
@@ -26089,20 +27729,20 @@ function createRenderer(container, engine) {
                         <img src="${tesIconPath("overclocker")}" alt="" class="tes-device-icon" aria-hidden="true" />
                         <div class="tes-device-main-info">
                           <div class="tes-device-title-line">
-                            <span class="tes-device-name">Overclocker</span>
-                            <span class="badge-status badge-status--off" data-field="overclock-badge">Ready</span>
+                            <span data-i18n-text class="tes-device-name">Overclocker</span>
+                            <span data-i18n-text class="badge-status badge-status--off" data-field="overclock-badge">Ready</span>
                           </div>
-                          <span class="tes-device-desc">Temporarily accelerates the selected computation.</span>
+                          <span data-i18n-text class="tes-device-desc">Temporarily accelerates the selected computation.</span>
                         </div>
                       </div>
                       <div class="tes-device-row-right">
-                        <button class="btn-primary" data-action="buy-element" data-element-id="overclocker" data-field="overclock-buy-btn">
+                        <button data-i18n-text class="btn-primary" data-action="buy-element" data-element-id="overclocker" data-field="overclock-buy-btn">
                           Add
                         </button>
-                        <button class="btn-danger" data-action="open-modal" data-modal="overclock" data-field="overclock-activate-btn" style="display: none;">
+                        <button data-i18n-text class="btn-danger" data-action="open-modal" data-modal="overclock" data-field="overclock-activate-btn" style="display: none;">
                           Activate
                         </button>
-                        <button class="btn-icon-only" data-action="show-info" data-topic="device-overclocker" aria-label="Overclocker info">
+                        <button data-i18n-aria-label class="btn-icon-only" data-action="show-info" data-topic="device-overclocker" aria-label="Overclocker info">
                           <img src="${tesIconPath("icon-info")}" alt="" />
                         </button>
                       </div>
@@ -26116,7 +27756,7 @@ function createRenderer(container, engine) {
                   <!-- Section 1: ENERGY DEVICES -->
                   <div class="tes-device-group" id="group-energy">
                     <div class="tes-section-header">
-                      <span class="tes-section-title">ENERGY DEVICES</span>
+                      <span data-i18n-text class="tes-section-title">ENERGY DEVICES</span>
                       <div class="tes-section-line"></div>
                     </div>
 
@@ -26126,17 +27766,17 @@ function createRenderer(container, engine) {
                         <img src="${tesIconPath("crc-gadget")}" alt="" class="tes-device-icon" aria-hidden="true" />
                         <div class="tes-device-main-info">
                           <div class="tes-device-title-line">
-                            <span class="tes-device-name">CRC Gadget</span>
+                            <span data-i18n-text class="tes-device-name">CRC Gadget</span>
                             <span class="badge-status badge-status--off" data-field="crc-gadget-badge">${formatEnergy(1e-8)}</span>
                           </div>
-                          <span class="tes-device-desc">Amplifies Cosmic Radiation Condenser energy output.</span>
+                          <span data-i18n-text class="tes-device-desc">Amplifies Cosmic Radiation Condenser energy output.</span>
                         </div>
                       </div>
                       <div class="tes-device-row-right">
-                        <button class="btn-primary" data-action="buy-element" data-element-id="crcGadget" data-field="crc-gadget-action-btn">
+                        <button data-i18n-text class="btn-primary" data-action="buy-element" data-element-id="crcGadget" data-field="crc-gadget-action-btn">
                           Add
                         </button>
-                        <button class="btn-icon-only" data-action="show-info" data-topic="device-crc-gadget" aria-label="CRC Gadget info">
+                        <button data-i18n-aria-label class="btn-icon-only" data-action="show-info" data-topic="device-crc-gadget" aria-label="CRC Gadget info">
                           <img src="${tesIconPath("icon-info")}" alt="" />
                         </button>
                       </div>
@@ -26148,17 +27788,17 @@ function createRenderer(container, engine) {
                         <img src="${tesIconPath("capacitor")}" alt="" class="tes-device-icon" aria-hidden="true" />
                         <div class="tes-device-main-info">
                           <div class="tes-device-title-line">
-                            <span class="tes-device-name">Capacitor</span>
-                            <span class="tes-device-data-pill" data-field="capacitor-data-pill">+50%/ea (0 owned)</span>
+                            <span data-i18n-text class="tes-device-name">Capacitor</span>
+                            <span data-i18n-text class="tes-device-data-pill" data-field="capacitor-data-pill">+50%/ea (0 owned)</span>
                           </div>
-                          <span class="tes-device-desc">Amplifies the energy contribution of the entire Algorithm Feature chain.</span>
+                          <span data-i18n-text class="tes-device-desc">Amplifies the energy contribution of the entire Algorithm Feature chain.</span>
                         </div>
                       </div>
                       <div class="tes-device-row-right">
-                        <button class="btn-primary" data-action="buy-element" data-element-id="capacitor" data-count="1" data-field="capacitor-action-btn">
+                        <button data-i18n-text class="btn-primary" data-action="buy-element" data-element-id="capacitor" data-count="1" data-field="capacitor-action-btn">
                           Add
                         </button>
-                        <button class="btn-icon-only" data-action="show-info" data-topic="device-capacitor" aria-label="Capacitor info">
+                        <button data-i18n-aria-label class="btn-icon-only" data-action="show-info" data-topic="device-capacitor" aria-label="Capacitor info">
                           <img src="${tesIconPath("icon-info")}" alt="" />
                         </button>
                       </div>
@@ -26168,7 +27808,7 @@ function createRenderer(container, engine) {
                   <!-- Section 2: LEARNING INFRASTRUCTURE -->
                   <div class="tes-device-group" id="group-learning">
                     <div class="tes-section-header">
-                      <span class="tes-section-title">LEARNING INFRASTRUCTURE</span>
+                      <span data-i18n-text class="tes-section-title">LEARNING INFRASTRUCTURE</span>
                       <div class="tes-section-line"></div>
                     </div>
 
@@ -26181,14 +27821,14 @@ function createRenderer(container, engine) {
                             <span class="tes-device-name">RAM</span>
                             <span class="badge-status badge-status--off" data-field="ram-status-badge">0 / 0</span>
                           </div>
-                          <span class="tes-device-desc" data-field="ram-desc">Passively boosts AImp Data (no energy drain).</span>
+                          <span data-i18n-text class="tes-device-desc" data-field="ram-desc">Passively boosts AImp Data (no energy drain).</span>
                         </div>
                       </div>
                       <div class="tes-device-row-right">
-                        <button class="btn-primary" data-action="buy-element" data-element-id="ram" data-count="1" data-field="ram-action-btn">
+                        <button data-i18n-text class="btn-primary" data-action="buy-element" data-element-id="ram" data-count="1" data-field="ram-action-btn">
                           Add
                         </button>
-                        <button class="btn-icon-only" data-action="show-info" data-topic="device-ram" aria-label="RAM info">
+                        <button data-i18n-aria-label class="btn-icon-only" data-action="show-info" data-topic="device-ram" aria-label="RAM info">
                           <img src="${tesIconPath("icon-info")}" alt="" />
                         </button>
                       </div>
@@ -26200,17 +27840,17 @@ function createRenderer(container, engine) {
                         <img src="${tesIconPath("icon-statistics")}" alt="" class="tes-device-icon" aria-hidden="true" />
                         <div class="tes-device-main-info">
                           <div class="tes-device-title-line">
-                            <span class="tes-device-name">Statistics Display</span>
+                            <span data-i18n-text class="tes-device-name">Statistics Display</span>
                             <span class="badge-status badge-status--off" data-field="statistics-display-badge">${formatEnergy(1e-7)}</span>
                           </div>
-                          <span class="tes-device-desc">Unlocks advanced facility statistics and energy production records.</span>
+                          <span data-i18n-text class="tes-device-desc">Unlocks advanced facility statistics and energy production records.</span>
                         </div>
                       </div>
                       <div class="tes-device-row-right">
                         <button class="btn-primary" data-action="buy-element" data-element-id="statisticsDisplay" data-field="statistics-display-action-btn">
                           Add (${formatEnergy(1e-7)})
                         </button>
-                        <button class="btn-icon-only" data-action="show-info" data-topic="device-statistics-display" aria-label="Statistics Display info">
+                        <button data-i18n-aria-label class="btn-icon-only" data-action="show-info" data-topic="device-statistics-display" aria-label="Statistics Display info">
                           <img src="${tesIconPath("icon-info")}" alt="" />
                         </button>
                       </div>
@@ -26227,10 +27867,10 @@ function createRenderer(container, engine) {
             <section class="tes-particles-tab" id="tab-particles" style="display: none;">
               <article class="sci-particles-boundary">
                 <img src="${tesIconPath("nav-particles")}" alt="" class="sci-particles-icon" aria-hidden="true" />
-                <p class="eyebrow" style="color: var(--tes-cyan);">PARTICLE GENERATOR ONLINE</p>
-                <h2>Particles Era Unlocked</h2>
-                <p class="muted">You have reached 100e60 J (1e62 J) and activated the Particle Generator. This is the current playable limit of the Science Era build.</p>
-                <p class="muted">Industrial Particle production, Matter, and Entropy systems are deferred to the next era update.</p>
+                <p data-i18n-text class="eyebrow" style="color: var(--tes-cyan);">PARTICLE GENERATOR ONLINE</p>
+                <h2 data-i18n-text>Particles Era Unlocked</h2>
+                <p data-i18n-text class="muted">You have reached 100e60 J (1e62 J) and activated the Particle Generator. This is the current playable limit of the Science Era build.</p>
+                <p data-i18n-text class="muted">Industrial Particle production, Matter, and Entropy systems are deferred to the next era update.</p>
                 <div class="sci-particles-summary tabular" data-field="particles-era-summary"></div>
               </article>
             </section>
@@ -26243,32 +27883,32 @@ function createRenderer(container, engine) {
         <!-- Mobile contextual ML availability indicator (shown only when ML is ready & card is offscreen) -->
         <button type="button" class="tes-mobile-ml-ready" id="mobile-ml-ready-toast" data-action="scroll-to-ml" style="display: none;">
           <span class="tes-ml-ready-dot" aria-hidden="true"></span>
-          <span>Machine Learning available</span>
+          <span data-i18n-text>Machine Learning available</span>
         </button>
-        <div class="tes-mobile-hotkeys-bar" id="mobile-hotkeys-bar" role="region" aria-label="Mobile Hotkeys">
-          <span class="tes-mobile-hotkeys-title">Hotkeys</span>
-          <div class="tes-mobile-hotkeys-row" role="group" aria-label="Quick hotkey controls">
-            <button type="button" class="tes-mobile-hotkey-btn" data-hotkey="A" aria-label="Hold A to study Algorithm Improvement" title="Study A.Imp (A)">
+        <div data-i18n-aria-label class="tes-mobile-hotkeys-bar" id="mobile-hotkeys-bar" role="region" aria-label="Mobile Hotkeys">
+          <span data-i18n-text class="tes-mobile-hotkeys-title">Hotkeys</span>
+          <div data-i18n-aria-label class="tes-mobile-hotkeys-row" role="group" aria-label="Quick hotkey controls">
+            <button data-i18n-aria-label data-i18n-title type="button" class="tes-mobile-hotkey-btn" data-hotkey="A" aria-label="Hold A to study Algorithm Improvement" title="Study A.Imp (A)">
               <span class="tes-mobile-hotkey-key">A</span>
-              <span class="tes-mobile-hotkey-sub">Imp</span>
+              <span data-i18n-text class="tes-mobile-hotkey-sub">Imp</span>
             </button>
-            <button type="button" class="tes-mobile-hotkey-btn" data-hotkey="U" aria-label="Hold U to study Algorithm Upgrade" title="Study A.Upg (U)">
+            <button data-i18n-aria-label data-i18n-title type="button" class="tes-mobile-hotkey-btn" data-hotkey="U" aria-label="Hold U to study Algorithm Upgrade" title="Study A.Upg (U)">
               <span class="tes-mobile-hotkey-key">U</span>
-              <span class="tes-mobile-hotkey-sub">Upg</span>
+              <span data-i18n-text class="tes-mobile-hotkey-sub">Upg</span>
             </button>
-            <button type="button" class="tes-mobile-hotkey-btn" data-hotkey="R" aria-label="Hold R to study Algorithm Recalculation" title="Study A.Rec (R)">
+            <button data-i18n-aria-label data-i18n-title type="button" class="tes-mobile-hotkey-btn" data-hotkey="R" aria-label="Hold R to study Algorithm Recalculation" title="Study A.Rec (R)">
               <span class="tes-mobile-hotkey-key">R</span>
-              <span class="tes-mobile-hotkey-sub">Rec</span>
+              <span data-i18n-text class="tes-mobile-hotkey-sub">Rec</span>
             </button>
-            <button type="button" class="tes-mobile-hotkey-btn" data-hotkey="G" aria-label="Hold G to study Algorithm Redesign" title="Study A.Red (G)">
+            <button data-i18n-aria-label data-i18n-title type="button" class="tes-mobile-hotkey-btn" data-hotkey="G" aria-label="Hold G to study Algorithm Redesign" title="Study A.Red (G)">
               <span class="tes-mobile-hotkey-key">G</span>
-              <span class="tes-mobile-hotkey-sub">Red</span>
+              <span data-i18n-text class="tes-mobile-hotkey-sub">Red</span>
             </button>
-            <button type="button" class="tes-mobile-hotkey-btn" data-hotkey="T" aria-label="Press T to install Transistor into A.Imp" title="Install Transistor (T)">
+            <button data-i18n-aria-label data-i18n-title type="button" class="tes-mobile-hotkey-btn" data-hotkey="T" aria-label="Press T to install Transistor into A.Imp" title="Install Transistor (T)">
               <span class="tes-mobile-hotkey-key">T</span>
-              <span class="tes-mobile-hotkey-sub">Trs</span>
+              <span data-i18n-text class="tes-mobile-hotkey-sub">Trs</span>
             </button>
-            <button type="button" class="tes-mobile-hotkey-btn" data-hotkey="M" aria-label="Press M to run Machine Learning" title="Machine Learning (M)">
+            <button data-i18n-aria-label data-i18n-title type="button" class="tes-mobile-hotkey-btn" data-hotkey="M" aria-label="Press M to run Machine Learning" title="Machine Learning (M)">
               <span class="tes-mobile-hotkey-key">M</span>
               <span class="tes-mobile-hotkey-sub">ML</span>
             </button>
@@ -26278,7 +27918,7 @@ function createRenderer(container, engine) {
         <!-- CONTEXTUAL HOTKEY HINT (non-blocking, auto-dismiss) -->
         <div class="tes-hotkey-hint-toast" id="tes-hotkey-hint" role="status" aria-live="polite" style="display: none;">
           <span class="tes-hotkey-hint-toast-text" data-field="hotkey-hint-text"></span>
-          <button type="button" class="tes-hotkey-hint-toast-close" data-action="dismiss-hotkey-hint" aria-label="Dismiss hint">&times;</button>
+          <button data-i18n-aria-label data-i18n-text type="button" class="tes-hotkey-hint-toast-close" data-action="dismiss-hotkey-hint" aria-label="Dismiss hint">&times;</button>
         </div>
 
         <!-- CHALLENGES MODALS HOST -->
@@ -26309,19 +27949,19 @@ function createRenderer(container, engine) {
                     <path d="M10 22h4" />
                     <path d="M12 2a7 7 0 0 0-4 12.74c.58.43 1 1.07 1 1.79V17h6v-.47c0-.72.42-1.36 1-1.79A7 7 0 0 0 12 2z" />
                   </svg>
-                  <span class="tes-tutorial-pill" id="tutorial-modal-pill">TUTORIAL</span>
+                  <span data-i18n-text class="tes-tutorial-pill" id="tutorial-modal-pill">TUTORIAL</span>
                 </div>
                 <h3 class="tes-tutorial-title" id="tutorial-modal-title"></h3>
               </div>
-              <button type="button" class="tes-tutorial-close" data-tut-action="close" aria-label="Close tutorial">&times;</button>
+              <button data-i18n-aria-label data-i18n-text type="button" class="tes-tutorial-close" data-tut-action="close" aria-label="Close tutorial">&times;</button>
             </div>
             <div class="tes-tutorial-body" id="tutorial-modal-body"></div>
             <div class="tes-tutorial-footer">
               <label class="tes-tutorial-checkbox">
                 <input type="checkbox" id="tutorial-modal-checkbox" data-tut-action="toggle-auto-open-tutorials" />
-                <span id="tutorial-modal-checkbox-label">Don't automatically show new tutorials</span>
+                <span data-i18n-text id="tutorial-modal-checkbox-label">Don't automatically show new tutorials</span>
               </label>
-              <button type="button" class="btn-primary" id="tutorial-modal-got-it" data-tut-action="got-it">Got it</button>
+              <button data-i18n-text type="button" class="btn-primary" id="tutorial-modal-got-it" data-tut-action="got-it">Got it</button>
             </div>
           </div>
         </div>
@@ -26375,13 +28015,14 @@ function createRenderer(container, engine) {
     }
 
     cacheDomElements();
-    setLanguage(engine.state?.settings?.language || getLanguage());
     applyI18nAttributes(container);
     isMounted = true;
   }
 
   let dom = null;
   let lastActiveDrawer = null;
+  let renderedLanguage = null;
+  let lastRenderedState = null;
   const lastWrittenText = new WeakMap();
   const lastWrittenHtml = new WeakMap();
   const lastWrittenTitle = new WeakMap();
@@ -26397,6 +28038,7 @@ function createRenderer(container, engine) {
     const prev = lastWrittenText.get(el);
     if (prev && prev.epoch === domCacheEpoch && prev.val === str) return;
     el.textContent = str;
+    lastWrittenHtml.delete(el);
     lastWrittenText.set(el, { epoch: domCacheEpoch, val: str });
   }
 
@@ -26406,6 +28048,7 @@ function createRenderer(container, engine) {
     const prev = lastWrittenHtml.get(el);
     if (prev && prev.epoch === domCacheEpoch && prev.val === str) return;
     el.innerHTML = str;
+    lastWrittenText.delete(el);
     lastWrittenHtml.set(el, { epoch: domCacheEpoch, val: str });
   }
 
@@ -26899,11 +28542,11 @@ function createRenderer(container, engine) {
           dom.devicesNavIndicator.className = reduced
             ? "tes-nav-indicator tes-nav-indicator--static"
             : "tes-nav-indicator tes-nav-indicator--pulse";
-          setElTitle(dom.devicesNavIndicator, "New affordable device available");
+          setElTitle(dom.devicesNavIndicator, translateCopy("New affordable device available"));
         } else if (hasRepeatableAffordable) {
           dom.devicesNavIndicator.style.display = "inline-block";
           dom.devicesNavIndicator.className = "tes-nav-indicator tes-nav-indicator--static";
-          setElTitle(dom.devicesNavIndicator, "Upgrade affordable");
+          setElTitle(dom.devicesNavIndicator, translateCopy("Upgrade affordable"));
         } else {
           dom.devicesNavIndicator.style.display = "none";
           dom.devicesNavIndicator.className = "tes-nav-indicator";
@@ -26944,15 +28587,15 @@ function createRenderer(container, engine) {
     if (dom.navTabScience) {
       dom.navTabScience.disabled = !sciUnlocked;
       dom.navTabScience.classList.toggle("tes-nav-tab--disabled", !sciUnlocked);
-      if (dom.navScienceLabel) setElText(dom.navScienceLabel, sciUnlocked ? "Science" : "???");
-      setElTitle(dom.navTabScience, sciUnlocked ? "Science Tree & Automation" : "Unlock via Particle Synthesis (100e9 J)");
+      if (dom.navScienceLabel) setElText(dom.navScienceLabel, sciUnlocked ? translateCopy("Science") : "???");
+      setElTitle(dom.navTabScience, sciUnlocked ? translateCopy("Science Tree & Automation") : translateCopy("Unlock via Particle Synthesis (100e9 J)"));
     }
     const partUnlocked = Boolean(state.science?.particlesUnlocked);
     if (dom.navTabParticles) {
       dom.navTabParticles.disabled = !partUnlocked;
       dom.navTabParticles.classList.toggle("tes-nav-tab--disabled", !partUnlocked);
-      if (dom.navParticlesLabel) setElText(dom.navParticlesLabel, partUnlocked ? "Particles" : "???");
-      setElTitle(dom.navTabParticles, partUnlocked ? "Particles Era" : "Locked");
+      if (dom.navParticlesLabel) setElText(dom.navParticlesLabel, partUnlocked ? translateCopy("Particles") : "???");
+      setElTitle(dom.navTabParticles, partUnlocked ? translateCopy("Particles Era") : translateCopy("Locked"));
     }
     if (dom.railRowSp) {
       dom.railRowSp.style.display = state.science?.unlocked ? "flex" : "none";
@@ -26978,7 +28621,7 @@ function createRenderer(container, engine) {
       if (showPart && dom.particlesSummary) {
         setElText(
           dom.particlesSummary,
-          `Syntheses: ${state.science?.synthesisCount ?? 0} · Total SP: ${state.science?.totalSp ?? 0} · Quarks: ${formatNumber(state.science?.quarks ?? 0, 2)}`
+          translateCopy`Syntheses: ${state.science?.synthesisCount ?? 0} · Total SP: ${state.science?.totalSp ?? 0} · Quarks: ${formatNumber(state.science?.quarks ?? 0, 2)}`
         );
       }
     }
@@ -26987,8 +28630,8 @@ function createRenderer(container, engine) {
     if (dom.navTabChallenges) {
       dom.navTabChallenges.disabled = !chUnlocked;
       dom.navTabChallenges.classList.toggle("tes-nav-tab--disabled", !chUnlocked);
-      if (dom.navChallengesLabel) setElText(dom.navChallengesLabel, chUnlocked ? "Challenges" : "???");
-      setElTitle(dom.navTabChallenges, chUnlocked ? "Energy Challenges" : "Unlock via Particle Synthesis");
+      if (dom.navChallengesLabel) setElText(dom.navChallengesLabel, chUnlocked ? translateCopy("Challenges") : "???");
+      setElTitle(dom.navTabChallenges, chUnlocked ? translateCopy("Energy Challenges") : translateCopy("Unlock via Particle Synthesis"));
     }
     if (!challengesController) challengesController = createChallengesController(engine, container);
     challengesController.bindEvents();
@@ -27024,26 +28667,27 @@ function createRenderer(container, engine) {
           viewport.prepend(migBanner);
         }
       }
-      if (migBanner && !migBanner.dataset.rendered) {
-        migBanner.dataset.rendered = "1";
+      if (migBanner && dom.migrationBannerLanguage !== renderedLanguage) {
+        dom.migrationBannerLanguage = renderedLanguage;
         const bodyMsg = mig.message
-          ? mig.message
+          ? translateMessage(mig.message)
           : mig.hardDisksFound > 0
-            ? `Converted ${mig.hardDisksFound} Hard Disk(s) → ${mig.ramGranted} RAM (cap ${mig.maxUsefulAtSo}). Obsolete buffer (${formatInteger(mig.bufferDiscarded ?? 0)}) &amp; drain removed.`
-            : `Hard Disk system replaced by passive RAM. Obsolete energy-paid Power Cells are not converted to Quark-paid Cells.`;
+            ? translateCopy`Converted ${mig.hardDisksFound} Hard Disk(s) → ${mig.ramGranted} RAM (cap ${mig.maxUsefulAtSo}). Obsolete buffer (${formatInteger(mig.bufferDiscarded ?? 0)}) &amp; drain removed.`
+            : translateCopy`Hard Disk system replaced by passive RAM. Obsolete energy-paid Power Cells are not converted to Quark-paid Cells.`;
         migBanner.innerHTML = `
           <div>
-            <strong>Save migrated (v${mig.fromVersion} → v${mig.toVersion}):</strong>
+            <strong>${translateCopy`Save migrated (v${mig.fromVersion} → v${mig.toVersion}):`}</strong>
             ${bodyMsg}
           </div>
           <div style="display:flex; gap:8px; flex-shrink:0;">
-            ${engine.getPreMigrationBackupRaw?.() ? `<button type="button" class="btn-secondary sci-btn-xs" data-action="export-pre-migration-save">Export Old Save</button>` : ""}
-            <button type="button" class="btn-primary sci-btn-xs" data-action="dismiss-migration-notice">Dismiss</button>
+            ${engine.getPreMigrationBackupRaw?.() ? `<button type="button" class="btn-secondary sci-btn-xs" data-action="export-pre-migration-save">${translateCopy("Export Old Save")}</button>` : ""}
+            <button type="button" class="btn-primary sci-btn-xs" data-action="dismiss-migration-notice">${translateCopy("Dismiss")}</button>
           </div>
         `;
       }
     } else if (migBanner) {
       migBanner.remove();
+      dom.migrationBannerLanguage = null;
     }
 
     const appShellEl = container.querySelector(".app-shell") || container;
@@ -27097,25 +28741,14 @@ function createRenderer(container, engine) {
         const toast = document.createElement("button");
         toast.type = "button";
         toast.className = "tes-achievement-toast";
-        const [name, requirement, flavor] = isPtBr() ? item.pt : [item.name, item.requirement, item.flavor];
+        toast.dataset.achievementId = item.id;
         const icon = document.createElement("span");
         icon.className = "tes-achievement-toast-icon";
         icon.textContent = item.icon;
         const details = document.createElement("span");
         details.className = "tes-achievement-toast-details";
-        for (const [className, text] of [
-          ["tes-achievement-toast-label", isPtBr() ? "Conquista desbloqueada" : "Achievement unlocked"],
-          ["tes-achievement-toast-name", name],
-          ["tes-achievement-toast-requirement", requirement],
-          ["tes-achievement-toast-flavor", flavor],
-        ]) {
-          if (!text) continue;
-          const line = document.createElement("span");
-          line.className = className;
-          line.textContent = text;
-          details.appendChild(line);
-        }
         toast.append(icon, details);
+        updateAchievementToastCopy(toast);
         document.body.appendChild(toast);
         triggerDiscoveryHighlight(container.querySelector(".tes-achievements-button"), "");
         const timeout = setTimeout(() => { toast.remove(); achievementToastActive = false; }, 7000);
@@ -27134,6 +28767,25 @@ function createRenderer(container, engine) {
 
     // 3. Render Active Drawers / Modals (only if open or closed)
     renderDrawersAndModals(state, config);
+  }
+
+  function updateAchievementToastCopy(toast) {
+    const item = ACHIEVEMENTS.find((achievement) => achievement.id === toast.dataset.achievementId);
+    const details = toast.querySelector(".tes-achievement-toast-details");
+    if (!item || !details) return;
+    const [name, requirement, flavor] = isPtBr() ? item.pt : [item.name, item.requirement, item.flavor];
+    const lines = [
+      ["label", isPtBr() ? "Conquista desbloqueada" : "Achievement unlocked"],
+      ["name", name],
+      ["requirement", requirement],
+      ["flavor", flavor],
+    ].filter(([, text]) => text).map(([part, text]) => {
+      const line = document.createElement("span");
+      line.className = `tes-achievement-toast-${part}`;
+      line.textContent = text;
+      return line;
+    });
+    details.replaceChildren(...lines);
   }
 
   function restartProductionPop(target, intensity) {
@@ -27380,9 +29032,9 @@ function createRenderer(container, engine) {
       }
       if (dom.energyEraLabel) {
         if (state.science?.unlocked && !state.science?.milestone1e62Reached && nextReq) {
-          setElText(dom.energyEraLabel, `Next SP: ${formatEnergy(nextReq)}`);
+          setElText(dom.energyEraLabel, translateCopy`Next SP: ${formatEnergy(nextReq)}`);
         } else if (state.science?.milestone1e62Reached) {
-          setElText(dom.energyEraLabel, "100e60 J Milestone Reached");
+          setElText(dom.energyEraLabel, translateCopy("100e60 J Milestone Reached"));
         } else {
           setElText(dom.energyEraLabel, t("energy.requiredLabel", null, "Total Stored Energy Required"));
         }
@@ -27392,7 +29044,7 @@ function createRenderer(container, engine) {
         if (preview.canSynthesize && dom.energySynthPreview) {
           setElText(
             dom.energySynthPreview,
-            `Synthesis ready: +${preview.spGain} SP · +${formatNumber(preview.quarksGain, 2)} Q`,
+            translateCopy`Synthesis ready: +${preview.spGain} SP · +${formatNumber(preview.quarksGain, 2)} Q`,
           );
         }
       }
@@ -27443,8 +29095,8 @@ function createRenderer(container, engine) {
         setElTitle(
           btnImprove,
           canImprove
-            ? `Click to claim Level ${curImprove.claimed + 1} Improve (${calculateStudyImproveMultiplier(curImprove.claimed + 1, config).toFixed(3)}x study speed)`
-            : `Study Improve: ${curImprove.claimed > 0 ? `Level ${curImprove.claimed} | ` : ""}${formatInteger(currentStudies)} / ${formatInteger(nextMilestone)} current studies`,
+            ? translateCopy`Click to claim Level ${curImprove.claimed + 1} Improve (${calculateStudyImproveMultiplier(curImprove.claimed + 1, config).toFixed(3)}x study speed)`
+            : translateCopy`Study Improve: ${curImprove.claimed > 0 ? `Level ${curImprove.claimed} | ` : ""}${formatInteger(currentStudies)} / ${formatInteger(nextMilestone)} current studies`,
         );
       }
       if (milestoneImprove) {
@@ -27482,14 +29134,14 @@ function createRenderer(container, engine) {
         cardInstall.classList.toggle("tes-install-transistor-card--available", isEligible);
         cardInstall.classList.toggle("tes-install-transistor-card--disabled", !isEligible);
         if (!boardOwned) {
-          setElTitle(cardInstall, "Requires Transistor Board");
+          setElTitle(cardInstall, translateCopy("Requires Transistor Board"));
         } else if (!studyUnlocked) {
-          setElTitle(cardInstall, "Study locked");
+          setElTitle(cardInstall, translateCopy("Study locked"));
         } else if (!canAfford) {
-          setElTitle(cardInstall, `Insufficient Energy (${formatEnergy(tCost)} required)`);
+          setElTitle(cardInstall, translateCopy`Insufficient Energy (${formatEnergy(tCost)} required)`);
         } else {
           const alloc = state.devices?.transistorAllocations?.[target] ?? 0;
-          setElTitle(cardInstall, `Install 1 Transistor into ${target} (currently ${alloc} installed)`);
+          setElTitle(cardInstall, translateCopy`Install 1 Transistor into ${target} (currently ${alloc} installed)`);
         }
       }
     };
@@ -27503,7 +29155,7 @@ function createRenderer(container, engine) {
     const aImpOwned = state.algorithms?.AImp?.owned ?? 0;
     setElText(
       dom.aimpTitle,
-      `Algorithm Improvement (${formatInteger(aImpOwned)})`,
+      translateCopy`Algorithm Improvement (${formatInteger(aImpOwned)})`,
     );
     const aImpDur = studyDurations.AImp;
     setElText(dom.aimpDur, formatStudyDuration(aImpDur));
@@ -27533,19 +29185,18 @@ function createRenderer(container, engine) {
       if (!hasChip) {
         if (dom.aimpAutoBadge.className !== "badge-auto badge-auto--locked") {
           dom.aimpAutoBadge.className = "badge-auto badge-auto--locked";
-          setElText(dom.aimpAutoBadge, "Auto: Locked");
-          setElTitle(dom.aimpAutoBadge, "Requires AutoCalculator — Improvements");
         }
+        setElText(dom.aimpAutoBadge, t("study.autoLocked", null, "Auto: Locked"));
+        setElTitle(dom.aimpAutoBadge, translateCopy("Requires AutoCalculator — Improvements"));
       } else {
         const isEnabled = state.devices?.chips?.enabled?.AImp !== false;
-        const targetClass = `badge-auto ${isEnabled ? "badge-auto--on" : "badge-auto--off"}`;
-        const targetText = isEnabled ? "Auto: ON" : "Auto: OFF";
+        const targetText = isEnabled ? t("study.autoOn", null, "Auto: ON") : t("study.autoOff", null, "Auto: OFF");
         if (!dom.aimpAutoBadge.classList.contains(isEnabled ? "badge-auto--on" : "badge-auto--off")) {
           dom.aimpAutoBadge.classList.remove("badge-auto--locked", "badge-auto--on", "badge-auto--off");
-            dom.aimpAutoBadge.classList.add(isEnabled ? "badge-auto--on" : "badge-auto--off");
-          setElText(dom.aimpAutoBadge, targetText);
-          setElTitle(dom.aimpAutoBadge, "Click to toggle automated studying");
+          dom.aimpAutoBadge.classList.add(isEnabled ? "badge-auto--on" : "badge-auto--off");
         }
+        setElText(dom.aimpAutoBadge, targetText);
+        setElTitle(dom.aimpAutoBadge, t("study.autoToggleTitle", null, "Click to toggle automated studying"));
       }
     }
 
@@ -27554,6 +29205,10 @@ function createRenderer(container, engine) {
       state.studyAffordedThisSo = { AUpg: false, ARec: false, ARed: false };
     }
     const convCost = calculateEffectiveConversionFactor(state, config);
+    const cost = `<strong class="tes-conv-num">${formatInteger(convCost)}</strong>`;
+    setElHtml(dom.aupgDesc, t("study.aupg.desc", { cost }, "Accelerate energy production: convert {cost} Algorithm Improvements into a more powerful version!"));
+    setElHtml(dom.arecDesc, t("study.arec.desc", { cost }, "Accelerate energy production: convert {cost} Algorithm Upgrades into a more powerful version!"));
+    setElHtml(dom.aredDesc, t("study.ared.desc", { cost }, "Accelerate energy production: convert {cost} Algorithm Recalculations into a more powerful version!"));
     const isAupgUnlocked = Boolean(
       state.unlocks?.AUpg ||
       (state.computerLevel ?? 1) >= 2 ||
@@ -27593,12 +29248,8 @@ function createRenderer(container, engine) {
     }
     if (isAupgUnlocked) {
       const aUpgOwned = state.algorithms?.AUpg?.owned ?? 0;
-      setElText(dom.aupgTitle, `Algorithm Upgrade (${formatInteger(aUpgOwned)})`);
+      setElText(dom.aupgTitle, translateCopy`Algorithm Upgrade (${formatInteger(aUpgOwned)})`);
       const aUpgDur = studyDurations.AUpg;
-      const aupgHtml = isPtBr()
-        ? t("study.aupg.desc", { cost: `<strong class="tes-conv-num">${formatInteger(convCost)}</strong>` }, "")
-        : `Accelerate energy production: convert <strong class="tes-conv-num">${formatInteger(convCost)}</strong> Algorithm Improvements into a more powerful version!`;
-      setElHtml(dom.aupgDesc, aupgHtml);
       setElText(dom.aupgDur, formatStudyDuration(aUpgDur));
       if (dom.aupgBtn) {
         const disabled = !aUpgCanAfford && !state.devMode;
@@ -27627,22 +29278,20 @@ function createRenderer(container, engine) {
         if (!hasChip) {
           if (dom.aupgAutoBadge.className !== "badge-auto badge-auto--locked") {
             dom.aupgAutoBadge.className = "badge-auto badge-auto--locked";
-            dom.aupgAutoBadge.textContent = "Auto: Locked";
           }
+          setElText(dom.aupgAutoBadge, t("study.autoLocked", null, "Auto: Locked"));
         } else {
           const isEnabled = state.devices?.chips?.enabled?.AUpg !== false;
-          const targetClass = `badge-auto ${isEnabled ? "badge-auto--on" : "badge-auto--off"}`;
-          const targetText = isEnabled ? "Auto: ON" : "Auto: OFF";
+          const targetText = isEnabled ? t("study.autoOn", null, "Auto: ON") : t("study.autoOff", null, "Auto: OFF");
           if (!dom.aupgAutoBadge.classList.contains(isEnabled ? "badge-auto--on" : "badge-auto--off")) {
             dom.aupgAutoBadge.classList.remove("badge-auto--locked", "badge-auto--on", "badge-auto--off");
             dom.aupgAutoBadge.classList.add(isEnabled ? "badge-auto--on" : "badge-auto--off");
-            dom.aupgAutoBadge.textContent = targetText;
           }
+          setElText(dom.aupgAutoBadge, targetText);
         }
       }
     } else {
-      setElText(dom.aupgTitle, "Algorithm Upgrade");
-      setElText(dom.aupgDesc, t("study.aupg.lockedDesc", null, "Converts Algorithm Improvements into a more powerful algorithm."));
+      setElText(dom.aupgTitle, translateCopy("Algorithm Upgrade"));
       setElText(dom.aupgDur, "");
       if (dom.aupgBtn) {
         dom.aupgBtn.disabled = !state.devMode;
@@ -27709,13 +29358,9 @@ function createRenderer(container, engine) {
         const aRecOwned = state.algorithms?.ARec?.owned ?? 0;
         setElText(
           dom.arecTitle,
-          `Algorithm Recalculation (${formatInteger(aRecOwned)})`,
+          translateCopy`Algorithm Recalculation (${formatInteger(aRecOwned)})`,
         );
         const aRecDur = studyDurations.ARec;
-        const arecHtml = isPtBr()
-          ? t("study.arec.desc", { cost: `<strong class="tes-conv-num">${formatInteger(convCost)}</strong>` }, "")
-          : `Accelerate energy production: convert <strong class="tes-conv-num">${formatInteger(convCost)}</strong> Algorithm Upgrades into a more powerful version!`;
-        setElHtml(dom.arecDesc, arecHtml);
         setElText(dom.arecDur, formatStudyDuration(aRecDur));
         const aRecCanAfford = (state.algorithms?.AUpg?.owned ?? 0) >= convCost;
         if (dom.arecBtn) {
@@ -27751,30 +29396,28 @@ function createRenderer(container, engine) {
               dom.arecAutoBadge.className !== "badge-auto badge-auto--locked"
             ) {
               dom.arecAutoBadge.className = "badge-auto badge-auto--locked";
-              dom.arecAutoBadge.textContent = "Auto: Locked";
             }
+            setElText(dom.arecAutoBadge, t("study.autoLocked", null, "Auto: Locked"));
           } else {
             const isEnabled = state.devices?.chips?.enabled?.ARec !== false;
-            const targetClass = `badge-auto ${isEnabled ? "badge-auto--on" : "badge-auto--off"}`;
-            const targetText = isEnabled ? "Auto: ON" : "Auto: OFF";
+            const targetText = isEnabled ? t("study.autoOn", null, "Auto: ON") : t("study.autoOff", null, "Auto: OFF");
             if (!dom.arecAutoBadge.classList.contains(isEnabled ? "badge-auto--on" : "badge-auto--off")) {
               dom.arecAutoBadge.classList.remove("badge-auto--locked", "badge-auto--on", "badge-auto--off");
-            dom.arecAutoBadge.classList.add(isEnabled ? "badge-auto--on" : "badge-auto--off");
-              dom.arecAutoBadge.textContent = targetText;
+              dom.arecAutoBadge.classList.add(isEnabled ? "badge-auto--on" : "badge-auto--off");
             }
+            setElText(dom.arecAutoBadge, targetText);
           }
         }
       } else {
-        setElText(dom.arecTitle, "Algorithm Recalculation");
-        setElText(dom.arecDesc, "Converts Algorithm Upgrades into a much stronger computation tier.");
+        setElText(dom.arecTitle, translateCopy("Algorithm Recalculation"));
         setElText(dom.arecDur, "");
         if (dom.arecBtn) {
           dom.arecBtn.disabled = !state.devMode;
-          setElTitle(dom.arecBtn, "Requires Machine Learning");
+          setElTitle(dom.arecBtn, translateCopy("Requires Machine Learning"));
         }
         if (dom.arecAutoBadge) {
           dom.arecAutoBadge.className = "badge-auto badge-auto--locked";
-          setElText(dom.arecAutoBadge, "Auto: Locked");
+          setElText(dom.arecAutoBadge, translateCopy("Auto: Locked"));
         }
       }
     }
@@ -27789,13 +29432,9 @@ function createRenderer(container, engine) {
         const aRedOwned = state.algorithms?.ARed?.owned ?? 0;
         setElText(
           dom.aredTitle,
-          `Algorithm Redesign (${formatInteger(aRedOwned)})`,
+          translateCopy`Algorithm Redesign (${formatInteger(aRedOwned)})`,
         );
         const aRedDur = studyDurations.ARed;
-        const aredHtml = isPtBr()
-          ? t("study.ared.desc", { cost: `<strong class="tes-conv-num">${formatInteger(convCost)}</strong>` }, "")
-          : `Accelerate energy production: convert <strong class="tes-conv-num">${formatInteger(convCost)}</strong> Algorithm Recalculations into a more powerful version!`;
-        setElHtml(dom.aredDesc, aredHtml);
         setElText(dom.aredDur, formatStudyDuration(aRedDur));
         const aRedCanAfford = (state.algorithms?.ARec?.owned ?? 0) >= convCost;
         if ((aRedCanAfford || aRedOwned > 0 || (state.algorithms?.ARed?.produced ?? 0) > 0) && !state.studyAffordedThisSo.ARed) {
@@ -27834,17 +29473,16 @@ function createRenderer(container, engine) {
               dom.aredAutoBadge.className !== "badge-auto badge-auto--locked"
             ) {
               dom.aredAutoBadge.className = "badge-auto badge-auto--locked";
-              dom.aredAutoBadge.textContent = "Auto: Locked";
             }
+              setElText(dom.aredAutoBadge, t("study.autoLocked", null, "Auto: Locked"));
           } else {
             const isEnabled = state.devices?.chips?.enabled?.ARed !== false;
-            const targetClass = `badge-auto ${isEnabled ? "badge-auto--on" : "badge-auto--off"}`;
-            const targetText = isEnabled ? "Auto: ON" : "Auto: OFF";
+            const targetText = isEnabled ? t("study.autoOn", null, "Auto: ON") : t("study.autoOff", null, "Auto: OFF");
             if (!dom.aredAutoBadge.classList.contains(isEnabled ? "badge-auto--on" : "badge-auto--off")) {
               dom.aredAutoBadge.classList.remove("badge-auto--locked", "badge-auto--on", "badge-auto--off");
             dom.aredAutoBadge.classList.add(isEnabled ? "badge-auto--on" : "badge-auto--off");
-              dom.aredAutoBadge.textContent = targetText;
             }
+              setElText(dom.aredAutoBadge, targetText);
           }
         }
       } else {
@@ -27869,20 +29507,20 @@ function createRenderer(container, engine) {
         const isMaxed = maxLevel > 0 && bp.level >= maxLevel;
         const nextCostARed = calculateBackpropagatorARedCost(bp.level, config);
 
-        setElText(dom.bpStudyTitle, `Backpropagation (Lv. ${bp.level})`);
+        setElText(dom.bpStudyTitle, translateCopy`Backpropagation (Lv. ${bp.level})`);
         if (dom.bpStudyDesc) {
-          setElText(dom.bpStudyDesc, "Boosts ARed-based energy production. Each level raises the cap.");
+          setElText(dom.bpStudyDesc, translateCopy("Boosts ARed-based energy production. Each level raises the cap."));
         }
         setElText(
           dom.bpStudyCostHint,
-          isMaxed ? "MAX level reached" : `Req ${formatInteger(nextCostARed)} A.Red`,
+          isMaxed ? translateCopy("MAX level reached") : translateCopy`Req ${formatInteger(nextCostARed)} A.Red`,
         );
         if (dom.bpStudyBtn) {
           const txt = isMaxed
-            ? "MAX"
+            ? translateCopy("MAX")
             : bp.level > 0
-              ? `Upgrade (${formatInteger(nextCostARed)} A.Red)`
-              : `Build (${formatInteger(nextCostARed)} A.Red)`;
+              ? translateCopy`Upgrade (${formatInteger(nextCostARed)} A.Red)`
+              : translateCopy`Build (${formatInteger(nextCostARed)} A.Red)`;
           setElText(dom.bpStudyBtn, txt);
           const disabled = isMaxed || !bpEval?.canClick;
           if (dom.bpStudyBtn.disabled !== disabled) dom.bpStudyBtn.disabled = disabled;
@@ -27901,7 +29539,7 @@ function createRenderer(container, engine) {
     } else {
       setElText(
         dom.mlProgressText,
-        `${formatInteger(currentData)} / ${formatInteger(reqData)} Data`,
+        translateCopy`${formatInteger(currentData)} / ${formatInteger(reqData)} Data`,
       );
     }
     if (dom.mlProgressBar) {
@@ -28011,14 +29649,14 @@ function createRenderer(container, engine) {
       if (synthBtn) {
         synthBtn.disabled = !preview.canSynthesize;
         synthBtn.textContent = preview.canSynthesize
-          ? `Activate (+${preview.spGain} SP)`
-          : `Needs ${formatEnergy(preview.threshold)}`;
+          ? translateCopy`Activate (+${preview.spGain} SP)`
+          : translateCopy`Needs ${formatEnergy(preview.threshold)}`;
       }
       const descEl = dom.synthTeaserCard.querySelector(".tes-synth-teaser-desc");
       if (descEl) {
         descEl.textContent = preview.canSynthesize
-          ? `Ready to synthesize: +${preview.spGain} SP and +${formatNumber(preview.quarksGain, 2)} Quarks. Opens Science planning.`
-          : `Reach ${formatEnergy(preview.threshold)} Stored Energy to initiate Particle Synthesis.`;
+          ? translateCopy`Ready to synthesize: +${preview.spGain} SP and +${formatNumber(preview.quarksGain, 2)} Quarks. Opens Science planning.`
+          : translateCopy`Reach ${formatEnergy(preview.threshold)} Stored Energy to initiate Particle Synthesis.`;
       }
     }
 
@@ -28113,14 +29751,14 @@ function createRenderer(container, engine) {
     });
 
     // Update filter pill counts
-    setElText(dom.filterCounts.all, `All (${counts.all})`);
-    setElText(dom.filterCounts.automation, `Automation (${counts.automation})`);
+    setElText(dom.filterCounts.all, translateCopy`All (${counts.all})`);
+    setElText(dom.filterCounts.automation, translateCopy`Automation (${counts.automation})`);
     setElText(
       dom.filterCounts.computation,
-      `Computation (${counts.computation})`,
+      translateCopy`Computation (${counts.computation})`,
     );
-    setElText(dom.filterCounts.energy, `Energy (${counts.energy})`);
-    setElText(dom.filterCounts.learning, `Learning (${counts.learning})`);
+    setElText(dom.filterCounts.energy, translateCopy`Energy (${counts.energy})`);
+    setElText(dom.filterCounts.learning, translateCopy`Learning (${counts.learning})`);
 
     // Hide section headers if all rows in that group are hidden
     for (const cat of ["automation", "computation", "energy", "learning"]) {
@@ -28160,14 +29798,14 @@ function createRenderer(container, engine) {
           const isEnabled = state.devices?.chips?.enabled?.AImp !== false;
           if (badge) {
             const cls = `badge-status ${isEnabled ? "badge-status--active" : "badge-status--off"}`;
-            const txt = isEnabled ? "Active" : "Paused";
+            const txt = isEnabled ? translateCopy("Active") : translateCopy("Paused");
             if (badge.className !== cls) badge.className = cls;
             if (badge.textContent !== txt) badge.textContent = txt;
           }
           if (btn) {
             if (btn.className !== "btn-secondary")
               btn.className = "btn-secondary";
-            const txt = isEnabled ? "Pause" : "Resume";
+            const txt = isEnabled ? translateCopy("Pause") : translateCopy("Resume");
             if (btn.textContent !== txt) btn.textContent = txt;
             if (btn.dataset.action !== "toggle-auto-study")
               btn.dataset.action = "toggle-auto-study";
@@ -28179,12 +29817,12 @@ function createRenderer(container, engine) {
           if (badge) {
             if (badge.className !== "badge-status badge-status--off")
               badge.className = "badge-status badge-status--off";
-            const txt = cost ? formatEnergy(cost) : "Locked";
+            const txt = cost ? formatEnergy(cost) : translateCopy("Locked");
             if (badge.textContent !== txt) badge.textContent = txt;
           }
           if (btn) {
             if (btn.className !== "btn-primary") btn.className = "btn-primary";
-            if (btn.textContent !== "Add") btn.textContent = "Add";
+            if (btn.textContent !== translateCopy("Add")) btn.textContent = translateCopy("Add");
             if (btn.dataset.action !== "buy-element")
               btn.dataset.action = "buy-element";
             if (btn.dataset.elementId !== "autoCalculator_AImp")
@@ -28208,14 +29846,14 @@ function createRenderer(container, engine) {
           const isEnabled = state.devices?.chips?.enabled?.AUpg !== false;
           if (badge) {
             const cls = `badge-status ${isEnabled ? "badge-status--active" : "badge-status--off"}`;
-            const txt = isEnabled ? "Active" : "Paused";
+            const txt = isEnabled ? translateCopy("Active") : translateCopy("Paused");
             if (badge.className !== cls) badge.className = cls;
             if (badge.textContent !== txt) badge.textContent = txt;
           }
           if (btn) {
             if (btn.className !== "btn-secondary")
               btn.className = "btn-secondary";
-            const txt = isEnabled ? "Pause" : "Resume";
+            const txt = isEnabled ? translateCopy("Pause") : translateCopy("Resume");
             if (btn.textContent !== txt) btn.textContent = txt;
             if (btn.dataset.action !== "toggle-auto-study")
               btn.dataset.action = "toggle-auto-study";
@@ -28227,12 +29865,12 @@ function createRenderer(container, engine) {
           if (badge) {
             if (badge.className !== "badge-status badge-status--off")
               badge.className = "badge-status badge-status--off";
-            const txt = cost ? formatEnergy(cost) : "Locked";
+            const txt = cost ? formatEnergy(cost) : translateCopy("Locked");
             if (badge.textContent !== txt) badge.textContent = txt;
           }
           if (btn) {
             if (btn.className !== "btn-primary") btn.className = "btn-primary";
-            if (btn.textContent !== "Add") btn.textContent = "Add";
+            if (btn.textContent !== translateCopy("Add")) btn.textContent = translateCopy("Add");
             if (btn.dataset.action !== "buy-element")
               btn.dataset.action = "buy-element";
             if (btn.dataset.elementId !== "autoCalculator_AUpg")
@@ -28256,14 +29894,14 @@ function createRenderer(container, engine) {
           const isEnabled = state.devices?.chips?.enabled?.ARec !== false;
           if (badge) {
             const cls = `badge-status ${isEnabled ? "badge-status--active" : "badge-status--off"}`;
-            const txt = isEnabled ? "Active" : "Paused";
+            const txt = isEnabled ? translateCopy("Active") : translateCopy("Paused");
             if (badge.className !== cls) badge.className = cls;
             if (badge.textContent !== txt) badge.textContent = txt;
           }
           if (btn) {
             if (btn.className !== "btn-secondary")
               btn.className = "btn-secondary";
-            const txt = isEnabled ? "Pause" : "Resume";
+            const txt = isEnabled ? translateCopy("Pause") : translateCopy("Resume");
             if (btn.textContent !== txt) btn.textContent = txt;
             if (btn.dataset.action !== "toggle-auto-study")
               btn.dataset.action = "toggle-auto-study";
@@ -28275,12 +29913,12 @@ function createRenderer(container, engine) {
           if (badge) {
             if (badge.className !== "badge-status badge-status--off")
               badge.className = "badge-status badge-status--off";
-            const txt = cost ? formatEnergy(cost) : "Locked";
+            const txt = cost ? formatEnergy(cost) : translateCopy("Locked");
             if (badge.textContent !== txt) badge.textContent = txt;
           }
           if (btn) {
             if (btn.className !== "btn-primary") btn.className = "btn-primary";
-            if (btn.textContent !== "Add") btn.textContent = "Add";
+            if (btn.textContent !== translateCopy("Add")) btn.textContent = translateCopy("Add");
             if (btn.dataset.action !== "buy-element")
               btn.dataset.action = "buy-element";
             if (btn.dataset.elementId !== "autoCalculator_ARec")
@@ -28304,14 +29942,14 @@ function createRenderer(container, engine) {
           const isEnabled = state.devices?.chips?.enabled?.ARed !== false;
           if (badge) {
             const cls = `badge-status ${isEnabled ? "badge-status--active" : "badge-status--off"}`;
-            const txt = isEnabled ? "Active" : "Paused";
+            const txt = isEnabled ? translateCopy("Active") : translateCopy("Paused");
             if (badge.className !== cls) badge.className = cls;
             if (badge.textContent !== txt) badge.textContent = txt;
           }
           if (btn) {
             if (btn.className !== "btn-secondary")
               btn.className = "btn-secondary";
-            const txt = isEnabled ? "Pause" : "Resume";
+            const txt = isEnabled ? translateCopy("Pause") : translateCopy("Resume");
             if (btn.textContent !== txt) btn.textContent = txt;
             if (btn.dataset.action !== "toggle-auto-study")
               btn.dataset.action = "toggle-auto-study";
@@ -28323,12 +29961,12 @@ function createRenderer(container, engine) {
           if (badge) {
             if (badge.className !== "badge-status badge-status--off")
               badge.className = "badge-status badge-status--off";
-            const txt = cost ? formatEnergy(cost) : "Locked";
+            const txt = cost ? formatEnergy(cost) : translateCopy("Locked");
             if (badge.textContent !== txt) badge.textContent = txt;
           }
           if (btn) {
             if (btn.className !== "btn-primary") btn.className = "btn-primary";
-            if (btn.textContent !== "Add") btn.textContent = "Add";
+            if (btn.textContent !== translateCopy("Add")) btn.textContent = translateCopy("Add");
             if (btn.dataset.action !== "buy-element")
               btn.dataset.action = "buy-element";
             if (btn.dataset.elementId !== "autoCalculator_ARed")
@@ -28357,14 +29995,14 @@ function createRenderer(container, engine) {
               : calculateStudySpeedDeviceMultiplier(state, config);
             const effBonus = (config.devices?.transistor?.speedBonusPerUnit ?? 0.05) * 100 * studySpeedMult;
             const txt = studySpeedMult > 1.0001
-              ? `${formatInteger(totalT)} Transistors (+${effBonus.toFixed(1)}%/ea)`
-              : `${formatInteger(totalT)} Transistors`;
+              ? translateCopy`${formatInteger(totalT)} Transistors (+${effBonus.toFixed(1)}%/ea)`
+              : translateCopy`${formatInteger(totalT)} Transistors`;
             if (badge.textContent !== txt) badge.textContent = txt;
           }
           if (btn) {
             if (btn.className !== "btn-secondary")
               btn.className = "btn-secondary";
-            if (btn.textContent !== "Allocate") btn.textContent = "Allocate";
+            if (btn.textContent !== translateCopy("Allocate")) btn.textContent = translateCopy("Allocate");
             if (btn.dataset.action !== "open-drawer")
               btn.dataset.action = "open-drawer";
             if (btn.dataset.drawer !== "transistor")
@@ -28381,7 +30019,7 @@ function createRenderer(container, engine) {
           }
           if (btn) {
             if (btn.className !== "btn-primary") btn.className = "btn-primary";
-            if (btn.textContent !== "Add") btn.textContent = "Add";
+            if (btn.textContent !== translateCopy("Add")) btn.textContent = translateCopy("Add");
             if (btn.dataset.action !== "buy-element")
               btn.dataset.action = "buy-element";
             if (btn.dataset.elementId !== "transistorBoard")
@@ -28414,35 +30052,35 @@ function createRenderer(container, engine) {
         );
         if (pill) {
           const txt = mOwned >= 1
-            ? `Target: ${mTarget} (${microMult.toFixed(2)}x)`
-            : `Target: ${mTarget}`;
+            ? translateCopy`Target: ${mTarget} (${microMult.toFixed(2)}x)`
+            : translateCopy`Target: ${mTarget}`;
           if (pill.textContent !== txt) pill.textContent = txt;
         }
         if (btn) {
           if (mOwned >= 1) {
-            const txt = "Installed";
+            const txt = translateCopy("Installed");
             if (btn.textContent !== txt) btn.textContent = txt;
             if (btn.disabled !== true) btn.disabled = true;
             btn.removeAttribute("title");
           } else if (evalResult.challengeBlocked) {
-            const txt = "Disabled";
+            const txt = translateCopy("Disabled");
             if (btn.textContent !== txt) btn.textContent = txt;
             if (btn.disabled !== true) btn.disabled = true;
-            btn.title = evalResult.challengeReason || "Disabled by active challenge";
+            btn.title = translateMessage(evalResult.challengeReason) || translateCopy("Disabled by active challenge");
           } else if (!strictUnlocked) {
-            const txt = "Locked";
+            const txt = translateCopy("Locked");
             if (btn.textContent !== txt) btn.textContent = txt;
             if (btn.disabled !== true) btn.disabled = true;
-            btn.title = evalResult.reasons.join(". ");
+            btn.title = evalResult.reasons.map(translateMessage).join(". ");
           } else {
-            const txt = cost ? `Install (${formatEnergy(cost)})` : "Install";
+            const txt = cost ? translateCopy`Install (${formatEnergy(cost)})` : translateCopy("Install");
             if (btn.textContent !== txt) btn.textContent = txt;
             const disabled = !canClick;
             if (btn.disabled !== disabled) btn.disabled = disabled;
             if (disabled && evalResult.reasons.length > 0) {
-              btn.title = evalResult.reasons.join(". ");
+              btn.title = evalResult.reasons.map(translateMessage).join(". ");
             } else {
-              btn.title = `Install Microprocessor for ${formatEnergy(cost)}`;
+              btn.title = translateCopy`Install Microprocessor for ${formatEnergy(cost)}`;
             }
           }
         }
@@ -28460,18 +30098,18 @@ function createRenderer(container, engine) {
         const pBonusUnit = (config.devices?.processor?.bonusPerUnit ?? 0.05) * 100;
         if (pill) {
           const txt = pOwned > 0
-            ? `+${(pOwned * pBonusUnit).toFixed(1)}% Study Speed (${formatInteger(pOwned)} owned)`
-            : `+${pBonusUnit.toFixed(1)}% Study Speed/ea (0 owned)`;
+            ? translateCopy`+${(pOwned * pBonusUnit).toFixed(1)}% Study Speed (${formatInteger(pOwned)} owned)`
+            : translateCopy`+${pBonusUnit.toFixed(1)}% Study Speed/ea (0 owned)`;
           if (pill.textContent !== txt) pill.textContent = txt;
         }
         if (btn) {
           if (evalResult.challengeBlocked) {
-            const txt = "Disabled";
+            const txt = translateCopy("Disabled");
             if (btn.textContent !== txt) btn.textContent = txt;
             if (btn.disabled !== true) btn.disabled = true;
-            btn.title = evalResult.challengeReason || "Disabled by active challenge";
+            btn.title = translateMessage(evalResult.challengeReason) || translateCopy("Disabled by active challenge");
           } else {
-            const txt = cost ? `Add (${formatEnergy(cost)})` : "Add";
+            const txt = cost ? translateCopy`Add (${formatEnergy(cost)})` : translateCopy("Add");
             if (btn.textContent !== txt) btn.textContent = txt;
             const disabled = !canClick;
             if (btn.disabled !== disabled) btn.disabled = disabled;
@@ -28522,36 +30160,36 @@ function createRenderer(container, engine) {
             if (badge) {
               if (badge.className !== "badge-status badge-status--standby")
                 badge.className = "badge-status badge-status--standby";
-              const txt = `Active (${Math.max(0, oc.remainingDuration).toFixed(1)}s)`;
+              const txt = translateCopy`Active (${Math.max(0, oc.remainingDuration).toFixed(1)}s)`;
               if (badge.textContent !== txt) badge.textContent = txt;
             }
             if (actBtn) {
               if (!actBtn.disabled) actBtn.disabled = true;
-              if (actBtn.textContent !== "Active")
-                actBtn.textContent = "Active";
+              if (actBtn.textContent !== translateCopy("Active"))
+                actBtn.textContent = translateCopy("Active");
             }
           } else if (tOnTarget >= 2) {
             if (badge) {
               if (badge.className !== "badge-status badge-status--active")
                 badge.className = "badge-status badge-status--active";
-              if (badge.textContent !== "Ready") badge.textContent = "Ready";
+              if (badge.textContent !== translateCopy("Ready")) badge.textContent = translateCopy("Ready");
             }
             if (actBtn) {
               if (actBtn.disabled) actBtn.disabled = false;
-              const txt = `Activate (${formatInteger(tOnTarget)} T)`;
+              const txt = translateCopy`Activate (${formatInteger(tOnTarget)} T)`;
               if (actBtn.textContent !== txt) actBtn.textContent = txt;
             }
           } else {
             if (badge) {
               if (badge.className !== "badge-status badge-status--off")
                 badge.className = "badge-status badge-status--off";
-              const txt = `Need 2+ T on ${mTarget}`;
+              const txt = translateCopy`Need 2+ T on ${mTarget}`;
               if (badge.textContent !== txt) badge.textContent = txt;
             }
             if (actBtn) {
               const disabled = !state.devMode;
               if (actBtn.disabled !== disabled) actBtn.disabled = disabled;
-              const txt = state.devMode ? "[Bypass] Activate" : "Needs 2+ T";
+              const txt = state.devMode ? "[Bypass] Activate" : translateCopy("Needs 2+ T");
               if (actBtn.textContent !== txt) actBtn.textContent = txt;
             }
           }
@@ -28575,7 +30213,7 @@ function createRenderer(container, engine) {
           if (badge) {
             if (badge.className !== "badge-status badge-status--active")
               badge.className = "badge-status badge-status--active";
-            const txt = `Active (${crcMult.toFixed(2)}x)`;
+            const txt = translateCopy`Active (${crcMult.toFixed(2)}x)`;
             if (badge.textContent !== txt)
               badge.textContent = txt;
           }
@@ -28583,7 +30221,7 @@ function createRenderer(container, engine) {
             if (!btn.disabled) btn.disabled = true;
             if (btn.className !== "btn-secondary")
               btn.className = "btn-secondary";
-            if (btn.textContent !== "Owned") btn.textContent = "Owned";
+            if (btn.textContent !== translateCopy("Owned")) btn.textContent = translateCopy("Owned");
           }
         } else {
           if (badge) {
@@ -28596,7 +30234,7 @@ function createRenderer(container, engine) {
             const disabled = !canClick;
             if (btn.disabled !== disabled) btn.disabled = disabled;
             if (btn.className !== "btn-primary") btn.className = "btn-primary";
-            if (btn.textContent !== "Add") btn.textContent = "Add";
+            if (btn.textContent !== translateCopy("Add")) btn.textContent = translateCopy("Add");
           }
         }
         break;
@@ -28626,25 +30264,25 @@ function createRenderer(container, engine) {
           let txt = "";
           if (hasFlyback) {
             if (cOwned > 0) {
-              txt = `Flyback ${formatNumber(capMult, 2)}x (${formatInteger(cOwned)} owned)`;
+              txt = translateCopy`Flyback ${formatNumber(capMult, 2)}x (${formatInteger(cOwned)} owned)`;
             } else {
-              txt = `Flyback ×${fbBase.toFixed(2)}^n (0 owned)`;
+              txt = translateCopy`Flyback ×${fbBase.toFixed(2)}^n (0 owned)`;
             }
           } else if (cOwned > 0) {
-            txt = `+${formatNumber(big(capMult).sub(1).mul(100), hasPrestigeBonus ? 1 : 0)}% Cascade (${formatInteger(cOwned)} owned)`;
+            txt = translateCopy`+${formatNumber(big(capMult).sub(1).mul(100), hasPrestigeBonus ? 1 : 0)}% Cascade (${formatInteger(cOwned)} owned)`;
           } else {
-            txt = `+${(hasPrestigeBonus ? effBonusPerUnit : baseBonusPerUnit).toFixed(hasPrestigeBonus ? 1 : 0)}%/ea (0 owned)`;
+            txt = translateCopy`+${(hasPrestigeBonus ? effBonusPerUnit : baseBonusPerUnit).toFixed(hasPrestigeBonus ? 1 : 0)}%/ea (0 owned)`;
           }
           if (pill.textContent !== txt) pill.textContent = txt;
         }
         if (btn) {
           if (evalResult.challengeBlocked) {
-            const txt = "Disabled";
+            const txt = translateCopy("Disabled");
             if (btn.textContent !== txt) btn.textContent = txt;
             if (btn.disabled !== true) btn.disabled = true;
-            btn.title = evalResult.challengeReason || "Disabled by active challenge";
+            btn.title = translateMessage(evalResult.challengeReason) || translateCopy("Disabled by active challenge");
           } else {
-            const txt = cost ? `Add (${formatEnergy(cost)})` : "Add";
+            const txt = cost ? translateCopy`Add (${formatEnergy(cost)})` : translateCopy("Add");
             if (btn.textContent !== txt) btn.textContent = txt;
             const disabled = !canClick;
             if (btn.disabled !== disabled) btn.disabled = disabled;
@@ -28669,16 +30307,16 @@ function createRenderer(container, engine) {
           const cls = `badge-status badge-status--${isMaxed ? "active" : ramOwned > 0 ? "standby" : "off"}`;
           if (badge.className !== cls) badge.className = cls;
           const txt = isMaxed
-            ? `MAX (${ramOwned}/${maxUseful})`
+            ? translateCopy`MAX (${ramOwned}/${maxUseful})`
             : `${ramOwned} / ${maxUseful} (+${(bonus * 100).toFixed(0)}%)`;
           if (badge.textContent !== txt) badge.textContent = txt;
         }
         if (desc) {
-          const txt = `AImp Data: +${(bonus * 100).toFixed(1)}% / +${Math.round(cap * 100)}% (+${formatNumber(extraData, 1)} Data)`;
+          const txt = translateCopy`AImp Data: +${(bonus * 100).toFixed(1)}% / +${Math.round(cap * 100)}% (+${formatNumber(extraData, 1)} Data)`;
           if (desc.textContent !== txt) desc.textContent = txt;
         }
         if (btn) {
-          const txt = isMaxed ? "MAX" : (cost ? `Add (${formatEnergy(cost)})` : "Add");
+          const txt = isMaxed ? translateCopy("MAX") : (cost ? translateCopy`Add (${formatEnergy(cost)})` : translateCopy("Add"));
           if (btn.textContent !== txt) btn.textContent = txt;
           const disabled = isMaxed || !canClick;
           if (btn.disabled !== disabled) btn.disabled = disabled;
@@ -28701,10 +30339,10 @@ function createRenderer(container, engine) {
           if (badge) {
             const cls = "badge-status badge-status--active";
             if (badge.className !== cls) badge.className = cls;
-            setElText(badge, "Installed");
+            setElText(badge, translateCopy("Installed"));
           }
           if (btn) {
-            setElText(btn, "View Stats");
+            setElText(btn, translateCopy("View Stats"));
             btn.disabled = false;
             btn.dataset.action = "open-drawer";
             btn.dataset.drawer = "stats";
@@ -28718,7 +30356,7 @@ function createRenderer(container, engine) {
             setElText(badge, cost ? formatEnergy(cost) : formatEnergy(1e-7));
           }
           if (btn) {
-            setElText(btn, cost ? `Add (${formatEnergy(cost)})` : `Add (${formatEnergy(1e-7)})`);
+            setElText(btn, cost ? translateCopy`Add (${formatEnergy(cost)})` : translateCopy`Add (${formatEnergy(1e-7)})`);
             btn.disabled = !canClick;
             btn.dataset.action = "buy-element";
             btn.dataset.elementId = "statisticsDisplay";
@@ -28813,7 +30451,7 @@ function createRenderer(container, engine) {
 
         setElText(
           containerEl.querySelector('[data-field="drawer-t-total"]'),
-          `${formatInteger(tTotal)} Transistors`,
+          translateCopy`${formatInteger(tTotal)} Transistors`,
         );
         setElText(
           containerEl.querySelector('[data-field="drawer-t-cost"]'),
@@ -28882,7 +30520,7 @@ function createRenderer(container, engine) {
         if (btnRebalance) btnRebalance.disabled = tTotal <= 0;
 
         const moveMode = state.ui?.transistorMoveMode === "max" ? "max" : Number(state.ui?.transistorMoveMode) === 10 ? 10 : 1;
-        const moveLabel = moveMode === "max" ? "Max" : `+${moveMode}`;
+        const moveLabel = moveMode === "max" ? translateCopy("Max") : `+${moveMode}`;
         const oc = state.devices?.overclocker;
         const getAvail = (tKey) => {
           const alloc = state.devices?.transistorAllocations?.[tKey] ?? 0;
@@ -29008,7 +30646,7 @@ function createRenderer(container, engine) {
         const evalResult = engine.evaluateElement("microprocessor", 1);
         setElText(
           containerEl.querySelector('[data-field="drawer-micro-owned"]'),
-          mOwned >= 1 ? "1 (Installed)" : "Not Installed",
+          mOwned >= 1 ? translateCopy("1 (Installed)") : translateCopy("Not Installed"),
         );
         setElText(
           containerEl.querySelector('[data-field="drawer-micro-cost"]'),
@@ -29043,7 +30681,7 @@ function createRenderer(container, engine) {
 
         if (mOwned >= 1) {
           if (installContainer && !installContainer.querySelector(".badge-status--active")) {
-            installContainer.innerHTML = `<span class="badge-status badge-status--active" style="display: inline-block; padding: 6px 14px; font-weight: 600;">Installed (Unique Device)</span>`;
+            installContainer.innerHTML = `<span class="badge-status badge-status--active" style="display: inline-block; padding: 6px 14px; font-weight: 600;">${translateCopy("Installed (Unique Device)")}</span>`;
           }
         } else {
           if (installBtn) {
@@ -29052,7 +30690,7 @@ function createRenderer(container, engine) {
           if (reasonsEl) {
             if (!evalResult.canClick && evalResult.reasons.length > 0) {
               reasonsEl.style.display = "flex";
-              reasonsEl.innerHTML = `<span aria-hidden="true">⚠️</span><span>${evalResult.reasons.join(". ")}</span>`;
+              reasonsEl.innerHTML = `<span aria-hidden="true">⚠️</span><span>${evalResult.reasons.map(translateMessage).join(". ")}</span>`;
             } else {
               reasonsEl.style.display = "none";
             }
@@ -29083,7 +30721,7 @@ function createRenderer(container, engine) {
         setElText(containerEl.querySelector('[data-field="modal-overclock-burn"]'), `${formatInteger(initT)} T`);
         setElText(containerEl.querySelector('[data-field="modal-overclock-dur"]'), `${rem.toFixed(2)}s / ${dur.toFixed(2)}s`);
         setElText(containerEl.querySelector('[data-field="modal-overclock-bonus"]'), `${bonus.toFixed(2)}x`);
-        setElText(containerEl.querySelector('[data-field="modal-overclock-consumed"]'), `${formatInteger(cons)} / ${formatInteger(initT)} (${formatInteger(resv)} reserved)`);
+        setElText(containerEl.querySelector('[data-field="modal-overclock-consumed"]'), translateCopy`${formatInteger(cons)} / ${formatInteger(initT)} (${formatInteger(resv)} reserved)`);
         const fill = containerEl.querySelector('[data-field="modal-overclock-progress"]');
         if (fill) {
           const pct = dur > 0 && oc?.active ? Math.min(100, ((oc.activeSeconds ?? 0) / dur) * 100) : 0;
@@ -29207,7 +30845,7 @@ function createRenderer(container, engine) {
         const lastSavedEl = containerEl.querySelector('[data-field="settings-last-saved"]');
         if (lastSavedEl) {
           const ts = Number(state.lastSavedAt ?? 0);
-          const txt = ts > 0 ? `Last saved at: ${new Date(ts).toLocaleTimeString()}` : "Last saved at: Never";
+          const txt = ts > 0 ? translateCopy`Last saved at: ${new Date(ts).toLocaleTimeString()}` : translateCopy("Last saved at: Never");
           if (lastSavedEl.textContent !== txt) lastSavedEl.textContent = txt;
         }
         break;
@@ -29260,7 +30898,7 @@ function createRenderer(container, engine) {
           const [name, requirement, flavor] = isPtBr() ? item.pt : [item.name, item.requirement, item.flavor];
           return `<div class="tes-achievement ${unlocked ? "is-unlocked" : "is-locked"}"><span class="tes-achievement-icon">${hidden ? "?" : item.icon}</span><div><strong>${hidden ? "???" : name}</strong><p>${hidden ? "???" : requirement}</p>${!hidden && flavor ? `<em>${flavor}</em>` : ""}</div><span class="tes-achievement-state">${unlocked ? (isPtBr() ? "Desbloqueada" : "Unlocked") : (isPtBr() ? "Bloqueada" : "Locked")}</span></div>`;
         }).join("") + Array.from({ length: 12 }, () => `<div class="tes-achievement is-locked" aria-label="${isPtBr() ? "Conquista bloqueada" : "Locked achievement"}"><span class="tes-achievement-icon" aria-hidden="true">?</span><div><strong>???</strong><p>???</p></div><span class="tes-achievement-state">${isPtBr() ? "Bloqueada" : "Locked"}</span></div>`).join("");
-        containerEl.innerHTML = `<div class="tes-modal-overlay" data-action="close-drawer"><div class="tes-modal tes-achievements-panel"><div class="tes-modal-header"><h3 class="tes-modal-title">${isPtBr() ? "Conquistas" : "Achievements"}</h3><button class="btn-icon-only" data-action="close-drawer" aria-label="Close">&times;</button></div><div class="tes-achievements-list">${items}</div></div></div>`;
+        containerEl.innerHTML = `<div class="tes-modal-overlay" data-action="close-drawer"><div class="tes-modal tes-achievements-panel"><div class="tes-modal-header"><h3 class="tes-modal-title">${isPtBr() ? "Conquistas" : "Achievements"}</h3><button class="btn-icon-only" data-action="close-drawer" aria-label="${translateCopy("Close")}">${translateCopy("&times;")}</button></div><div class="tes-achievements-list">${items}</div></div></div>`;
         break;
       }
       // 1. Transistor Allocation Drawer (Section 7.6)
@@ -29327,7 +30965,7 @@ function createRenderer(container, engine) {
         );
 
         const tMoveMode = state.ui?.transistorMoveMode === "max" ? "max" : Number(state.ui?.transistorMoveMode) === 10 ? 10 : 1;
-        const tMoveLabel = tMoveMode === "max" ? "Max" : `+${tMoveMode}`;
+        const tMoveLabel = tMoveMode === "max" ? translateCopy("Max") : `+${tMoveMode}`;
         const tBonusPct = ((config.devices?.transistor?.speedBonusPerUnit ?? 0.069) * 100).toFixed(1);
 
         containerEl.innerHTML = `
@@ -29336,82 +30974,81 @@ function createRenderer(container, engine) {
               <div class="tes-modal-header">
                 <div style="display: flex; align-items: center; gap: 8px;">
                   <img src="${tesIconPath("transistor-board")}" alt="" style="width: 24px; height: 24px;" />
-                  <h3 class="tes-modal-title">Transistor Fleet Management</h3>
+                  <h3 class="tes-modal-title">${translateCopy("Transistor Fleet Management")}</h3>
                 </div>
-                <button class="btn-icon-only" data-action="close-drawer" aria-label="Close drawer">&times;</button>
+                <button class="btn-icon-only" data-action="close-drawer" aria-label="${translateCopy("Close drawer")}">${translateCopy("&times;")}</button>
               </div>
 
               <div>
                 <p class="muted" style="margin-bottom: 12px;">
-                  Each allocated Transistor provides <strong>+${tBonusPct}% Study Speed</strong> to its target algorithm.
-                  Purchasing increments a shared global geometric price.
+                  ${translateCopy("Each allocated Transistor provides")} <strong>${translateCopy`+${tBonusPct}% Study Speed`}</strong> ${translateCopy("to its target algorithm.\n                  Purchasing increments a shared global geometric price.")}
                 </p>
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
                   <div>
-                    <span class="eyebrow">TOTAL PURCHASED</span>
-                    <div data-field="drawer-t-total" style="font-size: 18px; font-weight: 700; color: var(--tes-cyan);">${formatInteger(tTotal)} Transistors</div>
+                    <span class="eyebrow">${translateCopy("TOTAL PURCHASED")}</span>
+                    <div data-field="drawer-t-total" style="font-size: 18px; font-weight: 700; color: var(--tes-cyan);">${translateCopy`${formatInteger(tTotal)} Transistors`}</div>
                   </div>
                   <div>
-                    <span class="eyebrow">NEXT COST</span>
+                    <span class="eyebrow">${translateCopy("NEXT COST")}</span>
                     <div data-field="drawer-t-cost" style="font-size: 15px; font-weight: 700; color: var(--tes-text);">${formatEnergy(nextCost)}</div>
                   </div>
                 </div>
 
                 <!-- Purchase Buttons -->
                 <div style="display: flex; gap: 6px; margin-bottom: 18px;">
-                  <button class="btn-primary" data-field="drawer-buy-t-1" data-action="buy-element" data-element-id="transistor" data-count="1">+1 Transistor</button>
+                  <button class="btn-primary" data-field="drawer-buy-t-1" data-action="buy-element" data-element-id="transistor" data-count="1">${translateCopy("+1 Transistor")}</button>
                   <button class="btn-secondary" data-field="drawer-buy-t-10" data-action="buy-element" data-element-id="transistor" data-count="10">+10</button>
                   <button class="btn-secondary" data-field="drawer-buy-t-100" data-action="buy-element" data-element-id="transistor" data-count="100">+100</button>
                   <button class="btn-secondary" data-field="drawer-buy-t-1000" data-action="buy-element" data-element-id="transistor" data-count="1000">+1000</button>
                 </div>
 
                 <div class="tes-section-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-                  <span class="tes-section-title">ALLOCATION DISTRIBUTION</span>
+                  <span class="tes-section-title">${translateCopy("ALLOCATION DISTRIBUTION")}</span>
                   <div style="display: flex; align-items: center; gap: 8px;">
-                    <div class="tes-move-mode-toggle" role="group" aria-label="Bulk move amount">
-                      <span class="muted" style="font-size: 11px;">Move:</span>
+                    <div class="tes-move-mode-toggle" role="group" aria-label="${translateCopy("Bulk move amount")}">
+                      <span class="muted" style="font-size: 11px;">${translateCopy("Move:")}</span>
                       <button type="button" class="${tMoveMode === 1 ? "btn-primary" : "btn-secondary"} sci-btn-xs" data-action="set-transistor-move-mode" data-mode="1">1</button>
                       <button type="button" class="${tMoveMode === 10 ? "btn-primary" : "btn-secondary"} sci-btn-xs" data-action="set-transistor-move-mode" data-mode="10">10</button>
-                      <button type="button" class="${tMoveMode === "max" ? "btn-primary" : "btn-secondary"} sci-btn-xs" data-action="set-transistor-move-mode" data-mode="max">Max</button>
+                      <button type="button" class="${tMoveMode === "max" ? "btn-primary" : "btn-secondary"} sci-btn-xs" data-action="set-transistor-move-mode" data-mode="max">${translateCopy("Max")}</button>
                     </div>
-                    <button class="btn-secondary" style="font-size: 11px; padding: 4px 10px;" data-action="rebalance-transistors" data-field="drawer-rebalance-btn">Distribute Evenly</button>
+                    <button class="btn-secondary" style="font-size: 11px; padding: 4px 10px;" data-action="rebalance-transistors" data-field="drawer-rebalance-btn">${translateCopy("Distribute Evenly")}</button>
                   </div>
                 </div>
 
                 <table class="tes-table">
                   <thead>
                     <tr>
-                      <th>Algorithm</th>
-                      <th>Allocated</th>
-                      <th>Duration</th>
-                      <th>Speed</th>
-                      <th>Reassign</th>
+                      <th>${translateCopy("Algorithm")}</th>
+                      <th>${translateCopy("Allocated")}</th>
+                      <th>${translateCopy("Duration")}</th>
+                      <th>${translateCopy("Speed")}</th>
+                      <th>${translateCopy("Reassign")}</th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr>
-                      <td><strong>A.Improvement</strong></td>
+                      <td><strong>${translateCopy("A.Improvement")}</strong></td>
                       <td data-field="drawer-t-aimp" style="color: var(--tes-cyan); font-weight: 600;">${formatInteger(tAImp)}</td>
                       <td data-field="drawer-dur-aimp">${formatStudyDuration(durAImp)}</td>
                       <td data-field="drawer-speed-aimp">${speedAImp.toFixed(2)}x</td>
                       <td>
                         <div style="display: flex; gap: 4px; flex-wrap: wrap;">
-                          <button data-field="drawer-reassign-aupg-aimp" class="btn-secondary" data-action="reassign-transistor" data-from="AUpg" data-to="AImp" data-count="${tMoveMode}" ${tAUpg <= 0 ? "disabled" : ""}>${tMoveLabel} from AUpg</button>
-                          ${state.unlocks?.ARec ? `<button data-field="drawer-reassign-arec-aimp" class="btn-secondary" data-action="reassign-transistor" data-from="ARec" data-to="AImp" data-count="${tMoveMode}" ${tARec <= 0 ? "disabled" : ""}>${tMoveLabel} from ARec</button>` : ""}
-                          ${state.unlocks?.ARed ? `<button data-field="drawer-reassign-ared-aimp" class="btn-secondary" data-action="reassign-transistor" data-from="ARed" data-to="AImp" data-count="${tMoveMode}" ${tARed <= 0 ? "disabled" : ""}>${tMoveLabel} from ARed</button>` : ""}
+                          <button data-field="drawer-reassign-aupg-aimp" class="btn-secondary" data-action="reassign-transistor" data-from="AUpg" data-to="AImp" data-count="${tMoveMode}" ${tAUpg <= 0 ? "disabled" : ""}>${translateCopy`${tMoveLabel} from AUpg`}</button>
+                          ${state.unlocks?.ARec ? `<button data-field="drawer-reassign-arec-aimp" class="btn-secondary" data-action="reassign-transistor" data-from="ARec" data-to="AImp" data-count="${tMoveMode}" ${tARec <= 0 ? "disabled" : ""}>${translateCopy`${tMoveLabel} from ARec`}</button>` : ""}
+                          ${state.unlocks?.ARed ? `<button data-field="drawer-reassign-ared-aimp" class="btn-secondary" data-action="reassign-transistor" data-from="ARed" data-to="AImp" data-count="${tMoveMode}" ${tARed <= 0 ? "disabled" : ""}>${translateCopy`${tMoveLabel} from ARed`}</button>` : ""}
                         </div>
                       </td>
                     </tr>
                     <tr>
-                      <td><strong>A.Upgrade</strong></td>
+                      <td><strong>${translateCopy("A.Upgrade")}</strong></td>
                       <td data-field="drawer-t-aupg" style="color: var(--tes-cyan); font-weight: 600;">${formatInteger(tAUpg)}</td>
                       <td data-field="drawer-dur-aupg">${formatStudyDuration(durAUpg)}</td>
                       <td data-field="drawer-speed-aupg">${speedAUpg.toFixed(2)}x</td>
                       <td>
                         <div style="display: flex; gap: 4px; flex-wrap: wrap;">
-                          <button data-field="drawer-reassign-aimp-aupg" class="btn-secondary" data-action="reassign-transistor" data-from="AImp" data-to="AUpg" data-count="${tMoveMode}" ${tAImp <= 0 ? "disabled" : ""}>${tMoveLabel} from AImp</button>
-                          ${state.unlocks?.ARec ? `<button data-field="drawer-reassign-arec-aupg" class="btn-secondary" data-action="reassign-transistor" data-from="ARec" data-to="AUpg" data-count="${tMoveMode}" ${tARec <= 0 ? "disabled" : ""}>${tMoveLabel} from ARec</button>` : ""}
-                          ${state.unlocks?.ARed ? `<button data-field="drawer-reassign-ared-aupg" class="btn-secondary" data-action="reassign-transistor" data-from="ARed" data-to="AUpg" data-count="${tMoveMode}" ${tARed <= 0 ? "disabled" : ""}>${tMoveLabel} from ARed</button>` : ""}
+                          <button data-field="drawer-reassign-aimp-aupg" class="btn-secondary" data-action="reassign-transistor" data-from="AImp" data-to="AUpg" data-count="${tMoveMode}" ${tAImp <= 0 ? "disabled" : ""}>${translateCopy`${tMoveLabel} from AImp`}</button>
+                          ${state.unlocks?.ARec ? `<button data-field="drawer-reassign-arec-aupg" class="btn-secondary" data-action="reassign-transistor" data-from="ARec" data-to="AUpg" data-count="${tMoveMode}" ${tARec <= 0 ? "disabled" : ""}>${translateCopy`${tMoveLabel} from ARec`}</button>` : ""}
+                          ${state.unlocks?.ARed ? `<button data-field="drawer-reassign-ared-aupg" class="btn-secondary" data-action="reassign-transistor" data-from="ARed" data-to="AUpg" data-count="${tMoveMode}" ${tARed <= 0 ? "disabled" : ""}>${translateCopy`${tMoveLabel} from ARed`}</button>` : ""}
                         </div>
                       </td>
                     </tr>
@@ -29419,15 +31056,15 @@ function createRenderer(container, engine) {
                       state.unlocks?.ARec
                         ? `
                     <tr data-field="drawer-row-arec">
-                      <td><strong>A.Recalculation</strong></td>
+                      <td><strong>${translateCopy("A.Recalculation")}</strong></td>
                       <td data-field="drawer-t-arec" style="color: var(--tes-cyan); font-weight: 600;">${formatInteger(tARec)}</td>
                       <td data-field="drawer-dur-arec">${formatStudyDuration(durARec)}</td>
                       <td data-field="drawer-speed-arec">${speedARec.toFixed(2)}x</td>
                       <td>
                         <div style="display: flex; gap: 4px; flex-wrap: wrap;">
-                          <button data-field="drawer-reassign-aimp-arec" class="btn-secondary" data-action="reassign-transistor" data-from="AImp" data-to="ARec" data-count="${tMoveMode}" ${tAImp <= 0 ? "disabled" : ""}>${tMoveLabel} from AImp</button>
-                          <button data-field="drawer-reassign-aupg-arec" class="btn-secondary" data-action="reassign-transistor" data-from="AUpg" data-to="ARec" data-count="${tMoveMode}" ${tAUpg <= 0 ? "disabled" : ""}>${tMoveLabel} from AUpg</button>
-                          ${state.unlocks?.ARed ? `<button data-field="drawer-reassign-ared-arec" class="btn-secondary" data-action="reassign-transistor" data-from="ARed" data-to="ARec" data-count="${tMoveMode}" ${tARed <= 0 ? "disabled" : ""}>${tMoveLabel} from ARed</button>` : ""}
+                          <button data-field="drawer-reassign-aimp-arec" class="btn-secondary" data-action="reassign-transistor" data-from="AImp" data-to="ARec" data-count="${tMoveMode}" ${tAImp <= 0 ? "disabled" : ""}>${translateCopy`${tMoveLabel} from AImp`}</button>
+                          <button data-field="drawer-reassign-aupg-arec" class="btn-secondary" data-action="reassign-transistor" data-from="AUpg" data-to="ARec" data-count="${tMoveMode}" ${tAUpg <= 0 ? "disabled" : ""}>${translateCopy`${tMoveLabel} from AUpg`}</button>
+                          ${state.unlocks?.ARed ? `<button data-field="drawer-reassign-ared-arec" class="btn-secondary" data-action="reassign-transistor" data-from="ARed" data-to="ARec" data-count="${tMoveMode}" ${tARed <= 0 ? "disabled" : ""}>${translateCopy`${tMoveLabel} from ARed`}</button>` : ""}
                         </div>
                       </td>
                     </tr>
@@ -29438,15 +31075,15 @@ function createRenderer(container, engine) {
                       state.unlocks?.ARed
                         ? `
                     <tr data-field="drawer-row-ared">
-                      <td><strong>A.Redesign</strong></td>
+                      <td><strong>${translateCopy("A.Redesign")}</strong></td>
                       <td data-field="drawer-t-ared" style="color: var(--tes-cyan); font-weight: 600;">${formatInteger(tARed)}</td>
                       <td data-field="drawer-dur-ared">${formatStudyDuration(durARed)}</td>
                       <td data-field="drawer-speed-ared">${speedARed.toFixed(2)}x</td>
                       <td>
                         <div style="display: flex; gap: 4px; flex-wrap: wrap;">
-                          <button data-field="drawer-reassign-aimp-ared" class="btn-secondary" data-action="reassign-transistor" data-from="AImp" data-to="ARed" data-count="${tMoveMode}" ${tAImp <= 0 ? "disabled" : ""}>${tMoveLabel} from AImp</button>
-                          <button data-field="drawer-reassign-aupg-ared" class="btn-secondary" data-action="reassign-transistor" data-from="AUpg" data-to="ARed" data-count="${tMoveMode}" ${tAUpg <= 0 ? "disabled" : ""}>${tMoveLabel} from AUpg</button>
-                          <button data-field="drawer-reassign-arec-ared" class="btn-secondary" data-action="reassign-transistor" data-from="ARec" data-to="ARed" data-count="${tMoveMode}" ${tARec <= 0 ? "disabled" : ""}>${tMoveLabel} from ARec</button>
+                          <button data-field="drawer-reassign-aimp-ared" class="btn-secondary" data-action="reassign-transistor" data-from="AImp" data-to="ARed" data-count="${tMoveMode}" ${tAImp <= 0 ? "disabled" : ""}>${translateCopy`${tMoveLabel} from AImp`}</button>
+                          <button data-field="drawer-reassign-aupg-ared" class="btn-secondary" data-action="reassign-transistor" data-from="AUpg" data-to="ARed" data-count="${tMoveMode}" ${tAUpg <= 0 ? "disabled" : ""}>${translateCopy`${tMoveLabel} from AUpg`}</button>
+                          <button data-field="drawer-reassign-arec-ared" class="btn-secondary" data-action="reassign-transistor" data-from="ARec" data-to="ARed" data-count="${tMoveMode}" ${tARec <= 0 ? "disabled" : ""}>${translateCopy`${tMoveLabel} from ARec`}</button>
                         </div>
                       </td>
                     </tr>
@@ -29498,64 +31135,64 @@ function createRenderer(container, engine) {
               <div class="tes-modal-header">
                 <div style="display: flex; align-items: center; gap: 8px;">
                   <img src="${tesIconPath("microprocessor")}" alt="" style="width: 24px; height: 24px;" />
-                  <h3 class="tes-modal-title">Microprocessor Configuration</h3>
+                  <h3 class="tes-modal-title">${translateCopy("Microprocessor Configuration")}</h3>
                 </div>
-                <button class="btn-icon-only" data-action="close-drawer" aria-label="Close drawer">&times;</button>
+                <button class="btn-icon-only" data-action="close-drawer" aria-label="${translateCopy("Close drawer")}">${translateCopy("&times;")}</button>
               </div>
 
               <div>
                 <p class="muted" style="margin-bottom: 14px;">
-                  Amplifies study speed on the selected algorithm based on allocated Transistors.
+                  ${translateCopy("Amplifies study speed on the selected algorithm based on allocated Transistors.")}
                 </p>
 
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
                   <div>
-                    <span class="eyebrow">INSTALLATION</span>
-                    <div data-field="drawer-micro-owned" style="font-size: 16px; font-weight: 700; color: var(--tes-cyan);">${mOwned >= 1 ? "1 (Installed)" : "Not Installed"}</div>
+                    <span class="eyebrow">${translateCopy("INSTALLATION")}</span>
+                    <div data-field="drawer-micro-owned" style="font-size: 16px; font-weight: 700; color: var(--tes-cyan);">${mOwned >= 1 ? translateCopy("1 (Installed)") : translateCopy("Not Installed")}</div>
                   </div>
                   <div>
-                    <span class="eyebrow">UNIT COST</span>
+                    <span class="eyebrow">${translateCopy("UNIT COST")}</span>
                     <div data-field="drawer-micro-cost" style="font-size: 15px; font-weight: 700; color: var(--tes-text);">${formatEnergy(nextCost)}</div>
                   </div>
                 </div>
 
                 <div class="tes-section-header">
-                  <span class="tes-section-title">TARGET ALGORITHM</span>
+                  <span class="tes-section-title">${translateCopy("TARGET ALGORITHM")}</span>
                   <div class="tes-section-line"></div>
                 </div>
 
                 <div style="display: flex; gap: 8px; margin-bottom: 16px;">
-                  <button data-micro-target-btn="AImp" class="${mTarget === "AImp" ? "btn-primary" : "btn-secondary"}" data-action="set-micro-target" data-target="AImp">Target A.Imp</button>
-                  <button data-micro-target-btn="AUpg" class="${mTarget === "AUpg" ? "btn-primary" : "btn-secondary"}" data-action="set-micro-target" data-target="AUpg">Target A.Upg</button>
-                  ${state.unlocks?.ARec ? `<button data-micro-target-btn="ARec" class="${mTarget === "ARec" ? "btn-primary" : "btn-secondary"}" data-action="set-micro-target" data-target="ARec">Target A.Rec</button>` : ""}
-                  ${state.unlocks?.ARed ? `<button data-micro-target-btn="ARed" class="${mTarget === "ARed" ? "btn-primary" : "btn-secondary"}" data-action="set-micro-target" data-target="ARed">Target A.Red</button>` : ""}
+                  <button data-micro-target-btn="AImp" class="${mTarget === "AImp" ? "btn-primary" : "btn-secondary"}" data-action="set-micro-target" data-target="AImp">${translateCopy("Target A.Imp")}</button>
+                  <button data-micro-target-btn="AUpg" class="${mTarget === "AUpg" ? "btn-primary" : "btn-secondary"}" data-action="set-micro-target" data-target="AUpg">${translateCopy("Target A.Upg")}</button>
+                  ${state.unlocks?.ARec ? `<button data-micro-target-btn="ARec" class="${mTarget === "ARec" ? "btn-primary" : "btn-secondary"}" data-action="set-micro-target" data-target="ARec">${translateCopy("Target A.Rec")}</button>` : ""}
+                  ${state.unlocks?.ARed ? `<button data-micro-target-btn="ARed" class="${mTarget === "ARed" ? "btn-primary" : "btn-secondary"}" data-action="set-micro-target" data-target="ARed">${translateCopy("Target A.Red")}</button>` : ""}
                 </div>
 
                 <div class="tes-stored-energy-card" style="max-width: 100%; padding: 14px 18px; margin-bottom: 16px;">
-                  <span class="eyebrow">ACTIVE EFFECT PREVIEW</span>
+                  <span class="eyebrow">${translateCopy("ACTIVE EFFECT PREVIEW")}</span>
                   <div style="font-size: 13.5px; margin-top: 6px; line-height: 1.5;">
-                    Allocated Transistors: <strong data-field="drawer-micro-t">${tCount} T</strong> on <span data-field="drawer-micro-target">${mTarget}</span><br />
-                    Microprocessor Boost: <strong data-field="drawer-micro-direct-mult" style="color: var(--tes-teal);">${microMult.toFixed(2)}x</strong>${studySpeedMult > 1.0001 ? ` <span style="font-size: 11px; color: var(--tes-text-tertiary);">(${studySpeedMult.toFixed(2)}x prestige bonus)</span>` : ""}<br />
-                    Effective Target Speed: <strong data-field="drawer-micro-mult" style="color: var(--tes-cyan);">${currentSpeedMult.toFixed(2)}x</strong>
+                    ${translateCopy("Allocated Transistors:")} <strong data-field="drawer-micro-t">${tCount} T</strong> on <span data-field="drawer-micro-target">${mTarget}</span><br />
+                    ${translateCopy("Microprocessor Boost:")} <strong data-field="drawer-micro-direct-mult" style="color: var(--tes-teal);">${microMult.toFixed(2)}x</strong>${studySpeedMult > 1.0001 ? ` <span style="font-size: 11px; color: var(--tes-text-tertiary);">${translateCopy`(${studySpeedMult.toFixed(2)}x prestige bonus)`}</span>` : ""}<br />
+                    ${translateCopy("Effective Target Speed:")} <strong data-field="drawer-micro-mult" style="color: var(--tes-cyan);">${currentSpeedMult.toFixed(2)}x</strong>
                   </div>
                 </div>
 
                 <div class="tes-section-header">
-                  <span class="tes-section-title">INSTALLATION STATUS</span>
+                  <span class="tes-section-title">${translateCopy("INSTALLATION STATUS")}</span>
                   <div class="tes-section-line"></div>
                 </div>
 
                 <div data-field="drawer-micro-install-container">
                   ${mOwned >= 1
-                    ? `<span class="badge-status badge-status--active" style="display: inline-block; padding: 6px 14px; font-weight: 600;">Installed (Unique Device)</span>`
+                    ? `<span class="badge-status badge-status--active" style="display: inline-block; padding: 6px 14px; font-weight: 600;">${translateCopy("Installed (Unique Device)")}</span>`
                     : `
                       <button class="btn-primary" data-field="drawer-micro-install-btn" data-action="buy-element" data-element-id="microprocessor" data-count="1" ${!evalResult.canClick ? "disabled" : ""}>
-                        Install Microprocessor (${formatEnergy(nextCost)})
+                        ${translateCopy`Install Microprocessor (${formatEnergy(nextCost)})`}
                       </button>
                       ${!evalResult.canClick && evalResult.reasons.length > 0 ? `
                         <div data-field="drawer-micro-reasons" class="tes-warning-banner" style="margin-top: 8px; font-size: 13px; color: var(--tes-amber); display: flex; align-items: center; gap: 6px;">
                           <span aria-hidden="true">⚠️</span>
-                          <span>${evalResult.reasons.join(". ")}</span>
+                          <span>${evalResult.reasons.map(translateMessage).join(". ")}</span>
                         </div>
                       ` : `<div data-field="drawer-micro-reasons" style="display:none;"></div>`}
                     `
@@ -29583,27 +31220,27 @@ function createRenderer(container, engine) {
               <div class="tes-modal-header">
                 <div style="display: flex; align-items: center; gap: 8px;">
                   <img src="${tesIconPath("overclocker")}" alt="" style="width: 24px; height: 24px;" />
-                  <h3 class="tes-modal-title" style="color: var(--tes-danger);">${oc?.active ? "Overclocker Active" : "Activate Overclocker"}</h3>
+                  <h3 class="tes-modal-title" style="color: var(--tes-danger);">${oc?.active ? translateCopy("Overclocker Active") : translateCopy("Activate Overclocker")}</h3>
                 </div>
-                <button class="btn-icon-only" data-action="close-drawer" aria-label="Close modal">&times;</button>
+                <button class="btn-icon-only" data-action="close-drawer" aria-label="${translateCopy("Close modal")}">${translateCopy("&times;")}</button>
               </div>
               <div>
                 <p style="margin-bottom: 14px;">
                   ${oc?.active
-                    ? `Target <strong>${mTarget}</strong> is locked while reserved Transistors are gradually consumed over the boost duration.`
-                    : `Reserves all <strong>${formatInteger(prev.T0)} Transistors</strong> on <strong>${mTarget}</strong> and gradually consumes them as the boost progresses. Cannot be canceled.`}
+                    ? `${translateCopy("Target")} <strong>${mTarget}</strong> ${translateCopy("is locked while reserved Transistors are gradually consumed over the boost duration.")}`
+                    : `${translateCopy("Reserves all")} <strong>${translateCopy`${formatInteger(prev.T0)} Transistors`}</strong> on <strong>${mTarget}</strong> ${translateCopy("and gradually consumes them as the boost progresses. Cannot be canceled.")}`}
                 </p>
                 <div style="background: rgba(255,105,139,0.1); border: 1px solid rgba(255,105,139,0.3); border-radius: 8px; padding: 12px; margin-bottom: 16px;">
-                  <div>Target Algorithm: <strong data-field="modal-overclock-target">${mTarget}</strong></div>
-                  <div>Initial Reserved (T0): <strong data-field="modal-overclock-burn" style="color: var(--tes-danger);">${formatInteger(oc?.active ? oc.initialTransistors : prev.T0)} T</strong></div>
-                  <div>Consumed / Reserved: <strong data-field="modal-overclock-consumed" class="tabular">${oc?.active ? `${oc.consumedTransistors} / ${oc.initialTransistors} (${oc.reservedTransistors} reserved)` : `0 / ${prev.T0}`}</strong></div>
-                  <div>Duration: <strong data-field="modal-overclock-dur" class="tabular">${(oc?.active ? oc.remainingDuration : dur).toFixed(2)}s / ${dur.toFixed(2)}s</strong></div>
-                  <div>Overclock Bonus: <strong data-field="modal-overclock-bonus" style="color: var(--tes-teal);">${bonus.toFixed(2)}x</strong>${prev.hasOverdrive ? " (Overdrive)" : ""}</div>
+                  <div>${translateCopy("Target Algorithm:")} <strong data-field="modal-overclock-target">${mTarget}</strong></div>
+                  <div>${translateCopy("Initial Reserved (T0):")} <strong data-field="modal-overclock-burn" style="color: var(--tes-danger);">${formatInteger(oc?.active ? oc.initialTransistors : prev.T0)} T</strong></div>
+                  <div>${translateCopy("Consumed / Reserved:")} <strong data-field="modal-overclock-consumed" class="tabular">${oc?.active ? translateCopy`${oc.consumedTransistors} / ${oc.initialTransistors} (${oc.reservedTransistors} reserved)` : `0 / ${prev.T0}`}</strong></div>
+                  <div>${translateCopy("Duration:")} <strong data-field="modal-overclock-dur" class="tabular">${(oc?.active ? oc.remainingDuration : dur).toFixed(2)}s / ${dur.toFixed(2)}s</strong></div>
+                  <div>${translateCopy("Overclock Bonus:")} <strong data-field="modal-overclock-bonus" style="color: var(--tes-teal);">${bonus.toFixed(2)}x</strong>${prev.hasOverdrive ? " (Overdrive)" : ""}</div>
                   <div class="sci-cycle-bar" style="margin-top:8px;"><div class="sci-cycle-bar-fill" data-field="modal-overclock-progress" style="width:${pct.toFixed(1)}%; background: var(--tes-danger);"></div></div>
                 </div>
                 <div style="display: flex; justify-content: flex-end; gap: 8px;">
-                  <button class="btn-secondary" data-action="close-drawer">Close</button>
-                  ${oc?.active ? "" : `<button class="btn-danger" data-action="activate-overclock" ${prev.eligible ? "" : "disabled"}>Reserve & Overclock</button>`}
+                  <button class="btn-secondary" data-action="close-drawer">${translateCopy("Close")}</button>
+                  ${oc?.active ? "" : `<button class="btn-danger" data-action="activate-overclock" ${prev.eligible ? "" : "disabled"}>${translateCopy("Reserve & Overclock")}</button>`}
                 </div>
               </div>
             </div>
@@ -29879,7 +31516,7 @@ function createRenderer(container, engine) {
             <div class="tes-modal" style="max-width: 520px; width: 100%;">
               <div class="tes-modal-header">
                 <h3 class="tes-modal-title">${isPtBr() ? "Configurações do Sistema" : "System Settings"}</h3>
-                <button class="btn-icon-only" data-action="close-drawer" aria-label="Close modal">&times;</button>
+                <button class="btn-icon-only" data-action="close-drawer" aria-label="${translateCopy("Close modal")}">${translateCopy("&times;")}</button>
               </div>
               <div style="display: flex; flex-direction: column; gap: 16px;">
                 <p class="muted" style="margin: 0; font-size: 13px;">${isPtBr() ? "Configure idioma, aparência, notação numérica e armazenamento de dados." : "Configure simulation language, visual formatting, notation, and data storage."}</p>
@@ -29902,11 +31539,11 @@ function createRenderer(container, engine) {
                 <!-- Visual Theme Setting -->
                 <div style="display: flex; flex-direction: column; gap: 8px;">
                   <span style="font-size: 13px; font-weight: 600; color: var(--tes-text); text-transform: uppercase; letter-spacing: 0.5px;">${t("settings.theme", null, "Theme")}</span>
-                  <div class="tes-theme-grid" role="radiogroup" aria-label="Visual Theme">
+                  <div class="tes-theme-grid" role="radiogroup" aria-label="${translateCopy("Visual Theme")}">
                     ${[
-                      { id: "default", name: "Cosmic Blue", desc: "Default deep space palette", swatches: ["#050b15", "#8764ff", "#36d5fa"] },
-                      { id: "obsidian", name: "Obsidian Purple", desc: "Pure black & violet glow", swatches: ["#050308", "#9333ea", "#e879f9"] },
-                      { id: "matrix", name: "Matrix", desc: "Phosphor green terminal", swatches: ["#020502", "#00c853", "#00ff41"] },
+                      { id: "default", name: translateCopy("Cosmic Blue"), desc: translateCopy("Default deep space palette"), swatches: ["#050b15", "#8764ff", "#36d5fa"] },
+                      { id: "obsidian", name: translateCopy("Obsidian Purple"), desc: translateCopy("Pure black & violet glow"), swatches: ["#050308", "#9333ea", "#e879f9"] },
+                      { id: "matrix", name: "Matrix", desc: translateCopy("Phosphor green terminal"), swatches: ["#020502", "#00c853", "#00ff41"] },
                     ].map((t) => {
                       const curTheme = state.settings?.theme || "default";
                       const active = curTheme === t.id;
@@ -29931,30 +31568,30 @@ function createRenderer(container, engine) {
                 <!-- Number Notation Setting -->
                 <div style="display: flex; flex-direction: column; gap: 8px;">
                   <span style="font-size: 13px; font-weight: 600; color: var(--tes-text); text-transform: uppercase; letter-spacing: 0.5px;">${t("settings.notation", null, "Engineering Notation")}</span>
-                  <div style="display: flex; flex-direction: column; gap: 8px;" role="radiogroup" aria-label="Engineering Notation">
+                  <div style="display: flex; flex-direction: column; gap: 8px;" role="radiogroup" aria-label="${translateCopy("Engineering Notation")}">
                     
                     <label class="tes-setting-option${curNotation === 'engineering' ? ' tes-setting-option--active' : ''}" style="display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 6px; cursor: pointer; transition: all 0.15s ease;">
                       <div style="display: flex; align-items: center; gap: 10px;">
                         <input type="radio" name="tes-notation" value="engineering" data-action="set-notation" ${curNotation === 'engineering' ? 'checked' : ''} style="cursor: pointer; accent-color: var(--tes-cyan);" />
-                        <span style="font-size: 14px; font-weight: 600; color: ${curNotation === 'engineering' ? 'var(--tes-cyan)' : 'var(--tes-text)'};">Engineering (m, u, n, p, K, M, G, T)</span>
+                        <span style="font-size: 14px; font-weight: 600; color: ${curNotation === 'engineering' ? 'var(--tes-cyan)' : 'var(--tes-text)'};">${translateCopy("Engineering (m, u, n, p, K, M, G, T)")}</span>
                       </div>
-                      <div style="font-size: 11px; color: var(--tes-text-dim); padding-left: 24px;">Example: 30.00 pJ · 4.00 nJ · 1.50 J · 2.50 KJ · 10.00 MJ</div>
+                      <div style="font-size: 11px; color: var(--tes-text-dim); padding-left: 24px;">${translateCopy("Example: 30.00 pJ · 4.00 nJ · 1.50 J · 2.50 KJ · 10.00 MJ")}</div>
                     </label>
 
                     <label class="tes-setting-option${curNotation === 'engineering_num' ? ' tes-setting-option--active' : ''}" style="display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 6px; cursor: pointer; transition: all 0.15s ease;">
                       <div style="display: flex; align-items: center; gap: 10px;">
                         <input type="radio" name="tes-notation" value="engineering_num" data-action="set-notation" ${curNotation === 'engineering_num' ? 'checked' : ''} style="cursor: pointer; accent-color: var(--tes-cyan);" />
-                        <span style="font-size: 14px; font-weight: 600; color: ${curNotation === 'engineering_num' ? 'var(--tes-cyan)' : 'var(--tes-text)'};">Engineering Numeric (-3, -6, -9, ...)</span>
+                        <span style="font-size: 14px; font-weight: 600; color: ${curNotation === 'engineering_num' ? 'var(--tes-cyan)' : 'var(--tes-text)'};">${translateCopy("Engineering Numeric (-3, -6, -9, ...)")}</span>
                       </div>
-                      <div style="font-size: 11px; color: var(--tes-text-dim); padding-left: 24px;">Example: 30.00e-12 J · 4.00e-9 J · 1.50 J · 2.50e3 J · 10.00e6 J</div>
+                      <div style="font-size: 11px; color: var(--tes-text-dim); padding-left: 24px;">${translateCopy("Example: 30.00e-12 J · 4.00e-9 J · 1.50 J · 2.50e3 J · 10.00e6 J")}</div>
                     </label>
 
                     <label class="tes-setting-option${curNotation === 'alpha' ? ' tes-setting-option--active' : ''}" style="display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 6px; cursor: pointer; transition: all 0.15s ease;">
                       <div style="display: flex; align-items: center; gap: 10px;">
                         <input type="radio" name="tes-notation" value="alpha" data-action="set-notation" ${curNotation === 'alpha' ? 'checked' : ''} style="cursor: pointer; accent-color: var(--tes-cyan);" />
-                        <span style="font-size: 14px; font-weight: 600; color: ${curNotation === 'alpha' ? 'var(--tes-cyan)' : 'var(--tes-text)'};">Alpha (c, b, a, A, B, C)</span>
+                        <span style="font-size: 14px; font-weight: 600; color: ${curNotation === 'alpha' ? 'var(--tes-cyan)' : 'var(--tes-text)'};">${translateCopy("Alpha (c, b, a, A, B, C)")}</span>
                       </div>
-                      <div style="font-size: 11px; color: var(--tes-text-dim); padding-left: 24px;">Example: 30.00 dJ · 4.00 cJ · 1.50 J · 2.50 AJ · 10.00 BJ</div>
+                      <div style="font-size: 11px; color: var(--tes-text-dim); padding-left: 24px;">${translateCopy("Example: 30.00 dJ · 4.00 cJ · 1.50 J · 2.50 AJ · 10.00 BJ")}</div>
                     </label>
 
                   </div>
@@ -29964,23 +31601,23 @@ function createRenderer(container, engine) {
 
                 <div style="display: flex; flex-direction: column; gap: 6px;">
                   <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px;">
-                    <span class="muted">Autosave Rate:</span>
+                    <span class="muted">${translateCopy("Autosave Rate:")}</span>
                     <div style="display: flex; gap: 4px; flex-wrap: wrap;">
                       ${[0, 5, 10, 30, 60, 120].map((sec) => {
                         const curAuto = Number(state.settings?.autosaveIntervalSeconds ?? 5);
                         const active = curAuto === sec;
-                        const label = sec === 0 ? "Off" : `${sec}s`;
+                        const label = sec === 0 ? translateCopy("Off") : `${sec}s`;
                         return `<button type="button" class="${active ? "btn-primary" : "btn-secondary"} sci-btn-xs" data-action="set-autosave-interval" data-seconds="${sec}">${label}</button>`;
                       }).join("")}
                     </div>
                   </div>
                   <div class="muted tabular" data-field="settings-last-saved" style="font-size: 11px; text-align: right; opacity: 0.78;">
-                    ${Number(state.lastSavedAt ?? 0) > 0 ? `Last saved at: ${new Date(Number(state.lastSavedAt)).toLocaleTimeString()}` : "Last saved at: Never"}
+                    ${Number(state.lastSavedAt ?? 0) > 0 ? translateCopy`Last saved at: ${new Date(Number(state.lastSavedAt)).toLocaleTimeString()}` : translateCopy("Last saved at: Never")}
                   </div>
                 </div>
                 <div style="display: flex; justify-content: space-between; align-items: center; font-size: 13px;">
-                  <span class="muted">Theme:</span>
-                  <span style="font-weight: 600; color: var(--tes-purple-light);">${state.settings?.theme === "matrix" ? "Matrix" : state.settings?.theme === "obsidian" ? "Obsidian Purple" : "Cosmic Blue"}</span>
+                  <span class="muted">${translateCopy("Theme:")}</span>
+                  <span style="font-weight: 600; color: var(--tes-purple-light);">${state.settings?.theme === "matrix" ? translateCopy("Matrix") : state.settings?.theme === "obsidian" ? translateCopy("Obsidian Purple") : translateCopy("Cosmic Blue")}</span>
                 </div>
 
                 <!-- Mobile-only Hotkeys Bar Toggle -->
@@ -29988,8 +31625,8 @@ function createRenderer(container, engine) {
                   <div class="tes-rail-divider" style="margin-bottom: 12px;"></div>
                   <label class="tes-setting-option" style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 6px; cursor: pointer;">
                     <div style="display: flex; flex-direction: column; gap: 2px;">
-                      <span style="font-size: 13.5px; font-weight: 600; color: var(--tes-text);">Show Hotkeys Bar (Mobile)</span>
-                      <span style="font-size: 11px; color: var(--tes-text-tertiary);">Keep circular touch hotkey buttons anchored at the bottom.</span>
+                      <span style="font-size: 13.5px; font-weight: 600; color: var(--tes-text);">${translateCopy("Show Hotkeys Bar (Mobile)")}</span>
+                      <span style="font-size: 11px; color: var(--tes-text-tertiary);">${translateCopy("Keep circular touch hotkey buttons anchored at the bottom.")}</span>
                     </div>
                     <input type="checkbox" data-action="toggle-mobile-hotkeys" ${state.settings?.showMobileHotkeys !== false ? "checked" : ""} style="width: 18px; height: 18px; cursor: pointer; accent-color: var(--tes-cyan); flex-shrink: 0;" />
                   </label>
@@ -29999,16 +31636,16 @@ function createRenderer(container, engine) {
 
                 <div style="display: flex; flex-direction: column; gap: 8px;">
                   <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <span style="font-size: 13px; font-weight: 600; color: var(--tes-text); text-transform: uppercase; letter-spacing: 0.5px;">Privacy &amp; Playtest Logs</span>
+                    <span style="font-size: 13px; font-weight: 600; color: var(--tes-text); text-transform: uppercase; letter-spacing: 0.5px;">${translateCopy("Privacy &amp; Playtest Logs")}</span>
                     <span class="badge-status ${window.__TES_TELEMETRY__?.isEnabled?.() ? "badge-status--active" : "badge-status--off"}">
-                      ${window.__TES_TELEMETRY__?.isEnabled?.() ? "ENABLED" : "DISABLED"}
+                      ${window.__TES_TELEMETRY__?.isEnabled?.() ? translateCopy("ENABLED") : translateCopy("DISABLED")}
                     </span>
                   </div>
-                  <p class="muted" style="margin: 0; font-size: 11.5px;">Optional anonymous gameplay logs (no personal data). Confirmed logs are cleared from your browser immediately after upload.</p>
+                  <p class="muted" style="margin: 0; font-size: 11.5px;">${translateCopy("Optional anonymous gameplay logs (no personal data). Confirmed logs are cleared from your browser immediately after upload.")}</p>
                   <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                    <button class="btn-secondary" data-action="review-telemetry-details" style="font-size: 12px; padding: 6px 12px;">Review Details</button>
+                    <button class="btn-secondary" data-action="review-telemetry-details" style="font-size: 12px; padding: 6px 12px;">${translateCopy("Review Details")}</button>
                     <button class="${window.__TES_TELEMETRY__?.isEnabled?.() ? "btn-secondary" : "btn-primary"}" data-action="toggle-telemetry" style="font-size: 12px; padding: 6px 12px;">
-                      ${window.__TES_TELEMETRY__?.isEnabled?.() ? "Disable &amp; Clear ID" : "Enable Anonymous Logs"}
+                      ${window.__TES_TELEMETRY__?.isEnabled?.() ? translateCopy("Disable &amp; Clear ID") : translateCopy("Enable Anonymous Logs")}
                     </button>
                   </div>
                 </div>
@@ -30016,16 +31653,16 @@ function createRenderer(container, engine) {
                 <div class="tes-rail-divider"></div>
 
                 <div style="display: flex; flex-direction: column; gap: 8px;">
-                  <span style="font-size: 13px; font-weight: 600; color: var(--tes-text); text-transform: uppercase; letter-spacing: 0.5px;">Save Management</span>
+                  <span style="font-size: 13px; font-weight: 600; color: var(--tes-text); text-transform: uppercase; letter-spacing: 0.5px;">${translateCopy("Save Management")}</span>
                   <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                    <button class="btn-secondary" data-action="export-current-save" style="font-size: 12px; padding: 6px 12px;">Export Save (.json)</button>
-                    <button class="btn-primary" data-action="trigger-import-save" style="font-size: 12px; padding: 6px 12px;">Import Save (.json)</button>
-                    <button class="btn-secondary" data-action="copy-save-code" style="font-size: 12px; padding: 6px 12px;">Copy Save Code</button>
+                    <button class="btn-secondary" data-action="export-current-save" style="font-size: 12px; padding: 6px 12px;">${translateCopy("Export Save (.json)")}</button>
+                    <button class="btn-primary" data-action="trigger-import-save" style="font-size: 12px; padding: 6px 12px;">${translateCopy("Import Save (.json)")}</button>
+                    <button class="btn-secondary" data-action="copy-save-code" style="font-size: 12px; padding: 6px 12px;">${translateCopy("Copy Save Code")}</button>
                     <input type="file" id="tes-import-save-input" accept=".json,application/json" style="display: none;" />
                   </div>
                   <div style="display: flex; gap: 6px; align-items: stretch;">
-                    <textarea id="tes-save-code-input" rows="2" placeholder="Paste TES1:... save code here to transfer across devices" style="flex: 1; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--tes-border); background: rgba(7, 13, 24, 0.8); color: var(--tes-text);"></textarea>
-                    <button class="btn-primary" data-action="import-save-code" style="font-size: 12px; padding: 6px 12px; white-space: nowrap;">Import Code</button>
+                    <textarea id="tes-save-code-input" rows="2" placeholder="${translateCopy("Paste TES1:... save code here to transfer across devices")}" style="flex: 1; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--tes-border); background: rgba(7, 13, 24, 0.8); color: var(--tes-text);"></textarea>
+                    <button class="btn-primary" data-action="import-save-code" style="font-size: 12px; padding: 6px 12px; white-space: nowrap;">${translateCopy("Import Code")}</button>
                   </div>
                   <div id="tes-import-save-status" style="display: none; font-size: 12px;"></div>
                 </div>
@@ -30033,8 +31670,8 @@ function createRenderer(container, engine) {
                 <div class="tes-rail-divider"></div>
 
                 <div style="display: flex; justify-content: space-between; align-items: center;">
-                  <button class="btn-danger" data-action="reset-all" style="font-size: 12px; padding: 6px 12px;">Wipe Simulation Progress</button>
-                  <button class="btn-primary" data-action="close-drawer">Done</button>
+                  <button class="btn-danger" data-action="reset-all" style="font-size: 12px; padding: 6px 12px;">${translateCopy("Wipe Simulation Progress")}</button>
+                  <button class="btn-primary" data-action="close-drawer">${translateCopy("Done")}</button>
                 </div>
               </div>
             </div>
@@ -30052,24 +31689,24 @@ function createRenderer(container, engine) {
               <div class="tes-modal-header">
                 <div style="display: flex; align-items: center; gap: 8px;">
                   <img src="${tesIconPath("icon-statistics")}" alt="" style="width: 22px; height: 22px;" />
-                  <h3 class="tes-modal-title">Facility Instrumentation & Records</h3>
+                  <h3 class="tes-modal-title">${translateCopy("Facility Instrumentation & Records")}</h3>
                 </div>
-                <button class="btn-icon-only" data-action="close-drawer" aria-label="Close modal">&times;</button>
+                <button class="btn-icon-only" data-action="close-drawer" aria-label="${translateCopy("Close modal")}">${translateCopy("&times;")}</button>
               </div>
 
               <!-- SECTION: CORE STATISTICS -->
               <div class="tes-stats-section" style="margin-bottom: 16px;">
                 <div class="tes-section-header">
-                  <span class="tes-section-title">CORE ENERGY ERA METRICS</span>
+                  <span class="tes-section-title">${translateCopy("CORE ENERGY ERA METRICS")}</span>
                   <div class="tes-section-line"></div>
                 </div>
 
                 <div class="tes-stat-hero">
-                  <span class="eyebrow" style="color: var(--tes-cyan);">TOTAL ENERGY PRODUCED — CURRENT ENERGY ERA</span>
+                  <span class="eyebrow" style="color: var(--tes-cyan);">${translateCopy("TOTAL ENERGY PRODUCED — CURRENT ENERGY ERA")}</span>
                   <div style="font-size: 20px; font-weight: 700; color: #fff; margin: 4px 0 8px 0;" data-field="stat-era-energy">
                     ${formatEnergy(totalEnergyProducedEra)}
                   </div>
-                  <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tes-text-tertiary); margin-bottom: 4px;">Energy in perspective</div>
+                  <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tes-text-tertiary); margin-bottom: 4px;">${translateCopy("Energy in perspective")}</div>
                   <div style="font-size: 13px; font-style: italic; color: #94a3b8; line-height: 1.45;" data-field="stat-equivalence">
                     ${getEnergyEquivalenceText(totalEnergyProducedEra)}
                   </div>
@@ -30077,20 +31714,20 @@ function createRenderer(container, engine) {
 
                 <div class="tes-stats-grid">
                   <div class="tes-stat-box">
-                    <span class="muted">Total Playtime:</span>
+                    <span class="muted">${translateCopy("Total Playtime:")}</span>
                     <strong data-field="stat-total-playtime">${formatDuration(state.stats?.gameTime ?? 0)}</strong>
                   </div>
                   <div class="tes-stat-box">
-                    <span class="muted">Time in Current Era:</span>
+                    <span class="muted">${translateCopy("Time in Current Era:")}</span>
                     <strong data-field="stat-era-time">${formatDuration(state.stats?.timeInCurrentEra ?? state.stats?.gameTime ?? 0)}</strong>
                   </div>
                   <div class="tes-stat-box">
-                    <span class="muted">Time Since Last Setup Optimization:</span>
+                    <span class="muted">${translateCopy("Time Since Last Setup Optimization:")}</span>
                     <strong data-field="stat-so-time">${formatDuration(state.stats?.timeSinceLastSO ?? state.stats?.gameTime ?? 0)}</strong>
                   </div>
                   <div class="tes-stat-box">
-                    <span class="muted">Fastest 100e9 J Run:</span>
-                    <strong data-field="stat-fastest-100e9">${state.stats?.fastest100e9Time != null ? formatDuration(state.stats.fastest100e9Time) : "Not recorded"}</strong>
+                    <span class="muted">${translateCopy("Fastest 100e9 J Run:")}</span>
+                    <strong data-field="stat-fastest-100e9">${state.stats?.fastest100e9Time != null ? formatDuration(state.stats.fastest100e9Time) : translateCopy("Not recorded")}</strong>
                   </div>
                 </div>
               </div>
@@ -30098,32 +31735,32 @@ function createRenderer(container, engine) {
               <!-- SECTION: PROGRESSION RECORDS -->
               <div class="tes-stats-section" style="margin-bottom: 16px;">
                 <div class="tes-section-header">
-                  <span class="tes-section-title">PROGRESSION RECORDS</span>
+                  <span class="tes-section-title">${translateCopy("PROGRESSION RECORDS")}</span>
                   <div class="tes-section-line"></div>
                 </div>
                 <div class="tes-stats-grid">
                   <div class="tes-stat-box">
-                    <span class="muted">Highest Computer Level:</span>
+                    <span class="muted">${translateCopy("Highest Computer Level:")}</span>
                     <strong data-field="stat-comp-level" style="color: var(--tes-cyan);">${state.stats?.highestComputerLevel ?? state.computerLevel ?? 1}</strong>
                   </div>
                   <div class="tes-stat-box">
-                    <span class="muted">Highest Stored Energy:</span>
+                    <span class="muted">${translateCopy("Highest Stored Energy:")}</span>
                     <strong data-field="stat-energy" style="color: var(--tes-blue);">${formatEnergy(state.stats?.highestStoredEnergy ?? state.energy ?? 0)}</strong>
                   </div>
                   <div class="tes-stat-box">
-                    <span class="muted">Peak Gross Production Rate:</span>
+                    <span class="muted">${translateCopy("Peak Gross Production Rate:")}</span>
                     <strong style="color: var(--tes-teal);">${formatRate(state.stats?.highestGrossEnergyRate ?? 0)}</strong>
                   </div>
                   <div class="tes-stat-box">
-                    <span class="muted">Total Hardware Purchases:</span>
+                    <span class="muted">${translateCopy("Total Hardware Purchases:")}</span>
                     <strong data-field="stat-purchases">${formatInteger(state.stats?.totalPurchases ?? 0)}</strong>
                   </div>
                   <div class="tes-stat-box">
-                    <span class="muted">Total Machine Learnings:</span>
+                    <span class="muted">${translateCopy("Total Machine Learnings:")}</span>
                     <strong data-field="stat-mls">${formatInteger(state.stats?.totalMachineLearnings ?? 0)}</strong>
                   </div>
                   <div class="tes-stat-box">
-                    <span class="muted">Total Setup Optimizations:</span>
+                    <span class="muted">${translateCopy("Total Setup Optimizations:")}</span>
                     <strong data-field="stat-fos">${formatInteger(state.facilityOptimizations ?? 0)}</strong>
                   </div>
                 </div>
@@ -30132,42 +31769,42 @@ function createRenderer(container, engine) {
               <!-- SECTION: DATA & RAM / DECAY / TIMING TELEMETRY -->
               <div class="tes-stats-section" style="margin-bottom: 16px;">
                 <div class="tes-section-header">
-                  <span class="tes-section-title">DATA, RAM &amp; ENERGY STABILITY</span>
+                  <span class="tes-section-title">${translateCopy("DATA, RAM &amp; ENERGY STABILITY")}</span>
                   <div class="tes-section-line"></div>
                 </div>
                 <div class="tes-stats-grid">
-                  <div class="tes-stat-box"><span class="muted">Base Data (no RAM):</span><strong class="tabular">${formatNumber(calculateDataFromAlgorithms(state, config, { includeRam: false }), 1)}</strong></div>
-                  <div class="tes-stat-box"><span class="muted">RAM Extra Data:</span><strong class="tabular" style="color: var(--tes-teal);">+${formatNumber(calculateRamExtraData(state, config), 1)}</strong></div>
-                  <div class="tes-stat-box"><span class="muted">RAM Units (Bonus):</span><strong class="tabular">${state.devices?.ram?.owned ?? 0} / ${calculateRamMaxUsefulUnits(state, config)} (+${(calculateRamAImpBonus(state, config) * 100).toFixed(1)}%)</strong></div>
-                  <div class="tes-stat-box"><span class="muted">Last ML / Last SO Time:</span><strong class="tabular">${state.stats?.lastMlDuration != null ? formatDuration(state.stats.lastMlDuration) : "—"} / ${state.stats?.lastSoDuration != null ? formatDuration(state.stats.lastSoDuration) : "—"}</strong></div>
-                  <div class="tes-stat-box"><span class="muted">Decay Loss (Era):</span><strong class="tabular" style="color: var(--tes-danger);">${formatEnergy(state.stats?.decayLossEra ?? 0)}</strong></div>
-                  <div class="tes-stat-box"><span class="muted">Decay Loss (Lifetime):</span><strong class="tabular" style="color: var(--tes-danger);">${formatEnergy(state.stats?.totalDecayLoss ?? 0)}</strong></div>
-                  <div class="tes-stat-box"><span class="muted">Power Cells (Cap):</span><strong class="tabular">${state.science?.powerCells ?? 0} / ${config.science?.powerCells?.maxCells ?? 48} (${formatEnergy(calculatePowerCellCapacity(state.science?.powerCells ?? 0, config))})</strong></div>
-                  <div class="tes-stat-box"><span class="muted">Q Spent on Cells:</span><strong class="tabular">${formatNumber(state.science?.totalQuarksSpentOnCells ?? 0, 2)} Q</strong></div>
+                  <div class="tes-stat-box"><span class="muted">${translateCopy("Base Data (no RAM):")}</span><strong class="tabular">${formatNumber(calculateDataFromAlgorithms(state, config, { includeRam: false }), 1)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">${translateCopy("RAM Extra Data:")}</span><strong class="tabular" style="color: var(--tes-teal);">+${formatNumber(calculateRamExtraData(state, config), 1)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">${translateCopy("RAM Units (Bonus):")}</span><strong class="tabular">${state.devices?.ram?.owned ?? 0} / ${calculateRamMaxUsefulUnits(state, config)} (+${(calculateRamAImpBonus(state, config) * 100).toFixed(1)}%)</strong></div>
+                  <div class="tes-stat-box"><span class="muted">${translateCopy("Last ML / Last SO Time:")}</span><strong class="tabular">${state.stats?.lastMlDuration != null ? formatDuration(state.stats.lastMlDuration) : "—"} / ${state.stats?.lastSoDuration != null ? formatDuration(state.stats.lastSoDuration) : "—"}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">${translateCopy("Decay Loss (Era):")}</span><strong class="tabular" style="color: var(--tes-danger);">${formatEnergy(state.stats?.decayLossEra ?? 0)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">${translateCopy("Decay Loss (Lifetime):")}</span><strong class="tabular" style="color: var(--tes-danger);">${formatEnergy(state.stats?.totalDecayLoss ?? 0)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">${translateCopy("Power Cells (Cap):")}</span><strong class="tabular">${state.science?.powerCells ?? 0} / ${config.science?.powerCells?.maxCells ?? 48} (${formatEnergy(calculatePowerCellCapacity(state.science?.powerCells ?? 0, config))})</strong></div>
+                  <div class="tes-stat-box"><span class="muted">${translateCopy("Q Spent on Cells:")}</span><strong class="tabular">${formatNumber(state.science?.totalQuarksSpentOnCells ?? 0, 2)} Q</strong></div>
                 </div>
               </div>
 
               <!-- SECTION: COMPLETED ALGORITHM STUDIES -->
               <div class="tes-stats-section">
                 <div class="tes-section-header">
-                  <span class="tes-section-title">COMPLETED ALGORITHM STUDIES</span>
+                  <span class="tes-section-title">${translateCopy("COMPLETED ALGORITHM STUDIES")}</span>
                   <div class="tes-section-line"></div>
                 </div>
                 <div class="tes-stats-grid">
                   <div class="tes-stat-box">
-                    <span class="muted">Improvements (AImp):</span>
+                    <span class="muted">${translateCopy("Improvements (AImp):")}</span>
                     <strong data-field="stat-studies-aimp">${formatInteger(state.stats?.studiesCompleted?.AImp ?? state.algorithms?.AImp?.produced ?? 0)}</strong>
                   </div>
                   <div class="tes-stat-box">
-                    <span class="muted">Upgrades (AUpg):</span>
+                    <span class="muted">${translateCopy("Upgrades (AUpg):")}</span>
                     <strong data-field="stat-studies-aupg">${formatInteger(state.stats?.studiesCompleted?.AUpg ?? state.algorithms?.AUpg?.produced ?? 0)}</strong>
                   </div>
                   <div class="tes-stat-box">
-                    <span class="muted">Recalculations (ARec):</span>
+                    <span class="muted">${translateCopy("Recalculations (ARec):")}</span>
                     <strong data-field="stat-studies-arec">${formatInteger(state.stats?.studiesCompleted?.ARec ?? state.algorithms?.ARec?.produced ?? 0)}</strong>
                   </div>
                   <div class="tes-stat-box">
-                    <span class="muted">Redesigns (ARed):</span>
+                    <span class="muted">${translateCopy("Redesigns (ARed):")}</span>
                     <strong data-field="stat-studies-ared">${formatInteger(state.stats?.studiesCompleted?.ARed ?? state.algorithms?.ARed?.produced ?? 0)}</strong>
                   </div>
                 </div>
@@ -30175,46 +31812,46 @@ function createRenderer(container, engine) {
 
               <div class="tes-stats-section" style="margin-top: 16px;">
                 <div class="tes-section-header">
-                  <span class="tes-section-title">OVERCLOCKER</span>
+                  <span class="tes-section-title">${translateCopy("OVERCLOCKER")}</span>
                   <div class="tes-section-line"></div>
                 </div>
                 <div class="tes-stats-grid">
-                  <div class="tes-stat-box"><span class="muted">Activations:</span><strong class="tabular">${formatInteger(state.stats?.overclocker?.totalActivations ?? 0)}</strong></div>
-                  <div class="tes-stat-box"><span class="muted">Active Time:</span><strong class="tabular">${formatDuration(state.stats?.overclocker?.totalActiveSeconds ?? 0)}</strong></div>
-                  <div class="tes-stat-box"><span class="muted">Transistors Burned:</span><strong class="tabular">${formatInteger(state.stats?.overclocker?.totalTransistorsConsumed ?? 0)}</strong></div>
-                  <div class="tes-stat-box"><span class="muted">Current Reserved:</span><strong class="tabular">${state.devices?.overclocker?.active ? `${state.devices.overclocker.reservedTransistors} / ${state.devices.overclocker.initialTransistors}` : "0"}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">${translateCopy("Activations:")}</span><strong class="tabular">${formatInteger(state.stats?.overclocker?.totalActivations ?? 0)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">${translateCopy("Active Time:")}</span><strong class="tabular">${formatDuration(state.stats?.overclocker?.totalActiveSeconds ?? 0)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">${translateCopy("Transistors Burned:")}</span><strong class="tabular">${formatInteger(state.stats?.overclocker?.totalTransistorsConsumed ?? 0)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">${translateCopy("Current Reserved:")}</span><strong class="tabular">${state.devices?.overclocker?.active ? `${state.devices.overclocker.reservedTransistors} / ${state.devices.overclocker.initialTransistors}` : "0"}</strong></div>
                 </div>
               </div>
 
               ${state.science?.unlocked ? `
               <div class="tes-stats-section" style="margin-top: 16px;">
                 <div class="tes-section-header">
-                  <span class="tes-section-title">SCIENCE & QUARKS</span>
+                  <span class="tes-section-title">${translateCopy("SCIENCE & QUARKS")}</span>
                   <div class="tes-section-line"></div>
                 </div>
                 <div class="tes-stats-grid">
-                  <div class="tes-stat-box"><span class="muted">Syntheses:</span><strong class="tabular">${formatInteger(state.science.synthesisCount ?? 0)}</strong></div>
-                  <div class="tes-stat-box"><span class="muted">SP (Free / Total):</span><strong class="tabular">${Math.max(0, (state.science.totalSp ?? 0) - computeBuildCost(state.science.activePerks ?? []))} / ${state.science.totalSp ?? 0}</strong></div>
-                  <div class="tes-stat-box"><span class="muted">Next SP Req:</span><strong class="tabular">${formatEnergy(calculateNextSpRequirement(state.science.totalSp ?? 0, config))}</strong></div>
-                  <div class="tes-stat-box"><span class="muted">SP If Now:</span><strong class="tabular">+${calculateSynthesisPreview(state, config).spGain} SP</strong></div>
-                  <div class="tes-stat-box"><span class="muted">Current Quarks:</span><strong class="tabular">${formatNumber(state.science.quarks ?? 0, 2)}</strong></div>
-                  <div class="tes-stat-box"><span class="muted">Lifetime Quarks:</span><strong class="tabular">${formatNumber(state.science.lifetimeQuarks ?? 0, 2)}</strong></div>
-                  <div class="tes-stat-box"><span class="muted">Best SP / Synthesis:</span><strong class="tabular">${state.science.records?.highestSpSingleSynthesis ?? 0} SP</strong></div>
-                  <div class="tes-stat-box"><span class="muted">Fastest Synthesis:</span><strong class="tabular">${state.science.records?.fastestSynthesisTime != null ? formatDuration(state.science.records.fastestSynthesisTime) : "—"}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">${translateCopy("Syntheses:")}</span><strong class="tabular">${formatInteger(state.science.synthesisCount ?? 0)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">${translateCopy("SP (Free / Total):")}</span><strong class="tabular">${Math.max(0, (state.science.totalSp ?? 0) - computeBuildCost(state.science.activePerks ?? []))} / ${state.science.totalSp ?? 0}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">${translateCopy("Next SP Req:")}</span><strong class="tabular">${formatEnergy(calculateNextSpRequirement(state.science.totalSp ?? 0, config))}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">${translateCopy("SP If Now:")}</span><strong class="tabular">+${calculateSynthesisPreview(state, config).spGain} SP</strong></div>
+                  <div class="tes-stat-box"><span class="muted">${translateCopy("Current Quarks:")}</span><strong class="tabular">${formatNumber(state.science.quarks ?? 0, 2)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">${translateCopy("Lifetime Quarks:")}</span><strong class="tabular">${formatNumber(state.science.lifetimeQuarks ?? 0, 2)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">${translateCopy("Best SP / Synthesis:")}</span><strong class="tabular">${state.science.records?.highestSpSingleSynthesis ?? 0} SP</strong></div>
+                  <div class="tes-stat-box"><span class="muted">${translateCopy("Fastest Synthesis:")}</span><strong class="tabular">${state.science.records?.fastestSynthesisTime != null ? formatDuration(state.science.records.fastestSynthesisTime) : "—"}</strong></div>
                 </div>
               </div>
 
               <div class="tes-stats-section" style="margin-top: 16px;">
                 <div class="tes-section-header">
-                  <span class="tes-section-title">RECORDS & ACHIEVEMENTS</span>
+                  <span class="tes-section-title">${translateCopy("RECORDS & ACHIEVEMENTS")}</span>
                   <div class="tes-section-line"></div>
                 </div>
                 <div class="tes-stats-grid">
-                  <div class="tes-stat-box"><span class="muted">100e60 J Reached:</span><strong>${state.science.milestone1e62Reached ? formatDuration(state.science.milestone1e62Time ?? 0) : "—"}</strong></div>
-                  <div class="tes-stat-box"><span class="muted">Particle Generator:</span><strong>${state.science.particlesUnlocked ? "Unlocked ✓" : "—"}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">${translateCopy("100e60 J Reached:")}</span><strong>${state.science.milestone1e62Reached ? formatDuration(state.science.milestone1e62Time ?? 0) : "—"}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">${translateCopy("Particle Generator:")}</span><strong>${state.science.particlesUnlocked ? translateCopy("Unlocked ✓") : "—"}</strong></div>
                   <div class="tes-stat-box" style="grid-column: 1 / -1;">
-                    <span class="muted">I Am Speed (&lt; 1s to 100e9 J):</span>
-                    <strong style="color: ${state.science.records?.iAmSpeedUnlocked ? "var(--tes-teal)" : "var(--tes-text-tertiary)"};">${state.science.records?.iAmSpeedUnlocked ? `Unlocked (${(state.science.records.iAmSpeedTime ?? 0).toFixed(3)}s)` : "Locked"}</strong>
+                    <span class="muted">${translateCopy("I Am Speed (&lt; 1s to 100e9 J):")}</span>
+                    <strong style="color: ${state.science.records?.iAmSpeedUnlocked ? "var(--tes-teal)" : "var(--tes-text-tertiary)"};">${state.science.records?.iAmSpeedUnlocked ? translateCopy`Unlocked (${(state.science.records.iAmSpeedTime ?? 0).toFixed(3)}s)` : translateCopy("Locked")}</strong>
                   </div>
                 </div>
               </div>
@@ -30223,16 +31860,16 @@ function createRenderer(container, engine) {
               ${hasSciencePerk(state, "a1") ? `
               <div class="tes-stats-section" style="margin-top: 16px;">
                 <div class="tes-section-header">
-                  <span class="tes-section-title">AUTOMATION</span>
+                  <span class="tes-section-title">${translateCopy("AUTOMATION")}</span>
                   <div class="tes-section-line"></div>
                 </div>
                 <div class="tes-stats-grid">
-                  <div class="tes-stat-box"><span class="muted">Interval:</span><strong class="tabular">${getAutomationIntervalSources(state, config).intervalMs} ms</strong></div>
-                  <div class="tes-stat-box"><span class="muted">Cycles Executed:</span><strong class="tabular">${formatInteger(state.stats?.automation?.cyclesExecuted ?? 0)}</strong></div>
-                  <div class="tes-stat-box"><span class="muted">Auto-Buy Actions / Units:</span><strong class="tabular">${formatInteger(state.stats?.automation?.autoBuyActions ?? 0)} / ${formatInteger(state.stats?.automation?.autoBuyUnits ?? 0)}</strong></div>
-                  <div class="tes-stat-box"><span class="muted">Auto ML / SO:</span><strong class="tabular">${formatInteger(state.stats?.automation?.autoMlCount ?? 0)} / ${formatInteger(state.stats?.automation?.autoSoCount ?? 0)}</strong></div>
-                  <div class="tes-stat-box"><span class="muted">Preset Switches / Auto BP:</span><strong class="tabular">${formatInteger(state.stats?.automation?.autoPresetChanges ?? 0)} / ${formatInteger(state.stats?.automation?.autoBackpropBuys ?? 0)}</strong></div>
-                  <div class="tes-stat-box"><span class="muted">Peak E Since Synthesis:</span><strong class="tabular">${formatEnergy(state.science?.peakEnergySinceSynthesis ?? 0)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">${translateCopy("Interval:")}</span><strong class="tabular">${getAutomationIntervalSources(state, config).intervalMs} ms</strong></div>
+                  <div class="tes-stat-box"><span class="muted">${translateCopy("Cycles Executed:")}</span><strong class="tabular">${formatInteger(state.stats?.automation?.cyclesExecuted ?? 0)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">${translateCopy("Auto-Buy Actions / Units:")}</span><strong class="tabular">${formatInteger(state.stats?.automation?.autoBuyActions ?? 0)} / ${formatInteger(state.stats?.automation?.autoBuyUnits ?? 0)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">${translateCopy("Auto ML / SO:")}</span><strong class="tabular">${formatInteger(state.stats?.automation?.autoMlCount ?? 0)} / ${formatInteger(state.stats?.automation?.autoSoCount ?? 0)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">${translateCopy("Preset Switches / Auto BP:")}</span><strong class="tabular">${formatInteger(state.stats?.automation?.autoPresetChanges ?? 0)} / ${formatInteger(state.stats?.automation?.autoBackpropBuys ?? 0)}</strong></div>
+                  <div class="tes-stat-box"><span class="muted">${translateCopy("Peak E Since Synthesis:")}</span><strong class="tabular">${formatEnergy(state.science?.peakEnergySinceSynthesis ?? 0)}</strong></div>
                 </div>
               </div>
               ` : ""}
@@ -30240,7 +31877,7 @@ function createRenderer(container, engine) {
               ${state.challenges?.discovered ? `
               <div class="tes-stats-section" style="margin-top: 16px;">
                 <div class="tes-section-header">
-                  <span class="tes-section-title">ENERGY CHALLENGES</span>
+                  <span class="tes-section-title">${translateCopy("ENERGY CHALLENGES")}</span>
                   <div class="tes-section-line"></div>
                 </div>
                 <div style="display: grid; grid-template-columns: 1fr; gap: 6px; font-size: 12px;">
@@ -30253,8 +31890,8 @@ function createRenderer(container, engine) {
                     const fails = st?.fails ?? 0;
                     const ab = st?.abandons ?? 0;
                     const best = st?.bestTime != null ? formatChallengeClock(st.bestTime) : "—";
-                    const last = st?.lastResult ? `${st.lastResult}${st.lastCause ? ` (${st.lastCause})` : ""}` : "—";
-                    return `<div class="tes-stat-box tes-stat-box--wrap" style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;"><span><strong>${ch.code}</strong> ${ch.name}</span><span class="muted">A:${att} W:${wins} F:${fails} Ab:${ab} · Best: ${best} · Last: ${last}</span></div>`;
+                    const last = st?.lastResult ? `${translateCopy(st.lastResult)}${st.lastCause ? ` (${translateMessage(st.lastCause)})` : ""}` : "—";
+                    return `<div class="tes-stat-box tes-stat-box--wrap" style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;"><span><strong>${ch.code}</strong> ${translateCopy(ch.name)}</span><span class="muted">${translateCopy`A:${att} W:${wins} F:${fails} Ab:${ab} · Best: ${best} · Last: ${last}`}</span></div>`;
                   }).join("")}
                 </div>
               </div>
@@ -30263,7 +31900,7 @@ function createRenderer(container, engine) {
               ${(state.science?.history?.length ?? 0) > 0 ? `
               <div class="tes-stats-section" style="margin-top: 16px;">
                 <div class="tes-section-header">
-                  <span class="tes-section-title">SYNTHESIS HISTORY (LAST ${state.science.history.length})</span>
+                  <span class="tes-section-title">${translateCopy`SYNTHESIS HISTORY (LAST ${state.science.history.length})`}</span>
                   <div class="tes-section-line"></div>
                 </div>
                 <div class="sci-history-list">
@@ -30271,10 +31908,10 @@ function createRenderer(container, engine) {
                     <details class="sci-history-item">
                       <summary class="tabular">#${state.science.synthesisCount - i} · +${h.spGained} SP · +${formatNumber(h.quarksGained, 2)} Q · ${formatDuration(h.duration)}</summary>
                       <div class="sci-history-detail tabular">
-                        <div>Final E: ${formatEnergy(h.finalEnergy)} · Peak: ${formatEnergy(h.peakEnergy)} · 100e9 J: ${h.timeTo100e9 != null ? formatDuration(h.timeTo100e9) : "—"}</div>
-                        <div>ML: ${h.mlCount} · SO: ${h.soCount} · Cells: ${h.cellsOwned ?? 0} (spent ${formatNumber(h.quarksSpentOnCells ?? 0, 2)} Q) · Ruleset: ${h.rulesetVersion}</div>
-                        <div>Old Build: ${h.previousBuild.length > 0 ? h.previousBuild.join(", ") : "None"}</div>
-                        <div>New Build: ${h.newBuild.join(", ")}</div>
+                        <div>${translateCopy`Final E: ${formatEnergy(h.finalEnergy)} · Peak: ${formatEnergy(h.peakEnergy)} · 100e9 J: ${h.timeTo100e9 != null ? formatDuration(h.timeTo100e9) : "—"}`}</div>
+                        <div>${translateCopy`ML: ${h.mlCount} · SO: ${h.soCount} · Cells: ${h.cellsOwned ?? 0} (spent ${formatNumber(h.quarksSpentOnCells ?? 0, 2)} Q) · Ruleset: ${h.rulesetVersion}`}</div>
+                        <div>${translateCopy`Old Build: ${h.previousBuild.length > 0 ? h.previousBuild.join(", ") : translateCopy("None")}`}</div>
+                        <div>${translateCopy`New Build: ${h.newBuild.join(", ")}`}</div>
                       </div>
                     </details>
                   `).join("")}
@@ -30284,7 +31921,7 @@ function createRenderer(container, engine) {
 
               <div class="tes-rail-divider" style="margin: 16px 0;"></div>
               <div style="display: flex; justify-content: flex-end;">
-                <button class="btn-primary" data-action="close-drawer">Close</button>
+                <button class="btn-primary" data-action="close-drawer">${translateCopy("Close")}</button>
               </div>
             </div>
           </div>
@@ -30299,15 +31936,15 @@ function createRenderer(container, engine) {
           <div class="tes-modal-overlay" data-action="close-drawer">
             <div class="tes-modal tes-modal--measure" style="max-height: 88vh; overflow-y: auto; padding: 20px 24px;">
               <div class="tes-modal-header">
-                <h3 class="tes-modal-title">Energy Telemetry &amp; Study Speed Breakdown</h3>
-                <button class="btn-icon-only" data-action="close-drawer" aria-label="Close modal">&times;</button>
+                <h3 class="tes-modal-title">${translateCopy("Energy Telemetry &amp; Study Speed Breakdown")}</h3>
+                <button class="btn-icon-only" data-action="close-drawer" aria-label="${translateCopy("Close modal")}">${translateCopy("&times;")}</button>
               </div>
               <div data-field="measure-dynamic-body" style="display: flex; flex-direction: column; gap: 16px; font-size: 13px;">
                 ${initialBody}
               </div>
               <div class="tes-rail-divider" style="margin-top: 14px;"></div>
               <div style="display: flex; justify-content: flex-end; margin-top: 10px;">
-                <button class="btn-primary" data-action="close-drawer">Close</button>
+                <button class="btn-primary" data-action="close-drawer">${translateCopy("Close")}</button>
               </div>
             </div>
           </div>
@@ -30340,46 +31977,46 @@ function createRenderer(container, engine) {
               <div class="tes-modal-header">
                 <div style="display: flex; align-items: center; gap: 8px;">
                   <img src="${tesIconPath("auto-calculator")}" alt="" style="width: 24px; height: 24px;" />
-                  <h3 class="tes-modal-title">Facility Offline Recovery</h3>
+                  <h3 class="tes-modal-title">${translateCopy("Facility Offline Recovery")}</h3>
                 </div>
-                <button class="btn-icon-only" data-action="close-drawer" aria-label="Close modal">&times;</button>
+                <button class="btn-icon-only" data-action="close-drawer" aria-label="${translateCopy("Close modal")}">${translateCopy("&times;")}</button>
               </div>
               <div style="display: flex; flex-direction: column; gap: 16px;">
                 <p class="muted" style="margin: 0; font-size: 13px;">
-                  Autonomous facility systems simulated operations across your absence.
+                  ${translateCopy("Autonomous facility systems simulated operations across your absence.")}
                 </p>
 
                 <div class="tes-stored-energy-card" style="max-width: 100%; padding: 14px 18px;">
                   <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-                    <span class="muted">Time Away:</span>
+                    <span class="muted">${translateCopy("Time Away:")}</span>
                     <strong style="color: var(--tes-text);">${awayStr}</strong>
                   </div>
                   <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-                    <span class="muted">Simulated Duration:</span>
+                    <span class="muted">${translateCopy("Simulated Duration:")}</span>
                     <strong style="color: var(--tes-cyan);">${simStr}${summary.capped ? " (Capped)" : ""}</strong>
                   </div>
                   <div style="display: flex; justify-content: space-between;">
-                    <span class="muted">Net Energy Stored:</span>
+                    <span class="muted">${translateCopy("Net Energy Stored:")}</span>
                     <strong style="color: ${isNetPositive ? "var(--tes-green)" : "var(--tes-danger)"}; font-size: 15px;">${isNetPositive ? "+" : ""}${netEnStr}</strong>
                   </div>
                 </div>
 
                 <div class="tes-section-header">
-                  <span class="tes-section-title">AUTONOMOUS COMPUTATION</span>
+                  <span class="tes-section-title">${translateCopy("AUTONOMOUS COMPUTATION")}</span>
                   <div class="tes-section-line"></div>
                 </div>
 
                 <div style="display: flex; flex-direction: column; gap: 8px; font-size: 13px;">
                   <div style="display: flex; justify-content: space-between; padding: 6px 10px; background: rgba(255, 255, 255, 0.02); border-radius: 4px; border: 1px solid var(--tes-border);">
-                    <span style="color: var(--tes-text);">Algorithm Improvements (A.Imp):</span>
+                    <span style="color: var(--tes-text);">${translateCopy("Algorithm Improvements (A.Imp):")}</span>
                     <strong style="color: var(--tes-cyan);">+${formatInteger(aImpDiff)}</strong>
                   </div>
                   <div style="display: flex; justify-content: space-between; padding: 6px 10px; background: rgba(255, 255, 255, 0.02); border-radius: 4px; border: 1px solid var(--tes-border);">
-                    <span style="color: var(--tes-text);">Algorithm Upgrades (A.Upg):</span>
+                    <span style="color: var(--tes-text);">${translateCopy("Algorithm Upgrades (A.Upg):")}</span>
                     <strong style="color: var(--tes-purple-light);">+${formatInteger(aUpgDiff)}</strong>
                   </div>
                   <div style="display: flex; justify-content: space-between; padding: 6px 10px; background: rgba(255, 255, 255, 0.02); border-radius: 4px; border: 1px solid var(--tes-border);">
-                    <span style="color: var(--tes-text);">Algorithm Recalculations (A.Rec):</span>
+                    <span style="color: var(--tes-text);">${translateCopy("Algorithm Recalculations (A.Rec):")}</span>
                     <strong style="color: var(--tes-yellow);">+${formatInteger(aRecDiff)}</strong>
                   </div>
                 </div>
@@ -30387,7 +32024,7 @@ function createRenderer(container, engine) {
                 <div class="tes-rail-divider"></div>
 
                 <div style="display: flex; justify-content: flex-end;">
-                  <button class="btn-primary" data-action="close-drawer" style="padding: 8px 24px;">Resume Simulation</button>
+                  <button class="btn-primary" data-action="close-drawer" style="padding: 8px 24px;">${translateCopy("Resume Simulation")}</button>
                 </div>
               </div>
             </div>
@@ -30412,9 +32049,9 @@ function createRenderer(container, engine) {
               <div class="tes-modal-header">
                 <div style="display: flex; align-items: center; gap: 8px;">
                   <img src="${tesIconPath("facility-optimization")}" alt="" style="width: 24px; height: 24px;" />
-                  <h3 class="tes-modal-title" style="color: #c084fc;">Setup Optimization Disclaimer</h3>
+                  <h3 class="tes-modal-title" style="color: #c084fc;">${translateCopy("Setup Optimization Disclaimer")}</h3>
                 </div>
-                <button class="btn-icon-only" data-action="close-drawer" aria-label="Close modal">&times;</button>
+                <button class="btn-icon-only" data-action="close-drawer" aria-label="${translateCopy("Close modal")}">${translateCopy("&times;")}</button>
               </div>
 
               <div style="display: flex; flex-direction: column; gap: 14px;">
@@ -30424,8 +32061,8 @@ function createRenderer(container, engine) {
                   <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: rgba(168, 85, 247, 0.12); border: 1px solid rgba(168, 85, 247, 0.4); border-radius: 8px;">
                     <img src="${tesIconPath("hard-disk")}" alt="" style="width: 28px; height: 28px;" />
                     <div style="font-size: 13px; line-height: 1.4;">
-                      <strong style="color: #e9d5ff; display: block; margin-bottom: 2px;">New Infrastructure Unlocked (SO1)!</strong>
-                      <span style="color: #f3e8ff;">Unlocks <strong>RAM</strong> (passive A.Imp Data multiplier) and permanently boosts your device effectiveness multiplier!</span>
+                      <strong style="color: #e9d5ff; display: block; margin-bottom: 2px;">${translateCopy("New Infrastructure Unlocked (SO1)!")}</strong>
+                      <span style="color: #f3e8ff;">${translateCopy("Unlocks")} <strong>RAM</strong> ${translateCopy("(passive A.Imp Data multiplier) and permanently boosts your device effectiveness multiplier!")}</span>
                     </div>
                   </div>
                 `
@@ -30434,8 +32071,8 @@ function createRenderer(container, engine) {
                   <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.4); border-radius: 8px;">
                     <img src="${tesIconPath("algorithm-redesign")}" alt="" style="width: 28px; height: 28px;" />
                     <div style="font-size: 13px; line-height: 1.4;">
-                      <strong style="color: #bae6fd; display: block; margin-bottom: 2px;">New Scientific Discovery (SO2)!</strong>
-                      <span style="color: #f0f9ff;">The fourth computation tier will be unlocked: <strong>Algorithm Redesign (ARed)</strong>!</span>
+                      <strong style="color: #bae6fd; display: block; margin-bottom: 2px;">${translateCopy("New Scientific Discovery (SO2)!")}</strong>
+                      <span style="color: #f0f9ff;">${translateCopy("The fourth computation tier will be unlocked:")} <strong>${translateCopy("Algorithm Redesign (ARed)")}</strong>!</span>
                     </div>
                   </div>
                 `
@@ -30444,8 +32081,8 @@ function createRenderer(container, engine) {
                   <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: rgba(234, 179, 8, 0.12); border: 1px solid rgba(234, 179, 8, 0.4); border-radius: 8px;">
                     <img src="${tesIconPath("backpropagator")}" alt="" style="width: 28px; height: 28px;" />
                     <div style="font-size: 13px; line-height: 1.4;">
-                      <strong style="color: #fde047; display: block; margin-bottom: 2px;">Major Computational Milestone (SO3)!</strong>
-                      <span style="color: #fef08a;">Reach 3,000 A.Red to unlock the <strong>Backpropagator</strong> study!</span>
+                      <strong style="color: #fde047; display: block; margin-bottom: 2px;">${translateCopy("Major Computational Milestone (SO3)!")}</strong>
+                      <span style="color: #fef08a;">${translateCopy("Reach 3,000 A.Red to unlock the")} <strong>${translateCopy("Backpropagator")}</strong> ${translateCopy("study!")}</span>
                     </div>
                   </div>
                 `
@@ -30453,29 +32090,29 @@ function createRenderer(container, engine) {
                 }
 
                 <p style="margin: 0; font-size: 13px; line-height: 1.45; color: var(--tes-text-secondary);">
-                  Performing <strong>Setup Optimization</strong> executes a deep restructuring of the facility infrastructure (<strong>HARD RESET of the Energy layer</strong>).
+                  ${translateCopy("Performing")} <strong>${translateCopy("Setup Optimization")}</strong> ${translateCopy("executes a deep restructuring of the facility infrastructure (")}<strong>${translateCopy("HARD RESET of the Energy layer")}</strong>).
                 </p>
 
                 <div style="display: flex; flex-direction: column; gap: 8px; font-size: 12.5px;">
                   <div style="padding: 10px 12px; background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.25); border-radius: 6px;">
-                    <strong style="color: #fca5a5; display: block; margin-bottom: 4px;">⚠ What will be reset (HARD RESET):</strong>
+                    <strong style="color: #fca5a5; display: block; margin-bottom: 4px;">${translateCopy("⚠ What will be reset (HARD RESET):")}</strong>
                     <ul style="margin: 0; padding-left: 18px; color: var(--tes-text-secondary); line-height: 1.5;">
-                      <li><strong>Stored Energy:</strong> Reset completely to zero.</li>
-                      <li><strong>Study Improvements:</strong> All study improvements and milestones are reset.</li>
-                      <li><strong>Algorithms & Inventories:</strong> AImp, AUpg, ARec, and ARed reset to zero.</li>
-                      <li><strong>Conventional Hardware:</strong> Chips, Transistors, Microprocessor, Overclocker, Capacitors, Processors, RAM, and Backpropagator removed.</li>
+                      <li><strong>${translateCopy("Stored Energy:")}</strong> ${translateCopy("Reset completely to zero.")}</li>
+                      <li><strong>${translateCopy("Study Improvements:")}</strong> ${translateCopy("All study improvements and milestones are reset.")}</li>
+                      <li><strong>${translateCopy("Algorithms & Inventories:")}</strong> ${translateCopy("AImp, AUpg, ARec, and ARed reset to zero.")}</li>
+                      <li><strong>${translateCopy("Conventional Hardware:")}</strong> ${translateCopy("Chips, Transistors, Microprocessor, Overclocker, Capacitors, Processors, RAM, and Backpropagator removed.")}</li>
                     </ul>
                   </div>
 
                   <div style="padding: 10px 12px; background: rgba(52, 211, 153, 0.08); border: 1px solid rgba(52, 211, 153, 0.25); border-radius: 6px;">
-                    <strong style="color: #6ee7b7; display: block; margin-bottom: 4px;">✓ What is PRESERVED:</strong>
+                    <strong style="color: #6ee7b7; display: block; margin-bottom: 4px;">${translateCopy("✓ What is PRESERVED:")}</strong>
                     <ul style="margin: 0; padding-left: 18px; color: var(--tes-text-secondary); line-height: 1.5;">
-                      <li><strong>Computer Level & MLs:</strong> <span style="color: #a7f3d0; font-weight: 600;">Preserved</span> (not reset).</li>
-                      <li><strong>Permanent Multiplier:</strong> Logarithmic bonus (from ${(curBonus).toFixed(2)}× to <strong style="color: #c084fc;">${(nextBonus).toFixed(2)}×</strong>) on operational hardware.</li>
-                      <li><strong>Science, Quarks & Statistics Display:</strong> <span style="color: #a7f3d0; font-weight: 600;">Preserved</span>.</li>
-                      <li><strong>Algorithm Recalculation (ARec):</strong> Permanently unlocked.</li>
-                      ${foCount >= 1 ? `<li><strong>Algorithm Redesign (ARed):</strong> Permanently unlocked.</li>` : ""}
-                      ${foCount >= 2 ? `<li><strong>Backpropagator:</strong> Study revealed upon reaching 3,000 A.Red.</li>` : ""}
+                      <li><strong>${translateCopy("Computer Level & MLs:")}</strong> <span style="color: #a7f3d0; font-weight: 600;">${translateCopy("Preserved")}</span> ${translateCopy("(not reset).")}</li>
+                      <li><strong>${translateCopy("Permanent Multiplier:")}</strong> ${translateCopy`Logarithmic bonus (from ${(curBonus).toFixed(2)}× to`} <strong style="color: #c084fc;">${(nextBonus).toFixed(2)}×</strong>${translateCopy(") on operational hardware.")}</li>
+                      <li><strong>${translateCopy("Science, Quarks & Statistics Display:")}</strong> <span style="color: #a7f3d0; font-weight: 600;">${translateCopy("Preserved")}</span>.</li>
+                      <li><strong>${translateCopy("Algorithm Recalculation (ARec):")}</strong> ${translateCopy("Permanently unlocked.")}</li>
+                      ${foCount >= 1 ? `<li><strong>${translateCopy("Algorithm Redesign (ARed):")}</strong> ${translateCopy("Permanently unlocked.")}</li>` : ""}
+                      ${foCount >= 2 ? `<li><strong>${translateCopy("Backpropagator:")}</strong> ${translateCopy("Study revealed upon reaching 3,000 A.Red.")}</li>` : ""}
                     </ul>
                   </div>
                 </div>
@@ -30483,9 +32120,9 @@ function createRenderer(container, engine) {
                 <div class="tes-rail-divider"></div>
 
                 <div style="display: flex; justify-content: flex-end; gap: 10px;">
-                  <button class="btn-secondary" data-action="close-drawer">Cancel</button>
+                  <button class="btn-secondary" data-action="close-drawer">${translateCopy("Cancel")}</button>
                   <button class="btn-primary btn-primary--purple" data-action="perform-facility-optimization">
-                    Confirm Restructuring (Lv. ${curLevel})
+                    ${translateCopy`Confirm Restructuring (Lv. ${curLevel})`}
                   </button>
                 </div>
               </div>
@@ -30547,11 +32184,11 @@ function createRenderer(container, engine) {
                 </div>
                 <div style="display: flex; align-items: center; gap: 6px;">
                   <button type="button" class="btn-secondary tes-mech-mobile-toggle" data-mech-action="toggle-sidebar">${t("common.topics", null, "Topics")}</button>
-                  <button class="btn-icon-only" data-action="close-drawer" aria-label="Close Mechanics Guide">&times;</button>
+                  <button class="btn-icon-only" data-action="close-drawer" aria-label="${translateCopy("Close Mechanics Guide")}">${translateCopy("&times;")}</button>
                 </div>
               </div>
               <div class="tes-mech-layout${mechanicsSidebarOpenMobile ? " tes-mech-layout--sidebar-open" : ""}">
-                <aside class="tes-mech-sidebar" aria-label="Mechanics Navigation">
+                <aside class="tes-mech-sidebar" aria-label="${translateCopy("Mechanics Navigation")}">
                   <input type="search" id="mech-search-input" class="tes-mech-search" placeholder="${t("mech.searchPlaceholder", null, "Search discovered mechanics...")}" value="${String(mechanicsSearchQuery || "").replace(/"/g, "&quot;")}" autocomplete="off" />
                   <nav class="tes-mech-nav-list">${sidebarHtml}</nav>
                 </aside>
@@ -30574,6 +32211,17 @@ function createRenderer(container, engine) {
       popoverContainer.innerHTML = "";
 
     }
+  }
+
+  function refreshInfoPopover() {
+    const { title, body } = getTooltipContent(activePopover.topic, {
+      state: engine.state,
+      config: engine.config,
+      engine,
+    });
+    setElText(dom.popoverContainer.querySelector(".tes-popover-title"), title);
+    setElHtml(dom.popoverContainer.querySelector(".tes-popover-body"), body);
+    Object.assign(activePopover, { title, body });
   }
 
   // Popover info handler
@@ -30614,7 +32262,7 @@ function createRenderer(container, engine) {
 
     popoverContainer.innerHTML = `
       <div class="tes-popover" style="top: ${top}px; left: ${left}px;">
-        <div style="font-weight: 700; color: var(--tes-text); margin-bottom: 4px;">${data.title}</div>
+        <div class="tes-popover-title" style="font-weight: 700; color: var(--tes-text); margin-bottom: 4px;">${data.title}</div>
         <div class="tes-popover-body">${data.body}</div>
       </div>
     `;
@@ -30724,12 +32372,6 @@ function createRenderer(container, engine) {
     if (!engine.state.settings) engine.state.settings = {};
     engine.state.settings.language = safe;
     engine.save?.();
-    clearDomWriteCaches();
-    applyI18nAttributes(container);
-    if (activeTutorialArticleId) {
-      showTutorialModal(activeTutorialArticleId);
-    }
-    lastActiveDrawer = null;
     render();
     return safe;
   };
@@ -31327,7 +32969,7 @@ function bindActions(app, engine, saveActions, config, renderer) {
               const res = importSaveJson(text, engine.config, engine.developmentMode);
               if (!res.ok) {
                 if (statusEl) {
-                  statusEl.textContent = `Import failed: ${res.error}`;
+                  statusEl.textContent = translateCopy`Import failed: ${translateMessage(res.error)}`;
                   statusEl.style.color = "var(--tes-danger)";
                   statusEl.style.display = "block";
                 }
@@ -31349,7 +32991,7 @@ function bindActions(app, engine, saveActions, config, renderer) {
               if (renderer?.render) renderer.render();
             } catch (err) {
               if (statusEl) {
-                statusEl.textContent = `Import error: ${err?.message || err}`;
+                statusEl.textContent = translateCopy`Import error: ${translateMessage(err?.message || err)}`;
                 statusEl.style.color = "var(--tes-danger)";
                 statusEl.style.display = "block";
               }
@@ -31493,14 +33135,14 @@ function bindActions(app, engine, saveActions, config, renderer) {
           if (navigator.clipboard?.writeText) {
             navigator.clipboard.writeText(code).then(() => {
               if (statusEl) {
-                statusEl.textContent = `Save code copied (${(code.length / 1024).toFixed(1)} KB).`;
+                statusEl.textContent = translateCopy`Save code copied (${(code.length / 1024).toFixed(1)} KB).`;
                 statusEl.style.color = "var(--tes-teal)";
                 statusEl.style.display = "block";
               }
             }).catch(() => {
               if (codeInput) { codeInput.focus(); codeInput.select(); }
               if (statusEl) {
-                statusEl.textContent = "Save code generated in the box below — press Ctrl+C to copy.";
+                statusEl.textContent = translateCopy("Save code generated in the box below — press Ctrl+C to copy.");
                 statusEl.style.color = "var(--tes-cyan)";
                 statusEl.style.display = "block";
               }
@@ -31508,14 +33150,14 @@ function bindActions(app, engine, saveActions, config, renderer) {
           } else {
             if (codeInput) { codeInput.focus(); codeInput.select(); }
             if (statusEl) {
-              statusEl.textContent = "Save code generated in the box below — press Ctrl+C to copy.";
+              statusEl.textContent = translateCopy("Save code generated in the box below — press Ctrl+C to copy.");
               statusEl.style.color = "var(--tes-cyan)";
               statusEl.style.display = "block";
             }
           }
         } catch (err) {
           if (statusEl) {
-            statusEl.textContent = `Save code export failed: ${err?.message || err}`;
+            statusEl.textContent = translateCopy`Save code export failed: ${translateMessage(err?.message || err)}`;
             statusEl.style.color = "var(--tes-danger)";
             statusEl.style.display = "block";
           }
@@ -31529,7 +33171,7 @@ function bindActions(app, engine, saveActions, config, renderer) {
         const res = importSaveCode(rawCode, config, engine.developmentMode);
         if (!res.ok) {
           if (statusEl) {
-            statusEl.textContent = `Import failed: ${res.error}`;
+            statusEl.textContent = translateCopy`Import failed: ${translateMessage(res.error)}`;
             statusEl.style.color = "var(--tes-danger)";
             statusEl.style.display = "block";
           }
@@ -31570,12 +33212,12 @@ function bindActions(app, engine, saveActions, config, renderer) {
       }
       case "reset-all": {
         const confirmed = window.confirm(
-          "Delete all simulation progress? This cannot be undone."
+          translateCopy("Delete all simulation progress? This cannot be undone.")
         );
         if (confirmed) {
           const result = engine.resetAllProgress();
           if (!result?.ok) {
-            window.alert(`Could not wipe progress: ${result?.error || "storage error"}`);
+            window.alert(translateCopy`Could not wipe progress: ${translateMessage(result?.error) || "storage error"}`);
           } else if (renderer?.closeDrawer) renderer.closeDrawer();
         }
         break;
@@ -31677,9 +33319,19 @@ async function start() {
   const initialTab = query.get("tab");
   const initialDrawer = query.get("drawer");
 
+  function applyBootLanguage(language) {
+    setLanguage(language);
+    applyI18nAttributes(app);
+    window.__TES_BOOT_DELAY_MESSAGE__ = translateCopy(
+      "Boot is taking longer than expected. Verify that all project files are present, then reload.",
+    );
+  }
+  applyBootLanguage(getLanguage());
+
   try {
     const config = await loadConfig();
-    const state = loadState(config, developmentMode);
+    const state = loadState(config, developmentMode, { fallbackLanguage: getLanguage() });
+    applyBootLanguage(state.settings.language);
     if (initialTab && ["energy", "devices", "science", "particles"].includes(initialTab)) {
       state.ui.activeTab = initialTab;
     }
@@ -32016,9 +33668,9 @@ async function start() {
       app.innerHTML = `
         <section class="screen screen--centered">
           <div class="panel panel--narrative">
-            <p class="eyebrow eyebrow--warning">BOOT FAILURE</p>
-            <h1>The facility did not respond.</h1>
-            <p>${error.message || "An error occurred while loading the game."}</p>
+            <p class="eyebrow eyebrow--warning">${translateCopy("BOOT FAILURE")}</p>
+            <h1>${translateCopy("The facility did not respond.")}</h1>
+            <p>${translateMessage(error.message) || translateCopy("An error occurred while loading the game.")}</p>
             <pre>${error.stack || ""}</pre>
           </div>
         </section>

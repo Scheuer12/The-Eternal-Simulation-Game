@@ -11,6 +11,8 @@
  *  - Revocable anytime in Settings -> Privacy & Playtest Logs.
  */
 
+import { translateCopy } from "./i18n.js";
+
 const TELEMETRY_CONSENT_KEY = "tes.telemetry.consent";
 const TELEMETRY_PLAYER_ID_KEY = "tes.telemetry.playerId";
 const TELEMETRY_QUEUE_KEY = "tes.telemetry.queue";
@@ -787,65 +789,65 @@ export function createTelemetryClient(engine, config = {}, options = {}) {
     if (modalStep === "dev-message") {
       overlay.innerHTML = `
         <div class="tes-narrative-modal tes-telemetry-modal">
-          <h3 class="tes-narrative-title">Message from the Dev</h3>
+          <h3 class="tes-narrative-title">${translateCopy("Message from the Dev")}</h3>
           <div class="tes-narrative-body">
-            <p>Hey! Thank you very much for testing <strong>The Eternal Simulation</strong>.</p>
-            <p>For game improvement, it would mean the world to me if you'd allow me to learn from your gaming. Email me at <a class="tes-tel-link" href="mailto:carlos@epyatis.com.br">carlos@epyatis.com.br</a> or reach out on social media (<strong>@cescheuer</strong> on Instagram and Threads) and let me know what could be better! <strong>Scheuer12</strong> on GitHub.</p>
-            <p>Also, I could learn from your clicks and gaming experience directly. I don't need any personal or identification data: if you allow me to save records of your clicks, your gaming time, the strategies you try, and so on, that would help a lot. All you have to do is click <strong>"Accept"</strong> in the next window. But if you'd rather not share anything except your comments, I'll understand and that's totally okay.</p>
-            <p>I hope you have fun while playing The Eternal Simulation! :D</p>
+            <p>${translateCopy("Hey! Thank you very much for testing")} <strong>The Eternal Simulation</strong>.</p>
+            <p>${translateCopy("For game improvement, it would mean the world to me if you'd allow me to learn from your gaming. Email me at")} <a class="tes-tel-link" href="mailto:carlos@epyatis.com.br">carlos@epyatis.com.br</a> ${translateCopy("or reach out on social media (")}<strong>@cescheuer</strong> ${translateCopy("on Instagram and Threads) and let me know what could be better!")} <strong>${translateCopy("Scheuer12")}</strong> ${translateCopy("on GitHub.")}</p>
+            <p>${translateCopy("Also, I could learn from your clicks and gaming experience directly. I don't need any personal or identification data: if you allow me to save records of your clicks, your gaming time, the strategies you try, and so on, that would help a lot. All you have to do is click")} <strong>${translateCopy("\"Accept\"")}</strong> ${translateCopy("in the next window. But if you'd rather not share anything except your comments, I'll understand and that's totally okay.")}</p>
+            <p>${translateCopy("I hope you have fun while playing The Eternal Simulation! :D")}</p>
           </div>
           <div class="tes-narrative-actions">
-            <button type="button" class="btn-secondary" data-tel-action="${modalIsPreview ? "close-preview" : "decline"}">Not Now</button>
-            <button type="button" class="btn-primary tes-pulse-btn" data-tel-action="next-step">Continue</button>
+            <button type="button" class="btn-secondary" data-tel-action="${modalIsPreview ? "close-preview" : "decline"}">${translateCopy("Not Now")}</button>
+            <button type="button" class="btn-primary tes-pulse-btn" data-tel-action="next-step">${translateCopy("Continue")}</button>
           </div>
         </div>
       `;
     } else {
       overlay.innerHTML = `
         <div class="tes-narrative-modal tes-telemetry-modal">
-          <h3 class="tes-narrative-title">Anonymous Playtest Logs</h3>
+          <h3 class="tes-narrative-title">${translateCopy("Anonymous Playtest Logs")}</h3>
           <div class="tes-narrative-body">
-            <p>Participation is <strong>100% optional</strong> and declining has no effect on the game. With your explicit consent, the game sends strictly <strong>anonymous, de-identified gameplay logs</strong> to help balance progression and fix bugs.</p>
-            <p>No personal information, names, emails, accounts, cookies, advertising trackers, or device fingerprints are collected. Unsent logs are automatically deleted from your browser as soon as delivery is confirmed.</p>
+            <p>${translateCopy("Participation is")} <strong>${translateCopy("100% optional")}</strong> ${translateCopy("and declining has no effect on the game. With your explicit consent, the game sends strictly")} <strong>${translateCopy("anonymous, de-identified gameplay logs")}</strong> ${translateCopy("to help balance progression and fix bugs.")}</p>
+            <p>${translateCopy("No personal information, names, emails, accounts, cookies, advertising trackers, or device fingerprints are collected. Unsent logs are automatically deleted from your browser as soon as delivery is confirmed.")}</p>
 
             <details class="tes-tel-details">
-              <summary>Full details: what is tracked, why, and how</summary>
+              <summary>${translateCopy("Full details: what is tracked, why, and how")}</summary>
               <div class="tes-tel-details-body">
-                <h4>What IS recorded</h4>
+                <h4>${translateCopy("What IS recorded")}</h4>
                 <ul>
-                  <li><strong>Session activity:</strong> anonymous session start, periodic active heartbeat (every 60 s while visible), and session end to measure play time.</li>
-                  <li><strong>Interface navigation:</strong> which tabs (Energy, Devices, Science, Challenges) and drawers/modals you open.</li>
-                  <li><strong>Gameplay progression:</strong> Machine Learning levels, Setup Optimizations, Particle Syntheses (duration, SP/Quarks gained, perk build), perks allocated, Power Cell purchases, and challenge starts/completions/failures.</li>
-                  <li><strong>Technical health:</strong> generic device category (<em>desktop</em> or <em>mobile</em> only), game/ruleset version, and short JavaScript error messages if a bug occurs.</li>
+                  <li><strong>${translateCopy("Session activity:")}</strong> ${translateCopy("anonymous session start, periodic active heartbeat (every 60 s while visible), and session end to measure play time.")}</li>
+                  <li><strong>${translateCopy("Interface navigation:")}</strong> ${translateCopy("which tabs (Energy, Devices, Science, Challenges) and drawers/modals you open.")}</li>
+                  <li><strong>${translateCopy("Gameplay progression:")}</strong> ${translateCopy("Machine Learning levels, Setup Optimizations, Particle Syntheses (duration, SP/Quarks gained, perk build), perks allocated, Power Cell purchases, and challenge starts/completions/failures.")}</li>
+                  <li><strong>${translateCopy("Technical health:")}</strong> ${translateCopy("generic device category (")}<em>desktop</em> or <em>mobile</em> ${translateCopy("only), game/ruleset version, and short JavaScript error messages if a bug occurs.")}</li>
                 </ul>
 
-                <h4>What is NOT recorded</h4>
+                <h4>${translateCopy("What is NOT recorded")}</h4>
                 <ul>
-                  <li>No name, email address, login, or personal identifier.</li>
-                  <li>No IP address stored in event records, no location data, and no cookies or cross-site tracking.</li>
-                  <li>No browser user-agent string, hardware specs, or equipment fingerprint — the data cannot identify you or your device.</li>
+                  <li>${translateCopy("No name, email address, login, or personal identifier.")}</li>
+                  <li>${translateCopy("No IP address stored in event records, no location data, and no cookies or cross-site tracking.")}</li>
+                  <li>${translateCopy("No browser user-agent string, hardware specs, or equipment fingerprint — the data cannot identify you or your device.")}</li>
                 </ul>
 
-                <h4>Why &amp; how data is stored</h4>
+                <h4>${translateCopy("Why &amp; how data is stored")}</h4>
                 <ul>
-                  <li><strong>Purpose:</strong> strictly for balancing game pacing, identifying confusing UI, and fixing bugs in <em>The Eternal Simulation</em>.</li>
-                  <li><strong>Storage:</strong> after you click Accept, a random anonymous UUID is generated locally. Events are sent directly to the developer's private Supabase database protected by write-only Row-Level Security (other players cannot read any data).</li>
-                  <li><strong>Automatic cleanup:</strong> the local event queue is capped in size and <strong>immediately erased from your browser</strong> once confirmed received — your save file is never bloated or altered.</li>
+                  <li><strong>${translateCopy("Purpose:")}</strong> ${translateCopy("strictly for balancing game pacing, identifying confusing UI, and fixing bugs in")} <em>The Eternal Simulation</em>.</li>
+                  <li><strong>${translateCopy("Storage:")}</strong> ${translateCopy("after you click Accept, a random anonymous UUID is generated locally. Events are sent directly to the developer's private Supabase database protected by write-only Row-Level Security (other players cannot read any data).")}</li>
+                  <li><strong>${translateCopy("Automatic cleanup:")}</strong> ${translateCopy("the local event queue is capped in size and")} <strong>${translateCopy("immediately erased from your browser")}</strong> ${translateCopy("once confirmed received — your save file is never bloated or altered.")}</li>
                 </ul>
 
-                <h4>Legal basis &amp; your rights</h4>
+                <h4>${translateCopy("Legal basis &amp; your rights")}</h4>
                 <ul>
-                  <li><strong>Legal basis:</strong> voluntary, informed opt-in consent (LGPD / GDPR aligned).</li>
-                  <li><strong>Withdrawal:</strong> you can disable logging and delete your local anonymous ID at any time under <strong>Settings → Privacy &amp; Playtest Logs</strong>.</li>
-                  <li><strong>Contact:</strong> for questions or deletion requests, email <a class="tes-tel-link" href="mailto:carlos@epyatis.com.br">carlos@epyatis.com.br</a>.</li>
+                  <li><strong>${translateCopy("Legal basis:")}</strong> ${translateCopy("voluntary, informed opt-in consent (LGPD / GDPR aligned).")}</li>
+                  <li><strong>${translateCopy("Withdrawal:")}</strong> ${translateCopy("you can disable logging and delete your local anonymous ID at any time under")} <strong>${translateCopy("Settings → Privacy &amp; Playtest Logs")}</strong>.</li>
+                  <li><strong>${translateCopy("Contact:")}</strong> ${translateCopy("for questions or deletion requests, email")} <a class="tes-tel-link" href="mailto:carlos@epyatis.com.br">carlos@epyatis.com.br</a>.</li>
                 </ul>
               </div>
             </details>
           </div>
           <div class="tes-narrative-actions">
-            <button type="button" class="btn-secondary" data-tel-action="back-step">Back</button>
-            <button type="button" class="btn-secondary" data-tel-action="${modalIsPreview ? "close-preview" : "decline"}">Decline</button>
-            <button type="button" class="btn-primary" data-tel-action="accept">${modalIsPreview ? "Accept (Preview)" : "Accept"}</button>
+            <button type="button" class="btn-secondary" data-tel-action="back-step">${translateCopy("Back")}</button>
+            <button type="button" class="btn-secondary" data-tel-action="${modalIsPreview ? "close-preview" : "decline"}">${translateCopy("Decline")}</button>
+            <button type="button" class="btn-primary" data-tel-action="accept">${modalIsPreview ? translateCopy("Accept (Preview)") : translateCopy("Accept")}</button>
           </div>
         </div>
       `;
@@ -912,6 +914,7 @@ export function createTelemetryClient(engine, config = {}, options = {}) {
     revoke,
     openConsentModal,
     closeConsentModal,
+    refreshConsentModal: () => { if (modalOpen) renderConsentModal(); },
     isEnabled,
     isModalOpen: () => modalOpen,
     getConsentStatus,

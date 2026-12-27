@@ -7,6 +7,7 @@
  * 100% US English UI.
  */
 
+import { translateCopy, translateMessage } from "./i18n.js";
 import { formatNumber } from "./numeric.js";
 import {
   CHALLENGE_TIERS,
@@ -77,24 +78,24 @@ export function createChallengesController(engine, rootContainer) {
     }
     const info = getChallengeProgressInfo(engine.state, active, engine.config);
     const clockHtml = active.isTimed
-      ? `<span class="ch-banner-clock tabular" data-ch-clock="1">Time left: ${formatChallengeClock(info.remainingSeconds ?? 0)}</span>`
+      ? `<span class="ch-banner-clock tabular" data-ch-clock="1">${translateCopy`Time left: ${formatChallengeClock(info.remainingSeconds ?? 0)}`}</span>`
       : "";
     const warnHtml = info.warning
-      ? `<span class="ch-banner-warn">${escapeChHtml(info.warning)}</span>`
+      ? `<span class="ch-banner-warn">${escapeChHtml(translateMessage(info.warning))}</span>`
       : "";
 
     bannerEl.style.display = "flex";
     bannerEl.innerHTML = `
       <div class="ch-banner-main">
-        <span class="ch-banner-badge">ACTIVE · ${escapeChHtml(active.code)}</span>
-        <strong class="ch-banner-name">${escapeChHtml(active.name)}</strong>
-        <span class="ch-banner-goal">${escapeChHtml(info.label)}</span>
+        <span class="ch-banner-badge">${translateCopy`ACTIVE · ${escapeChHtml(active.code)}`}</span>
+        <strong class="ch-banner-name">${escapeChHtml(translateMessage(active.name))}</strong>
+        <span class="ch-banner-goal">${escapeChHtml(translateMessage(info.label))}</span>
         ${clockHtml}
         ${warnHtml}
       </div>
       <div class="ch-banner-actions">
-        <button type="button" class="btn-utility btn-sm" data-action="set-tab" data-tab="challenges">Details</button>
-        <button type="button" class="btn-utility btn-sm ch-btn-danger" data-ch-action="open-abandon">Abandon</button>
+        <button type="button" class="btn-utility btn-sm" data-action="set-tab" data-tab="challenges">${translateCopy("Details")}</button>
+        <button type="button" class="btn-utility btn-sm ch-btn-danger" data-ch-action="open-abandon">${translateCopy("Abandon")}</button>
       </div>
     `;
   }
@@ -105,7 +106,7 @@ export function createChallengesController(engine, rootContainer) {
     const clockEl = rootContainer.querySelector("[data-ch-clock='1']");
     if (!clockEl) return;
     const info = getChallengeProgressInfo(engine.state, active, engine.config);
-    clockEl.textContent = `Time left: ${formatChallengeClock(info.remainingSeconds ?? 0)}`;
+    clockEl.textContent = translateCopy`Time left: ${formatChallengeClock(info.remainingSeconds ?? 0)}`;
   }
 
   function renderTab() {
@@ -125,17 +126,17 @@ export function createChallengesController(engine, rootContainer) {
           const goalText = getChallengeGoalText(ch, config);
           const stat = state.challenges?.stats?.[ch.id];
           const progress = status === "active" ? getChallengeProgressInfo(state, ch, config) : null;
-          const statusLabel = status.charAt(0).toUpperCase() + status.slice(1);
+          const statusLabel = translateCopy(status.charAt(0).toUpperCase() + status.slice(1));
 
           let actionHtml = "";
           if (status === "active") {
-            actionHtml = `<button type="button" class="btn-secondary btn-sm ch-btn-danger" data-ch-action="open-abandon">Abandon</button>`;
+            actionHtml = `<button type="button" class="btn-secondary btn-sm ch-btn-danger" data-ch-action="open-abandon">${translateCopy("Abandon")}</button>`;
           } else if (status === "completed") {
             const perkLinkHtml = ch.perkLink
-              ? `<button type="button" class="btn-utility btn-sm" data-ch-action="jump-perk" data-perk-id="${ch.perkLink}">View ${escapeChHtml(ch.perkLink)}</button>`
+              ? `<button type="button" class="btn-utility btn-sm" data-ch-action="jump-perk" data-perk-id="${ch.perkLink}">${translateCopy`View ${escapeChHtml(ch.perkLink)}`}</button>`
               : "";
             actionHtml = `
-              <span class="ch-reward-badge">Reward Owned</span>
+              <span class="ch-reward-badge">${translateCopy("Reward Owned")}</span>
               ${perkLinkHtml}
             `;
           } else if (status === "available") {
@@ -146,25 +147,25 @@ export function createChallengesController(engine, rootContainer) {
                 class="btn-primary btn-sm"
                 data-ch-action="open-start"
                 data-challenge-id="${ch.id}"
-                ${disabledOther ? `disabled title="Finish or abandon ${escapeChHtml(activeCh.name)} first"` : ""}
-              >Start Challenge</button>
+                ${disabledOther ? `disabled title="${translateCopy`Finish or abandon ${escapeChHtml(translateMessage(activeCh.name))} first`}"` : ""}
+              >${translateCopy("Start Challenge")}</button>
             `;
           } else {
-            actionHtml = `<span class="ch-lock-reason">Requires ${reqSp} historical SP (have ${totalSp})</span>`;
+            actionHtml = `<span class="ch-lock-reason">${translateCopy`Requires ${reqSp} historical SP (have ${totalSp})`}</span>`;
           }
 
           const progressHtml = progress
             ? `
               <div class="ch-card-progress tabular">
-                <span>${escapeChHtml(progress.label)}</span>
-                ${ch.isTimed ? `<span class="ch-card-clock" data-ch-clock="1">${formatChallengeClock(progress.remainingSeconds ?? 0)} left</span>` : ""}
+                <span>${escapeChHtml(translateMessage(progress.label))}</span>
+                ${ch.isTimed ? `<span class="ch-card-clock" data-ch-clock="1">${translateCopy`${formatChallengeClock(progress.remainingSeconds ?? 0)} left`}</span>` : ""}
               </div>
-              ${progress.warning ? `<div class="ch-card-warning">${escapeChHtml(progress.warning)}</div>` : ""}
+              ${progress.warning ? `<div class="ch-card-warning">${escapeChHtml(translateMessage(progress.warning))}</div>` : ""}
             `
             : "";
 
           const statLine = stat && (stat.attempts > 0 || stat.wins > 0)
-            ? `<div class="ch-card-meta tabular">Attempts: ${stat.attempts} · Wins: ${stat.wins} · Fails: ${stat.fails}${stat.bestTime != null ? ` · Best: ${formatChallengeClock(stat.bestTime)}` : ""}</div>`
+            ? `<div class="ch-card-meta tabular">${translateCopy`Attempts: ${stat.attempts} · Wins: ${stat.wins} · Fails: ${stat.fails}${stat.bestTime != null ? translateCopy` · Best: ${formatChallengeClock(stat.bestTime)}` : ""}`}</div>`
             : "";
 
           return `
@@ -172,13 +173,13 @@ export function createChallengesController(engine, rootContainer) {
               <div class="ch-card-top">
                 <div class="ch-card-heading">
                   <span class="ch-card-code">${escapeChHtml(ch.code)}</span>
-                  <h4 class="ch-card-title">${escapeChHtml(ch.name)}</h4>
+                  <h4 class="ch-card-title">${escapeChHtml(translateMessage(ch.name))}</h4>
                 </div>
                 <span class="ch-status-pill ch-status-pill--${status}">${statusLabel}</span>
               </div>
-              <p class="ch-card-goal">${escapeChHtml(goalText)}</p>
-              <p class="ch-card-restrictions"><strong>Restrictions:</strong> ${escapeChHtml(ch.restrictions)}</p>
-              <p class="ch-card-reward"><strong>Reward:</strong> ${escapeChHtml(ch.rewardText)}</p>
+              <p class="ch-card-goal">${escapeChHtml(translateMessage(goalText))}</p>
+              <p class="ch-card-restrictions"><strong>${translateCopy("Restrictions:")}</strong> ${escapeChHtml(translateMessage(ch.restrictions))}</p>
+              <p class="ch-card-reward"><strong>${translateCopy("Reward:")}</strong> ${escapeChHtml(translateMessage(ch.rewardText))}</p>
               ${progressHtml}
               ${statLine}
               <div class="ch-card-actions">${actionHtml}</div>
@@ -190,9 +191,9 @@ export function createChallengesController(engine, rootContainer) {
       return `
         <section class="ch-tier-section">
           <div class="ch-tier-header">
-            <h3>${escapeChHtml(tier.label)}</h3>
+            <h3>${escapeChHtml(translateMessage(tier.label))}</h3>
             <span class="ch-tier-gate ${unlocked ? "ch-tier-gate--open" : ""}">
-              ${unlocked ? `Unlocked (${reqSp} SP)` : `Unlocks at ${reqSp} historical SP (${totalSp}/${reqSp})`}
+              ${unlocked ? translateCopy`Unlocked (${reqSp} SP)` : translateCopy`Unlocks at ${reqSp} historical SP (${totalSp}/${reqSp})`}
             </span>
           </div>
           <div class="ch-grid">${cards}</div>
@@ -204,16 +205,16 @@ export function createChallengesController(engine, rootContainer) {
       <div class="ch-panel">
         <div class="ch-header">
           <div>
-            <p class="eyebrow">CHALLENGES</p>
-            <h2>Energy Challenges</h2>
-            <p class="muted">Complete self-contained constraint runs to permanently unlock AutoCalculators, presets, and advanced Automation perks. Only one Challenge can be active at a time.</p>
+            <p class="eyebrow">${translateCopy("CHALLENGES")}</p>
+            <h2>${translateCopy("Energy Challenges")}</h2>
+            <p class="muted">${translateCopy("Complete self-contained constraint runs to permanently unlock AutoCalculators, presets, and advanced Automation perks. Only one Challenge can be active at a time.")}</p>
           </div>
           <div class="ch-header-summary tabular">
-            <div><span class="muted">Completed</span> <strong>${Object.keys(state.challenges?.completed ?? {}).length} / ${ENERGY_CHALLENGES.length}</strong></div>
-            <div><span class="muted">Historical SP</span> <strong>${totalSp} SP</strong></div>
+            <div><span class="muted">${translateCopy("Completed")}</span> <strong>${Object.keys(state.challenges?.completed ?? {}).length} / ${ENERGY_CHALLENGES.length}</strong></div>
+            <div><span class="muted">${translateCopy("Historical SP")}</span> <strong>${totalSp} SP</strong></div>
           </div>
         </div>
-        ${activeCh ? `<div class="ch-active-callout"><strong>Active:</strong> ${escapeChHtml(activeCh.code)} ${escapeChHtml(activeCh.name)} — Particle Synthesis is disabled until you finish or abandon this attempt.</div>` : ""}
+        ${activeCh ? `<div class="ch-active-callout"><strong>${translateCopy("Active:")}</strong> ${translateCopy`${escapeChHtml(activeCh.code)} ${escapeChHtml(translateMessage(activeCh.name))} — Particle Synthesis is disabled until you finish or abandon this attempt.`}</div>` : ""}
         ${tierBlocks}
       </div>
     `;
@@ -232,15 +233,15 @@ export function createChallengesController(engine, rootContainer) {
         host.innerHTML = `
           <div class="ch-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="ch-start-title">
             <div class="ch-modal">
-              <p class="eyebrow">${escapeChHtml(def.code)} · TIER ${def.tier}</p>
-              <h3 id="ch-start-title">${escapeChHtml(def.name)}</h3>
-              <p><strong>Goal:</strong> ${escapeChHtml(getChallengeGoalText(def, config))}</p>
-              <p><strong>Restrictions:</strong> ${escapeChHtml(def.restrictions)}</p>
-              <p><strong>Reward:</strong> ${escapeChHtml(def.rewardText)}</p>
-              <div class="ch-warning-box">${escapeChHtml(CHALLENGE_START_WARNING)}</div>
+              <p class="eyebrow">${translateCopy`${escapeChHtml(def.code)} · TIER ${def.tier}`}</p>
+              <h3 id="ch-start-title">${escapeChHtml(translateMessage(def.name))}</h3>
+              <p><strong>${translateCopy("Goal:")}</strong> ${escapeChHtml(translateMessage(getChallengeGoalText(def, config)))}</p>
+              <p><strong>${translateCopy("Restrictions:")}</strong> ${escapeChHtml(translateMessage(def.restrictions))}</p>
+              <p><strong>${translateCopy("Reward:")}</strong> ${escapeChHtml(translateMessage(def.rewardText))}</p>
+              <div class="ch-warning-box">${escapeChHtml(translateMessage(CHALLENGE_START_WARNING))}</div>
               <div class="ch-modal-actions">
-                <button type="button" class="btn-secondary" id="ch-modal-cancel" data-ch-action="cancel-start">Cancel</button>
-                <button type="button" class="btn-primary ch-btn-danger" id="ch-modal-confirm" data-ch-action="confirm-start" data-challenge-id="${def.id}">Reset &amp; Start</button>
+                <button type="button" class="btn-secondary" id="ch-modal-cancel" data-ch-action="cancel-start">${translateCopy("Cancel")}</button>
+                <button type="button" class="btn-primary ch-btn-danger" id="ch-modal-confirm" data-ch-action="confirm-start" data-challenge-id="${def.id}">${translateCopy("Reset &amp; Start")}</button>
               </div>
             </div>
           </div>
@@ -256,12 +257,12 @@ export function createChallengesController(engine, rootContainer) {
         host.innerHTML = `
           <div class="ch-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="ch-abandon-title">
             <div class="ch-modal">
-              <p class="eyebrow">ABANDON CHALLENGE</p>
-              <h3 id="ch-abandon-title">Abandon ${escapeChHtml(active.name)}?</h3>
-              <p>Your current run, Energy, and devices will be preserved. No reward will be granted, and restrictions will be removed immediately.</p>
+              <p class="eyebrow">${translateCopy("ABANDON CHALLENGE")}</p>
+              <h3 id="ch-abandon-title">${translateCopy`Abandon ${escapeChHtml(translateMessage(active.name))}?`}</h3>
+              <p>${translateCopy("Your current run, Energy, and devices will be preserved. No reward will be granted, and restrictions will be removed immediately.")}</p>
               <div class="ch-modal-actions">
-                <button type="button" class="btn-secondary" id="ch-abandon-cancel" data-ch-action="cancel-abandon">Cancel</button>
-                <button type="button" class="btn-primary ch-btn-danger" data-ch-action="confirm-abandon">Abandon Challenge</button>
+                <button type="button" class="btn-secondary" id="ch-abandon-cancel" data-ch-action="cancel-abandon">${translateCopy("Cancel")}</button>
+                <button type="button" class="btn-primary ch-btn-danger" data-ch-action="confirm-abandon">${translateCopy("Abandon Challenge")}</button>
               </div>
             </div>
           </div>
@@ -278,12 +279,12 @@ export function createChallengesController(engine, rootContainer) {
         <div class="ch-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="ch-result-title">
           <div class="ch-modal ch-modal--${isWin ? "win" : "fail"}">
             <p class="eyebrow">${escapeChHtml(pending.code)}</p>
-            <h3 id="ch-result-title">${isWin ? "Challenge Complete" : "Challenge Failed"}: ${escapeChHtml(pending.name)}</h3>
-            <p><strong>${isWin ? "Result" : "Cause"}:</strong> ${escapeChHtml(pending.cause || "")}</p>
-            ${pending.observed ? `<p class="tabular"><strong>Observed:</strong> ${escapeChHtml(pending.observed)} · <strong>Target:</strong> ${escapeChHtml(pending.target || "")}</p>` : ""}
-            ${isWin ? `<div class="ch-reward-box"><strong>Permanent Reward Granted:</strong> ${escapeChHtml(pending.rewardText || "")}</div>` : `<p class="muted">No reward granted. Your current run has been preserved and all restrictions have been lifted.</p>`}
+            <h3 id="ch-result-title">${isWin ? translateCopy("Challenge Complete") : translateCopy("Challenge Failed")}: ${escapeChHtml(translateMessage(pending.name))}</h3>
+            <p><strong>${isWin ? translateCopy("Result") : translateCopy("Cause")}:</strong> ${escapeChHtml(translateMessage(pending.cause || ""))}</p>
+            ${pending.observed ? `<p class="tabular"><strong>${translateCopy("Observed:")}</strong> ${escapeChHtml(translateMessage(pending.observed))} · <strong>${translateCopy("Target:")}</strong> ${escapeChHtml(translateMessage(pending.target || ""))}</p>` : ""}
+            ${isWin ? `<div class="ch-reward-box"><strong>${translateCopy("Permanent Reward Granted:")}</strong> ${escapeChHtml(translateMessage(pending.rewardText || ""))}</div>` : `<p class="muted">${translateCopy("No reward granted. Your current run has been preserved and all restrictions have been lifted.")}</p>`}
             <div class="ch-modal-actions">
-              <button type="button" class="btn-primary" data-ch-action="dismiss-result">Continue</button>
+              <button type="button" class="btn-primary" data-ch-action="dismiss-result">${translateCopy("Continue")}</button>
             </div>
           </div>
         </div>
@@ -345,7 +346,7 @@ export function createChallengesController(engine, rootContainer) {
 
     const presetsHtml = `
       <div class="ch-presets-header">
-        <h4>Device Presets <span class="muted">(EC01 Reward — 5 persistent slots)</span></h4>
+        <h4>${translateCopy("Device Presets")} <span class="muted">${translateCopy("(EC01 Reward — 5 persistent slots)")}</span></h4>
       </div>
       <div class="ch-presets-grid">
         ${presets.map((p, i) => {
@@ -354,8 +355,8 @@ export function createChallengesController(engine, rootContainer) {
           return `
             <div class="ch-preset-slot ${i === activeIdx ? "ch-preset-slot--active" : ""}" data-preset-slot="${i}">
               <div class="ch-preset-top">
-                <input type="text" class="ch-preset-name" data-preset-field="name" data-idx="${i}" value="${escapeChHtml(p.name)}" maxlength="32" aria-label="Preset ${i + 1} name" />
-                <button type="button" class="btn-primary btn-sm" data-ch-action="apply-device-preset" data-idx="${i}">Apply</button>
+                <input type="text" class="ch-preset-name" data-preset-field="name" data-idx="${i}" value="${escapeChHtml(p.name)}" maxlength="32" aria-label="${translateCopy`Preset ${i + 1} name`}" />
+                <button type="button" class="btn-primary btn-sm" data-ch-action="apply-device-preset" data-idx="${i}">${translateCopy("Apply")}</button>
               </div>
               <div class="ch-preset-weights">
                 ${STUDY_TIE_BREAK.map((t) => `
@@ -367,21 +368,21 @@ export function createChallengesController(engine, rootContainer) {
               </div>
               <div class="ch-preset-targets">
                 <label>
-                  <span>Micro:</span>
+                  <span>${translateCopy("Micro:")}</span>
                   <select data-preset-field="micro" data-idx="${i}">
                     ${STUDY_TIE_BREAK.map((t) => `<option value="${t}" ${p.microTarget === t ? "selected" : ""}>${t}</option>`).join("")}
                   </select>
                 </label>
                 ${hasS12 ? `
                   <label>
-                    <span>2nd:</span>
+                    <span>${translateCopy("2nd:")}</span>
                     <select data-preset-field="secondary" data-idx="${i}">
-                      <option value="" ${!p.secondaryTarget ? "selected" : ""}>None</option>
+                      <option value="" ${!p.secondaryTarget ? "selected" : ""}>${translateCopy("None")}</option>
                       ${STUDY_TIE_BREAK.map((t) => `<option value="${t}" ${p.secondaryTarget === t ? "selected" : ""}>${t}</option>`).join("")}
                     </select>
                   </label>
                 ` : ""}
-                <button type="button" class="btn-utility btn-sm" data-ch-action="save-device-preset" data-idx="${i}">Save</button>
+                <button type="button" class="btn-utility btn-sm" data-ch-action="save-device-preset" data-idx="${i}">${translateCopy("Save")}</button>
               </div>
               <div class="ch-preset-preview tabular">${escapeChHtml(previewStr)}</div>
             </div>

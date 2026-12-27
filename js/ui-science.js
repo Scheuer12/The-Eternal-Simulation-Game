@@ -12,6 +12,7 @@
  *  - Automation & Transistor Presets subtab (editable during active runs)
  */
 
+import { isPtBr, translateCopy, translateMessage } from "./i18n.js";
 import { formatEnergy, formatNumber, big } from "./numeric.js";
 import { calculateEnergyEraProgress } from "./formulas.js";
 import {
@@ -85,7 +86,7 @@ function escapeHtml(str) {
 
 function getBranchLabel(branchId, quantumRevealed) {
   if (branchId === "quantum" && !quantumRevealed) return "???";
-  return BRANCH_LABEL_MAP.get(branchId) || (branchId ? branchId[0].toUpperCase() + branchId.slice(1) : "");
+  return translateCopy(BRANCH_LABEL_MAP.get(branchId) || (branchId ? branchId[0].toUpperCase() + branchId.slice(1) : ""));
 }
 
 /**
@@ -200,7 +201,7 @@ function buildGraphEdgesSvg(visibleNodes, layout, hoveredId, activeSet) {
       badges.push({
         x: tx,
         y: ty - 20,
-        label: "AND",
+        label: translateCopy("AND"),
         met: q1Met && q2Met,
       });
       continue;
@@ -255,7 +256,7 @@ function buildGraphEdgesSvg(visibleNodes, layout, hoveredId, activeSet) {
       badges.push({
         x: tx,
         y: junctionY,
-        label: node.requiresMode === "OR" ? "OR" : "AND",
+        label: node.requiresMode === "OR" ? translateCopy("OR") : translateCopy("AND"),
         met: node.requiresMode === "OR" ? anyMet : allMet,
       });
     }
@@ -278,7 +279,7 @@ export function createScienceController(engine, rootContainer) {
   let subtab = "perks"; // 'perks' | 'automation'
   let branchFilter = "all";
   let confirmModalOpen = false;
-  let lastFeedback = "";
+  let lastFeedback = null;
   let lastFeedbackTone = ""; // 'ok' | 'err' | ''
   let hoveredNodeId = null;
 
@@ -384,23 +385,23 @@ export function createScienceController(engine, rootContainer) {
 
     switch (node.id) {
       case "root":
-        return `Micro Base: ${activeNow.has("root") ? "1.21" : "1.12"} → 1.21`;
+        return translateCopy`Micro Base: ${activeNow.has("root") ? "1.21" : "1.12"} → 1.21`;
       case "s1":
-        return `Base Study Dur: ${activeNow.has("s1") ? "0.40s" : "0.50s"} → 0.40s`;
+        return translateCopy`Base Study Dur: ${activeNow.has("s1") ? "0.40s" : "0.50s"} → 0.40s`;
       case "s10":
-        return `Conv. Cost: ${calculateEffectiveConversionFactor(state, engine.config)} → max(8, base − 2 − q3)`;
+        return translateCopy`Conv. Cost: ${calculateEffectiveConversionFactor(state, engine.config)} → max(8, base − 2 − q3)`;
       case "e10": {
         const sp = state.science?.totalSp ?? 0;
-        return `Mult at ${sp} SP: ${formatNumber(big(1.12).pow(sp), 2)}x`;
+        return translateCopy`Mult at ${sp} SP: ${formatNumber(big(1.12).pow(sp), 2)}x`;
       }
       case "q1":
-        return `Current bonus: ${qNow.q1StudyMult.toFixed(3)}x`;
+        return translateCopy`Current bonus: ${qNow.q1StudyMult.toFixed(3)}x`;
       case "q2":
-        return `Current bonus: ${qNow.q2ProdMult.toFixed(3)}x`;
+        return translateCopy`Current bonus: ${qNow.q2ProdMult.toFixed(3)}x`;
       case "q3":
-        return `Current discount: −${qNow.q3Discount}`;
+        return translateCopy`Current discount: −${qNow.q3Discount}`;
       case "q5":
-        return `Current cost mult: ×${qNow.q5CostMult.toFixed(4)}`;
+        return translateCopy`Current cost mult: ×${qNow.q5CostMult.toFixed(4)}`;
       default:
         return "";
     }
@@ -428,67 +429,67 @@ export function createScienceController(engine, rootContainer) {
     const singleClick = Boolean(state.science?.singleClickAllocate);
 
     const statusLabel = owned
-      ? `<span class="sci-tip-badge sci-tip-badge--owned">OWNED</span>`
+      ? `<span class="sci-tip-badge sci-tip-badge--owned">${translateCopy("OWNED")}</span>`
       : addCheck.ok
-        ? `<span class="sci-tip-badge sci-tip-badge--avail">AVAILABLE</span>`
-        : `<span class="sci-tip-badge">${escapeHtml(addCheck.blockType === "quarks" ? "LOW Q" : addCheck.blockType === "sp" || addCheck.blockType === "sp_and_quarks" ? "NO SP" : "LOCKED")}</span>`;
+        ? `<span class="sci-tip-badge sci-tip-badge--avail">${translateCopy("AVAILABLE")}</span>`
+        : `<span class="sci-tip-badge">${escapeHtml(addCheck.blockType === "quarks" ? translateCopy("LOW Q") : addCheck.blockType === "sp" || addCheck.blockType === "sp_and_quarks" ? translateCopy("NO SP") : translateCopy("LOCKED"))}</span>`;
 
     const prereqHtml =
       node.requires.length === 0
-        ? `<span class="muted">None (core node)</span>`
+        ? `<span class="muted">${translateCopy("None (core node)")}</span>`
         : node.requires
             .map((reqId) => {
               const rn = SCIENCE_NODE_MAP.get(reqId);
               const rMet = budget.activeSet.has(reqId);
               const rRev = isNodeRevealed(rn, revealCtx);
-              return `<span class="sci-tip-prereq ${rMet ? "sci-tip-prereq--met" : ""}">${escapeHtml(rRev ? rn.name : "???")} ${rMet ? "✓" : "✗"}</span>`;
+              return `<span class="sci-tip-prereq ${rMet ? "sci-tip-prereq--met" : ""}">${escapeHtml(rRev ? translateCopy(rn.name) : "???")} ${rMet ? "✓" : "✗"}</span>`;
             })
-            .join(`<span class="sci-prereq-op">${node.requiresMode}</span>`);
+            .join(`<span class="sci-prereq-op">${translateCopy(node.requiresMode)}</span>`);
 
     const actionHint = owned
-      ? `<div class="sci-tip-hint sci-tip-hint--owned">Already allocated</div>`
+      ? `<div class="sci-tip-hint sci-tip-hint--owned">${translateCopy("Already allocated")}</div>`
       : !state.science?.unlocked
-        ? `<div class="sci-tip-hint">Complete a Particle Synthesis to allocate SP</div>`
+        ? `<div class="sci-tip-hint">${translateCopy("Complete a Particle Synthesis to allocate SP")}</div>`
         : addCheck.ok
-          ? `<div class="sci-tip-hint sci-tip-hint--ready">${singleClick ? "Click to allocate" : "Double-click to allocate"} (${node.cost} SP)</div>`
-          : `<div class="sci-tip-hint sci-tip-hint--blocked">${escapeHtml(addCheck.reason)}</div>`;
+          ? `<div class="sci-tip-hint sci-tip-hint--ready">${translateCopy`${singleClick ? translateCopy("Click to allocate") : translateCopy("Double-click to allocate")} (${node.cost} SP)`}</div>`
+          : `<div class="sci-tip-hint sci-tip-hint--blocked">${escapeHtml(translateMessage(addCheck.reason))}</div>`;
 
     el.innerHTML = `
       <div class="sci-tip-head">
         <span class="sci-branch-text--${node.branch} sci-tip-branch">${escapeHtml(getBranchLabel(node.branch, quantumRevealed).toUpperCase())}</span>
         ${statusLabel}
       </div>
-      <div class="sci-tip-title">${escapeHtml(node.name)} <span class="sci-tip-cost tabular">(${node.cost} SP)</span></div>
+      <div class="sci-tip-title">${escapeHtml(translateMessage(node.name))} <span class="sci-tip-cost tabular">${translateCopy`(${node.cost} SP)`}</span></div>
       <div class="sci-tip-block">
-        <div class="sci-tip-label">Description</div>
-        <p class="sci-tip-desc">${escapeHtml(displayInfo.effectSummary)}</p>
+        <div class="sci-tip-label">${translateCopy("Description")}</div>
+        <p class="sci-tip-desc">${escapeHtml(translateMessage(displayInfo.effectSummary))}</p>
       </div>
       ${minQ > 0 ? `
         <div class="sci-tip-block tabular">
-          <div class="sci-tip-label">Required Quarks</div>
-          <div>Min: <strong>${formatNumber(minQ, 0)} Q</strong> · Current: <strong style="color:${curQ.gte(minQ) ? "var(--tes-teal)" : "var(--tes-danger)"};">${formatNumber(curQ, 2)} Q</strong></div>
+          <div class="sci-tip-label">${translateCopy("Required Quarks")}</div>
+          <div>${translateCopy("Min:")} <strong>${formatNumber(minQ, 0)} Q</strong> ${translateCopy("· Current:")} <strong style="color:${curQ.gte(minQ) ? "var(--tes-teal)" : "var(--tes-danger)"};">${formatNumber(curQ, 2)} Q</strong></div>
         </div>
       ` : ""}
       ${reqPeak > 0 ? `
         <div class="sci-tip-block tabular">
-          <div class="sci-tip-label">Peak Energy Gate (since Synthesis)</div>
-          <div>Req: <strong>${formatEnergy(reqPeak)}</strong> · Peak: <strong style="color:${peakE.gte(reqPeak) || owned ? "var(--tes-teal)" : "var(--tes-danger)"};">${formatEnergy(peakE)}</strong></div>
+          <div class="sci-tip-label">${translateCopy("Peak Energy Gate (since Synthesis)")}</div>
+          <div>${translateCopy("Req:")} <strong>${formatEnergy(reqPeak)}</strong> ${translateCopy("· Peak:")} <strong style="color:${peakE.gte(reqPeak) || owned ? "var(--tes-teal)" : "var(--tes-danger)"};">${formatEnergy(peakE)}</strong></div>
         </div>
       ` : ""}
       ${reqCh ? `
         <div class="sci-tip-block">
-          <div class="sci-tip-label">Challenge Requirement</div>
-          <div>${reqCh.toUpperCase()}: <strong style="color:${state.challenges?.completed?.[reqCh] ? "var(--tes-teal)" : "var(--tes-danger)"};">${state.challenges?.completed?.[reqCh] ? "Completed ✓" : "Not completed"}</strong></div>
+          <div class="sci-tip-label">${translateCopy("Challenge Requirement")}</div>
+          <div>${reqCh.toUpperCase()}: <strong style="color:${state.challenges?.completed?.[reqCh] ? "var(--tes-teal)" : "var(--tes-danger)"};">${state.challenges?.completed?.[reqCh] ? translateCopy("Completed ✓") : translateCopy("Not completed")}</strong></div>
         </div>
       ` : ""}
       ${node.requiresMilestone === "energy1e62" ? `
         <div class="sci-tip-block">
-          <div class="sci-tip-label">Era Milestone</div>
-          <div>100e60 J (1e62 J): ${revealCtx.milestone1e62 ? "Reached ✓" : "Not yet reached"}</div>
+          <div class="sci-tip-label">${translateCopy("Era Milestone")}</div>
+          <div>100e60 J (1e62 J): ${revealCtx.milestone1e62 ? translateCopy("Reached ✓") : translateCopy("Not yet reached")}</div>
         </div>
       ` : ""}
       <div class="sci-tip-block">
-        <div class="sci-tip-label">Prerequisites (${node.requiresMode})</div>
+        <div class="sci-tip-label">${translateCopy`Prerequisites (${translateCopy(node.requiresMode)})`}</div>
         <div class="sci-tip-prereqs">${prereqHtml}</div>
       </div>
       ${actionHint}
@@ -542,7 +543,7 @@ export function createScienceController(engine, rootContainer) {
     const res = engine.openSynthesisPlanning();
     if (!res.ok) return res;
     confirmModalOpen = true;
-    lastFeedback = "";
+    lastFeedback = null;
     lastFeedbackTone = "";
     hideTooltip();
     render(true);
@@ -552,7 +553,7 @@ export function createScienceController(engine, rootContainer) {
   function closeSynthesisModal() {
     engine.cancelSynthesisPlanning();
     confirmModalOpen = false;
-    lastFeedback = "";
+    lastFeedback = null;
     lastFeedbackTone = "";
     render(true);
   }
@@ -561,7 +562,7 @@ export function createScienceController(engine, rootContainer) {
     const res = engine.allocateSciencePerk(nodeId);
     if (res.ok) {
       const nodeName = SCIENCE_NODE_MAP.get(nodeId)?.name ?? nodeId;
-      lastFeedback = `Allocated: ${nodeName}`;
+      lastFeedback = () => translateCopy`Allocated: ${translateCopy(nodeName)}`;
       lastFeedbackTone = "ok";
       hideTooltip();
       if (res.unlockedGeneratorNow) {
@@ -570,11 +571,11 @@ export function createScienceController(engine, rootContainer) {
       window.__TES_RENDERER__?.render?.();
       render(true);
     } else {
-      lastFeedback = res.reason || "Cannot allocate perk.";
+      lastFeedback = () => res.reason ? translateMessage(res.reason) : translateCopy("Cannot allocate perk.");
       lastFeedbackTone = "err";
       const fb = hostEl?.querySelector('[data-sci-field="feedback"]');
       if (fb) {
-        fb.textContent = lastFeedback;
+        fb.textContent = lastFeedback?.() ?? "";
         fb.className = "sci-feedback sci-feedback--err";
         fb.style.display = "inline-flex";
       }
@@ -590,28 +591,28 @@ export function createScienceController(engine, rootContainer) {
     const addCheck = canAddNode(node.id, budget.activeSet, budget.total, revealCtx);
 
     let statusKey = "locked";
-    let statusText = "LOCKED";
+    let statusText = translateCopy("LOCKED");
     if (owned) {
       statusKey = "owned";
-      statusText = "OWNED";
+      statusText = translateCopy("OWNED");
     } else if (addCheck.ok) {
       statusKey = "available";
-      statusText = "OPEN";
+      statusText = translateCopy("OPEN");
     } else if (addCheck.blockType === "challenge") {
       statusKey = "locked";
-      statusText = reqCh ? reqCh.toUpperCase() : "CHAL";
+      statusText = reqCh ? reqCh.toUpperCase() : translateCopy("CHAL");
     } else if (addCheck.blockType === "peak_energy") {
       statusKey = "locked";
-      statusText = "PEAK E";
+      statusText = translateCopy("PEAK E");
     } else if (addCheck.blockType === "sp_and_quarks") {
       statusKey = "nosp";
       statusText = "SP+Q";
     } else if (addCheck.blockType === "quarks") {
       statusKey = "lowq";
-      statusText = "LOW Q";
+      statusText = translateCopy("LOW Q");
     } else if (prereqsMet && addCheck.blockType === "sp") {
       statusKey = "nosp";
-      statusText = "NO SP";
+      statusText = translateCopy("NO SP");
     }
 
     const qPart = minQ > 0 ? ` · ${formatNumber(minQ, 0)}Q` : "";
@@ -628,14 +629,14 @@ export function createScienceController(engine, rootContainer) {
         style="left:${pos.x}px; top:${pos.y}px; width:${NODE_W}px; height:${NODE_H}px;"
         data-sci-action="node-click"
         data-node-id="${node.id}"
-        aria-label="${escapeHtml(`${node.name} (${node.cost} SP${qPart}${extraBadge}) — ${statusText}`)}"
+        aria-label="${escapeHtml(translateCopy`${translateCopy(node.name)} (${node.cost} SP${qPart}${extraBadge}) — ${statusText}`)}"
       >
         <div class="sci-node-top">
           <span class="sci-node-cost tabular">${node.cost} SP${qPart}${extraBadge}</span>
           <span class="sci-node-badge">${statusText}</span>
         </div>
         <div class="sci-node-bottom">
-          <div class="sci-node-name">${escapeHtml(node.name)}</div>
+          <div class="sci-node-name">${escapeHtml(translateMessage(node.name))}</div>
           <span class="sci-node-id" aria-hidden="true">${escapeHtml(node.id)}</span>
         </div>
       </button>
@@ -665,8 +666,8 @@ export function createScienceController(engine, rootContainer) {
     if (!hasA1 && !hasS12) {
       return `
         <div class="sci-auto-empty">
-          <h3>Automation Locked</h3>
-          <p>Allocate <strong>Auto Buyer (a1)</strong> in the Life Quality branch to unlock cycle-based automation.</p>
+          <h3>${translateCopy("Automation Locked")}</h3>
+          <p>${translateCopy("Allocate")} <strong>${translateCopy("Auto Buyer (a1)")}</strong> ${translateCopy("in the Life Quality branch to unlock cycle-based automation.")}</p>
         </div>
       `;
     }
@@ -682,27 +683,27 @@ export function createScienceController(engine, rootContainer) {
           <div class="sci-auto-device-row">
             <label class="sci-auto-check">
               <input type="checkbox" data-sci-auto-device-enable="${deviceId}" ${checked ? "checked" : ""} />
-              <span>${escapeHtml(el.name)}</span>
+              <span>${escapeHtml(translateMessage(el.name))}</span>
             </label>
             ${hasA2 && !el.unique ? `
               <select class="sci-input sci-input--sm" data-sci-auto-device-mode="${deviceId}">
-                <option value="unit" ${curMode === "unit" ? "selected" : ""}>Buy 1</option>
-                <option value="bulk10" ${curMode === "bulk10" ? "selected" : ""}>Buy 10</option>
-                <option value="max" ${curMode === "max" ? "selected" : ""}>Buy Max</option>
+                <option value="unit" ${curMode === "unit" ? "selected" : ""}>${translateCopy("Buy 1")}</option>
+                <option value="bulk10" ${curMode === "bulk10" ? "selected" : ""}>${translateCopy("Buy 10")}</option>
+                <option value="max" ${curMode === "max" ? "selected" : ""}>${translateCopy("Buy Max")}</option>
               </select>
-            ` : `<span class="muted" style="font-size:0.75rem;">${el.unique ? "Unique" : "1 / cycle"}</span>`}
+            ` : `<span class="muted" style="font-size:0.75rem;">${el.unique ? translateCopy("Unique") : translateCopy("1 / cycle")}</span>`}
             <input
               type="number"
               min="0"
-              placeholder="${el.unique ? "1" : "No limit"}"
+              placeholder="${el.unique ? "1" : translateCopy("No limit")}"
               value="${limitVal}"
               class="sci-input sci-input--sm"
               data-sci-auto-device-limit="${deviceId}"
               ${el.unique ? "disabled" : ""}
             />
             <div class="sci-btn-row">
-              <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="move-auto-device" data-device-id="${deviceId}" data-dir="-1" ${idx === 0 ? "disabled" : ""} aria-label="Move up">↑</button>
-              <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="move-auto-device" data-device-id="${deviceId}" data-dir="1" ${idx === auto.buyOrder.length - 1 ? "disabled" : ""} aria-label="Move down">↓</button>
+              <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="move-auto-device" data-device-id="${deviceId}" data-dir="-1" ${idx === 0 ? "disabled" : ""} aria-label="${translateCopy("Move up")}">↑</button>
+              <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="move-auto-device" data-device-id="${deviceId}" data-dir="1" ${idx === auto.buyOrder.length - 1 ? "disabled" : ""} aria-label="${translateCopy("Move down")}">↓</button>
             </div>
           </div>
         `;
@@ -712,14 +713,14 @@ export function createScienceController(engine, rootContainer) {
     const bpPreview = hasA8 ? evaluateBackpropagatorAutoBuy(state, engine.config, auto) : null;
 
     const rulesRows = (auto.rules ?? []).map((r, idx) => {
-      const waitMsg = auto.ruleWaitReasons?.[r.id] || "Pending next cycle";
+      const waitMsg = auto.ruleWaitReasons?.[r.id] || translateCopy("Pending next cycle");
       return `
         <div class="sci-routing-row" style="grid-template-columns: auto 1fr auto auto auto auto;">
-          <input type="checkbox" data-sci-rule-toggle="${r.id}" ${r.enabled ? "checked" : ""} aria-label="Enable rule ${idx + 1}" />
+          <input type="checkbox" data-sci-rule-toggle="${r.id}" ${r.enabled ? "checked" : ""} aria-label="${translateCopy`Enable rule ${idx + 1}`}" />
           <span class="tabular" style="font-size:0.78rem;">
-            <strong>${idx + 1}.</strong> If <em>${escapeHtml(r.trigger)}</em> ${escapeHtml(r.op)} ${r.value} →
-            <strong>${r.action === "switchPreset" ? `Preset ${Number(r.targetValue) + 1}` : `${r.action === "switchSecondaryTarget" ? "2nd Target" : "Target"} ${escapeHtml(r.targetValue)}`}</strong>
-            <span class="muted">(${escapeHtml(r.scope)} · ${escapeHtml(waitMsg)})</span>
+            <strong>${idx + 1}.</strong> ${translateCopy("If")} <em>${escapeHtml(isPtBr() ? translateCopy(RULE_TRIGGER_TYPES.find(type => type.id === r.trigger)?.label ?? r.trigger) : r.trigger)}</em> ${escapeHtml(r.op)} ${r.value} →
+            <strong>${r.action === "switchPreset" ? translateCopy`Preset ${Number(r.targetValue) + 1}` : `${r.action === "switchSecondaryTarget" ? translateCopy("2nd Target") : translateCopy("Target")} ${escapeHtml(r.targetValue)}`}</strong>
+            <span class="muted">(${escapeHtml(isPtBr() ? translateCopy(RULE_SCOPES.find(scope => scope.id === r.scope)?.label ?? r.scope) : r.scope)} · ${escapeHtml(translateMessage(waitMsg))})</span>
           </span>
           <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="move-rule" data-rule-id="${r.id}" data-dir="-1" ${idx === 0 ? "disabled" : ""}>↑</button>
           <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="move-rule" data-rule-id="${r.id}" data-dir="1" ${idx === auto.rules.length - 1 ? "disabled" : ""}>↓</button>
@@ -732,41 +733,41 @@ export function createScienceController(engine, rootContainer) {
       <div class="sci-auto-grid">
         <section class="sci-auto-card">
           <div class="sci-auto-card-head">
-            <h3>Automation Controller</h3>
+            <h3>${translateCopy("Automation Controller")}</h3>
             <label class="sci-toggle">
               <input type="checkbox" data-sci-auto-toggle="masterEnabled" ${auto.masterEnabled ? "checked" : ""} ${hasA1 ? "" : "disabled"} />
               <span>${auto.masterEnabled ? "ON" : "OFF"}</span>
             </label>
           </div>
           <div class="sci-auto-status-row tabular">
-            <span>Cycle: <strong>${intervalInfo.intervalMs} ms</strong> (${escapeHtml(intervalInfo.source)})</span>
-            <span>Global: <strong>${intervalInfo.globalIntervalMs} ms</strong></span>
+            <span>${translateCopy("Cycle:")} <strong>${intervalInfo.intervalMs} ms</strong> (${escapeHtml(translateMessage(intervalInfo.source))})</span>
+            <span>${translateCopy("Global:")} <strong>${intervalInfo.globalIntervalMs} ms</strong></span>
           </div>
           <div class="sci-btn-row" style="margin-top:6px; gap:8px; align-items:center;">
-            <span class="muted" style="font-size:0.75rem;">Slow override (ms, min ${intervalInfo.globalIntervalMs}):</span>
-            <input type="number" min="${intervalInfo.globalIntervalMs}" step="100" placeholder="Global (${intervalInfo.globalIntervalMs})" value="${auto.cycleOverrideMs != null && auto.cycleOverrideMs > intervalInfo.globalIntervalMs ? auto.cycleOverrideMs : ""}" title="Minimum ${intervalInfo.globalIntervalMs} ms. Unlock Clock Divider (a4), Servo Motors (a7), Photonics (a10), or Singularity (a14) to run faster." class="sci-input sci-input--sm" data-sci-auto-override />
+            <span class="muted" style="font-size:0.75rem;">${translateCopy`Slow override (ms, min ${intervalInfo.globalIntervalMs}):`}</span>
+            <input type="number" min="${intervalInfo.globalIntervalMs}" step="100" placeholder="${translateCopy`Global (${intervalInfo.globalIntervalMs})`}" value="${auto.cycleOverrideMs != null && auto.cycleOverrideMs > intervalInfo.globalIntervalMs ? auto.cycleOverrideMs : ""}" title="${translateCopy`Minimum ${intervalInfo.globalIntervalMs} ms. Unlock Clock Divider (a4), Servo Motors (a7), Photonics (a10), or Singularity (a14) to run faster.`}" class="sci-input sci-input--sm" data-sci-auto-override />
           </div>
           <div class="sci-cycle-bar"><div class="sci-cycle-bar-fill" style="width:${pct.toFixed(1)}%"></div></div>
           <div class="sci-last-results">
-            <div>Buyer: <strong>${escapeHtml(auto.lastResults.buyer)}</strong></div>
-            <div>Allocation: <strong>${escapeHtml(auto.lastResults.allocation)}</strong></div>
-            <div>Rules: <strong>${escapeHtml(auto.lastResults.rules ?? "Idle")}</strong></div>
-            <div>BP: <strong>${escapeHtml(auto.lastResults.backprop ?? "Idle")}</strong></div>
-            <div>ML: <strong>${escapeHtml(auto.lastResults.ml)}</strong> · SO: <strong>${escapeHtml(auto.lastResults.so)}</strong></div>
+            <div>${translateCopy("Buyer:")} <strong>${escapeHtml(translateMessage(auto.lastResults.buyer))}</strong></div>
+            <div>${translateCopy("Allocation:")} <strong>${escapeHtml(translateMessage(auto.lastResults.allocation))}</strong></div>
+            <div>${translateCopy("Rules:")} <strong>${escapeHtml(translateMessage(auto.lastResults.rules ?? translateCopy("Idle")))}</strong></div>
+            <div>BP: <strong>${escapeHtml(translateMessage(auto.lastResults.backprop ?? translateCopy("Idle")))}</strong></div>
+            <div>ML: <strong>${escapeHtml(translateMessage(auto.lastResults.ml))}</strong> · SO: <strong>${escapeHtml(translateMessage(auto.lastResults.so))}</strong></div>
           </div>
         </section>
 
         ${hasA11 ? `
           <section class="sci-auto-card">
-            <h3>Automation Presets (a11)</h3>
-            <p class="muted">Save or load 5 complete automation profiles.</p>
+            <h3>${translateCopy("Automation Presets (a11)")}</h3>
+            <p class="muted">${translateCopy("Save or load 5 complete automation profiles.")}</p>
             <div style="display:flex; flex-direction:column; gap:6px;">
               ${(auto.profiles ?? []).map((p, i) => `
                 <div class="sci-btn-row" style="justify-content:space-between; align-items:center;">
-                  <span>${i === auto.activeProfileIndex ? "● " : ""}${escapeHtml(p.name)}</span>
+                  <span>${i === auto.activeProfileIndex ? "● " : ""}${escapeHtml(p.name === `Profile ${i + 1}` ? translateCopy`Profile ${i + 1}` : p.name)}</span>
                   <div class="sci-btn-row">
-                    <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="save-profile" data-idx="${i}">Save</button>
-                    <button type="button" class="btn-primary sci-btn-xs" data-sci-action="load-profile" data-idx="${i}">Load</button>
+                    <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="save-profile" data-idx="${i}">${translateCopy("Save")}</button>
+                    <button type="button" class="btn-primary sci-btn-xs" data-sci-action="load-profile" data-idx="${i}">${translateCopy("Load")}</button>
                   </div>
                 </div>
               `).join("")}
@@ -776,10 +777,10 @@ export function createScienceController(engine, rootContainer) {
 
         ${hasS12 ? `
           <section class="sci-auto-card">
-            <h3>Artificial Intelligence (s12)</h3>
-            <p class="muted">Select a second distinct Microprocessor target (receives full direct bonus using its own Transistors).</p>
+            <h3>${translateCopy("Artificial Intelligence (s12)")}</h3>
+            <p class="muted">${translateCopy("Select a second distinct Microprocessor target (receives full direct bonus using its own Transistors).")}</p>
             <select class="sci-input" data-sci-s12-target>
-              <option value="">None</option>
+              <option value="">${translateCopy("None")}</option>
               ${STUDY_TIE_BREAK.filter((t) => t !== state.devices?.microprocessor?.target && (t === "AImp" || t === "AUpg" || state.unlocks?.[t])).map((t) => `
                 <option value="${t}" ${state.devices?.microprocessor?.secondaryTarget === t ? "selected" : ""}>${t}</option>
               `).join("")}
@@ -790,7 +791,7 @@ export function createScienceController(engine, rootContainer) {
         ${hasA1 ? `
           <section class="sci-auto-card sci-auto-card--wide">
             <div class="sci-auto-card-head">
-              <h3>Auto Buyer (a1${hasA2 ? ", a2" : ""}${hasA5 ? ", a5" : ""})</h3>
+              <h3>${translateCopy`Auto Buyer (a1${hasA2 ? ", a2" : ""}${hasA5 ? ", a5" : ""})`}</h3>
               <label class="sci-toggle">
                 <input type="checkbox" data-sci-auto-toggle="autoBuyerEnabled" ${auto.autoBuyerEnabled ? "checked" : ""} />
                 <span>${auto.autoBuyerEnabled ? "ON" : "OFF"}</span>
@@ -800,11 +801,11 @@ export function createScienceController(engine, rootContainer) {
               <div class="sci-btn-row" style="margin-bottom:10px; flex-wrap:wrap; align-items:center;">
                 <label class="sci-toggle">
                   <input type="checkbox" data-sci-auto-toggle="energyReserveEnabled" ${auto.energyReserveEnabled ? "checked" : ""} />
-                  <span>Priority Reserve (a5):</span>
+                  <span>${translateCopy("Priority Reserve (a5):")}</span>
                 </label>
                 <select class="sci-input sci-input--sm" data-sci-reserve-device>
-                  <option value="">None</option>
-                  ${AUTOMATION_DEVICE_ORDER.map((id) => `<option value="${id}" ${auto.energyReserveDeviceId === id ? "selected" : ""}>${escapeHtml(getElement(id)?.name ?? id)}</option>`).join("")}
+                  <option value="">${translateCopy("None")}</option>
+                  ${AUTOMATION_DEVICE_ORDER.map((id) => `<option value="${id}" ${auto.energyReserveDeviceId === id ? "selected" : ""}>${escapeHtml(translateMessage(getElement(id)?.name ?? id))}</option>`).join("")}
                 </select>
               </div>
             ` : ""}
@@ -815,38 +816,38 @@ export function createScienceController(engine, rootContainer) {
         ${hasA3 ? `
           <section class="sci-auto-card sci-auto-card--wide">
             <div class="sci-auto-card-head">
-              <h3>Auto-Allocation &amp; Transistors (a3)</h3>
+              <h3>${translateCopy("Auto-Allocation &amp; Transistors (a3)")}</h3>
               <div class="sci-btn-row" style="gap:12px;">
                 <label class="sci-toggle">
                   <input type="checkbox" data-sci-auto-toggle="transistorBuyEnabled" ${auto.transistorBuyEnabled ? "checked" : ""} />
-                  <span>Buy Transistors</span>
+                  <span>${translateCopy("Buy Transistors")}</span>
                 </label>
                 <label class="sci-toggle">
                   <input type="checkbox" data-sci-auto-toggle="transistorAllocEnabled" ${auto.transistorAllocEnabled ? "checked" : ""} />
-                  <span>Allocate Preset</span>
+                  <span>${translateCopy("Allocate Preset")}</span>
                 </label>
               </div>
             </div>
             <div class="sci-btn-row" style="flex-wrap:wrap; gap:10px; align-items:center;">
               ${hasA2 ? `
-                <label class="sci-weight-field"><span>Buy Mode</span>
+                <label class="sci-weight-field"><span>${translateCopy("Buy Mode")}</span>
                   <select class="sci-input sci-input--sm" data-sci-auto-select="transistorBuyMode">
-                    <option value="unit" ${auto.transistorBuyMode === "unit" ? "selected" : ""}>Buy 1</option>
-                    <option value="bulk10" ${auto.transistorBuyMode === "bulk10" ? "selected" : ""}>Buy 10</option>
-                    <option value="max" ${auto.transistorBuyMode === "max" ? "selected" : ""}>Buy Max</option>
+                    <option value="unit" ${auto.transistorBuyMode === "unit" ? "selected" : ""}>${translateCopy("Buy 1")}</option>
+                    <option value="bulk10" ${auto.transistorBuyMode === "bulk10" ? "selected" : ""}>${translateCopy("Buy 10")}</option>
+                    <option value="max" ${auto.transistorBuyMode === "max" ? "selected" : ""}>${translateCopy("Buy Max")}</option>
                   </select>
                 </label>
               ` : ""}
-              <label class="sci-weight-field"><span>Cap</span>
-                <input type="number" min="0" placeholder="No cap" value="${auto.transistorCap ?? ""}" class="sci-input sci-input--sm" data-sci-auto-optnum="transistorCap" />
+              <label class="sci-weight-field"><span>${translateCopy("Cap")}</span>
+                <input type="number" min="0" placeholder="${translateCopy("No cap")}" value="${auto.transistorCap ?? ""}" class="sci-input sci-input--sm" data-sci-auto-optnum="transistorCap" />
               </label>
               ${!hasEC01 ? `
-                <label class="sci-weight-field"><span>Target Study</span>
+                <label class="sci-weight-field"><span>${translateCopy("Target Study")}</span>
                   <select class="sci-input sci-input--sm" data-sci-auto-select="transistorSingleTarget">
                     ${STUDY_TIE_BREAK.map((t) => `<option value="${t}" ${auto.transistorSingleTarget === t ? "selected" : ""}>${t}</option>`).join("")}
                   </select>
                 </label>
-              ` : `<span class="muted" style="font-size:0.78rem;">Using Device Preset <strong>${escapeHtml(state.devicePresets?.[auto.activePresetIndex]?.name ?? `Preset ${auto.activePresetIndex + 1}`)}</strong> (manage in Devices tab).</span>`}
+              ` : `<span class="muted" style="font-size:0.78rem;">${translateCopy("Using Device Preset")} <strong>${escapeHtml(state.devicePresets?.[auto.activePresetIndex]?.name ?? translateCopy`Preset ${auto.activePresetIndex + 1}`)}</strong> ${translateCopy("(manage in Devices tab).")}</span>`}
             </div>
           </section>
         ` : ""}
@@ -854,31 +855,31 @@ export function createScienceController(engine, rootContainer) {
         ${hasA8 && bpPreview ? `
           <section class="sci-auto-card sci-auto-card--wide">
             <div class="sci-auto-card-head">
-              <h3>Auto Backpropagation (a8)</h3>
+              <h3>${translateCopy("Auto Backpropagation (a8)")}</h3>
               <label class="sci-toggle">
                 <input type="checkbox" data-sci-auto-toggle="backpropEnabled" ${auto.backpropEnabled ? "checked" : ""} />
                 <span>${auto.backpropEnabled ? "ON" : "OFF"}</span>
               </label>
             </div>
             <div class="sci-btn-row" style="flex-wrap:wrap; gap:10px; align-items:center;">
-              <label class="sci-weight-field"><span>Mode</span>
+              <label class="sci-weight-field"><span>${translateCopy("Mode")}</span>
                 <select class="sci-input sci-input--sm" data-sci-auto-select="backpropMode">
-                  <option value="safe" ${auto.backpropMode === "safe" ? "selected" : ""}>Safe (default)</option>
-                  <option value="immediate" ${auto.backpropMode === "immediate" ? "selected" : ""}>Immediate</option>
-                  <option value="reserved" ${auto.backpropMode === "reserved" ? "selected" : ""}>Reserved</option>
+                  <option value="safe" ${auto.backpropMode === "safe" ? "selected" : ""}>${translateCopy("Safe (default)")}</option>
+                  <option value="immediate" ${auto.backpropMode === "immediate" ? "selected" : ""}>${translateCopy("Immediate")}</option>
+                  <option value="reserved" ${auto.backpropMode === "reserved" ? "selected" : ""}>${translateCopy("Reserved")}</option>
                 </select>
               </label>
-              <label class="sci-weight-field"><span>Max Level</span>
+              <label class="sci-weight-field"><span>${translateCopy("Max Level")}</span>
                 <input type="number" min="0" max="12" value="${auto.backpropCap ?? 12}" class="sci-input sci-input--sm" data-sci-auto-num="backpropCap" />
               </label>
               ${auto.backpropMode === "reserved" ? `
-                <label class="sci-weight-field"><span>Reserve ARed</span>
+                <label class="sci-weight-field"><span>${translateCopy("Reserve ARed")}</span>
                   <input type="number" min="0" value="${auto.backpropReserveARed ?? 1500}" class="sci-input sci-input--sm" data-sci-auto-num="backpropReserveARed" />
                 </label>
               ` : ""}
             </div>
             <div class="tabular muted" style="margin-top:8px; font-size:0.8rem;">
-              Preview Lv. ${bpPreview.level} → ${bpPreview.nextLevel}: ARed ${bpPreview.curARed} → ${bpPreview.afterARed} · Mult ${bpPreview.beforeMult.toNumber().toFixed(2)}× → ${bpPreview.afterMult.toNumber().toFixed(2)}× — <strong>${escapeHtml(bpPreview.reason)}</strong>
+              ${translateCopy`Preview Lv. ${bpPreview.level} → ${bpPreview.nextLevel}: ARed ${bpPreview.curARed} → ${bpPreview.afterARed} · Mult ${bpPreview.beforeMult.toNumber().toFixed(2)}× → ${bpPreview.afterMult.toNumber().toFixed(2)}× —`} <strong>${escapeHtml(translateMessage(bpPreview.reason))}</strong>
             </div>
           </section>
         ` : ""}
@@ -886,51 +887,51 @@ export function createScienceController(engine, rootContainer) {
         ${hasA6 || hasA9 ? `
           <section class="sci-auto-card sci-auto-card--wide">
             <div class="sci-auto-card-head">
-              <h3>Rules Editor (${hasA6 ? "a6 Presets" : ""}${hasA6 && hasA9 ? " · " : ""}${hasA9 ? "a9 Targets" : ""})</h3>
+              <h3>${translateCopy`Rules Editor (${hasA6 ? translateCopy("a6 Presets") : ""}${hasA6 && hasA9 ? " · " : ""}${hasA9 ? translateCopy("a9 Targets") : ""})`}</h3>
               <label class="sci-toggle">
                 <input type="checkbox" data-sci-auto-toggle="rulesEnabled" ${auto.rulesEnabled ? "checked" : ""} />
                 <span>${auto.rulesEnabled ? "ON" : "OFF"}</span>
               </label>
             </div>
-            <div class="sci-routing-list">${rulesRows || `<div class="muted" style="font-size:0.8rem;">No rules configured yet.</div>`}</div>
+            <div class="sci-routing-list">${rulesRows || `<div class="muted" style="font-size:0.8rem;">${translateCopy("No rules configured yet.")}</div>`}</div>
             <div class="sci-btn-row" style="margin-top:10px; flex-wrap:wrap; gap:6px; align-items:center;" id="sci-rule-builder">
               <select class="sci-input sci-input--sm" data-rule-new="trigger">
-                ${RULE_TRIGGER_TYPES.map((t) => `<option value="${t.id}">${escapeHtml(t.label)}</option>`).join("")}
+                ${RULE_TRIGGER_TYPES.map((t) => `<option value="${t.id}">${escapeHtml(translateMessage(t.label))}</option>`).join("")}
               </select>
               <select class="sci-input sci-input--sm" data-rule-new="op">
-                <option value=">=">&gt;=</option><option value="<=">&lt;=</option><option value=">">&gt;</option><option value="<">&lt;</option><option value="==">==</option>
+                <option value=">=">${translateCopy("&gt;=")}</option><option value="<=">${translateCopy("&lt;=")}</option><option value=">">${translateCopy("&gt;")}</option><option value="<">${translateCopy("&lt;")}</option><option value="==">==</option>
               </select>
-              <input type="number" value="1" class="sci-input sci-input--sm" style="width:90px;" data-rule-new="value" placeholder="Value" />
+              <input type="number" value="1" class="sci-input sci-input--sm" style="width:90px;" data-rule-new="value" placeholder="${translateCopy("Value")}" />
               <select class="sci-input sci-input--sm" data-rule-new="action">
-                ${hasA6 ? `<option value="switchPreset">Switch Preset</option>` : ""}
-                ${hasA9 ? `<option value="switchMicroTarget">Switch Micro Target</option>` : ""}
-                ${hasA9 && hasS12 ? `<option value="switchSecondaryTarget">Switch 2nd Target</option>` : ""}
+                ${hasA6 ? `<option value="switchPreset">${translateCopy("Switch Preset")}</option>` : ""}
+                ${hasA9 ? `<option value="switchMicroTarget">${translateCopy("Switch Micro Target")}</option>` : ""}
+                ${hasA9 && hasS12 ? `<option value="switchSecondaryTarget">${translateCopy("Switch 2nd Target")}</option>` : ""}
               </select>
-              <input type="text" value="0" class="sci-input sci-input--sm" style="width:80px;" data-rule-new="targetValue" placeholder="0-4 or AImp" />
+              <input type="text" value="0" class="sci-input sci-input--sm" style="width:80px;" data-rule-new="targetValue" placeholder="${translateCopy("0-4 or AImp")}" />
               <select class="sci-input sci-input--sm" data-rule-new="scope">
-                ${RULE_SCOPES.map((s) => `<option value="${s.id}">${escapeHtml(s.label)}</option>`).join("")}
+                ${RULE_SCOPES.map((s) => `<option value="${s.id}">${escapeHtml(translateMessage(s.label))}</option>`).join("")}
               </select>
-              <button type="button" class="btn-primary sci-btn-xs" data-sci-action="add-rule">Add Rule</button>
+              <button type="button" class="btn-primary sci-btn-xs" data-sci-action="add-rule">${translateCopy("Add Rule")}</button>
             </div>
           </section>
         ` : ""}
 
         ${hasA12 || hasA13 ? `
           <section class="sci-auto-card sci-auto-card--wide">
-            <h3>Reset Autobuyers</h3>
+            <h3>${translateCopy("Reset Autobuyers")}</h3>
             <div class="sci-reset-auto-grid">
               ${hasA12 ? `
                 <div class="sci-mini-ctrl">
                   <label class="sci-toggle">
                     <input type="checkbox" data-sci-auto-toggle="autoMlEnabled" ${auto.autoMlEnabled ? "checked" : ""} />
-                    <span>Auto ML (a12)</span>
+                    <span>${translateCopy("Auto ML (a12)")}</span>
                   </label>
-                  <label class="sci-weight-field"><span>Min Interval (s)</span>
+                  <label class="sci-weight-field"><span>${translateCopy("Min Interval (s)")}</span>
                     <input type="number" min="0" step="1" value="${auto.autoMlMinInterval ?? 0}" class="sci-input sci-input--sm" data-sci-auto-num="autoMlMinInterval" />
                   </label>
                   <div class="sci-btn-row" style="flex-wrap:wrap; gap:6px;">
                     ${["0", "1", "2", "3"].map((so) => `
-                      <label class="sci-weight-field"><span>SO${so}${so === "3" ? "+" : ""} Max</span>
+                      <label class="sci-weight-field"><span>${translateCopy`SO${so}${so === "3" ? "+" : ""} Max`}</span>
                         <input type="number" min="1" value="${auto.autoMlMaxBySo?.[so] ?? 6}" class="sci-input sci-input--sm" style="width:58px;" data-sci-ml-by-so="${so}" />
                       </label>
                     `).join("")}
@@ -941,16 +942,16 @@ export function createScienceController(engine, rootContainer) {
                 <div class="sci-mini-ctrl">
                   <label class="sci-toggle">
                     <input type="checkbox" data-sci-auto-toggle="autoSoEnabled" ${auto.autoSoEnabled ? "checked" : ""} />
-                    <span>Auto SO (a13)</span>
+                    <span>${translateCopy("Auto SO (a13)")}</span>
                   </label>
                   <div class="sci-btn-row" style="flex-wrap:wrap; gap:6px;">
-                    <label class="sci-weight-field"><span>Max SO</span>
+                    <label class="sci-weight-field"><span>${translateCopy("Max SO")}</span>
                       <input type="number" min="0" value="${auto.autoSoMax ?? 3}" class="sci-input sci-input--sm" style="width:58px;" data-sci-auto-num="autoSoMax" />
                     </label>
-                    <label class="sci-weight-field"><span>Min ML</span>
+                    <label class="sci-weight-field"><span>${translateCopy("Min ML")}</span>
                       <input type="number" min="1" value="${auto.autoSoMinMl ?? 6}" class="sci-input sci-input--sm" style="width:58px;" data-sci-auto-num="autoSoMinMl" />
                     </label>
-                    <label class="sci-weight-field"><span>Min Int (s)</span>
+                    <label class="sci-weight-field"><span>${translateCopy("Min Int (s)")}</span>
                       <input type="number" min="0" value="${auto.autoSoMinInterval ?? 0}" class="sci-input sci-input--sm" style="width:64px;" data-sci-auto-num="autoSoMinInterval" />
                     </label>
                   </div>
@@ -977,20 +978,20 @@ export function createScienceController(engine, rootContainer) {
     const curQ = big(sc?.quarks ?? 0);
     const nextCost = owned < maxCells ? calculatePowerCellCost(owned, engine.config) : big(0);
     const maxBuyLive = calculateMaxAffordablePowerCells(owned, curQ, engine.config);
-    const costLabel = owned >= maxCells ? "MAXED" : `${formatNumber(nextCost, 2)} Quarks`;
+    const costLabel = owned >= maxCells ? translateCopy("MAXED") : translateCopy`${formatNumber(nextCost, 2)} Quarks`;
 
     return `
-      <section class="sci-cells-bar" aria-label="Power Cells">
+      <section class="sci-cells-bar" aria-label="${translateCopy("Power Cells")}">
         <div class="sci-cells-simple tabular">
-          <span class="sci-cells-label">Power Cell Amount: <strong data-sci-field="cell-amount">${owned}</strong></span>
+          <span class="sci-cells-label">${translateCopy("Power Cell Amount:")} <strong data-sci-field="cell-amount">${owned}</strong></span>
           <span class="sci-cells-sep">·</span>
-          <span>Current Capacity: <strong data-sci-field="cell-capacity">${formatEnergy(cap)}</strong></span>
+          <span>${translateCopy("Current Capacity:")} <strong data-sci-field="cell-capacity">${formatEnergy(cap)}</strong></span>
           <span class="sci-cells-sep">·</span>
-          <span>Cost for next Power Cell: <strong data-sci-field="cell-next-cost">${costLabel}</strong></span>
+          <span>${translateCopy("Cost for next Power Cell:")} <strong data-sci-field="cell-next-cost">${costLabel}</strong></span>
         </div>
         <div class="sci-btn-row">
-          <button type="button" class="btn-primary sci-btn-xs" data-sci-action="buy-cell-1" data-sci-field="buy-cell-1" ${owned >= maxCells || curQ.lt(nextCost) ? "disabled" : ""}>Buy 1</button>
-          <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="buy-cell-max" data-sci-field="buy-cell-max" ${maxBuyLive <= 0 ? "disabled" : ""}>Buy Max (${maxBuyLive})</button>
+          <button type="button" class="btn-primary sci-btn-xs" data-sci-action="buy-cell-1" data-sci-field="buy-cell-1" ${owned >= maxCells || curQ.lt(nextCost) ? "disabled" : ""}>${translateCopy("Buy 1")}</button>
+          <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="buy-cell-max" data-sci-field="buy-cell-max" ${maxBuyLive <= 0 ? "disabled" : ""}>${translateCopy`Buy Max (${maxBuyLive})`}</button>
         </div>
       </section>
     `;
@@ -1011,34 +1012,34 @@ export function createScienceController(engine, rootContainer) {
       <div class="tes-modal-overlay tes-modal-overlay--active" data-sci-overlay="confirm">
         <div class="tes-modal-card sci-confirm-card" role="dialog" aria-modal="true" aria-labelledby="sci-confirm-title">
           <div class="tes-modal-header">
-            <h3 id="sci-confirm-title">Confirm Particle Synthesis</h3>
-            <button type="button" class="btn-icon-only" data-sci-action="close-confirm" aria-label="Close">✕</button>
+            <h3 id="sci-confirm-title">${translateCopy("Confirm Particle Synthesis")}</h3>
+            <button type="button" class="btn-icon-only" data-sci-action="close-confirm" aria-label="${translateCopy("Close")}">✕</button>
           </div>
           <div class="sci-confirm-body">
             <div class="sci-confirm-stats tabular">
-              <div><span>Stored Energy (will reset)</span><strong>${formatEnergy(preview.energy)}</strong></div>
-              <div><span>SP Gained</span><strong style="color:var(--tes-cyan);">+${preview.spGain} SP</strong></div>
-              <div><span>New Total / Free SP</span><strong>${preview.projectedTotalSp} / ${freeAfter}</strong></div>
-              <div><span>Quarks Gained</span><strong style="color:var(--tes-purple-light);">+${formatNumber(preview.quarksGain, 2)} Q</strong></div>
+              <div><span>${translateCopy("Stored Energy (will reset)")}</span><strong>${formatEnergy(preview.energy)}</strong></div>
+              <div><span>${translateCopy("SP Gained")}</span><strong style="color:var(--tes-cyan);">+${preview.spGain} SP</strong></div>
+              <div><span>${translateCopy("New Total / Free SP")}</span><strong>${preview.projectedTotalSp} / ${freeAfter}</strong></div>
+              <div><span>${translateCopy("Quarks Gained")}</span><strong style="color:var(--tes-purple-light);">+${formatNumber(preview.quarksGain, 2)} Q</strong></div>
             </div>
             <label class="sci-toggle sci-modal-toggle">
               <input type="checkbox" data-sci-pref="resetSpOnNextSynthesis" ${resetSp ? "checked" : ""} />
-              <span>Reset SP allocation on next Synthesis</span>
+              <span>${translateCopy("Reset SP allocation on next Synthesis")}</span>
             </label>
             <p class="muted" style="font-size:12px; margin:0;">
               ${resetSp
-                ? `All current perk allocations will be cleared so <strong>${preview.projectedTotalSp} SP</strong> are free to allocate directly on the tree.`
-                : `Your existing perk build will be kept. Allocate new SP directly on the Science Tree (double-click a card).`}
+                ? `${translateCopy("All current perk allocations will be cleared so")} <strong>${preview.projectedTotalSp} SP</strong> ${translateCopy("are free to allocate directly on the tree.")}`
+                : translateCopy`Your existing perk build will be kept. Allocate new SP directly on the Science Tree (double-click a card).`}
             </p>
             <p class="muted" style="font-size:12px; margin:0;">
-              Resets Stored Energy, Algorithms, Computer Level, Setup Optimizations, and Energy Era Devices (including RAM). Science Points, Quarks, Power Cells, Automation settings, Records, and Statistics Display access are preserved.
+              ${translateCopy("Resets Stored Energy, Algorithms, Computer Level, Setup Optimizations, and Energy Era Devices (including RAM). Science Points, Quarks, Power Cells, Automation settings, Records, and Statistics Display access are preserved.")}
             </p>
-            ${preview.spGain === 0 ? `<div class="sci-warn-text">Note: 0 new SP will be gained at this Energy balance (Quarks${resetSp ? " &amp; SP reset" : ""} only).</div>` : ""}
-            ${lastFeedback && lastFeedbackTone === "err" ? `<div class="sci-warn-text">${escapeHtml(lastFeedback)}</div>` : ""}
+            ${preview.spGain === 0 ? `<div class="sci-warn-text">${translateCopy`Note: 0 new SP will be gained at this Energy balance (Quarks${resetSp ? translateCopy(" &amp; SP reset") : ""} only).`}</div>` : ""}
+            ${lastFeedback && lastFeedbackTone === "err" ? `<div class="sci-warn-text">${escapeHtml(lastFeedback?.() ?? "")}</div>` : ""}
           </div>
           <div class="tes-modal-footer sci-btn-row" style="justify-content:flex-end;">
-            <button type="button" class="btn-secondary" data-sci-action="close-confirm">Cancel</button>
-            <button type="button" class="btn-primary" data-sci-action="execute-synthesis" ${preview.canSynthesize ? "" : "disabled"}>Confirm Synthesis</button>
+            <button type="button" class="btn-secondary" data-sci-action="close-confirm">${translateCopy("Cancel")}</button>
+            <button type="button" class="btn-primary" data-sci-action="execute-synthesis" ${preview.canSynthesize ? "" : "disabled"}>${translateCopy("Confirm Synthesis")}</button>
           </div>
         </div>
       </div>
@@ -1094,44 +1095,44 @@ export function createScienceController(engine, rootContainer) {
       <div class="sci-shell">
         <header class="sci-header">
           <div class="sci-header-left">
-            <h2 class="sci-title">Science</h2>
+            <h2 class="sci-title">${translateCopy("Science")}</h2>
             <div class="sci-subtabs" role="tablist">
-              <button type="button" class="sci-subtab ${subtab === "perks" ? "sci-subtab--active" : ""}" data-sci-action="set-subtab" data-subtab="perks">Perks</button>
-              <button type="button" class="sci-subtab ${subtab === "automation" ? "sci-subtab--active" : ""}" data-sci-action="set-subtab" data-subtab="automation">Automation</button>
+              <button type="button" class="sci-subtab ${subtab === "perks" ? "sci-subtab--active" : ""}" data-sci-action="set-subtab" data-subtab="perks">${translateCopy("Perks")}</button>
+              <button type="button" class="sci-subtab ${subtab === "automation" ? "sci-subtab--active" : ""}" data-sci-action="set-subtab" data-subtab="automation">${translateCopy("Automation")}</button>
             </div>
           </div>
           <div class="sci-header-stats tabular">
-            <span>Available SP: <strong data-sci-field="free-sp">${budget.free}</strong></span>
-            <span>Invested: <strong data-sci-field="invested-sp">${budget.invested}</strong></span>
-            <span>Total: <strong data-sci-field="total-sp">${budget.total}</strong></span>
-            <span>Quarks: <strong data-sci-field="quarks">${formatNumber(sc?.quarks ?? 0, 2)}</strong></span>
+            <span>${translateCopy("Available SP:")} <strong data-sci-field="free-sp">${budget.free}</strong></span>
+            <span>${translateCopy("Invested:")} <strong data-sci-field="invested-sp">${budget.invested}</strong></span>
+            <span>${translateCopy("Total:")} <strong data-sci-field="total-sp">${budget.total}</strong></span>
+            <span>${translateCopy("Quarks:")} <strong data-sci-field="quarks">${formatNumber(sc?.quarks ?? 0, 2)}</strong></span>
           </div>
         </header>
 
         <div class="sci-binding-card">
           <div class="tes-energy-era-header">
-            <span class="tes-energy-era-label">Required Energy for Particles Binding</span>
+            <span class="tes-energy-era-label">${translateCopy("Required Energy for Particles Binding")}</span>
             <span class="tes-energy-era-percent tabular" data-sci-field="binding-pct">${bindingPct.toFixed(1)}%</span>
           </div>
-          <div class="tes-energy-era-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${bindingPct.toFixed(1)}" aria-label="Required Energy for Particles Binding" data-sci-field="binding-track">
+          <div class="tes-energy-era-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${bindingPct.toFixed(1)}" aria-label="${translateCopy("Required Energy for Particles Binding")}" data-sci-field="binding-track">
             <div class="tes-energy-era-fill" data-sci-field="binding-fill" style="width: ${bindingPct.toFixed(1)}%;"></div>
           </div>
         </div>
 
         <div class="sci-status-bar tabular">
           <div class="sci-next-sp" data-sci-field="next-sp-text">
-            Next SP at: <strong>${formatEnergy(nextReq)}</strong> · Now: <strong>+${livePreview.spGain} SP</strong>
+            ${translateCopy("Next SP at:")} <strong>${formatEnergy(nextReq)}</strong> ${translateCopy("· Now:")} <strong>+${livePreview.spGain} SP</strong>
           </div>
           <div class="sci-status-controls">
-            <label class="sci-toggle sci-toggle--compact" title="Allocate perks with a single click instead of double-clicking">
+            <label class="sci-toggle sci-toggle--compact" title="${translateCopy("Allocate perks with a single click instead of double-clicking")}">
               <input type="checkbox" data-sci-pref="singleClickAllocate" ${singleClick ? "checked" : ""} />
-              <span>Single-click allocate</span>
+              <span>${translateCopy("Single-click allocate")}</span>
             </label>
-            <label class="sci-toggle sci-toggle--compact" title="Refund all allocated SP on your next Particle Synthesis">
+            <label class="sci-toggle sci-toggle--compact" title="${translateCopy("Refund all allocated SP on your next Particle Synthesis")}">
               <input type="checkbox" data-sci-pref="resetSpOnNextSynthesis" ${resetNext ? "checked" : ""} />
-              <span>Reset SP allocation on next Synthesis</span>
+              <span>${translateCopy("Reset SP allocation on next Synthesis")}</span>
             </label>
-            <button type="button" class="btn-primary tes-pulse-btn sci-btn-xs" data-sci-action="open-synthesis" data-sci-field="synthesize-btn" style="${livePreview.canSynthesize ? "" : "display:none;"}">Synthesize</button>
+            <button type="button" class="btn-primary tes-pulse-btn sci-btn-xs" data-sci-action="open-synthesis" data-sci-field="synthesize-btn" style="${livePreview.canSynthesize ? "" : "display:none;"}">${translateCopy("Synthesize")}</button>
           </div>
         </div>
 
@@ -1142,14 +1143,14 @@ export function createScienceController(engine, rootContainer) {
             <div class="sci-filters">
               ${FILTER_TABS.map((f) => {
                 const isQuantumLocked = f.id === "quantum" && !quantumRevealed;
-                const label = isQuantumLocked ? "???" : f.label;
+                const label = isQuantumLocked ? "???" : translateCopy(f.label);
                 return `
                   <button
                     type="button"
                     class="sci-filter-btn ${branchFilter === f.id ? "sci-filter-btn--active" : ""}"
                     data-sci-action="set-filter"
                     data-filter="${f.id}"
-                    ${isQuantumLocked ? 'disabled title="Reach 5 historical SP to reveal"' : ""}
+                    ${isQuantumLocked ? `disabled title="${translateCopy("Reach 5 historical SP to reveal")}"` : ""}
                   >
                     ${label}
                   </button>
@@ -1157,20 +1158,20 @@ export function createScienceController(engine, rootContainer) {
               }).join("")}
             </div>
             <div class="sci-toolbar-right">
-              <span class="sci-feedback ${lastFeedbackTone === "err" ? "sci-feedback--err" : lastFeedbackTone === "ok" ? "sci-feedback--ok" : ""}" data-sci-field="feedback" style="${lastFeedback ? "display:inline-flex;" : "display:none;"}">${escapeHtml(lastFeedback)}</span>
-              <span class="sci-alloc-hint muted">${singleClick ? "Click card to allocate · Hover for details" : "Double-click card to allocate · Hover for details"}</span>
+              <span class="sci-feedback ${lastFeedbackTone === "err" ? "sci-feedback--err" : lastFeedbackTone === "ok" ? "sci-feedback--ok" : ""}" data-sci-field="feedback" style="${lastFeedback ? "display:inline-flex;" : "display:none;"}">${escapeHtml(lastFeedback?.() ?? "")}</span>
+              <span class="sci-alloc-hint muted">${singleClick ? translateCopy("Click card to allocate · Hover for details") : translateCopy("Double-click card to allocate · Hover for details")}</span>
               <div class="sci-zoom-controls">
-                <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="zoom-out" aria-label="Zoom out">−</button>
+                <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="zoom-out" aria-label="${translateCopy("Zoom out")}">−</button>
                 <span class="sci-zoom-pct tabular" data-sci-field="zoom-pct">${Math.round(zoom * 100)}%</span>
-                <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="zoom-in" aria-label="Zoom in">+</button>
-                <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="zoom-fit">Fit</button>
-                <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="zoom-center">Center</button>
+                <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="zoom-in" aria-label="${translateCopy("Zoom in")}">+</button>
+                <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="zoom-fit">${translateCopy("Fit")}</button>
+                <button type="button" class="btn-secondary sci-btn-xs" data-sci-action="zoom-center">${translateCopy("Center")}</button>
               </div>
             </div>
           </div>
 
           <div class="sci-workspace">
-            <div class="sci-graph-viewport" tabindex="0" aria-label="Science technology tree graph">
+            <div class="sci-graph-viewport" tabindex="0" aria-label="${translateCopy("Science technology tree graph")}">
               <div class="sci-graph-pan">
                 <div class="sci-graph-canvas" style="width:${lastLayout.width}px; height:${lastLayout.height}px;">
                   ${edgesHtml}
@@ -1239,7 +1240,7 @@ export function createScienceController(engine, rootContainer) {
 
     const nextEl = hostEl.querySelector('[data-sci-field="next-sp-text"]');
     if (nextEl) {
-      const html = `Next SP at: <strong>${formatEnergy(nextReq)}</strong> · Now: <strong>+${livePreview.spGain} SP</strong>`;
+      const html = `${translateCopy("Next SP at:")} <strong>${formatEnergy(nextReq)}</strong> ${translateCopy("· Now:")} <strong>+${livePreview.spGain} SP</strong>`;
       if (nextEl.innerHTML !== html) nextEl.innerHTML = html;
     }
 
@@ -1258,14 +1259,14 @@ export function createScienceController(engine, rootContainer) {
 
     setTxt('[data-sci-field="cell-amount"]', String(owned));
     setTxt('[data-sci-field="cell-capacity"]', formatEnergy(cap));
-    setTxt('[data-sci-field="cell-next-cost"]', owned >= maxCells ? "MAXED" : `${formatNumber(nextCost, 2)} Quarks`);
+    setTxt('[data-sci-field="cell-next-cost"]', owned >= maxCells ? translateCopy("MAXED") : translateCopy`${formatNumber(nextCost, 2)} Quarks`);
 
     const buy1 = hostEl.querySelector('[data-sci-field="buy-cell-1"]');
     if (buy1) buy1.disabled = owned >= maxCells || curQ.lt(nextCost);
     const buyMax = hostEl.querySelector('[data-sci-field="buy-cell-max"]');
     if (buyMax) {
       buyMax.disabled = maxBuyLive <= 0;
-      const lbl = `Buy Max (${maxBuyLive})`;
+      const lbl = translateCopy`Buy Max (${maxBuyLive})`;
       if (buyMax.textContent !== lbl) buyMax.textContent = lbl;
     }
   }
@@ -1338,7 +1339,7 @@ export function createScienceController(engine, rootContainer) {
           if (result.ok) {
             confirmModalOpen = false;
             subtab = "perks";
-            lastFeedback = `Synthesis complete: +${result.spGain} SP, +${formatNumber(result.quarksGain, 2)} Q`;
+            lastFeedback = () => translateCopy`Synthesis complete: +${result.spGain} SP, +${formatNumber(result.quarksGain, 2)} Q`;
             lastFeedbackTone = "ok";
             hideTooltip();
             if (result.unlockedGeneratorNow) {
@@ -1349,7 +1350,9 @@ export function createScienceController(engine, rootContainer) {
             window.__TES_RENDERER__?.render?.();
             render(true);
           } else {
-            lastFeedback = result.reason || "Synthesis failed.";
+            lastFeedback = () => result.errors?.length
+              ? result.errors.map(translateMessage).join(" ")
+              : translateMessage(result.reason) || translateCopy("Synthesis failed.");
             lastFeedbackTone = "err";
             render(true);
           }
@@ -1357,7 +1360,7 @@ export function createScienceController(engine, rootContainer) {
         }
         case "buy-cell-1": {
           const res = engine.purchasePowerCells(1);
-          lastFeedback = res.ok ? "Purchased 1 Power Cell" : (res.reason || "Purchase failed.");
+          lastFeedback = () => res.ok ? translateCopy("Purchased 1 Power Cell") : (translateMessage(res.reason) || translateCopy("Purchase failed."));
           lastFeedbackTone = res.ok ? "ok" : "err";
           window.__TES_RENDERER__?.render?.();
           render(true);
@@ -1365,7 +1368,7 @@ export function createScienceController(engine, rootContainer) {
         }
         case "buy-cell-max": {
           const res = engine.purchaseMaxPowerCells();
-          lastFeedback = res.ok ? `Purchased ${res.bought ?? "max"} Power Cell(s)` : (res.reason || "Purchase failed.");
+          lastFeedback = () => res.ok ? translateCopy`Purchased ${res.bought ?? "max"} Power Cell(s)` : (translateMessage(res.reason) || translateCopy("Purchase failed."));
           lastFeedbackTone = res.ok ? "ok" : "err";
           window.__TES_RENDERER__?.render?.();
           render(true);
@@ -1497,12 +1500,12 @@ export function createScienceController(engine, rootContainer) {
             auto.cycleOverrideMs = null;
             el.value = "";
             if (Number.isFinite(parsed) && parsed < minMs) {
-              lastFeedback = `Minimum cycle interval is ${minMs} ms until a faster clock perk is unlocked.`;
+              lastFeedback = () => translateCopy`Minimum cycle interval is ${minMs} ms until a faster clock perk is unlocked.`;
               lastFeedbackTone = "err";
             }
           } else {
             auto.cycleOverrideMs = parsed;
-            lastFeedback = "";
+            lastFeedback = null;
             lastFeedbackTone = "";
           }
         }
@@ -1614,6 +1617,19 @@ export function createScienceController(engine, rootContainer) {
 
   return {
     render,
+    refreshLanguage: () => {
+      if (engine.state.ui?.activeTab !== "science" && !confirmModalOpen) {
+        hideTooltip();
+        return;
+      }
+      const nodeId = hoveredNodeId;
+      render(true);
+      if (nodeId) {
+        const anchor = hostEl?.querySelector(`.sci-node[data-node-id="${nodeId}"]`);
+        if (anchor) showNodeTooltip(nodeId, NaN, NaN, anchor);
+        else hideTooltip();
+      }
+    },
     updateLiveSummary,
     updateCycleBarOnly,
     enterPlanningMode: openSynthesisModal,
