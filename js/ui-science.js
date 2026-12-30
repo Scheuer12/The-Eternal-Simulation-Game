@@ -36,6 +36,7 @@ import {
   calculateQuantumBonuses,
   calculateSynthesisPreview,
   calculateEffectiveConversionFactor,
+  calculatePlayedTimeStudyMultiplier,
   calculatePowerCellCapacity,
   calculatePowerCellCost,
   calculateMaxAffordablePowerCells,
@@ -160,6 +161,7 @@ function computeLayout(visibleNodes) {
       }
       const rootPos = posMap.get("root");
       rootPos.x = (r1Min + r1Max - NODE_W) / 2;
+      if (posMap.has("played-time")) posMap.get("played-time").x = rootPos.x;
     }
   }
 
@@ -384,6 +386,8 @@ export function createScienceController(engine, rootContainer) {
     const qNow = calculateQuantumBonuses(curQuarks, activeNow, engine.config);
 
     switch (node.id) {
+      case "played-time":
+        return translateCopy`Current bonus: ${calculatePlayedTimeStudyMultiplier(state, ["played-time"]).toFixed(3)}x`;
       case "root":
         return translateCopy`Micro Base: ${activeNow.has("root") ? "1.21" : "1.12"} → 1.21`;
       case "s1":
@@ -778,7 +782,7 @@ export function createScienceController(engine, rootContainer) {
         ${hasS12 ? `
           <section class="sci-auto-card">
             <h3>${translateCopy("Artificial Intelligence (s12)")}</h3>
-            <p class="muted">${translateCopy("Select a second distinct Microprocessor target (receives full direct bonus using its own Transistors).")}</p>
+            <p class="muted">${translateCopy("Select a second Overclock Study for presets and automation.")}</p>
             <select class="sci-input" data-sci-s12-target>
               <option value="">${translateCopy("None")}</option>
               ${STUDY_TIE_BREAK.filter((t) => t !== state.devices?.microprocessor?.target && (t === "AImp" || t === "AUpg" || state.unlocks?.[t])).map((t) => `
@@ -904,8 +908,8 @@ export function createScienceController(engine, rootContainer) {
               <input type="number" value="1" class="sci-input sci-input--sm" style="width:90px;" data-rule-new="value" placeholder="${translateCopy("Value")}" />
               <select class="sci-input sci-input--sm" data-rule-new="action">
                 ${hasA6 ? `<option value="switchPreset">${translateCopy("Switch Preset")}</option>` : ""}
-                ${hasA9 ? `<option value="switchMicroTarget">${translateCopy("Switch Micro Target")}</option>` : ""}
-                ${hasA9 && hasS12 ? `<option value="switchSecondaryTarget">${translateCopy("Switch 2nd Target")}</option>` : ""}
+                ${hasA9 ? `<option value="switchMicroTarget">${translateCopy("Switch Overclock Study")}</option>` : ""}
+                ${hasA9 && hasS12 ? `<option value="switchSecondaryTarget">${translateCopy("Switch secondary Overclock Study")}</option>` : ""}
               </select>
               <input type="text" value="0" class="sci-input sci-input--sm" style="width:80px;" data-rule-new="targetValue" placeholder="${translateCopy("0-4 or AImp")}" />
               <select class="sci-input sci-input--sm" data-rule-new="scope">

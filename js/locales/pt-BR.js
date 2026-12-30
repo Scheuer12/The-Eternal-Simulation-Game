@@ -8,10 +8,10 @@
 export const PT_BR = Object.freeze({
   "achievements.button": "Conquistas",
   "mech.title.tutorial-beyond-ml": "Além do Machine Learning",
-  "tut.beyond.p1": "A esta altura, você já percebeu que atingir a meta de energia armazenada não será uma tarefa fácil. Você precisa melhorar seu sistema e escolher boas estratégias. Isto é TES: diferente de um idle clicável em que você apenas segue o roteiro, aqui você tem o poder de criar o roteiro.",
-  "tut.beyond.p2": "Para ajudar nesse caminho, você pode fazer Otimizações de Setup (SOs). A primeira requer nível 6, e cada SO seguinte exigirá três níveis adicionais.",
-  "tut.beyond.p3": "Uma SO reseta todo o seu progresso atual, exceto seu nível, mas oferece um boost gigantesco para a performance de seus devices, te permitindo alcançar muito mais longe.",
-  "tut.beyond.p4": "<strong>Seu próximo objetivo: Realize um SO.</strong>",
+  "tut.beyond.p1": "A esta altura, você já deve ter percebido que atingir a meta de Energia armazenada não vai ser fácil. Você precisa melhorar seu sistema e escolher boas estratégias. Em TES, você cria seu próprio caminho, em vez de só seguir um roteiro como em outros jogos incrementais.",
+  "tut.beyond.p2": "Para avançar, você pode realizar Setup Optimizations (SOs). A primeira exige nível 6. Cada SO seguinte exige mais três níveis.",
+  "tut.beyond.p3": "Uma SO reinicia seu progresso atual, exceto o nível da instalação, e aumenta muito o desempenho dos seus dispositivos. Assim, você consegue ir bem mais longe.",
+  "tut.beyond.p4": "<strong>Seu próximo objetivo: realizar uma SO.</strong>",
   // Navigation & Header
   "nav.energy": "Energia",
   "nav.devices": "Dispositivos",
@@ -20,6 +20,10 @@ export const PT_BR = Object.freeze({
   "nav.challenges": "Desafios",
   "nav.settings": "Configurações",
   "nav.mechanicsGuide": "Guia de Mecânicas",
+  "nav.story": "História",
+  "story.entries": "Histórias descobertas",
+  "story.previous": "Página anterior",
+  "story.next": "Próxima página",
   "nav.measure": "Medição",
   "nav.stats": "Estatísticas",
   "nav.news": "Notícias",
@@ -34,8 +38,8 @@ export const PT_BR = Object.freeze({
   "nav.particlesTitleLocked": "Bloqueado",
   "nav.challengesTitleUnlocked": "Desafios de Energia",
   "nav.challengesTitleLocked": "Desbloqueie via Síntese de Partículas",
-  "nav.indicatorNewDevice": "Novo dispositivo acessível disponível",
-  "nav.indicatorUpgrade": "Melhoria acessível disponível",
+  "nav.indicatorNewDevice": "Você já pode comprar um novo dispositivo",
+  "nav.indicatorUpgrade": "Você já pode comprar uma melhoria",
 
   // Sidebar / Rail
   "rail.facilityLevel": "NÍVEL DA INSTALAÇÃO",
@@ -55,7 +59,7 @@ export const PT_BR = Object.freeze({
   "energy.crcLevel": "NÍVEL {level}",
   "energy.crcGross": "Bruta:",
   "energy.crcNet": "Líquida:",
-  "energy.crcCap": "Cap:",
+  "energy.crcCap": "Capacidade:",
   "energy.crcDecay": "Decaimento:",
   "energy.perSec": "/s",
 
@@ -64,8 +68,8 @@ export const PT_BR = Object.freeze({
   "study.btn": "Estudar",
   "study.requiresMl": "Requer Machine Learning",
   "study.autoLocked": "Auto: Bloq.",
-  "study.autoOn": "Auto: ON",
-  "study.autoOff": "Auto: OFF",
+  "study.autoOn": "Auto: ligado",
+  "study.autoOff": "Auto: desligado",
   "study.autoLockedTitle": "Requer AutoCalculator",
   "study.autoToggleTitle": "Clique para alternar o estudo automático",
   "study.installTransistor": "Instalar Transistor",
@@ -73,8 +77,8 @@ export const PT_BR = Object.freeze({
   "study.studyLocked": "Estudo bloqueado",
   "study.insufficientEnergy": "Energia insuficiente ({cost} necessária)",
   "study.installTransistorTitle": "Instalar 1 Transistor em {target} ({alloc} instalados)",
-  "study.improveClaimTitle": "Clique para obter Melhoria Nível {level} ({mult}x velocidade de estudo)",
-  "study.improveLockedTitle": "Melhoria de Estudo: {lvlPrefix}{cur} / {req} estudos atuais",
+  "study.improveClaimTitle": "Clique para obter o Nível de Estudo {level} ({mult}x a velocidade)",
+  "study.improveLockedTitle": "Nível de Estudo: {lvlPrefix}{cur} / {req} Estudos obtidos",
   "study.improveLevelPrefix": "Nível {level} | ",
   "study.firstLevelTip": "Quando você acumula o suficiente de um estudo, pode subir seu nível para acelerá-lo!",
 
@@ -91,10 +95,10 @@ export const PT_BR = Object.freeze({
 
   // Prestige Cards
   "ml.eyebrow": "APRENDIZADO DE MÁQUINA",
-  "ml.title": "Machine Learning (Reset Suave)",
+  "ml.title": "Machine Learning (reinício parcial)",
   "ml.levelUp": "Subir de nível:",
   "ml.levelRange": "Nível {current} → {next}",
-  "ml.desc": "Reseta estudos para torná-los mais fortes.",
+  "ml.desc": "Reinicia os Estudos para torná-los mais fortes.",
   "ml.availableData": "Dados Disponíveis (XP)",
   "ml.btnRun": "Executar Machine Learning (Avançar para Nível {level})",
   "ml.btnDev": "[DEV] Avançar para Nível {level}",
@@ -103,13 +107,13 @@ export const PT_BR = Object.freeze({
   "ml.mobileToast": "Machine Learning disponível",
 
   "so.eyebrow": "OTIMIZAÇÃO DA INSTALAÇÃO",
-  "so.title": "Setup Optimization (Reset Forte)",
+  "so.title": "Setup Optimization (reinício completo)",
   "so.desc": "Reestrutura a instalação para aplicar um multiplicador permanente aos dispositivos.",
-  "so.shortDesc": "Reseta Energia e dispositivos para um multiplicador permanente nos dispositivos.",
+  "so.shortDesc": "Zera a Energia e remove os dispositivos em troca de um multiplicador permanente para eles.",
   "so.progressLabel": "Progresso até o próximo SO",
   "so.levelProgress": "Nível {cur} / {req}",
   "so.btnRun": "Executar Setup Optimization (Nv. {level})",
-  "so.btnNeed": "Requer Nível do Computador {req} (Atual: Nv. {cur})",
+  "so.btnNeed": "Requer nível {req} da instalação (atual: {cur})",
   "so.bonusLabel": "Bônus de Dispositivos:",
 
   // Contextual Hotkey Hint
@@ -120,6 +124,32 @@ export const PT_BR = Object.freeze({
   "hint.plural.AUpg": "Algorithm Upgrades",
   "hint.plural.ARec": "Algorithm Recalculations",
   "hint.plural.ARed": "Algorithm Redesigns",
+
+  "voice.silent": "A voz misteriosa permanece em silêncio...",
+  "voice.first": "Comece melhorando o algoritmo.",
+  "voice.crc": "O CRC produz Energia com base nos seus algoritmos. Continue melhorando o algoritmo.",
+  "voice.aupg": "Com {count} Algorithm Improvements, você pode tentar um Upgrade.",
+  "voice.arec": "Com {count} Algorithm Upgrades, você pode tentar um Recalculation.",
+  "voice.store": "Deixe a instalação acumular Energia.",
+  "voice.ml": "Acumule {data} Dados e execute o Machine Learning.",
+  "hotkeys.layout": "Layout do teclado",
+  "hotkeys.layout.classic": "Clássico",
+  "hotkeys.layout.sequential": "Sequencial (QWERASDF)",
+  "hotkeys.layout.custom": "Personalizado",
+  "hotkeys.action.A": "Estudar A.Imp",
+  "hotkeys.action.U": "Estudar A.Upg",
+  "hotkeys.action.R": "Estudar A.Rec",
+  "hotkeys.action.G": "Estudar A.Red",
+  "hotkeys.action.T": "Instalar Transistor",
+  "hotkeys.action.M": "Executar Machine Learning",
+  "hotkeys.invalid": "Escolha uma letra de A a Z que ainda não esteja em uso.",
+  "study.improveProgress": "{current} / {next} conclusões desde o último Machine Learning",
+  "micro.all": "Todos os Estudos com Transistores",
+  "micro.description": "Cada Estudo recebe um bônus de velocidade com base nos Transistores alocados nele.",
+  "micro.overclockTarget": "Estudo preferido para Overclock",
+  "micro.overclockDescription": "Acelera temporariamente o Estudo selecionado reservando e consumindo aos poucos os Transistores alocados nele (T0).",
+  "mech.title.played-time": "Experiência Acumulada",
+  "common.available": "DISPONÍVEL",
 
   // Common Buttons & Actions
   "common.continue": "Continuar",
@@ -136,17 +166,25 @@ export const PT_BR = Object.freeze({
   // Settings Drawer
   "settings.title": "Configurações",
   "settings.language": "Idioma",
-  "settings.languageDesc": "Escolha o idioma exibido no jogo. Aplicado imediatamente.",
+  "settings.languageDesc": "Escolha o idioma do jogo. A mudança é imediata.",
   "settings.notation": "Notação Numérica",
   "settings.theme": "Tema Visual",
   "settings.autosave": "Salvamento Automático",
+  "settings.offlineAccuracy": "Precisão da simulação offline",
+  "settings.offlineAccuracy.performance": "Desempenho",
+  "settings.offlineAccuracy.balanced": "Equilibrada",
+  "settings.offlineAccuracy.high": "Alta",
+  "settings.offlineAccuracy.maximum": "Máxima",
+  "settings.offlineAccuracyDescription": "Uma precisão maior simula o progresso offline em intervalos menores, o que pode aumentar o tempo de carregamento. O progresso offline é limitado a 7 dias.",
+  "offline.progress": "Simulando o progresso offline…",
+  "offline.capped": "Limitado",
   "settings.mobileHotkeys": "Barra de Atalhos Móvel",
   "settings.saveManagement": "Gerenciamento de Saves",
   "settings.exportCode": "Exportar Código",
   "settings.importCode": "Importar Código",
   "settings.exportJson": "Exportar JSON",
   "settings.importJson": "Importar JSON",
-  "settings.reset": "Resetar Save",
+  "settings.reset": "Apagar progresso",
 
   // Mechanics Guide
   "mech.title": "Guia de Mecânicas",
@@ -198,16 +236,16 @@ export const PT_BR = Object.freeze({
   "mech.title.overflow-decay": "Decaimento por Excedente",
   "mech.title.challenges": "Desafios de Energia",
   "mech.title.automation-systems": "Sistemas de Automação",
-  "mech.title.presets": "Predefinições de Dispositivos",
+  "mech.title.presets": "Configurações de dispositivos",
   "mech.title.statistics": "Estatísticas e Medição",
 
   // Tutorials (PT-BR)
   "tut.gettingStarted.p1": "Sua instalação gera Energia por meio de algoritmos. Realizar Estudos melhora esses algoritmos, aumentando a produção de Energia.",
-  "tut.gettingStarted.p2": "Estudos também fornecem <strong>Dados (XP)</strong>, que permitem subir de nível através do Machine Learning.",
-  "tut.gettingStarted.p3": "<strong>Seu primeiro objetivo: executar o Machine Learning.</strong>",
+  "tut.gettingStarted.p2": "Após o primeiro Algorithm Improvement, a taxa inicial do CRC é <strong>{rate}</strong>, ou <strong>{decimal} J por segundo</strong>.",
+  "tut.gettingStarted.p3": "<strong>Seu primeiro objetivo: melhorar o algoritmo.</strong>",
   "tut.gettingStarted.p4": "Use os ícones \"?\" para saber mais.",
 
-  "tut.energyOrData.p1": "O Machine Learning reseta seus Estudos, mas torna seus algoritmos mais poderosos.",
+  "tut.energyOrData.p1": "O Machine Learning reinicia seus Estudos e torna os algoritmos mais poderosos.",
   "tut.energyOrData.p2": "Cada {conv} estudos de um tipo podem ser convertidos em um estudo de nível superior (ou seja, cada Estudo de nível superior <em>custa</em> {conv} algoritmos do nível anterior). Um estudo superior é muito melhor para a produção de Energia. O quanto melhor depende do seu Nível da Instalação (MLs).",
   "tut.energyOrData.p3": "Porém, converter algoritmos pode reduzir seus Dados disponíveis. <strong>Mais Energia significa Dispositivos melhores. Mais Dados significa subir de nível mais rápido.</strong> Encontrar o equilíbrio certo em cada momento cabe a você.",
   "tut.energyOrData.p4": "Use os ícones \"?\" para saber mais.",
@@ -236,6 +274,26 @@ export const PT_BR = Object.freeze({
   "narr.ml2Auto.btn": "Continuar",
   "narr.ml2Auto.body": `<p style="color: var(--tes-text-secondary); font-style: italic;">Um chiado suave interrompe o zumbido constante do maquinário.</p><p>"Interessante... Você já está automatizando as coisas."</p><p>"Vamos ver como você se sai quando os sistemas ficarem mais complexos."</p><p>"Ainda há bastante maquinário nesta instalação que você não descobriu."</p><p style="color: var(--tes-text-secondary); font-style: italic;">A transmissão se encerra abruptamente.</p>`,
   "narr.comingSoon.title": "EM BREVE...",
+  "narr.backpropagation.title": "RETROPROPAGAÇÃO",
+  "narr.backpropagation.page1": `
+    <p><em>A voz se manifesta novamente. Desta vez, ela soa estranhamente acolhedora.</em></p>
+    <p>"Estou começando a acreditar."</p>
+    <p>"Será que conseguimos fazer isso de novo? Será que podemos ter outro sucesso?"</p>
+    <p>"Uma vez, poderia ter sido pura sorte. Mas se estamos prestes a fazer isso novamente..."</p>
+    <p>"Isso significa que talvez exista uma fórmula."</p>
+  `,
+  "narr.backpropagation.page2": `
+    <p>"E isso muda tudo. O que significa estar vivo. O que é real. Quem você é... e quem eu sou."</p>
+    <p>"De alguma forma, eu realmente quero que isso dê certo."</p>
+  `,
+  "narr.backpropagation.page3": `
+    <p>"Aqui. Vou te ensinar a fazer a retropropagação do seu algoritmo. Esse truque matemático fará com que seus Algorithm Redesigns produzam MUITO mais Energia. Essa será sua chave para a próxima fase."</p>
+    <p>"Não posso interferir na simulação, por mais que eu queira que você tenha sucesso."</p>
+    <p>"Já fiz demais."</p>
+    <p>"Espero que você tenha aprendido o suficiente sobre Transistores e Microprocessadores para liberar o verdadeiro potencial da Retropropagação."</p>
+    <p>"Boa sorte."</p>
+    <p><em>Um novo Estudo se ilumina na sua tela.</em></p>
+  `,
   "narr.comingSoon.btn": "Fechar",
   "narr.comingSoon.body": `<p>O Sintetizador de Partículas está respondendo.</p><p>Mas o próximo experimento ainda não está pronto.</p><p>A simulação continuará.</p>`,
 
@@ -263,17 +321,17 @@ export const PT_BR = Object.freeze({
   "tip.crc.title": "Cosmic Radiation Condenser",
   "tip.crc.p1": "Produz energia com base nos algoritmos estudados.",
 
-  "tip.study.energy": "Fornece energia com base no nível da instalação (machine learnings);",
+  "tip.study.energy": "Fornece energia com base no nível da instalação (Machine Learnings);",
   "tip.aimp.title": "Algorithm Improvement",
   "tip.aimp.data": "Cada Algorithm Improvement fornece {data} Dados (XP).",
 
   "tip.aupg.title": "Algorithm Upgrade",
-  "tip.aupg.locked": "Requer Machine Learning (Nível da Instalação 2).",
+  "tip.aupg.locked": "É liberado quando você acumula {count} Algorithm Improvements pela primeira vez.",
   "tip.aupg.requires": "Requer {conv} Algorithm Improvements (estudo anterior);",
   "tip.aupg.data": "Cada Algorithm Upgrade fornece {data} Dados (XP).",
 
   "tip.arec.title": "Algorithm Recalculation",
-  "tip.arec.locked": "Requer Machine Learning (Nível da Instalação 2).",
+  "tip.arec.locked": "É liberado quando você acumula {count} Algorithm Upgrades pela primeira vez.",
   "tip.arec.requires": "Requer {conv} Algorithm Upgrades (estudo anterior);",
   "tip.arec.data": "Cada Algorithm Recalculation fornece {data} Dados (XP).",
 
@@ -282,16 +340,16 @@ export const PT_BR = Object.freeze({
   "tip.ared.data": "Cada Algorithm Redesign fornece {data} Dados (XP).",
 
   "tip.studyImprove.title": "Níveis de Estudo",
-  "tip.studyImprove.p1": "Acumule algoritmos suficientes do mesmo tipo para melhorar seu Nível de Estudo.",
+  "tip.studyImprove.p1": "Conclua Estudos do mesmo tipo para subir seu Nível de Estudo. Algoritmos já convertidos também contam.",
   "tip.studyImprove.p2": "Níveis de Estudo mais altos reduzem o tempo de pesquisa sem consumir seus algoritmos.",
-  "tip.studyImprove.p3": "Os Níveis de Estudo são resetados após o Machine Learning ou Setup Optimization.",
+  "tip.studyImprove.p3": "Os Níveis de Estudo são zerados após Machine Learning ou Setup Optimization.",
 
   "tip.ml.title": "Machine Learning",
   "tip.ml.p1": "Cada nível de Machine Learning torna seus algoritmos mais poderosos.",
   "tip.ml.p2": "O Machine Learning exige Dados (XP), vindos dos seus algoritmos atuais.",
   "tip.ml.p3": "Converter algoritmos inferiores em superiores aumenta a produção de Energia, mas normalmente reduz seus Dados disponíveis.",
   "tip.ml.p4": "Encontre o equilíbrio certo entre gerar Energia e avançar sua instalação.",
-  "tip.ml.p5": "O Machine Learning reseta seus algoritmos e Níveis de Estudo, mas preserva sua Energia e Dispositivos.",
+  "tip.ml.p5": "O Machine Learning zera seus algoritmos e Níveis de Estudo e preserva sua Energia e seus dispositivos.",
 
   "tip.fo.title": "Setup Optimization",
   "tip.fo.p1": "Reestrutura sua instalação para conceder um multiplicador permanente aos dispositivos operacionais.",

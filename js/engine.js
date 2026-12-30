@@ -12,13 +12,16 @@
 
 import { big, bigMax, bigMin, toFiniteNumber, setGlobalNotation } from "./numeric.js";
 import { evaluateAchievements } from "./achievements.js";
-import { createInitialState, normalizeState, serializeState, serializeSnapshot, isDevicesUnlocked, hasAnyOwnedDevice, createInitialDiscoveryState } from "./state.js";
+import { createInitialState, normalizeState, serializeState, serializeSnapshot, isDevicesUnlocked, hasAnyOwnedDevice, createInitialDiscoveryState, syncOpeningDiscoveries } from "./state.js";
 import { getElement, evaluateElement } from "./component-registry.js";
 import { defaultStatResolver } from "./stat-resolver.js";
 import { defaultEffectRegistry } from "./effect-registry.js";
 import { registerStandardEffects } from "./effect-system.js";
 import { recordPurchaseAudit, exportAuditLogsAsJSON, exportAuditLogsAsCSV } from "./audit-logger.js";
 import { quicksaveState, loadQuicksaveState, hasQuicksaveState, saveState, getPreMigrationSaveRaw, deleteState } from "./save-system.js";
+import { recordStoryDiscovery } from "./narratives.js";
+import { HOTKEY_ACTIONS, isHotkeyLetter } from "./hotkeys.js";
+import { OFFLINE_ACCURACIES } from "./offline-settings.js";
 import {
   calculateEnergyProduction,
   calculateEffectiveStudyDuration,
@@ -35,6 +38,7 @@ import {
   calculateStudyImproveMultiplier,
   calculateBulkDeviceCost,
   calculateEffectiveConversionFactor,
+  getBackpropagatorGate,
 } from "./formulas.js";
 import {
   SCIENCE_NODE_MAP,
@@ -193,6 +197,7 @@ export class GameEngine {
     effectRegistry = defaultEffectRegistry,
     developmentMode = false,
     enableAutosave = true,
+    persistSaves = true,
   } = {}) {
     this.baseConfig = deepCloneConfig(config);
     this.config = deepCloneConfig(config);
@@ -208,6 +213,7 @@ export class GameEngine {
     this.effectRegistry = effectRegistry;
     this.developmentMode = developmentMode;
     this.enableAutosave = Boolean(enableAutosave);
+    this.persistSaves = persistSaves;
     this.devUnlocked = false;
     try {
       if (typeof sessionStorage !== "undefined" && sessionStorage.getItem(DEV_SESSION_KEY) === "1") {
@@ -278,18 +284,11 @@ export class GameEngine {
   tick(deltaSeconds = 0.05) {
     const rawDelta = Math.max(0, Number(deltaSeconds) || 0);
     const totalDelta = rawDelta * (this.state.gameSpeed ?? 1.0);
-    if (totalDelta <= 0) return;
-
-    const autoState = this.state.scienceAutomation;
-    const autoActive = Boolean(autoState?.masterEnabled && isAnyAutomationPerkOwned(this.state));
-    const interval = autoActive ? getAutomationIntervalSeconds(this.state, this.config) : Infinity;
+    if (!Number.isFinite(totalDelta) || totalDelta <= 0) return;
 
     let remaining = totalDelta;
-    let safety = 0;
-    const maxSubsteps = 50000;
 
-    while (remaining > 1e-12 && safety < maxSubsteps) {
-      safety += 1;
+    while (remaining > 1e-12) {
       let dtStep = remaining;
 
       const oc = this.state.devices?.overclocker;
@@ -307,6 +306,7 @@ export class GameEngine {
         }
       }
 
+      const autoState = this.state.scienceAutomation;
       const curInterval = (autoState?.masterEnabled && isAnyAutomationPerkOwned(this.state))
         ? getAutomationIntervalSeconds(this.state, this.config)
         : Infinity;
@@ -740,7 +740,6 @@ export class GameEngine {
   }
 
   _evaluateUnlocks() {
-    const a = this.state.algorithms;
     const d = this.state.devices;
     const u = this.state.unlocks;
 
@@ -761,9 +760,9 @@ export class GameEngine {
     if (!u.microprocessor && d.transistorBoard?.owned && (d.transistorsPurchased ?? 0) >= reqT) {
       u.microprocessor = true;
     }
-    const microTarget = d.microprocessor?.target ?? "AImp";
-    const tOnTarget = d.transistorAllocations?.[microTarget] ?? 0;
-    if (!u.overclocker && (d.microprocessor?.owned ?? 0) > 0 && tOnTarget >= 2) {
+    const minOverclock = this.config.devices?.overclocker?.minTransistors ?? 2;
+    if (!u.overclocker && (d.microprocessor?.owned ?? 0) > 0 &&
+        Object.values(d.transistorAllocations ?? {}).some((count) => count >= minOverclock)) {
       u.overclocker = true;
     }
     if (!u.capacitor && (this.state.computerLevel ?? 1) >= 2) {
@@ -781,13 +780,25 @@ export class GameEngine {
     if (!u.ARec && ((this.state.computerLevel ?? 1) >= 2 || (this.state.facilityOptimizations ?? 0) >= 1)) {
       u.ARec = true;
     }
+    const firstImprovement = this.state.discovery.firstImprovementCompleted;
+    const mlRevealed = this.state.discovery.machineLearningRevealed;
+    syncOpeningDiscoveries(this.state);
+    if (firstImprovement !== this.state.discovery.firstImprovementCompleted ||
+        mlRevealed !== this.state.discovery.machineLearningRevealed) this.save();
     if (!u.ARed && (this.state.facilityOptimizations ?? 0) >= 2) {
       u.ARed = true;
     }
-    const bpCfg = this.config.devices?.backpropagator ?? {};
-    const revealARed = Math.max(0, Math.floor(Number(bpCfg.revealARedThreshold ?? 3000) || 3000));
-    if (!u.backpropagator && (a.ARed?.owned ?? 0) >= revealARed) {
-      u.backpropagator = true;
+    if (!u.backpropagator) {
+      const { curARed, revealARed } = getBackpropagatorGate(this.state, this.config);
+      if (curARed >= revealARed) u.backpropagator = true;
+    }
+    if (u.backpropagator) this._recordBackpropagationDiscovery();
+  }
+
+  _recordBackpropagationDiscovery() {
+    if (recordStoryDiscovery(this.state, "backpropagation")) {
+      this.state.narrative.backpropagationPending = true;
+      this.state.discovery.backpropUnlocked = true;
     }
   }
 
@@ -935,10 +946,10 @@ export class GameEngine {
   _tickHotkeys() {
     if (this.heldHotkeys.has("T")) this.installTransistor("AImp");
     if (this.heldHotkeys.has("M")) this.runMachineLearning();
-    if (this.heldHotkeys.has("A") && !this.continuousStudyTargets.has("AImp")) this.startContinuousStudy("AImp");
-    if (this.heldHotkeys.has("U") && this.state.unlocks?.AUpg && !this.continuousStudyTargets.has("AUpg")) this.startContinuousStudy("AUpg");
-    if (this.heldHotkeys.has("R") && this.state.unlocks?.ARec && !this.continuousStudyTargets.has("ARec")) this.startContinuousStudy("ARec");
-    if (this.heldHotkeys.has("G") && this.state.unlocks?.ARed && !this.continuousStudyTargets.has("ARed")) this.startContinuousStudy("ARed");
+    if (this.heldHotkeys.has("A") && !this.state.manualStudies.AImp.active) this.startContinuousStudy("AImp");
+    if (this.heldHotkeys.has("U") && this.state.unlocks?.AUpg && !this.state.manualStudies.AUpg.active) this.startContinuousStudy("AUpg");
+    if (this.heldHotkeys.has("R") && this.state.unlocks?.ARec && !this.state.manualStudies.ARec.active) this.startContinuousStudy("ARec");
+    if (this.heldHotkeys.has("G") && this.state.unlocks?.ARed && !this.state.manualStudies.ARed.active) this.startContinuousStudy("ARed");
   }
 
   toggleAutoStudy(target) {
@@ -1099,14 +1110,8 @@ export class GameEngine {
     if (selectedTarget === "ARec" && !this.state.unlocks?.ARec) return false;
     if (selectedTarget === "ARed" && !this.state.unlocks?.ARed) return false;
 
-    // Must be an eligible microprocessor target
-    const validTargets = [micro.target];
-    if (hasSciencePerk(this.state, "s12") && micro.secondaryTarget) validTargets.push(micro.secondaryTarget);
-    if (!validTargets.includes(selectedTarget)) {
-      if (target === null) return false;
-      // Allow explicit activation on primary target only when already matching
-      return false;
-    }
+    const allowedTargets = [micro.target ?? "AImp", hasSciencePerk(this.state, "s12") ? micro.secondaryTarget : null];
+    if (!allowedTargets.includes(selectedTarget)) return false;
 
     const minT = this.config.devices?.overclocker?.minTransistors ?? 2;
     const T0 = Math.max(0, Math.floor(this.state.devices?.transistorAllocations?.[selectedTarget] ?? 0));
@@ -1294,6 +1299,7 @@ export class GameEngine {
 
     // First-occurrence telemetry milestones
     if (purchasedQty > 0) {
+      if (elementId === "backpropagator") this._recordBackpropagationDiscovery();
       if (elementId === "chip" || elementId.startsWith("autoCalculator_")) {
         this._emitMilestone("first_autocalc_purchase", { device_id: elementId });
       }
@@ -1372,7 +1378,7 @@ export class GameEngine {
 
     const current = this.state.studyImproves[target];
     const nextMilestone = calculateStudyImproveMilestone(current.claimed, this.config);
-    const currentStudies = this.state.algorithms?.[target]?.owned ?? 0;
+    const currentStudies = this.state.studyImproves[target].completions;
 
     if (currentStudies < nextMilestone) return false;
 
@@ -1685,6 +1691,8 @@ export class GameEngine {
 
       // Preserve discovery, encyclopedia history, and telemetry dedup across Particle Synthesis
       fresh.discovery = { ...(this.state.discovery ?? createInitialDiscoveryState()) };
+      fresh.unlocks.AUpg = Boolean(this.state.unlocks?.AUpg);
+      fresh.unlocks.ARec = Boolean(this.state.unlocks?.ARec);
       fresh.mechanicsDiscovered = Array.isArray(this.state.mechanicsDiscovered)
         ? [...this.state.mechanicsDiscovered]
         : [];
@@ -2675,6 +2683,35 @@ export class GameEngine {
     return v <= 0 ? 0 : Math.min(300, Math.max(1, Math.floor(v)));
   }
 
+  setHotkeyLayout(layout) {
+    if (!["classic", "sequential", "custom"].includes(layout)) return false;
+    this.clearAllHotkeys();
+    this.state.settings.hotkeys.layout = layout;
+    this.save();
+    this.notify();
+    return true;
+  }
+
+  remapHotkey(action, key) {
+    if (!Object.hasOwn(HOTKEY_ACTIONS, action) || !isHotkeyLetter(key)) return false;
+    const map = this.state.settings.hotkeys.custom;
+    if (Object.entries(map).some(([other, current]) => other !== action && current === key)) return false;
+    this.clearAllHotkeys();
+    map[action] = key;
+    this.state.settings.hotkeys.layout = "custom";
+    this.save();
+    this.notify();
+    return true;
+  }
+
+  setOfflineAccuracy(accuracy) {
+    if (!Object.hasOwn(OFFLINE_ACCURACIES, accuracy) || this.state.settings.offlineAccuracy === accuracy) return false;
+    this.state.settings.offlineAccuracy = accuracy;
+    this.save();
+    this.notify();
+    return true;
+  }
+
   quicksave() {
     return quicksaveState(this.state);
   }
@@ -2702,6 +2739,7 @@ export class GameEngine {
 
   resetCurrentRun() {
     const initial = createInitialState(this.config);
+    initial.narrative = { ...this.state.narrative };
     initial.achievements = { ...this.state.achievements };
     initial.facilityOptimizations = this.state.facilityOptimizations;
     initial.computerLevel = this.state.computerLevel;
@@ -2732,9 +2770,12 @@ export class GameEngine {
   resetAllProgress() {
     const prevLang = this.state?.settings?.language;
     const prevAutoTut = this.state?.settings?.autoOpenTutorials;
+    const { offlineAccuracy, hotkeys } = this.state.settings;
     const deletion = deleteState(this.developmentMode);
     if (!deletion.ok) return deletion;
     this.state = createInitialState(this.config);
+    this.state.settings.offlineAccuracy = offlineAccuracy;
+    this.state.settings.hotkeys = hotkeys;
     this.achievementNotifications = [];
     if (prevLang && ["en", "pt-BR"].includes(prevLang)) {
       this.state.settings.language = prevLang;
@@ -2763,14 +2804,13 @@ export class GameEngine {
     return getPreMigrationSaveRaw(this.developmentMode);
   }
 
+  syncChipTimers() {
+    if (this.state.devices?.chips) this.state.devices.chips.timers = { ...this.chipTimers };
+  }
+
   save() {
-    if (this.state.devices?.chips) {
-      if (!this.state.devices.chips.timers) this.state.devices.chips.timers = {};
-      this.state.devices.chips.timers.AImp = this.chipTimers.AImp;
-      this.state.devices.chips.timers.AUpg = this.chipTimers.AUpg;
-      this.state.devices.chips.timers.ARec = this.chipTimers.ARec;
-      this.state.devices.chips.timers.ARed = this.chipTimers.ARed;
-    }
+    if (!this.persistSaves) return { ok: true };
+    this.syncChipTimers();
     this.state.lastSavedAt = Date.now();
     return saveState(this.state, this.developmentMode);
   }

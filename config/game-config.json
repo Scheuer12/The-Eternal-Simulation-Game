@@ -8,10 +8,8 @@
     "maximumTickSeconds": 1
   },
   "offlineProgress": {
-    "maxOfflineSeconds": 86400,
-    "minModalSeconds": 90,
-    "stepSeconds": 0.25,
-    "maxSteps": 345600
+    "maxOfflineSeconds": 604800,
+    "minModalSeconds": 90
   },
   "energyEraProgress": {
     "targetStoredEnergy": 100000000000,
@@ -21,7 +19,7 @@
     "enabled": true,
     "initialMilestones": [21, 36, 99],
     "milestoneGrowthFactor": 1.8,
-    "speedCoefficient": 0.69,
+    "speedCoefficient": 1.0,
     "resetOnMachineLearning": true
   },
   "economy": {
@@ -38,13 +36,13 @@
     "aUpgData": 9,
     "aRecData": 81,
     "machineLearning": {
-      "baseRequirement": 100,
+      "baseRequirement": 281,
       "scaleMultiplier": 2304,
       "powerExponent": 1.6643485138,
       "xpExponentialStartLevel": 6,
       "xpGrowthFactor": 2.1,
       "earlyPressureStartLevel": 7,
-      "earlyPressureCoeff": 0.88,
+      "earlyPressureCoeff": 0.55,
       "latePressureStartLevel": 9,
       "latePressureRampLevels": 3,
       "latePressureFactor": 99

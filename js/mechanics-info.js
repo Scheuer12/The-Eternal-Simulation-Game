@@ -22,9 +22,13 @@ import {
 } from "./science-economy.js";
 import { ENERGY_CHALLENGES, getChallengeGoalText, getChallengeConfig, isChallengeCompleted } from "./challenges.js";
 import { getAutomationIntervalSeconds, isAnyAutomationPerkOwned } from "./automation-controller.js";
-import { isDevicesUnlocked } from "./state.js";
+import { isDevicesUnlocked, isEnergyObjectiveRevealed, isMachineLearningRevealed } from "./state.js";
+import { getHotkey } from "./hotkeys.js";
+import { OFFLINE_ACCURACIES, DEFAULT_OFFLINE_ACCURACY, getOfflineMaxSeconds } from "./offline-settings.js";
 import {
   calculateAlgorithmStrengths,
+  calculatePlayedTimeStudyMultiplier,
+  getDirectMicroMultiplierForTarget,
   calculateCapacitorMultiplier,
   calculateCrcMultiplier,
   calculateBackpropagatorDetails,
@@ -41,8 +45,6 @@ import {
   calculateProcessorDeviceMultiplier,
   calculateStudySpeedDeviceMultiplier,
   calculateTotalDeviceMultiplier,
-  calculateEffectiveMicroBase,
-  calculateMicroprocessorStudyMultiplier,
   calculateOverclockDuration,
   calculateOverclockBonusMultiplier,
   calculateOverclockPreview,
@@ -93,7 +95,7 @@ function section(title, bodyHtml) {
     "Exact Formulas": "Fórmulas Exatas",
     "Related Systems": "Sistemas Relacionados",
     "Strategy": "Estratégia",
-    "Reset & Persistence": "Reset e Persistência",
+    "Reset & Persistence": "O que reinicia e o que é mantido",
     "Controls": "Controles",
     "Save Management": "Gerenciamento de Saves",
     "Status": "Status",
@@ -179,15 +181,22 @@ function createArticleDefinitions() {
       title: "Getting Started",
       keywords: "tutorial getting started energy data xp machine learning first objective",
       isDiscovered: (state) => Boolean(state?.discovery?.tutorialsUnlocked?.gettingStarted),
-      render: (state) => `
+      render: (state, config) => {
+        const example = calculateAlgorithmStrengths(1, config).AImp;
+        const rate = formatRate(example, 2, state.settings?.notation);
+        const decimal = new Intl.NumberFormat(isPtBr() ? "pt-BR" : "en", {
+          maximumFractionDigits: 20, useGrouping: false,
+        }).format(example);
+        return `
         <div class="tes-mech-tutorial-body">
           <p>${t("tut.gettingStarted.p1", null, "Your facility generates Energy through algorithms. Performing Studies improves these algorithms, increasing Energy production.")}</p>
-          <p>${t("tut.gettingStarted.p2", null, "Studies also provide <strong>Data (XP)</strong>, which allows you to level up through Machine Learning.")}</p>
-          <p>${t("tut.gettingStarted.p3", null, "<strong>Your first objective: perform Machine Learning.</strong>")}</p>
+          <p>${t("tut.gettingStarted.p2", { rate, decimal }, "After your first Algorithm Improvement, the starting CRC rate is <strong>{rate}</strong>, or <strong>{decimal} J per second</strong>.")}</p>
+          <p>${t("tut.gettingStarted.p3", null, "<strong>Your first objective: improve the algorithm.</strong>")}</p>
           <p>${t("tut.gettingStarted.p4", null, "Use \"?\" icons to learn more.")}</p>
         </div>
         ${renderTutorialFooter(state)}
-      `,
+        `;
+      },
     },
     {
       id: "tutorial-energy-or-data",
@@ -280,6 +289,7 @@ function createArticleDefinitions() {
         const gross = calculateEnergyProduction(state, config, resolver);
         const eraTarget = big(config.energyEraProgress?.targetStoredEnergy ?? 1e11);
         const eraPct = calculateEnergyEraPercent(state.energy ?? 0, config);
+        const objectiveRevealed = isEnergyObjectiveRevealed(state);
         const decayActive = Boolean(state.science?.decayActive);
         const cap = decayActive ? calculatePowerCellCapacity(state.science?.powerCells ?? 0, config) : null;
         const decayRate = Number(config.science?.powerCells?.decayRate ?? 0.01);
@@ -292,17 +302,17 @@ function createArticleDefinitions() {
         if (hasDisc(state, "machine-learning")) related.push(linkTo("machine-learning", "Machine Learning"));
         if (decayActive) related.push(linkTo("overflow-decay", pt ? "Decaimento por Excedente" : "Overflow Decay"));
         return [
-          section("Purpose", pt
+          section("Purpose", !objectiveRevealed ? (pt ? "<p>O CRC usa seus algoritmos para produzir Energia.</p>" : "<p>The CRC uses your algorithms to produce Energy.</p>") : pt
             ? `<p>Energia é o recurso principal da Era da Energia. Os Estudos geram Energia através do Cosmic Radiation Condenser, e você gasta Energia em Dispositivos para automatizar pesquisas e acelerar o avanço até a meta de Energia Necessária.</p>`
             : `<p>Energy is the primary currency of the Energy Era. Studies generate Energy through the Cosmic Radiation Condenser, and you spend Energy on Devices to automate research and accelerate progression toward the Required Energy milestone.</p>`),
-          section("How It Works", pt
+          section("How It Works", !objectiveRevealed ? (pt ? "<p>A taxa do CRC indica quanta Energia é produzida por segundo. Essa produção se acumula no seu saldo.</p>" : "<p>The CRC rate shows how much Energy you produce per second. That production adds to your balance.</p>") : pt
             ? `<p>A cada tick da simulação, a Energia líquida por segundo é adicionada à sua Energia Armazenada. Durante a primeira Era da Energia, a Energia se acumula sem decaimento. Ao atingir a meta de Energia Necessária (<code>${formatEnergy(eraTarget)}</code>), a próxima camada da simulação é liberada.</p>`
             : `<p>Every simulation tick adds net Energy per second to your Stored Energy balance. During the first Energy Era, Stored Energy accumulates without decay. Once you reach the Required Energy target (<code>${formatEnergy(eraTarget)}</code>), the next major simulation layer opens.</p>`),
           section("Current Values & Active Modifiers", kvGrid([
             [pt ? "Energia Armazenada" : "Stored Energy", formatEnergy(state.energy ?? 0)],
             [pt ? "Produção Bruta" : "Gross Production", formatRate(gross)],
             [pt ? "Produção Líquida" : "Net Production", `${net.gte(0) ? (formatRate(net).startsWith("+") ? "" : "+") : ""}${formatRate(net)}`],
-            [pt ? "Meta da Era da Energia" : "Energy Era Target", `${formatEnergy(eraTarget)} (${eraPct.toFixed(1)}%)`],
+            ...(objectiveRevealed ? [[pt ? "Meta da Era da Energia" : "Energy Era Target", `${formatEnergy(eraTarget)} (${eraPct.toFixed(1)}%)`]] : []),
             ...(decayActive
               ? [[pt ? "Capacidade Protegida" : "Protected Capacity", formatEnergy(cap)], [pt ? "Decaimento por Excedente" : "Overflow Decay", `-${formatRate(decayPerSec)}`]]
               : [[pt ? "Decaimento por Excedente" : "Overflow Decay", pt ? "Inativo na 1ª Era da Energia" : "Inactive in 1st Energy Era"]]),
@@ -310,7 +320,7 @@ function createArticleDefinitions() {
           section("Exact Formulas", formulaBlock([
             `Gross = AP${hasDisc(state, "crc-gadget") ? " × CRC_Mult" : ""}${hasDisc(state, "backpropagator") ? " × Backprop_Mult" : ""}${hasDisc(state, "science-tree") ? " × Science_Mults" : ""}`,
             "Net = Gross − OverflowDecay",
-            "Progress = ln(1 + E / 1e-12) / ln(1 + Target / 1e-12)",
+            ...(objectiveRevealed ? ["Progress = ln(1 + E / 1e-12) / ln(1 + Target / 1e-12)"] : []),
             ...(decayActive ? ["OverflowDecay = max(0, E − Capacity) × " + decayRate] : []),
           ])),
           section("Related Systems", `<p>${related.join(" · ")}</p>`),
@@ -365,7 +375,7 @@ function createArticleDefinitions() {
           ])),
           section("Related Systems", `<p>${related.join(" · ")}</p>`),
           section("Reset & Persistence", pt
-            ? `<p>O CRC está sempre ativo permanentemente. Seu AP de entrada é resetado sempre que os algoritmos são resetados (Machine Learning e Setup Optimization).</p>`
+            ? `<p>O CRC fica sempre ativo. O AP que o alimenta é zerado quando Machine Learning ou Setup Optimization reinicia os algoritmos.</p>`
             : `<p>The CRC itself is permanently active. Its input AP resets whenever algorithms reset (Machine Learning and Setup Optimization).</p>`),
         ].join("");
       },
@@ -375,7 +385,7 @@ function createArticleDefinitions() {
       category: "core",
       title: "Data (XP) & Facility Levels",
       keywords: "data xp facility level computer level machine learning requirement curve",
-      isDiscovered: () => true,
+      isDiscovered: isMachineLearningRevealed,
       render: (state, config) => {
         const compLevel = Math.max(1, Math.floor(state.computerLevel ?? 1));
         const rawData = calculateAvailableData(state, config);
@@ -426,10 +436,10 @@ function createArticleDefinitions() {
           ])),
           section("Exact Formulas", formulaBlock([
             `Data = (AImp×1${hasRam ? "×(1+RAM)" : ""} + AUpg×9${hasDisc(state, "arec") || state.unlocks?.ARec ? " + ARec×81" : ""}${hasDisc(state, "ared") || state.unlocks?.ARed ? " + ARed×729" : ""})${s3Mult !== 1 ? ` × ${s3Mult}` : ""}`,
-            `Poly(L) = ceil(${mlCfg.baseRequirement ?? 100} + ${mlCfg.scaleMultiplier ?? 2304} × (L − 1)^${mlCfg.powerExponent ?? 1.6643485138})`,
+            `Poly(L) = ceil(${mlCfg.baseRequirement ?? 281} + ${mlCfg.scaleMultiplier ?? 2304} × (L − 1)^${mlCfg.powerExponent ?? 1.6643485138})`,
             `Exp(L) for L > ${mlCfg.xpExponentialStartLevel ?? 6}: ceil(Poly(${mlCfg.xpExponentialStartLevel ?? 6}) × ${mlCfg.xpGrowthFactor ?? 2.1}^(L − ${mlCfg.xpExponentialStartLevel ?? 6}))`,
             ...(compLevel >= 7 || hasS9 || hasS5 ? [
-              `Pressure(L) = max(${mlCfg.earlyPressureCoeff ?? 0.88}×√max(0, L−${mlCfg.earlyPressureStartLevel ?? 7}), x×min(1, x/${mlCfg.latePressureRampLevels ?? 3})) where x = max(0, L−${mlCfg.latePressureStartLevel ?? 9})`,
+              `Pressure(L) = max(${mlCfg.earlyPressureCoeff ?? 0.55}×√max(0, L−${mlCfg.earlyPressureStartLevel ?? 7}), x×min(1, x/${mlCfg.latePressureRampLevels ?? 3})) where x = max(0, L−${mlCfg.latePressureStartLevel ?? 9})`,
               `Req(L) = ceil(Base(L) × ${mlCfg.latePressureFactor ?? 99}^(Pressure(L)${hasS9 ? ` × ${config.science?.perks?.s9LateXpExponentMult ?? 0.8}` : ""}))${hasS5 ? ` × ${config.science?.perks?.s5MlRequirementMult ?? 0.75}` : ""}`,
             ] : []),
           ])),
@@ -437,7 +447,7 @@ function createArticleDefinitions() {
             ? `<p>Ao buscar Energia para Dispositivos, converta para algoritmos de nível superior. Quando estiver perto de executar o Machine Learning, pause as conversões para que seus Dados disponíveis preencham a barra mais rápido.</p>`
             : `<p>When pushing Energy for devices, convert upward into higher-tier algorithms. When preparing to Machine Learn, pause upward conversions near the target so your available Data fills efficiently.</p>`),
           section("Reset & Persistence", pt
-            ? `<p>Os Dados atuais voltam a 0 sempre que seus algoritmos são resetados. Seu Nível da Instalação persiste através do Machine Learning e do Setup Optimization.</p>`
+            ? `<p>Os Dados voltam a zero sempre que os algoritmos são reiniciados. Machine Learning e Setup Optimization mantêm o nível da instalação.</p>`
             : `<p>Current Data resets to 0 whenever your algorithms reset. Your Facility Level persists across Machine Learning and Setup Optimization.</p>`),
         ].join("");
       },
@@ -446,30 +456,37 @@ function createArticleDefinitions() {
       id: "offline-progression",
       category: "core",
       title: "Offline Progression",
-      keywords: "offline away recovery simulation cap time",
+      keywords: "offline away recovery simulation cap time accuracy precisão",
       isDiscovered: () => true,
       render: (_state, config) => {
-        const op = config.offlineProgress ?? {};
-        const maxHrs = Math.round(((op.maxOfflineSeconds ?? 86400) / 3600) * 10) / 10;
+        const maxSeconds = getOfflineMaxSeconds(config);
         const pt = isPtBr();
+        const number = new Intl.NumberFormat(pt ? "pt-BR" : "en", { maximumFractionDigits: 2 });
+        const seconds = (ms) => `${number.format(ms / 1000)} s`;
         return [
           section("Purpose", pt
             ? `<p>Sua instalação continua operando de forma determinística enquanto a aba está fechada, concedendo Energia e conclusões automáticas de Estudos quando você retorna.</p>`
             : `<p>Your facility continues operating deterministically while the game tab is closed, awarding Energy and automated study completions when you return.</p>`),
           section("How It Works", pt
-            ? `<p>Ao recarregar, o simulador compara o horário atual com o carimbo <code>lastSavedAt</code> do seu save e avança a engine com passos adaptativos até o limite configurado.</p>`
-            : `<p>On reload, the simulator compares the current clock to your save's <code>lastSavedAt</code> timestamp and advances the game engine using adaptive step sizes up to the configured cap.</p>`),
+            ? `<p>Ao voltar ao jogo, a simulação recupera o tempo de ausência com 100% de eficiência, até o limite de 7 dias (168 horas). A precisão pode ser alterada nas Configurações. Intervalos menores podem aumentar o tempo de carregamento. Quando a produção é constante, a simulação pode avançar diretamente para o resultado.</p>`
+            : `<p>When you return, offline progression runs at 100% efficiency for up to 7 days (168 hours). You can choose the accuracy in Settings. Smaller intervals may increase loading time. When production is steady, the simulation can calculate the result directly.</p>`),
           section("Current Parameters", kvGrid([
-            [pt ? "Janela Máxima Offline" : "Maximum Offline Window", `${maxHrs} ${pt ? "horas" : "hours"}`],
-            [pt ? "Tamanho Base do Passo" : "Base Step Size", `${op.stepSeconds ?? 0.25}s`],
-            [pt ? "Passos Máx. da Simulação" : "Max Simulation Steps", formatInteger(op.maxSteps ?? 345600)],
+            [pt ? "Janela máxima offline" : "Maximum offline window", `${number.format(maxSeconds / 3600)} h`],
+            ...Object.entries(OFFLINE_ACCURACIES).map(([id, profile]) => {
+              const label = t(`settings.offlineAccuracy.${id}`, null, profile.label);
+              const defaultLabel = id === DEFAULT_OFFLINE_ACCURACY ? (pt ? " (padrão)" : " (default)") : "";
+              const interval = profile.firstDayMs === profile.laterMs
+                ? `${seconds(profile.firstDayMs)} ${pt ? "durante toda a simulação" : "throughout"}`
+                : `${seconds(profile.firstDayMs)} ${pt ? "nas primeiras 24 h" : "for the first 24 h"} · ${seconds(profile.laterMs)} ${pt ? "depois" : "afterward"}`;
+              return [label + defaultLabel, interval];
+            }),
           ])),
           section("Exact Formulas", formulaBlock([
             "SimulatedTime = min(max(0, (now − lastSavedAt) / 1000), maxOfflineSeconds)",
           ])),
           section("Reset & Persistence", pt
-            ? `<p>A simulação offline preserva com precisão os temporizadores dos AutoCalculators, a duração do Overclock ativo e os cronômetros de desafios.</p>`
-            : `<p>Offline simulation preserves AutoCalculator phase timers, active Overclock duration, and active challenge timers accurately.</p>`),
+            ? `<p>A opção de precisão é salva entre sessões e mantida ao reiniciar o progresso. A simulação continua processando a automação, os ciclos dos AutoCalculators, o Overclock, os cronômetros dos desafios, os reinícios de progressão e o Decaimento por Excedente.</p>`
+            : `<p>Your accuracy setting is saved across sessions and resets. The simulation continues to process automation, AutoCalculator cycles, Overclock, challenge timers, progression resets, and Overflow Decay.</p>`),
         ].join("");
       },
     },
@@ -489,12 +506,12 @@ function createArticleDefinitions() {
             ? `<p>Referência de atalhos de teclado/mobile, formatação numérica, temas visuais, salvamento automático e exportação/importação de saves.</p>`
             : `<p>Reference for keyboard/mobile hotkeys, number formatting, visual themes, autosaving, and save portability.</p>`),
           section("Controls", kvGrid([
-            [pt ? "Segure A" : "Hold A", pt ? "Estudar Algorithm Improvement continuamente" : "Continuously study Algorithm Improvement"],
-            [pt ? "Segure U" : "Hold U", pt ? "Estudar Algorithm Upgrade continuamente" : "Continuously study Algorithm Upgrade"],
-            ...(hasDisc(state, "arec") || state.unlocks?.ARec ? [[pt ? "Segure R" : "Hold R", pt ? "Estudar Algorithm Recalculation continuamente" : "Continuously study Algorithm Recalculation"]] : []),
-            ...(hasDisc(state, "ared") || state.unlocks?.ARed ? [[pt ? "Segure G" : "Hold G", pt ? "Estudar Algorithm Redesign continuamente" : "Continuously study Algorithm Redesign"]] : []),
-            ...(hasDisc(state, "transistor-board") ? [[pt ? "Pressione / Segure T" : "Press / Hold T", pt ? "Instalar Transistor em AImp" : "Install Transistor into A.Imp"]] : []),
-            [pt ? "Pressione M" : "Press M", pt ? "Executar Machine Learning quando pronto" : "Run Machine Learning when ready"],
+            [pt ? `Segure ${getHotkey(state, "A")}` : `Hold ${getHotkey(state, "A")}`, pt ? "Estudar Algorithm Improvement continuamente" : "Continuously study Algorithm Improvement"],
+            ...(state.unlocks?.AUpg ? [[pt ? `Segure ${getHotkey(state, "U")}` : `Hold ${getHotkey(state, "U")}`, pt ? "Estudar Algorithm Upgrade continuamente" : "Continuously study Algorithm Upgrade"]] : []),
+            ...(hasDisc(state, "arec") || state.unlocks?.ARec ? [[pt ? `Segure ${getHotkey(state, "R")}` : `Hold ${getHotkey(state, "R")}`, pt ? "Estudar Algorithm Recalculation continuamente" : "Continuously study Algorithm Recalculation"]] : []),
+            ...(hasDisc(state, "ared") || state.unlocks?.ARed ? [[pt ? `Segure ${getHotkey(state, "G")}` : `Hold ${getHotkey(state, "G")}`, pt ? "Estudar Algorithm Redesign continuamente" : "Continuously study Algorithm Redesign"]] : []),
+            ...(hasDisc(state, "transistor-board") ? [[pt ? `Pressione / Segure ${getHotkey(state, "T")}` : `Press / Hold ${getHotkey(state, "T")}`, pt ? "Instalar Transistor em AImp" : "Install Transistor into A.Imp"]] : []),
+            ...(isMachineLearningRevealed(state) ? [[pt ? `Pressione ${getHotkey(state, "M")}` : `Press ${getHotkey(state, "M")}`, pt ? "Executar Machine Learning quando pronto" : "Run Machine Learning when ready"]] : []),
           ])),
           section("Current Settings", kvGrid([
             [pt ? "Notação" : "Notation", notation],
@@ -538,8 +555,8 @@ function createArticleDefinitions() {
             ? `<p>A base do seu sistema computacional. Cada Improvement gera Energia, contribui com Dados base e serve de insumo para Algorithm Upgrades.</p>`
             : `<p>The foundation of your computational system. Each Improvement generates Energy and contributes base Data, and serves as the input for Algorithm Upgrades.</p>`),
           section("How It Works", pt
-            ? `<p>AImp não exige recursos de entrada para ser estudado. Clique em Estudar (ou segure <code>A</code>). Níveis da Instalação mais altos multiplicam diretamente a força de produção de AImp.</p>`
-            : `<p>A.Imp requires no input resources to study. Click Study (or hold <code>A</code>) to queue research. Higher Facility Levels multiply A.Imp output strength directly.</p>`),
+            ? `<p>AImp não exige recursos de entrada para ser estudado. Clique em Estudar (ou segure <code>${getHotkey(state, "A")}</code>). Níveis da Instalação mais altos multiplicam diretamente a força de produção de AImp.</p>`
+            : `<p>A.Imp requires no input resources to study. Click Study (or hold <code>${getHotkey(state, "A")}</code>) to queue research. Higher Facility Levels multiply A.Imp output strength directly.</p>`),
           section("Current Values & Active Modifiers", kvGrid([
             [pt ? "Quantidade" : "Owned", formatInteger(owned)],
             [pt ? "Energia por Unidade" : "Unit Energy Strength", `${formatEnergy(s.AImp)}/s`],
@@ -552,7 +569,7 @@ function createArticleDefinitions() {
             `Data_AImp = ${config.dataXP?.aImpData ?? 1}${hasRam ? " × (1 + RAM_Bonus)" : ""}${s3Mult !== 1 ? ` × ${s3Mult}` : ""}`,
           ])),
           section("Reset & Persistence", pt
-            ? `<p>AImp e seu Nível de Estudo são resetados no Machine Learning, Setup Optimization${hasDisc(state, "particle-synthesis") ? " e Síntese de Partículas" : ""}.</p>`
+            ? `<p>AImp e seu Nível de Estudo voltam a zero após Machine Learning, Setup Optimization${hasDisc(state, "particle-synthesis") ? " e Síntese de Partículas" : ""}.</p>`
             : `<p>Owned A.Imp and Study Levels reset on Machine Learning, Setup Optimization${hasDisc(state, "particle-synthesis") ? ", and Particle Synthesis" : ""}.</p>`),
         ].join("");
       },
@@ -562,7 +579,7 @@ function createArticleDefinitions() {
       category: "studies",
       title: "Algorithm Upgrade (A.Upg)",
       keywords: "aupg algorithm upgrade conversion tier 2 data energy",
-      isDiscovered: () => true,
+      isDiscovered: (state) => Boolean(state.unlocks?.AUpg),
       render: (state, config, resolver) => {
         const compLevel = state.computerLevel ?? 1;
         const conv = calculateEffectiveConversionFactor(state, config);
@@ -601,7 +618,7 @@ function createArticleDefinitions() {
             ? `<p>Converter aumenta drasticamente a produção de Energia em Níveis da Instalação mais altos. Se a conversão atualmente reduzir seus Dados, pause-a perto de uma meta de Machine Learning.</p>`
             : `<p>Converting boosts Energy production dramatically at higher Facility Levels. If converting currently decreases your Data, pause upgrades briefly right before a Machine Learning threshold.</p>`),
           section("Reset & Persistence", pt
-            ? `<p>AUpg e seu Nível de Estudo são resetados no Machine Learning e em resets superiores.</p>`
+            ? `<p>AUpg e seu Nível de Estudo voltam a zero após Machine Learning e reinícios de camadas superiores.</p>`
             : `<p>Owned A.Upg and Study Levels reset on Machine Learning and higher resets.</p>`),
         ].join("");
       },
@@ -627,8 +644,8 @@ function createArticleDefinitions() {
         const pt = isPtBr();
         return [
           section("Purpose", pt
-            ? `<p>Algoritmo de terceiro nível, desbloqueado imediatamente ao atingir o Nível da Instalação 2 (seu primeiro Machine Learning). Converte Algorithm Upgrades em um nível de computação muito mais forte.</p>`
-            : `<p>Third-tier algorithm unlocking immediately upon reaching Facility Level 2 (your first Machine Learning). Converts Algorithm Upgrades into a much stronger computation tier.</p>`),
+            ? `<p>O terceiro tipo de algoritmo é liberado quando você acumula 12 Algorithm Upgrades pela primeira vez em uma partida normal. Converte Upgrades em algoritmos mais fortes.</p>`
+            : `<p>The third algorithm tier unlocks the first time you hold 12 Algorithm Upgrades in a normal run. It converts Upgrades into a much stronger computation tier.</p>`),
           section("How It Works", pt
             ? `<p>Cada estudo consome <strong>${conv} AUpg</strong> e produz <strong>1 ARec</strong>. A força unitária de Energia escala a partir de AUpg usando o fator de referência (${refConv}) × (L + 1).</p>`
             : `<p>Each study consumes <strong>${conv} A.Upg</strong> and produces <strong>1 A.Rec</strong>. Unit Energy strength cascades upward from A.Upg using the reference factor (${refConv}) × (L + 1).</p>`),
@@ -645,8 +662,8 @@ function createArticleDefinitions() {
             `NetData = ${formatNumber(outData - inData, 2)} Data`,
           ])),
           section("Reset & Persistence", pt
-            ? `<p>ARec permanece desbloqueado após Machine Learning e Setup Optimization subsequentes. Resets superiores (Síntese de Partículas e Desafios) bloqueiam ARec novamente até o Nível da Instalação 2.</p>`
-            : `<p>A.Rec stays unlocked across subsequent Machine Learning and Setup Optimization resets. Higher-order resets (Particle Synthesis and Challenges) re-lock A.Rec until Facility Level 2.</p>`),
+            ? `<p>ARec permanece desbloqueado após Machine Learning, Setup Optimization e Síntese de Partículas. Desafios usam as próprias regras de desbloqueio.</p>`
+            : `<p>A.Rec stays unlocked through Machine Learning, Setup Optimization, and Particle Synthesis. Challenge runs follow their own unlock rules.</p>`),
         ].join("");
       },
     },
@@ -698,25 +715,25 @@ function createArticleDefinitions() {
       isDiscovered: () => true,
       render: (state, config) => {
         const siCfg = config.studyImprove ?? {};
-        const coeff = siCfg.speedCoefficient ?? 0.69;
+        const coeff = siCfg.speedCoefficient ?? 1.0;
         const init = siCfg.initialMilestones ?? [21, 36, 99];
         const growth = siCfg.milestoneGrowthFactor ?? 1.8;
         const rows = ["AImp", "AUpg", "ARec", "ARed"]
-          .filter((id) => id === "AImp" || id === "AUpg" || state.unlocks?.[id] || hasDisc(state, id.toLowerCase()))
+          .filter((id) => id === "AImp" || state.unlocks?.[id] || hasDisc(state, id.toLowerCase()))
           .map((id) => {
             const k = state.studyImproves?.[id]?.claimed ?? 0;
-            const owned = state.algorithms?.[id]?.owned ?? 0;
+            const completions = state.studyImproves?.[id]?.completions ?? 0;
             const next = calculateStudyImproveMilestone(k, config);
-            return [id, `Lv. ${k} (${calculateStudyImproveMultiplier(k, config).toFixed(3)}x) · ${formatInteger(owned)}/${formatInteger(next)}`];
+            return [id, `Lv. ${k} (${calculateStudyImproveMultiplier(k, config).toFixed(3)}x) · ${formatInteger(completions)}/${formatInteger(next)}`];
           });
         const pt = isPtBr();
         return [
           section("Purpose", pt
-            ? `<p>Acumular algoritmos suficientes do mesmo tipo permite subir o Nível de Estudo gratuitamente, acelerando permanentemente sua velocidade de pesquisa durante o ciclo atual de Machine Learning.</p>`
-            : `<p>Accumulating enough algorithms of the same type lets you raise that study's Study Level for free, permanently accelerating its research speed for the current Machine Learning cycle.</p>`),
+            ? `<p>Concluir Estudos suficientes de um mesmo tipo libera um Nível de Estudo gratuito, que acelera a pesquisa daquele tipo até o próximo Machine Learning.</p>`
+            : `<p>Completing enough Studies of one type unlocks a free Study Level that speeds up research for that type until the next Machine Learning.</p>`),
           section("How It Works", pt
-            ? `<p>Resgatar um Nível de Estudo <strong>não</strong> consome seus algoritmos. Ele apenas verifica sua quantidade atual em relação ao marco necessário.</p>`
-            : `<p>Claiming a Study Level does <strong>not</strong> consume your algorithms. It only checks your currently owned count against the milestone threshold.</p>`),
+            ? `<p>Resgatar um Nível de Estudo <strong>não</strong> consome seus algoritmos. O requisito conta todas as conclusões daquele Estudo desde o último Machine Learning, inclusive os algoritmos que você já converteu.</p>`
+            : `<p>Claiming a Study Level does <strong>not</strong> consume your algorithms. The requirement counts Study completions since the last Machine Learning, including algorithms you have converted.</p>`),
           section("Current Values", kvGrid(rows)),
           section("Exact Formulas", formulaBlock([
             `${pt ? "Marcos iniciais" : "Initial milestones"}: [${init.join(", ")}]`,
@@ -724,7 +741,7 @@ function createArticleDefinitions() {
             `SpeedMult(k) = 1 + ${coeff} × log2(k + 1)`,
           ])),
           section("Reset & Persistence", pt
-            ? `<p>Os Níveis de Estudo são resetados após Machine Learning e Setup Optimization.</p>`
+            ? `<p>Os Níveis de Estudo são zerados após Machine Learning e Setup Optimization.</p>`
             : `<p>Study Levels reset after Machine Learning and Setup Optimization.</p>`),
         ].join("");
       },
@@ -758,7 +775,7 @@ function createArticleDefinitions() {
             `Uncapped = ${bp.resonanceBase}^√R_eff, Cap = ${bp.capBase}^N, Active = min(Uncapped, Cap)`,
           ])),
           section("Reset & Persistence", pt
-            ? `<p>Reseta no Setup Optimization e em resets superiores. Nível máximo: ${bpCfg.maxLevel ?? 12}.</p>`
+            ? `<p>Volta a zero após Setup Optimization e reinícios de camadas superiores. Nível máximo: ${bpCfg.maxLevel ?? 12}.</p>`
             : `<p>Resets on Setup Optimization and higher resets. Level is capped at ${bpCfg.maxLevel ?? 12}.</p>`),
         ].join("");
       },
@@ -794,7 +811,7 @@ function createArticleDefinitions() {
             : `<p>A.Imp, A.Upg, and A.Rec AutoCalculators become purchasable as soon as Devices unlock at Facility Level 2. Each AutoCalculator has a fixed price (affected by global device discounts when unlocked) and can be toggled ON/OFF from either the study card or Devices tab.</p>`),
           section("Current Prices & Status", kvGrid(prices.map(([n, p, s]) => [n, `${p} · ${s}`]))),
           section("Reset & Persistence", pt
-            ? `<p>AutoCalculators comprados persistem após Machine Learning e são resetados no Setup Optimization (exceto os obtidos como recompensas persistentes).</p>`
+            ? `<p>Você mantém os AutoCalculators comprados após Machine Learning. Setup Optimization remove os AutoCalculators comprados, mas os obtidos como recompensa permanente são mantidos.</p>`
             : `<p>Purchased AutoCalculators persist across Machine Learning and reset on Setup Optimization (unless granted as persistent rewards).</p>`),
         ].join("");
       },
@@ -829,7 +846,7 @@ function createArticleDefinitions() {
             `Late scaling (N > ${tCfg.latePressureStart ?? 24}): extra multiplier via kappa=${tCfg.latePressureKappa ?? 0.18}`,
           ])),
           section("Reset & Persistence", pt
-            ? `<p>A Placa de Transistores e os Transistores persistem após Machine Learning e são resetados no Setup Optimization.</p>`
+            ? `<p>Você mantém a Placa de Transistores e os Transistores após Machine Learning. Setup Optimization remove ambos.</p>`
             : `<p>Transistor Board and Transistors persist across Machine Learning and reset on Setup Optimization.</p>`),
         ].join("");
       },
@@ -841,28 +858,26 @@ function createArticleDefinitions() {
       keywords: "microprocessor unique target exponential speed multiplier",
       isDiscovered: (state) => Boolean(state.unlocks?.microprocessor || state.devices?.transistorBoard?.owned || (state.devices?.microprocessor?.owned ?? 0) > 0),
       render: (state, config, resolver) => {
-        const target = state.devices?.microprocessor?.target ?? "AImp";
-        const allocT = state.devices?.transistorAllocations?.[target] ?? 0;
         const microOwned = state.devices?.microprocessor?.owned ?? 0;
         const devMult = resolver ? resolver.resolve("devices.studySpeedMultiplier", { state, config }) : calculateStudySpeedDeviceMultiplier(state, config);
-        const base = calculateEffectiveMicroBase(allocT, state, config);
-        const mult = calculateMicroprocessorStudyMultiplier(allocT, config, devMult, microOwned, state);
         const pt = isPtBr();
         return [
           section("Purpose", pt
-            ? `<p>Melhoria única de hardware que transforma os Transistores no Estudo alvo selecionado em um multiplicador <strong>exponencial</strong> de velocidade de pesquisa.</p>`
-            : `<p>A unique hardware upgrade that turns the Transistors on its selected target study into an <strong>exponential</strong> study speed multiplier.</p>`),
+            ? `<p>Dispositivo único que dá a cada Estudo um multiplicador <strong>exponencial</strong> de velocidade com base nos Transistores alocados nele.</p>`
+            : `<p>This unique device gives each Study an <strong>exponential</strong> speed multiplier based on its own Transistor allocation.</p>`),
           section("Current Values & Active Modifiers", kvGrid([
             [pt ? "Status" : "Status", microOwned > 0 ? (pt ? "Instalado" : "Installed") : `${pt ? "Não instalado" : "Uninstalled"} (${formatEnergy(calculateDeviceCost("microprocessor", 0, config, state))})`],
-            [pt ? "Estudo Alvo" : "Target Study", `${target} (${formatInteger(allocT)} T)`],
-            [pt ? "Base Efetiva" : "Effective Base", base.toFixed(3)],
-            [pt ? "Multiplicador Ativo" : "Active Microprocessor Mult", `${mult.toFixed(2)}x`],
+            ...["AImp", "AUpg", "ARec", "ARed"].filter((id) => id === "AImp" || state.unlocks?.[id]).map((id) => {
+              const count = state.devices?.transistorAllocations?.[id] ?? 0;
+              const { mult } = getDirectMicroMultiplierForTarget(id, state, config, devMult);
+              return [id, `${formatInteger(count)} T · ${mult.toFixed(2)}×`];
+            }),
           ])),
           section("Exact Formulas", formulaBlock([
             "MicroMult(T) = 1 + (base^T − 1) × M × StudySpeedDeviceMult",
           ])),
           section("Reset & Persistence", pt
-            ? `<p>Persiste após Machine Learning; reseta no Setup Optimization.</p>`
+            ? `<p>Você mantém o Microprocessador após Machine Learning. Setup Optimization o remove.</p>`
             : `<p>Persists across Machine Learning; resets on Setup Optimization.</p>`),
         ].join("");
       },
@@ -880,8 +895,8 @@ function createArticleDefinitions() {
         const pt = isPtBr();
         return [
           section("Purpose", pt
-            ? `<p>Amplifica temporariamente o bônus de velocidade do alvo do Microprocessador ao reservar e consumir gradualmente seus Transistores alocados (T0).</p>`
-            : `<p>Temporarily supercharges your Microprocessor target's speed bonus by reserving and gradually consuming its allocated Transistors (T0).</p>`),
+            ? `<p>Acelera temporariamente o Estudo selecionado reservando e consumindo aos poucos os Transistores alocados nele (T0).</p>`
+            : `<p>Temporarily boosts the selected Study by reserving and gradually consuming its allocated Transistors (T0).</p>`),
           section("Current Values & Active Modifiers", kvGrid([
             [pt ? "Custo" : "Cost", formatEnergy(calculateDeviceCost("overclocker", 0, config, state))],
             [pt ? "Status" : "Status", state.devices?.overclocker?.active
@@ -1010,7 +1025,7 @@ function createArticleDefinitions() {
             `Bonus = min(${cap}, ${rCfg.bonusPerUnit ?? 0.09} × Owned × SetupOptMult)`,
           ])),
           section("Reset & Persistence", pt
-            ? `<p>A RAM persiste após Machine Learning e é resetada no Setup Optimization.</p>`
+            ? `<p>Você mantém a RAM após Machine Learning. Setup Optimization a remove.</p>`
             : `<p>RAM persists across Machine Learning and resets on Setup Optimization.</p>`),
         ].join("");
       },
@@ -1046,7 +1061,7 @@ function createArticleDefinitions() {
       category: "prestige",
       title: "Machine Learning (ML)",
       keywords: "machine learning soft reset ml facility level data",
-      isDiscovered: () => true,
+      isDiscovered: isMachineLearningRevealed,
       render: (state, config) => {
         const lv = state.computerLevel ?? 1;
         const rawData = calculateAvailableData(state, config);
@@ -1057,8 +1072,8 @@ function createArticleDefinitions() {
             ? `<p>O Machine Learning é a primeira camada de prestígio. Cada Nível da Instalação torna todos os algoritmos drasticamente mais fortes e melhora o rendimento de conversão em todos os níveis.</p>`
             : `<p>Machine Learning is the first prestige layer. Each Facility Level makes every algorithm dramatically stronger and improves conversion yields across every tier.</p>`),
           section("How It Works", pt
-            ? `<p>Acumule Dados (XP) suficientes dos seus algoritmos atuais e execute o Machine Learning para avançar do Nível ${lv} para o Nível ${lv + 1}. Seu primeiro Machine Learning (Nível 2) desbloqueia Dispositivos, AutoCalculators, Capacitor e Algorithm Recalculation.</p>`
-            : `<p>Accumulate enough Data (XP) from your current algorithms, then run Machine Learning to advance from Level ${lv} to Level ${lv + 1}. Your first Machine Learning (reaching Level 2) unlocks Devices, AutoCalculators, Capacitor, and Algorithm Recalculation.</p>`),
+            ? `<p>Acumule Dados (XP) suficientes dos seus algoritmos atuais e execute o Machine Learning para avançar do Nível ${lv} para o Nível ${lv + 1}. Seu primeiro Machine Learning (Nível 2) desbloqueia Dispositivos, AutoCalculators e Capacitor.</p>`
+            : `<p>Accumulate enough Data (XP) from your current algorithms, then run Machine Learning to advance from Level ${lv} to Level ${lv + 1}. Your first Machine Learning (reaching Level 2) unlocks Devices, AutoCalculators, and Capacitor.</p>`),
           section("Current Values", kvGrid([
             [pt ? "Nível Atual da Instalação" : "Current Facility Level", `${pt ? "Nível" : "Level"} ${lv}`],
             [pt ? "Dados Disponíveis" : "Available Data", `${formatNumber(rawData, rawData % 1 === 0 ? 0 : 1)} / ${formatInteger(reqData)}`],
@@ -1066,7 +1081,7 @@ function createArticleDefinitions() {
             [pt ? "Total de MLs Executados" : "Total MLs Performed", formatInteger(state.stats?.totalMachineLearnings ?? 0)],
           ])),
           section("Reset & Persistence", pt
-            ? `<p><strong>Reseta:</strong> algoritmos, Níveis de Estudo e filas ativas de estudo.<br><strong>Preserva:</strong> Energia Armazenada, Dispositivos, Nível da Instalação e desbloqueios permanentes.</p>`
+            ? `<p><strong>Reinicia:</strong> algoritmos, Níveis de Estudo e filas ativas de pesquisa.<br><strong>Mantém:</strong> Energia armazenada, dispositivos, nível da instalação e desbloqueios permanentes.</p>`
             : `<p><strong>Resets:</strong> Owned algorithms, Study Levels, active study queues.<br><strong>Preserves:</strong> Stored Energy, Devices, Facility Level, and permanent unlocks.</p>`),
         ].join("");
       },
@@ -1101,7 +1116,7 @@ function createArticleDefinitions() {
             `DeviceMult(S) = 1 + ${foCfg.deviceEffectCoefficient ?? 1.35} × ln(1 + S)`,
           ])),
           section("Reset & Persistence", pt
-            ? `<p><strong>Reseta:</strong> Energia Armazenada, algoritmos, Níveis de Estudo, hardware adquirido e RAM.<br><strong>Preserva:</strong> Nível da Instalação, multiplicador permanente de SO, desbloqueio de ARec, Painel de Estatísticas${hasDisc(state, "particle-synthesis") ? ", Ciência, Quarks e Células de Energia" : ""}.</p>`
+            ? `<p><strong>Reinicia:</strong> Energia armazenada, algoritmos, Níveis de Estudo, hardware adquirido e RAM.<br><strong>Mantém:</strong> nível da instalação, multiplicador permanente de SO, desbloqueio de ARec, Painel de Estatísticas${hasDisc(state, "particle-synthesis") ? ", Ciência, Quarks e Células de Energia" : ""}.</p>`
             : `<p><strong>Resets:</strong> Stored Energy, algorithms, Study Levels, purchased hardware, RAM.<br><strong>Preserves:</strong> Facility Level, permanent SO multiplier, A.Rec unlock, Statistics Display${hasDisc(state, "particle-synthesis") ? ", Science, Quarks, and Power Cells" : ""}.</p>`),
         ].join("");
       },
@@ -1126,7 +1141,7 @@ function createArticleDefinitions() {
             [pt ? "Ganho Pendente de Quarks" : "Pending Quarks Gain", `+${formatNumber(preview.quarksGain, 2)} Q`],
           ])),
           section("Reset & Persistence", pt
-            ? `<p>Reseta a Era da Energia (incluindo Nível da Instalação, SO e hardware padrão) e desbloqueia/preserva Pontos de Ciência, Quarks, vantagens de Ciência, Células de Energia, Painel de Estatísticas e Desafios concluídos.</p>`
+            ? `<p>Reinicia a Era da Energia, incluindo o nível da instalação, as SOs e o hardware comum. Desbloqueia ou mantém Pontos de Ciência, Quarks, vantagens de Ciência, Células de Energia, Painel de Estatísticas e Desafios concluídos.</p>`
             : `<p>Resets the Energy Era (including Facility Level, SO count, and standard hardware) and unlocks/retains Science Points, Quarks, Science Perks, Power Cells, Statistics Display, and completed Challenges.</p>`),
         ].join("");
       },
@@ -1175,6 +1190,27 @@ function createArticleDefinitions() {
           section(`Active Perks (${active.length})`, active.length > 0
             ? `<ul class="tes-mech-list">${active.map((n) => `<li><strong>${esc(translateCopy(n.name))}</strong> ${translateCopy`(${n.cost} SP): ${esc(n.description || n.summary || "")}`}</li>`).join("")}</ul>`
             : `<p class="muted">${pt ? "Nenhuma vantagem alocada ainda." : "No perks allocated yet."}</p>`),
+        ].join("");
+      },
+    },
+    {
+      id: "played-time",
+      category: "science",
+      title: "Accumulated Experience",
+      keywords: "study speed total played hours experience logarithm experiência",
+      isDiscovered: (state) => Boolean(state.science?.unlocked),
+      render: (state) => {
+        const pt = isPtBr();
+        const hours = (state.stats?.gameTime ?? 0) / 3600;
+        return [
+          section("Purpose", pt
+            ? "<p>Esta vantagem custa 1 SP. Após a compra, acelera todos os Estudos com base no total de horas de jogo, mantido entre reinícios de progresso.</p>"
+            : "<p>This perk costs 1 SP. After purchase, it speeds up every Study based on total played hours, which carry across progression resets.</p>"),
+          section("Exact Formulas", formulaBlock(["1 + 8 × ln(1 + totalPlayedHours)"])),
+          section("Current Values", kvGrid([
+            [pt ? "Horas totais" : "Total played hours", hours.toFixed(3)],
+            [pt ? "Multiplicador atual" : "Current multiplier", `${calculatePlayedTimeStudyMultiplier(state).toFixed(3)}×`],
+          ])),
         ].join("");
       },
     },
@@ -1284,7 +1320,7 @@ function createArticleDefinitions() {
         const pt = isPtBr();
         return [
           section("Purpose", pt
-            ? `<p>Modelos reutilizáveis de distribuição de Transistores usando alocação inteira de maior resto, respeitando bloqueios do Overclocker.</p>`
+            ? `<p>Configurações reutilizáveis para distribuir Transistores em números inteiros pelo método dos maiores restos. Respeitam os bloqueios do Overclocker.</p>`
             : `<p>Reusable Transistor distribution templates using largest-remainder integer allocation, respecting Overclocker locks.</p>`),
           section("Configured Slots", kvGrid(slots.map((p, i) => [translateCopy`Slot ${i + 1}: ${esc(p.name)}`, `${p.weights?.AImp ?? 0}/${p.weights?.AUpg ?? 0}/${p.weights?.ARec ?? 0}/${p.weights?.ARed ?? 0}`]))),
         ].join("");
@@ -1303,7 +1339,7 @@ function createArticleDefinitions() {
         const pt = isPtBr();
         return [
           section("Purpose", pt
-            ? `<p>Execuções opcionais com restrições que concedem recompensas permanentes como Predefinições de Dispositivos, AutoCalculators persistentes, Níveis de Estudo automáticos e desbloqueios avançados de Automação.</p>`
+            ? `<p>Partidas opcionais com restrições que concedem recompensas permanentes como configurações de dispositivos, AutoCalculators permanentes, Níveis de Estudo automáticos e opções avançadas de Automação.</p>`
             : `<p>Optional restriction runs that grant permanent rewards such as Device Presets, persistent AutoCalculators, Automatic Study Levels, and advanced Automation unlocks.</p>`),
           section("Discovered Challenges", visible.length > 0
             ? `<ul class="tes-mech-list">${visible.map((ch) => `<li><strong>${ch.code}: ${esc(translateMessage(ch.name))}</strong>${isChallengeCompleted(state, ch.id) ? " ✓" : ""} — ${esc(translateMessage(getChallengeGoalText(ch, config)))}</li>`).join("")}</ul>`

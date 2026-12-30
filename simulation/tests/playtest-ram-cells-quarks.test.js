@@ -98,7 +98,7 @@ test("§PT.1: 60 consecutive syntheses produce strictly single-depth flat snapsh
   for (let i = 1; i <= 60; i += 1) {
     engine.state.energy = big("1e12");
     engine.state.peakEnergy = big("1e12");
-    const res = engine.confirmParticleSynthesis(["root"]);
+    const res = engine.confirmParticleSynthesis(["played-time"]);
     assert.equal(res.ok, true, `Synthesis #${i} failed: ${res.reason}`);
     const savedRaw = getStorage().getItem(getSaveKey(false));
     assert.ok(savedRaw, `Missing saved state after synthesis #${i}`);
@@ -127,7 +127,7 @@ test("§PT.2: Restore after Cell purchase, reload, reimport, and rollback on quo
   engine.state.energy = big("1e18");
   engine.state.peakEnergy = big("1e18");
 
-  const s1 = engine.confirmParticleSynthesis(["root"]);
+  const s1 = engine.confirmParticleSynthesis(["played-time"]);
   assert.equal(s1.ok, true);
   assert.equal(engine.state.science.decayActive, true);
   assert.ok(engine.state.science.quarks.gte(1510000));
@@ -166,7 +166,7 @@ test("§PT.2: Restore after Cell purchase, reload, reimport, and rollback on quo
     throw err;
   };
   try {
-    const failRes = engine.confirmParticleSynthesis(["root"]);
+    const failRes = engine.confirmParticleSynthesis(["played-time"]);
     assert.equal(failRes.ok, false);
     assert.match(failRes.reason, /rolled back/i);
     assertBigClose(engine.state.energy, big("1e16"), 1e-12, "Energy must remain intact on rollback");
@@ -183,19 +183,19 @@ test("§PT.2: Restore after Cell purchase, reload, reimport, and rollback on quo
 
 test("§PT.3: New ML XP curve matches reference values, monotonicity, s9 & s5", () => {
   const expected = {
-    1: 100,
-    2: 2404,
-    3: 7404,
-    4: 14441,
-    5: 23249,
-    6: 33660,
-    8: 8466675,
-    9: 94919811,
-    10: 720689987,
-    11: 4472277245,
-    12: 2801144539513,
-    13: 582357968976465,
-    14: 121072207485355790,
+    1: 281,
+    2: 2585,
+    3: 7585,
+    4: 14622,
+    5: 23430,
+    6: 33841,
+    8: 1868451,
+    9: 11177423,
+    10: 52410558,
+    11: 632975219,
+    12: 2816207461189,
+    13: 585489415909464,
+    14: 121723245763617060,
   };
 
   for (const [lvlStr, expVal] of Object.entries(expected)) {
@@ -212,9 +212,9 @@ test("§PT.3: New ML XP curve matches reference values, monotonicity, s9 & s5", 
     prev = cur;
   }
 
-  // Equality with original linear-late curve for L >= 12 (with baseRequirement = 100)
+  // Equality with original linear-late curve for L >= 12 (with baseRequirement = 281)
   for (let L = 12; L <= 18; L += 1) {
-    const xp6 = Math.ceil(100 + 2304 * (5 ** 1.6643485138));
+    const xp6 = Math.ceil(281 + 2304 * (5 ** 1.6643485138));
     const baseXp = Math.ceil(xp6 * (2.1 ** (L - 6)));
     const origFormula = Math.ceil(baseXp * (99 ** (L - 9)));
     const actual = calculateRequiredDataForNextComputerLevel(L, config);
@@ -225,7 +225,7 @@ test("§PT.3: New ML XP curve matches reference values, monotonicity, s9 & s5", 
   const stS9 = createInitialState(config);
   stS9.science.activePerks = ["root", "s1", "s3", "s5", "s9"];
   const xpS9S5 = calculateRequiredDataForNextComputerLevel(12, config, stS9);
-  const xp6 = Math.ceil(100 + 2304 * (5 ** 1.6643485138));
+  const xp6 = Math.ceil(281 + 2304 * (5 ** 1.6643485138));
   const base12 = Math.ceil(xp6 * (2.1 ** 6));
   const expS9 = Math.ceil(base12 * (99 ** (3 * 0.8)));
   const expS9S5 = Math.ceil(expS9 * 0.75);

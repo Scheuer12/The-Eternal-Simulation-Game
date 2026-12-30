@@ -25,19 +25,20 @@ import { createTelemetryClient } from "../../js/telemetry.js";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const config = JSON.parse(await readFile(path.join(root, "config/game-config.json"), "utf8"));
 
-test("§EGU.1: ML baseRequirement=100, scaleMultiplier=2304 matches exact ML1..ML6 requirements", () => {
-  assert.equal(config.dataXP.machineLearning.baseRequirement, 100);
+test("§EGU.1: ML baseRequirement=281, scaleMultiplier=2304 matches exact ML1..ML6 requirements", () => {
+  assert.equal(config.dataXP.machineLearning.baseRequirement, 281);
+  assert.equal(config.dataXP.machineLearning.earlyPressureCoeff, 0.55);
   assert.equal(config.dataXP.machineLearning.scaleMultiplier, 2304);
-  assert.equal(calculateRequiredDataForNextComputerLevel(1, config), 100);
-  assert.equal(calculateRequiredDataForNextComputerLevel(2, config), 2404);
-  assert.equal(calculateRequiredDataForNextComputerLevel(3, config), 7404);
-  assert.equal(calculateRequiredDataForNextComputerLevel(4, config), 14441);
-  assert.equal(calculateRequiredDataForNextComputerLevel(5, config), 23249);
-  assert.equal(calculateRequiredDataForNextComputerLevel(6, config), 33660);
+  assert.equal(calculateRequiredDataForNextComputerLevel(1, config), 281);
+  assert.equal(calculateRequiredDataForNextComputerLevel(2, config), 2585);
+  assert.equal(calculateRequiredDataForNextComputerLevel(3, config), 7585);
+  assert.equal(calculateRequiredDataForNextComputerLevel(4, config), 14622);
+  assert.equal(calculateRequiredDataForNextComputerLevel(5, config), 23430);
+  assert.equal(calculateRequiredDataForNextComputerLevel(6, config), 33841);
   assert.equal(calculateFacilityOptimizationRequirement(0, config), 6);
 });
 
-test("§EGU.2: Devices, AUpg & ARec locked at ML1, unlock together at ML2, and studyAffordedThisSo resets on SO", () => {
+test("§EGU.2: AUpg and ARec unlock by Study inventory before ML; Devices unlock at ML2 and discoveries survive SO", () => {
   const engine = new GameEngine({ config, developmentMode: false });
 
   // Fresh ML1 state: AUpg, ARec, ARed, and Devices all locked
@@ -46,29 +47,39 @@ test("§EGU.2: Devices, AUpg & ARec locked at ML1, unlock together at ML2, and s
   assert.equal(engine.state.unlocks.ARec, false);
   assert.equal(engine.state.unlocks.ARed, false);
 
-  // Cannot study AUpg or ARec at ML1 even with >= 12 AImp
-  engine.state.algorithms.AImp.owned = 12;
-  assert.equal(engine.startManualStudy("AUpg", 1), false, "AUpg must be locked before ML2");
-  assert.equal(engine.startManualStudy("ARec", 1), false, "ARec must be locked before ML2");
+  // Study both conversions before any Machine Learning, without Dev Mode.
+  for (let n = 0; n < 12; n += 1) {
+    assert.equal(engine.startManualStudy("AImp", 12), true);
+    engine.tick(6);
+    assert.equal(engine.state.unlocks.AUpg, true);
+    assert.equal(engine.startManualStudy("AUpg"), true);
+    engine.tick(0.5);
+  }
+  assert.equal(engine.state.unlocks.ARec, true);
+  assert.equal(isDevicesUnlocked(engine.state), false);
+  assert.equal(engine.purchaseElement("autoCalculator_AImp"), false);
+  assert.equal(evaluateElement(getElement("autoCalculator_ARec"), engine.state, config).strictUnlocked, false);
 
-  // Cannot buy AutoCalculators or CRC Gadget or Statistics Display at ML1
-  engine.state.energy = big("1e-5");
-  assert.equal(engine.purchaseElement("autoCalculator_AImp", 1), false);
-  assert.equal(engine.purchaseElement("autoCalculator_AUpg", 1), false);
-  assert.equal(engine.purchaseElement("autoCalculator_ARec", 1), false);
-  assert.equal(engine.purchaseElement("crcGadget", 1), false);
-  assert.equal(engine.purchaseElement("statisticsDisplay", 1), false);
+  // A first ARec at low stored Energy does not reveal ML.
+  engine.state.energy = big(0);
+  engine.state.stats.highestStoredEnergy = big(0);
+  assert.equal(engine.startManualStudy("ARec"), true);
+  engine.tick(0.5);
+  assert.equal(engine.state.algorithms.ARec.produced, 1);
+  assert.equal(engine.state.discovery.machineLearningRevealed, false);
+  assert.equal(engine.runMachineLearning(), false);
 
-  // Fresh engine with ZERO AUpg reaches ML2 via 100 AImp
-  const e2 = new GameEngine({ config, developmentMode: false });
-  e2.state.algorithms.AImp.owned = 100;
-  e2.state.algorithms.AUpg.produced = 0;
-  assert.equal(e2.runMachineLearning(), true);
-  assert.equal(e2.state.computerLevel, 2);
-  assert.equal(isDevicesUnlocked(e2.state), true, "Devices must unlock at ML2");
-  assert.equal(e2.state.unlocks.AUpg, true, "AUpg must unlock at ML2");
-  assert.equal(e2.state.unlocks.ARec, true, "ARec must unlock at ML2");
-  assert.equal(e2.state.unlocks.ARed, false, "ARed must stay locked until SO2");
+  // Keep playing until both gates and the Data requirement are met.
+  assert.equal(engine.startManualStudy("AImp", 200), true);
+  engine.tick(100);
+  assert.equal(engine.state.discovery.machineLearningRevealed, true);
+  assert.equal(engine.runMachineLearning(), true);
+  assert.equal(engine.state.computerLevel, 2);
+  assert.equal(isDevicesUnlocked(engine.state), true);
+  assert.equal(engine.state.unlocks.AUpg, true);
+  assert.equal(engine.state.unlocks.ARec, true);
+  assert.equal(engine.state.unlocks.ARed, false);
+  const e2 = engine;
 
   // All 3 AutoCalculators available for purchase at ML2 (no ML3 gate on ARec)
   e2.state.energy = big("1e-7");
@@ -137,15 +148,15 @@ test("§EGU.4: Beta-tester save migration preserves hardware access & suppresses
   }, config);
   assert.equal(legacyMl2.narrative.ml2AutomationCompleted, false);
 
-  // Case D: Stale ML1 save with unlocks.AUpg=true and zero AUpg produced/owned/allocated locks AUpg until ML2
+  // Case D: An existing AUpg unlock stays available before ML.
   const staleMl1Aupg = normalizeState({
     saveVersion: 7,
     computerLevel: 1,
     algorithms: { AImp: { owned: 12, produced: 12 }, AUpg: { owned: 0, produced: 0 } },
     unlocks: { AUpg: true, ARec: false, devices: false },
   }, config);
-  assert.equal(staleMl1Aupg.unlocks.AUpg, false, "Stale unlocks.AUpg at ML1 with no AUpg progress must lock until ML2");
-  assert.equal(staleMl1Aupg.studyAffordedThisSo.AUpg, false, "ML1 with 12 AImp must not pre-mark AUpg as afforded for ML2");
+  assert.equal(staleMl1Aupg.unlocks.AUpg, true);
+  assert.equal(staleMl1Aupg.studyAffordedThisSo.AUpg, false, "The current run can observe affordability separately");
 
   // Case E: ML1 save that already produced/owned an AUpg keeps access
   const legacyMl1WithAupg = normalizeState({
@@ -173,7 +184,7 @@ test("§EGU.5: EC05 counts ARec produced only from SO1 onward; higher-order rese
   assert.equal(engine.state.devices.chips.allocations.ARec, 0);
 
   // Reach ML2 (SO0) -> ARec & EC04 persistent ARec AutoCalc unlock
-  engine.state.algorithms.AImp.owned = 100;
+  engine.state.algorithms.AImp.owned = 281;
   assert.equal(engine.runMachineLearning(), true);
   assert.equal(engine.state.unlocks.ARec, true);
   assert.equal(engine.state.devices.chips.allocations.ARec, 1);
@@ -202,7 +213,7 @@ test("§EGU.6: Study tooltips reflect effective conversion costs and Data per al
   assert.ok(!dataTip.body.includes("Algorithm Redesign"), "Fresh Data table must not expose undiscovered ARed");
 
   const arecTip = getTooltipContent("arec", { state: fresh, config });
-  assert.ok(arecTip.body.includes("Requires Machine Learning"));
+  assert.ok(arecTip.body.includes("Unlocks the first time you hold 12 Algorithm Upgrades"));
   assert.ok(!arecTip.body.includes("Setup Optimization 1"), "ARec tooltip must not reference SO1");
 
   const foTip = getTooltipContent("fo", { state: fresh, config });
@@ -229,9 +240,9 @@ test("§EGU.7: Mechanics Info encyclopedia hides undiscovered systems & persists
   const earlyIds = new Set(getDiscoveredMechanicsArticles(fresh, config).map((a) => a.id));
   assert.ok(earlyIds.has("energy"));
   assert.ok(earlyIds.has("aimp"));
-  assert.ok(earlyIds.has("data-xp"));
-  assert.ok(earlyIds.has("machine-learning"));
-  assert.ok(!earlyIds.has("arec"), "ARec must not appear before ML2");
+  assert.ok(!earlyIds.has("data-xp"));
+  assert.ok(!earlyIds.has("machine-learning"));
+  assert.ok(!earlyIds.has("arec"), "ARec must not appear before discovery");
   assert.ok(!earlyIds.has("ared"), "ARed must not appear before SO2");
   assert.ok(!earlyIds.has("ram"), "RAM must not appear before SO1");
   assert.ok(!earlyIds.has("science-tree"), "Science Tree must not appear before PS");
@@ -293,14 +304,15 @@ test("§EGU.8: Telemetry records new first-occurrence milestones with dedup & co
   assert.deepEqual(milestones, ["first_manual_study", "hotkey_hint_shown", "devices_unlocked"]);
 });
 
-test("§EGU.9: UI source reflects locked ARec card, Mechanics button, and updated placeholders", async () => {
+test("§EGU.9: UI source hides undiscovered ARec and has no stale ML placeholder", async () => {
   const uiSrc = await readFile(path.join(root, "js/ui.js"), "utf8");
-  assert.ok(uiSrc.includes("Requires Machine Learning"), "ARec card must display locked text");
+  const narrativeSrc = await readFile(path.join(root, "js/narratives.js"), "utf8");
+  assert.ok(uiSrc.includes('id="study-unit-arec" style="display: none;"'), "Undiscovered ARec starts hidden");
   assert.ok(uiSrc.includes('class="tes-study-locked-slot" data-field="arec-locked-hint"'), "Requires Machine Learning must occupy the Study button slot");
   assert.ok(uiSrc.includes("Resets studies for making them stronger."), "ML card must show the requested description");
   assert.ok(uiSrc.includes("Unlocks after your first Machine Learning."), "Devices tab tooltip must match spec");
-  assert.ok(uiSrc.includes("INCOMING TRANSMISSION"), "New ML2 narrative title must be present");
-  assert.ok(uiSrc.includes("Interesting... You're already automating things."), "New ML2 narrative body must be present");
+  assert.ok(narrativeSrc.includes("INCOMING TRANSMISSION"), "New ML2 narrative title must be present");
+  assert.ok(narrativeSrc.includes("Interesting... You're already automating things."), "New ML2 narrative body must be present");
   assert.ok(uiSrc.includes('id="btn-mechanics-info"'), "Mechanics Info main menu button must exist");
   assert.ok(!uiSrc.includes(">0 / 693<"), "Stale rail 0 / 693 placeholder must be removed");
   assert.ok(!uiSrc.includes(">0 / 693 Data<"), "Stale ML card 0 / 693 Data placeholder must be removed");
@@ -316,7 +328,8 @@ test("§EGU.10: Restored vertical Energy layout, progressive disclosure, first-M
 
   // Performing first ML reveals Energy bar permanently
   const engine = new GameEngine({ config, developmentMode: false });
-  engine.state.algorithms.AImp.owned = 100;
+  engine.state.discovery.machineLearningRevealed = true;
+  engine.state.algorithms.AImp.owned = 281;
   assert.equal(engine.runMachineLearning(), true);
   assert.equal(isEnergyObjectiveRevealed(engine.state), true, "ML2 must reveal Energy objective bar");
   assert.equal(engine.state.narrative.firstMlCompleted, false, "First ML modal waits to be dismissed by player");
@@ -333,11 +346,12 @@ test("§EGU.10: Restored vertical Energy layout, progressive disclosure, first-M
 
   // Layout structure & narrative copy verification
   const uiSrc = await readFile(path.join(root, "js/ui.js"), "utf8");
+  const narrativeSrc = await readFile(path.join(root, "js/narratives.js"), "utf8");
   assert.ok(!uiSrc.includes('class="tes-energy-top-row"'), "Original vertical hierarchy must NOT use top-row wrapper");
   assert.ok(uiSrc.includes('class="tes-prestige-row"'), "ML and SO must live side by side in bottom prestige row");
   assert.ok(uiSrc.includes("tes-energy-era-section--hidden"), "Energy bar must start hidden in template before first ML");
-  assert.ok(uiSrc.includes("SYSTEM UPDATE"), "First ML narrative title must be SYSTEM UPDATE");
-  assert.ok(uiSrc.includes("Total Stored Energy Required."), "Narrative must quote exact Energy bar label");
+  assert.ok(narrativeSrc.includes("SYSTEM UPDATE"), "First ML narrative title must be SYSTEM UPDATE");
+  assert.ok(narrativeSrc.includes("Total Stored Energy Required."), "Narrative must quote exact Energy bar label");
   assert.ok(uiSrc.includes("rail-ml-ready-btn"), "Desktop offscreen ML indicator must exist");
   assert.ok(uiSrc.includes("mobile-ml-ready-toast"), "Mobile offscreen ML indicator must exist");
   assert.equal(config.telemetry.gameVersion, "beta-v0-ui2", "Telemetry gameVersion must identify UI refinement");

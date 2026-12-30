@@ -1,33 +1,28 @@
 /**
  * offline-progress.js
  * Deterministic offline simulation preserving phase residuals, Overclocker events,
- * automation cycles, and exact I Am Speed / 1e62 J milestone checks without overflow decay.
+ * automation cycles, and analytical steady-state production with Overflow Decay.
  */
 
 import { GameEngine } from "./engine.js";
 import { formatDuration, formatEnergy, big } from "./numeric.js";
-import { getAutomationIntervalSeconds, isAnyAutomationPerkOwned } from "./automation-controller.js";
+import { isAnyAutomationPerkOwned } from "./automation-controller.js";
+import { getActiveChallenge, getChallengeConfig } from "./challenges.js";
+import { OFFLINE_ACCURACIES, OFFLINE_FINE_WINDOW_MS, getOfflineMaxSeconds, normalizeOfflineAccuracy } from "./offline-settings.js";
+import { serializeState } from "./state.js";
 
-const DEFAULT_MAX_OFFLINE_SECONDS = 8 * 60 * 60;
-const DEFAULT_STEP_SECONDS = 0.25;
-const DEFAULT_MAX_STEPS = 120000;
+const OFFLINE_BATCH_BUDGET_MS = 8;
 
-export function simulateOfflineProgress(
+function* offlineSteps(
   state,
   config,
-  { developmentMode = false, now = Date.now() } = {}
+  { developmentMode = false, now = Date.now(), since = state.lastSavedAt } = {},
 ) {
-  const lastSavedAt = Number(state.lastSavedAt);
-  const offlineSeconds = Number.isFinite(lastSavedAt)
-    ? Math.max(0, (now - lastSavedAt) / 1000)
-    : 0;
-
-  const settings = config.offlineProgress ?? {};
-  const maxOfflineSeconds = settings.maxOfflineSeconds ?? DEFAULT_MAX_OFFLINE_SECONDS;
-  const baseStepSeconds = settings.stepSeconds ?? DEFAULT_STEP_SECONDS;
-  const maxSteps = settings.maxSteps ?? DEFAULT_MAX_STEPS;
-  const simulatedSeconds = Math.min(offlineSeconds, maxOfflineSeconds);
-  const capped = offlineSeconds > simulatedSeconds;
+  const savedAt = Number(since);
+  const offlineMs = Number.isFinite(savedAt) ? Math.max(0, now - savedAt) : 0;
+  const offlineSeconds = offlineMs / 1000;
+  const eligibleMs = Math.min(offlineMs, getOfflineMaxSeconds(config) * 1000);
+  const capped = offlineMs > eligibleMs;
 
   const startEnergy = big(state.energy ?? 0);
   const startAImp = state.algorithms?.AImp?.owned ?? 0;
@@ -36,7 +31,7 @@ export function simulateOfflineProgress(
   const startARed = state.algorithms?.ARed?.owned ?? 0;
   const startTotalEnergy = big(state.stats?.totalEnergyProduced ?? 0);
 
-  if (simulatedSeconds < 1 || baseStepSeconds <= 0 || maxSteps <= 0) {
+  if (eligibleMs < 1000) {
     state.lastSavedAt = now;
     return {
       offlineSeconds,
@@ -56,51 +51,47 @@ export function simulateOfflineProgress(
   }
 
   const engine = new GameEngine({
-    state,
+    state: JSON.parse(serializeState(state)),
     config,
     developmentMode,
     enableAutosave: false,
+    persistSaves: false,
   });
 
-  // Use smart step sizes:
-  // - If automation or overclock is active, advance with fine enough step for accurate event splitting.
-  // - If pure steady-state (no chips, no manual study, no HD, no automation, no overclock), jump in one exact step!
-  let remaining = simulatedSeconds;
-  let steps = 0;
-
-  while (remaining > 1e-9 && steps < maxSteps) {
+  const accuracy = OFFLINE_ACCURACIES[normalizeOfflineAccuracy(state.settings?.offlineAccuracy)];
+  const challengeLimit = getChallengeConfig(engine.config).ec09LimitSeconds;
+  let elapsedMs = 0;
+  while (elapsedMs < eligibleMs) {
     const st = engine.state;
-    const ocActive = Boolean(st.devices?.overclocker?.active);
-    const chipsOwned = st.devices?.chips?.owned ?? 0;
-    const manualActive = Boolean(st.manualStudy?.active);
-    const autoActive = Boolean(st.scienceAutomation?.masterEnabled && isAnyAutomationPerkOwned(st));
+    const dynamic = st.devices.overclocker.active || st.devices.chips.owned > 0 ||
+      Object.values(st.devices.chips.allocations).some((count) => count > 0) ||
+      st.manualStudy.active || Object.values(st.manualStudies).some((study) => study.active) ||
+      (st.scienceAutomation.masterEnabled && isAnyAutomationPerkOwned(st));
+    const remainingMs = eligibleMs - elapsedMs;
+    const untilTransitionMs = OFFLINE_FINE_WINDOW_MS - elapsedMs;
+    const configuredStepMs = untilTransitionMs > 0
+      ? Math.min(accuracy.firstDayMs, untilTransitionMs)
+      : accuracy.laterMs;
 
-    let step;
-    if (st.challenges?.active?.id === "ec09" && !ocActive && !autoActive && !chipsOwned && !manualActive) {
-      const limitSec = Number(config.science?.challenges?.ec09LimitSeconds ?? 3600);
-      const left = Math.max(0.05, limitSec - (st.challenges.active.elapsedSeconds ?? 0));
-      step = Math.min(remaining, left);
-    } else if (!ocActive && !chipsOwned && !manualActive && !autoActive) {
-      // Pure steady-state production: exact analytical jump (including exact expm1 decay if active)
-      step = remaining;
-    } else if (autoActive) {
-      const interval = getAutomationIntervalSeconds(st, config);
-      // Batch offline simulation cleanly for Singularity (10 ms) without dropping time to maxSubsteps
-      const maxBatch = Math.min(remaining, Math.max(interval * 1000, 10.0));
-      step = Math.min(maxBatch, remaining);
-    } else if (ocActive) {
-      step = Math.min(remaining, Math.max(0.05, Math.min(baseStepSeconds, st.devices.overclocker.remainingDuration || baseStepSeconds)));
-    } else {
-      // Pure chip growth without automation: adaptive step capped to preserve smooth compounding
-      step = Math.min(remaining, simulatedSeconds > 3600 ? 1.0 : baseStepSeconds);
+    let stepMs = Math.min(remainingMs, configuredStepMs);
+    if (!dynamic) {
+      // Constant production and decay are integrated analytically by the engine.
+      // Re-evaluate the shortcut after the timed challenge ends.
+      const challenge = getActiveChallenge(st);
+      if (challenge?.id === "ec09") {
+        const untilDeadlineMs = (challengeLimit - challenge.attempt.elapsedSeconds) * 1000 / st.gameSpeed;
+        if (untilDeadlineMs > 1e-6) stepMs = Math.min(remainingMs, untilDeadlineMs);
+      } else {
+        stepMs = remainingMs;
+      }
     }
 
-    engine.tick(step);
-    remaining -= step;
-    steps += 1;
+    engine.tick(stepMs / 1000);
+    elapsedMs += stepMs;
+    yield elapsedMs / eligibleMs;
   }
 
-  const actualSimulated = simulatedSeconds - remaining;
+  const actualSimulated = eligibleMs / 1000;
   const netEnergy = big(engine.state.energy ?? 0).sub(startEnergy);
   const totalEnergyProduced = big(engine.state.stats?.totalEnergyProduced ?? 0).sub(startTotalEnergy);
   const diffAImp = Math.max(0, (engine.state.algorithms?.AImp?.owned ?? 0) - startAImp);
@@ -108,14 +99,7 @@ export function simulateOfflineProgress(
   const diffARec = Math.max(0, (engine.state.algorithms?.ARec?.owned ?? 0) - startARec);
   const diffARed = Math.max(0, (engine.state.algorithms?.ARed?.owned ?? 0) - startARed);
 
-  if (engine.state.devices?.chips) {
-    if (!engine.state.devices.chips.timers) engine.state.devices.chips.timers = {};
-    engine.state.devices.chips.timers.AImp = engine.chipTimers.AImp;
-    engine.state.devices.chips.timers.AUpg = engine.chipTimers.AUpg;
-    engine.state.devices.chips.timers.ARec = engine.chipTimers.ARec;
-    engine.state.devices.chips.timers.ARed = engine.chipTimers.ARed;
-  }
-
+  engine.syncChipTimers();
   Object.assign(state, engine.state);
   state.lastSavedAt = now;
 
@@ -153,4 +137,25 @@ export function simulateOfflineProgress(
   }
 
   return summary;
+}
+
+export function simulateOfflineProgress(state, config, options) {
+  const steps = offlineSteps(state, config, options);
+  let result = steps.next();
+  while (!result.done) result = steps.next();
+  return result.value;
+}
+
+export async function simulateOfflineProgressAsync(state, config, { onProgress, ...options } = {}) {
+  const steps = offlineSteps(state, config, options);
+  let batchStarted = performance.now();
+  for (let result = steps.next(); ; result = steps.next()) {
+    if (result.done) return result.value;
+    if (performance.now() - batchStarted >= OFFLINE_BATCH_BUDGET_MS) {
+      onProgress?.(result.value);
+      // A timer gives the browser a chance to paint and run other tasks between batches.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      batchStarted = performance.now();
+    }
+  }
 }

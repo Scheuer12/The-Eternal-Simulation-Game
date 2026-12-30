@@ -15,9 +15,10 @@ import {
   calculateRamMaxUsefulUnits,
   calculateRamAImpBonus,
   calculateBulkBackpropagatorARedCost,
+  getBackpropagatorGate,
 } from "./formulas.js";
 import { checkChallengeActionAllowed } from "./challenges.js";
-import { isDevicesUnlocked } from "./state.js";
+import { isDevicesUnlocked, isMachineLearningRevealed } from "./state.js";
 
 export const ELEMENT_REGISTRY = new Map();
 
@@ -204,10 +205,10 @@ registerElement({
   unique: true,
   getCost: (state, config) => calculateAutoCalculatorFixedCost("ARec", config, state),
   getOwned: (state) => (state.devices?.chips?.allocations?.ARec > 0 ? 1 : 0),
-  isRevealed: (state) => Boolean(state.unlocks?.ARec || (state.computerLevel ?? 1) >= 2 || (state.facilityOptimizations ?? 0) >= 1 || (state.devices?.chips?.allocations?.ARec ?? 0) > 0),
-  isUnlocked: (state) => Boolean(state.unlocks?.ARec || (state.computerLevel ?? 1) >= 2 || (state.facilityOptimizations ?? 0) >= 1 || (state.devices?.chips?.allocations?.ARec ?? 0) > 0),
+  isRevealed: (state) => isDevicesUnlocked(state) && Boolean(state.unlocks?.ARec || (state.computerLevel ?? 1) >= 2 || (state.facilityOptimizations ?? 0) >= 1 || (state.devices?.chips?.allocations?.ARec ?? 0) > 0),
+  isUnlocked: (state) => isDevicesUnlocked(state) && Boolean(state.unlocks?.ARec || (state.computerLevel ?? 1) >= 2 || (state.facilityOptimizations ?? 0) >= 1 || (state.devices?.chips?.allocations?.ARec ?? 0) > 0),
   isEligible: (state, config) => {
-    const strictUnlocked = Boolean(state.unlocks?.ARec || (state.computerLevel ?? 1) >= 2 || (state.facilityOptimizations ?? 0) >= 1 || (state.devices?.chips?.allocations?.ARec ?? 0) > 0);
+    const strictUnlocked = isDevicesUnlocked(state) && Boolean(state.unlocks?.ARec || (state.computerLevel ?? 1) >= 2 || (state.facilityOptimizations ?? 0) >= 1 || (state.devices?.chips?.allocations?.ARec ?? 0) > 0);
     const unlocked = strictUnlocked || Boolean(state.devMode);
     const cost = calculateAutoCalculatorFixedCost("ARec", config, state);
     const canAfford = big(state.energy).gte(cost);
@@ -513,21 +514,20 @@ registerElement({
   isUnlocked: (state, config) => {
     if (state.unlocks?.overclocker) return true;
     const microOwned = (state.devices?.microprocessor?.owned ?? 0) > 0;
-    const target = state.devices?.microprocessor?.target ?? "AImp";
-    const tCount = state.devices?.transistorAllocations?.[target] ?? 0;
-    return microOwned && tCount >= 2;
+    const min = config.devices?.overclocker?.minTransistors ?? 2;
+    return microOwned && Object.values(state.devices?.transistorAllocations ?? {}).some((count) => count >= min);
   },
   isEligible: (state, config) => {
     const microOwned = (state.devices?.microprocessor?.owned ?? 0) > 0;
-    const target = state.devices?.microprocessor?.target ?? "AImp";
-    const tCount = state.devices?.transistorAllocations?.[target] ?? 0;
-    const strictUnlocked = (state.unlocks?.overclocker) || (microOwned && tCount >= 2);
+    const min = config.devices?.overclocker?.minTransistors ?? 2;
+    const enoughTransistors = Object.values(state.devices?.transistorAllocations ?? {}).some((count) => count >= min);
+    const strictUnlocked = Boolean(state.unlocks?.overclocker || (microOwned && enoughTransistors));
     const unlocked = strictUnlocked || Boolean(state.devMode);
     const cost = calculateDeviceCost("overclocker", 0, config, state);
     const canAfford = big(state.energy).gte(cost);
     const notOwned = (state.devices?.overclocker?.owned ?? 0) === 0;
     const reasons = [];
-    if (!strictUnlocked) reasons.push("Requires Microprocessor and at least 2 Transistors allocated to its target");
+    if (!strictUnlocked) reasons.push("Requires Microprocessor and at least 2 Transistors allocated to one Study");
     if (!notOwned) reasons.push("Already owned (unique)");
     if (!canAfford) reasons.push("Insufficient energy");
     return {
@@ -824,15 +824,6 @@ registerElement({
 // ----------------------------------------------------------------------------
 // 10b. Backpropagator (Study below A.Red, revealed at 3000 ARed, paid in ARed)
 // ----------------------------------------------------------------------------
-function isBackpropagatorGateMet(state, config) {
-  const bpCfg = config.devices?.backpropagator ?? {};
-  const revealARed = Math.max(0, Math.floor(Number(bpCfg.revealARedThreshold ?? 3000) || 3000));
-  const curARed = Math.max(0, Math.floor(state.algorithms?.ARed?.owned ?? 0));
-  const owned = Math.max(0, Math.floor(Number(state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0) || 0));
-  const revealed = Boolean(state.unlocks?.backpropagator) || owned > 0 || curARed >= revealARed;
-  return { revealARed, curARed, owned, revealed, gateOk: revealed };
-}
-
 registerElement({
   id: "backpropagator",
   name: "Backpropagator",
@@ -850,10 +841,10 @@ registerElement({
     const val = state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0;
     return Math.max(0, Math.floor(Number(val) || 0));
   },
-  isRevealed: (state, config) => isBackpropagatorGateMet(state, config).revealed,
-  isUnlocked: (state, config) => isBackpropagatorGateMet(state, config).revealed,
+  isRevealed: (state, config) => getBackpropagatorGate(state, config).revealed,
+  isUnlocked: (state, config) => getBackpropagatorGate(state, config).revealed,
   isEligible: (state, config, count = 1) => {
-    const { revealARed, curARed, owned, revealed } = isBackpropagatorGateMet(state, config);
+    const { revealARed, curARed, owned, revealed } = getBackpropagatorGate(state, config);
     const bpCfg = config.devices?.backpropagator ?? {};
     const maxLevel = Math.max(0, Math.floor(Number(bpCfg.maxLevel ?? 0) || 0));
     const isMaxed = maxLevel > 0 && owned >= maxLevel;
@@ -917,20 +908,24 @@ registerElement({
   unique: false,
   getCost: () => null,
   getOwned: (state) => state.computerLevel ?? 1,
-  isUnlocked: () => true,
+  isRevealed: (state) => isMachineLearningRevealed(state),
+  isUnlocked: (state) => isMachineLearningRevealed(state),
   isEligible: (state, config) => {
     const rawData = calculateAvailableData(state, config);
     const requiredData = calculateRequiredDataForNextComputerLevel(state.computerLevel ?? 1, config, state);
     const currentData = Math.min(Math.max(0, rawData), requiredData);
-    const naturallyEligible = currentData >= requiredData;
+    const revealed = isMachineLearningRevealed(state);
+    const naturallyEligible = revealed && currentData >= requiredData;
     const eligible = naturallyEligible || Boolean(state.devMode);
     const reasons = [];
-    if (!naturallyEligible) {
+    if (!revealed) {
+      reasons.push("Machine Learning is not yet discovered.");
+    } else if (!naturallyEligible) {
       reasons.push(`Requires ${requiredData} Available Data (have ${currentData})`);
     }
     return {
       eligible,
-      isUnlocked: true,
+      isUnlocked: revealed,
       strictUnlocked: naturallyEligible,
       canAfford: true,
       cost: null,
@@ -995,7 +990,7 @@ registerElement({
     // Preserve active Overclocker and its transistor reservation coherently across ML
     state.stats.totalMachineLearningsEra = (state.stats.totalMachineLearningsEra ?? 0) + 1;
 
-    // Check unlocks (Devices, AutoCalculators, Capacitor, AUpg, and ARec unlock at ML2)
+    // Unlock Devices. Also preserve the ML2 fallback for Challenge runs and old saves.
     if (state.computerLevel >= 2) {
       state.unlocks.capacitor = true;
       state.unlocks.devices = true;

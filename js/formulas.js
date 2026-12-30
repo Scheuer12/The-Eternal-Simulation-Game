@@ -101,6 +101,14 @@ export function calculateCrcMultiplier(state = {}, config = {}, deviceMultiplier
   return 1.0 + (baseMult - 1.0) * deviceMultiplier;
 }
 
+export function getBackpropagatorGate(state, config) {
+  const revealARed = Math.max(0, Math.floor(Number(config.devices?.backpropagator?.revealARedThreshold ?? 3000) || 3000));
+  const curARed = Math.max(0, Math.floor(state.algorithms?.ARed?.owned ?? 0));
+  const owned = Math.max(0, Math.floor(Number(state.devices?.backpropagator?.owned ?? state.devices?.backpropagator ?? 0) || 0));
+  const revealed = Boolean(state.unlocks?.backpropagator) || owned > 0 || curARed >= revealARed;
+  return { revealARed, curARed, owned, revealed };
+}
+
 export function calculateBackpropagatorDetails(stateOrCount = 0, config = {}, isOwnedOrResolver = null) {
   let level = 0;
   let aRed = 0;
@@ -363,7 +371,7 @@ export function calculateUsefulHardDiskCapacity() {
 
 export function calculatePolynomialDataRequirement(level = 1, config = {}) {
   const k = Math.max(1, Math.floor(level ?? 1));
-  const base = config.dataXP?.machineLearning?.baseRequirement ?? 100;
+  const base = config.dataXP?.machineLearning?.baseRequirement ?? 281;
   const scale = config.dataXP?.machineLearning?.scaleMultiplier ?? 2304;
   const exp = config.dataXP?.machineLearning?.powerExponent ?? 1.6643485138;
   return Math.ceil(base + scale * ((k - 1) ** exp));
@@ -405,7 +413,7 @@ export function calculateRequiredDataForNextComputerLevel(currentLevel = 1, conf
 
   const mlCfg = config.dataXP?.machineLearning ?? {};
   const earlyStart = Number(mlCfg.earlyPressureStartLevel ?? 7);
-  const earlyCoeff = Number(mlCfg.earlyPressureCoeff ?? 0.88);
+  const earlyCoeff = Number(mlCfg.earlyPressureCoeff ?? 0.55);
   const lateStart = Number(mlCfg.latePressureStartLevel ?? 9);
   const lateRamp = Number(mlCfg.latePressureRampLevels ?? 3);
   const lateFactor = Number(mlCfg.latePressureFactor ?? 99);
@@ -607,24 +615,16 @@ export function calculateStudyImproveMilestone(claimedCount = 0, config = {}) {
 
 export function calculateStudyImproveMultiplier(claimedCount = 0, config = {}) {
   const k = Math.max(0, Math.floor(claimedCount ?? 0));
-  const A = config.studyImprove?.speedCoefficient ?? 0.5;
+  const A = config.studyImprove?.speedCoefficient ?? 1.0;
   return 1 + A * Math.log2(k + 1);
 }
 
 const STUDY_TIER_ORDER = ["AImp", "AUpg", "ARec", "ARed"];
 
-function getDirectMicroMultiplierForTarget(featureId, state, config, deviceMultiplier) {
+export function getDirectMicroMultiplierForTarget(featureId, state, config, deviceMultiplier) {
   const micro = state.devices?.microprocessor;
   const microOwned = micro?.owned ?? 0;
   if (microOwned <= 0) return { active: false, mult: 1.0 };
-
-  const primary = micro.target ?? "AImp";
-  const secondary = hasSciencePerk(state, "s12") && micro.secondaryTarget && micro.secondaryTarget !== primary
-    ? micro.secondaryTarget
-    : null;
-
-  const isDirectTarget = featureId === primary || featureId === secondary;
-  if (!isDirectTarget) return { active: false, mult: 1.0 };
 
   const oc = state.devices?.overclocker;
   if (oc?.active && oc.target === featureId) {
@@ -641,7 +641,13 @@ function getDirectMicroMultiplierForTarget(featureId, state, config, deviceMulti
 
   const T = state.devices?.transistorAllocations?.[featureId] ?? 0;
   const mult = calculateMicroprocessorStudyMultiplier(T, config, deviceMultiplier, microOwned, state);
-  return { active: true, mult, isOverclocked: false, T };
+  return { active: T > 0, mult, isOverclocked: false, T };
+}
+
+export function calculatePlayedTimeStudyMultiplier(state, perks = state) {
+  if (!hasSciencePerk(perks, "played-time")) return 1;
+  const totalPlayedHours = Math.max(0, Number(state.stats?.gameTime) || 0) / 3600;
+  return 1 + 8 * Math.log1p(totalPlayedHours);
 }
 
 export function calculateEffectiveStudySpeed(featureId = "AImp", state = {}, config = {}, statResolver = null) {
@@ -658,12 +664,12 @@ export function calculateEffectiveStudySpeed(featureId = "AImp", state = {}, con
 
   const transistorSpeed = calculateTransistorStudySpeedMultiplier(effectiveT, config, deviceMultiplier, state);
 
-  // Microprocessor direct effect (primary, or secondary with s12)
+  // Every Study with allocated Transistors receives its own direct multiplier.
   const direct = getDirectMicroMultiplierForTarget(featureId, state, config, deviceMultiplier);
   let microMult = direct.mult;
 
   // s4: Multithread — transfer 15% of previous tier's DIRECT bonus (M - 1), no recursion,
-  // and direct effect (including s12) takes priority over transferred bonus.
+  // and an allocated Study takes priority over transferred bonus.
   if (!direct.active && hasSciencePerk(state, "s4")) {
     const idx = STUDY_TIER_ORDER.indexOf(featureId);
     if (idx > 0) {
@@ -681,6 +687,7 @@ export function calculateEffectiveStudySpeed(featureId = "AImp", state = {}, con
   // Study Improvement multiplier
   const claimed = state.studyImproves?.[featureId]?.claimed ?? 0;
   speed *= calculateStudyImproveMultiplier(claimed, config);
+  speed *= calculatePlayedTimeStudyMultiplier(state);
 
   // s11: Recursive AI — 1.15^(L - 1)
   if (hasSciencePerk(state, "s11")) {

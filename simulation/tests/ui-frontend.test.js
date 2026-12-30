@@ -126,10 +126,10 @@ test("§UI.4: Machine Learning progress ratio and required data display values",
   assert.equal(currentData, 210);
 
   const reqLevel1to2 = calculateRequiredDataForNextComputerLevel(1, config);
-  assert.equal(reqLevel1to2, 100);
+  assert.equal(reqLevel1to2, 281);
 
   const ratio = (currentData / reqLevel1to2) * 100;
-  assert.ok(ratio >= 100, "210 Data exceeds 100 Data requirement for ML1->ML2");
+  assert.ok(ratio < 100, "210 Data is below the 281 Data requirement");
 });
 
 test("§UI.5: Filter bar category grouping logic", () => {
@@ -227,8 +227,8 @@ test("§UI.8: formatNumber handles options objects, integer bounds, and prevents
   engine.state.devices.transistorAllocations.AImp = 1;
   engine.state.science.activePerks = ["root"];
   const microRootTip = getTooltipContent("device-micro", { state: engine.state, config, statResolver: engine.statResolver });
-  assert.ok(microRootTip.body.includes("1.21x"), `Expected 1.21x with root perk, got: ${microRootTip.body}`);
-  assert.ok(microRootTip.body.includes("(1.21)<sup>T</sup>") || microRootTip.body.includes("1.21<sup>1</sup>"));
+  assert.ok(microRootTip.body.includes("AImp · 1 T · <strong>1.60×</strong>"));
+  assert.ok(microRootTip.body.includes("1.210<sup>1</sup>"));
   engine.state.devices.transistorAllocations.AImp = 10;
   engine.state.science.activePerks = ["root", "s8"];
   const microS8Tip = getTooltipContent("device-micro", { state: engine.state, config, statResolver: engine.statResolver });
@@ -369,6 +369,7 @@ test("§UI.11: Header and Navigation BETA V0 polish markup", async () => {
 
 test("§UI.12: Narrative Milestone System structure, trigger conditions, and Dev Mode preview", async () => {
   const uiSource = await readFile(path.join(root, "js/ui.js"), "utf8");
+  const narrativeSource = await readFile(path.join(root, "js/narratives.js"), "utf8");
 
   // Narrative overlay and modal elements
   assert.ok(uiSource.includes('id="narrative-overlay"'), "Must have #narrative-overlay");
@@ -378,11 +379,11 @@ test("§UI.12: Narrative Milestone System structure, trigger conditions, and Dev
   assert.ok(uiSource.includes('id="narrative-actions"'), "Must have #narrative-actions");
 
   // All 4 milestones present
-  assert.ok(uiSource.includes("FACILITY AWAKENING"), "Must include Intro narrative text");
-  assert.ok(uiSource.includes("333.33 billion years"), "Must include SO1 record narrative text");
-  assert.ok(uiSource.includes("PARTICLE SYNTHESIZER"), "Must include SO2 narrative text");
-  assert.ok(uiSource.includes("CAPACITY ACHIEVED"), "Must include 100e9 J milestone text");
-  assert.ok(uiSource.includes("COMING SOON..."), "Must include Coming Soon transition text");
+  assert.ok(narrativeSource.includes("FACILITY AWAKENING"), "Must include Intro narrative text");
+  assert.ok(narrativeSource.includes("333.33 billion years"), "Must include SO1 record narrative text");
+  assert.ok(narrativeSource.includes("PARTICLE SYNTHESIZER"), "Must include SO2 narrative text");
+  assert.ok(narrativeSource.includes("CAPACITY ACHIEVED"), "Must include 100e9 J milestone text");
+  assert.ok(narrativeSource.includes("COMING SOON..."), "Must include Coming Soon transition text");
 
   // Dev Mode preview buttons
   assert.ok(uiSource.includes('data-action="preview-narrative" data-milestone="intro"'), "Dev drawer has Intro preview");

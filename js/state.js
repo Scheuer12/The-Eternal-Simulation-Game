@@ -11,6 +11,9 @@
 
 import { big, BigNum } from "./numeric.js";
 import { SCIENCE_NODE_MAP } from "./science-tree.js";
+import { normalizeStoryHistory } from "./narratives.js";
+import { normalizeHotkeys } from "./hotkeys.js";
+import { DEFAULT_OFFLINE_ACCURACY, normalizeOfflineAccuracy } from "./offline-settings.js";
 import {
   createDefaultScienceAutomation,
   normalizeScienceAutomation,
@@ -103,8 +106,35 @@ export function isEnergyObjectiveRevealed(state) {
   );
 }
 
+export const OPENING_STUDY_UNLOCK_COUNT = 12;
+export const OPENING_ML_ENERGY = 5e-12;
+
+export function isMachineLearningRevealed(state) {
+  return Boolean(state?.discovery?.machineLearningRevealed || state?.challenges?.active || isEnergyObjectiveRevealed(state));
+}
+
+export function syncOpeningDiscoveries(state, { inferPreviousProgress = false } = {}) {
+  const { unlocks, discovery, algorithms, stats } = state;
+  if ((algorithms.AImp.produced ?? 0) > 0 || algorithms.AImp.owned > 0 || stats.studiesCompleted?.AImp > 0) {
+    discovery.firstImprovementCompleted = true;
+  }
+  if (!state.challenges?.active) {
+    if (algorithms.AImp.owned >= OPENING_STUDY_UNLOCK_COUNT ||
+        (inferPreviousProgress && (algorithms.AUpg.produced > 0 || discovery.firstStudiesPurchased.AUpg))) unlocks.AUpg = true;
+    if (algorithms.AUpg.owned >= OPENING_STUDY_UNLOCK_COUNT ||
+        (inferPreviousProgress && (algorithms.ARec.produced > 0 || discovery.firstStudiesPurchased.ARec))) unlocks.ARec = true;
+  }
+  if (isEnergyObjectiveRevealed(state) || (
+    (algorithms.ARec.produced > 0 || algorithms.ARec.owned > 0 || stats.studiesCompleted?.ARec > 0) &&
+    (big(state.energy).gte(OPENING_ML_ENERGY) || big(stats.highestStoredEnergy).gte(OPENING_ML_ENERGY))
+  )) discovery.machineLearningRevealed = true;
+}
+
 export function createInitialDiscoveryState() {
   return {
+    firstImprovementCompleted: false,
+    machineLearningRevealed: false,
+    aUpgUnlocked: false,
     aUpgAfforded: false,
     aRecUnlocked: false,
     aRecAfforded: false,
@@ -326,6 +356,9 @@ export function createInitialState(config = {}) {
 
     // Narrative Milestone Progression
     narrative: {
+      storyHistory: [],
+      backpropagationPending: false,
+      backpropagationHighlightPending: false,
       introCompleted: false,
       firstMlCompleted: false,
       ml2AutomationCompleted: false,
@@ -402,6 +435,8 @@ export function createInitialState(config = {}) {
       notation: "engineering_num", // 'engineering' | 'engineering_num' | 'alpha'
       theme: "default", // 'default' | 'obsidian' | 'matrix'
       autosaveIntervalSeconds: 5, // 0 = Off, else seconds (5..120)
+      offlineAccuracy: DEFAULT_OFFLINE_ACCURACY,
+      hotkeys: normalizeHotkeys(),
       showMobileHotkeys: true,
       autoOpenTutorials: true,
       language: "en", // 'en' | 'pt-BR'
@@ -504,6 +539,19 @@ function computeRamMaxUsefulUnitsForMigration(soCount, hasS7, config) {
   const perUnit = bonusPerUnit * D;
   if (perUnit <= 0) return 0;
   return Math.ceil(cap / perUnit - 1e-12);
+}
+
+function normalizeStudyImproves(raw) {
+  const oldBalances = { AImp: raw.improvements, AUpg: raw.upgrades };
+  return Object.fromEntries(["AImp", "AUpg", "ARec", "ARed"].map((tier) => {
+    const recorded = raw.studyImproves?.[tier];
+    const algorithm = raw.algorithms?.[tier];
+    const produced = algorithm?.produced ?? (recorded?.completions == null ? algorithm?.owned ?? oldBalances[tier] : 0);
+    return [tier, {
+      completions: Math.max(0, Number(recorded?.completions) || 0, Number(produced) || 0),
+      claimed: Math.max(0, Number(recorded?.claimed) || 0),
+    }];
+  }));
 }
 
 export function normalizeState(raw = {}, config = {}, { isLegacyMigration = false, fallbackLanguage = "en" } = {}) {
@@ -749,24 +797,7 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
       ARec: Math.max(0, Number(raw.reservedInputs?.ARec ?? 0)),
     },
 
-    studyImproves: {
-      AImp: {
-        completions: Math.max(0, Number(raw.studyImproves?.AImp?.completions ?? 0)),
-        claimed: Math.max(0, Number(raw.studyImproves?.AImp?.claimed ?? 0)),
-      },
-      AUpg: {
-        completions: Math.max(0, Number(raw.studyImproves?.AUpg?.completions ?? 0)),
-        claimed: Math.max(0, Number(raw.studyImproves?.AUpg?.claimed ?? 0)),
-      },
-      ARec: {
-        completions: Math.max(0, Number(raw.studyImproves?.ARec?.completions ?? 0)),
-        claimed: Math.max(0, Number(raw.studyImproves?.ARec?.claimed ?? 0)),
-      },
-      ARed: {
-        completions: Math.max(0, Number(raw.studyImproves?.ARed?.completions ?? 0)),
-        claimed: Math.max(0, Number(raw.studyImproves?.ARed?.claimed ?? 0)),
-      },
-    },
+    studyImproves: normalizeStudyImproves(raw),
 
     devices: {
       chips: {
@@ -870,6 +901,7 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
         (raw.devices?.statisticsDisplay?.owned ?? (raw.devices?.statisticsDisplay === true ? 1 : 0)) > 0
       );
       const aUpgUnlocked = Boolean(
+        rawUnlocks.AUpg ||
         compLvl >= 2 ||
         soCount >= 1 ||
         (raw.algorithms?.AUpg?.produced ?? 0) > 0 ||
@@ -1002,6 +1034,9 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
       if (rawDisc) {
         return {
           ...createInitialDiscoveryState(),
+          firstImprovementCompleted: Boolean(rawDisc.firstImprovementCompleted || rawDisc.firstStudiesPurchased?.AImp),
+          machineLearningRevealed: Boolean(rawDisc.machineLearningRevealed || hadEnergyBar),
+          aUpgUnlocked: Boolean(rawDisc.aUpgUnlocked || (rawDisc.aUpgUnlocked === undefined && (rawUnlocks.AUpg || hadARec))),
           aUpgAfforded: Boolean(rawDisc.aUpgAfforded),
           aRecUnlocked: Boolean(rawDisc.aRecUnlocked),
           aRecAfforded: Boolean(rawDisc.aRecAfforded),
@@ -1041,6 +1076,9 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
         };
       }
       return {
+        firstImprovementCompleted: isReturning,
+        machineLearningRevealed: hadEnergyBar,
+        aUpgUnlocked: Boolean(rawUnlocks.AUpg || hadARec),
         aUpgAfforded: Boolean(isReturning || (raw.algorithms?.AImp?.owned ?? 0) >= 12 || (raw.algorithms?.AUpg?.produced ?? 0) > 0 || (raw.algorithms?.AUpg?.owned ?? 0) > 0),
         aRecUnlocked: hadARec,
         aRecAfforded: Boolean(hadARec && ((raw.algorithms?.AUpg?.owned ?? 0) >= 12 || (raw.algorithms?.ARec?.produced ?? 0) > 0 || (raw.algorithms?.ARec?.owned ?? 0) > 0)),
@@ -1241,6 +1279,8 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
         if (v <= 0) return 0;
         return Math.min(300, Math.max(1, Math.floor(v)));
       })(),
+      offlineAccuracy: normalizeOfflineAccuracy(raw.settings?.offlineAccuracy),
+      hotkeys: normalizeHotkeys(raw.settings?.hotkeys),
       showMobileHotkeys: raw.settings?.showMobileHotkeys !== undefined
         ? Boolean(raw.settings.showMobileHotkeys)
         : true,
@@ -1262,6 +1302,12 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
     migrationNotice,
   };
 
+  syncOpeningDiscoveries(state, { inferPreviousProgress: raw.discovery?.machineLearningRevealed === undefined });
+  state.narrative.storyHistory = normalizeStoryHistory(raw, state, config);
+  const discoveredBackpropagation = state.narrative.storyHistory.includes("backpropagation");
+  state.narrative.backpropagationPending = discoveredBackpropagation && raw.narrative?.backpropagationPending === true;
+  state.narrative.backpropagationHighlightPending = discoveredBackpropagation &&
+    !state.narrative.backpropagationPending && raw.narrative?.backpropagationHighlightPending === true;
   return state;
 }
 

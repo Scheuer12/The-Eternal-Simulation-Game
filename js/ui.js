@@ -13,7 +13,7 @@ import { formatEnergy, formatRate, formatInteger, formatNumber, formatDuration, 
 import { t, getLanguage, setLanguage, SUPPORTED_LANGUAGES, applyI18nAttributes, isPtBr, translateCopy, translateMessage } from "./i18n.js";
 import { selectNextNews } from "./news.js";
 import { ACHIEVEMENTS } from "./achievements.js";
-import { isDevicesUnlocked, isEnergyObjectiveRevealed, createInitialDiscoveryState } from "./state.js";
+import { isDevicesUnlocked, isEnergyObjectiveRevealed, isMachineLearningRevealed, OPENING_STUDY_UNLOCK_COUNT, createInitialDiscoveryState } from "./state.js";
 import {
   MECHANICS_CATEGORIES,
   getMechanicsCategoryLabel,
@@ -26,6 +26,9 @@ import {
   mapTooltipTopicToArticleId,
 } from "./mechanics-info.js";
 import { getTooltipContent } from "./ui-tooltip-content.js";
+import { getNarrative, getDiscoveredNarratives, recordStoryDiscovery } from "./narratives.js";
+import { getHotkey, HOTKEY_ACTIONS } from "./hotkeys.js";
+import { OFFLINE_ACCURACIES, normalizeOfflineAccuracy } from "./offline-settings.js";
 import { createScienceController } from "./ui-science.js";
 import { createChallengesController } from "./ui-challenges.js";
 import { ENERGY_CHALLENGES, formatChallengeClock } from "./challenges.js";
@@ -49,7 +52,8 @@ import {
   calculateTotalDeviceMultiplier,
   calculateCapacitorMultiplier,
   calculateCrcMultiplier,
-  calculateMicroprocessorStudyMultiplier,
+  getDirectMicroMultiplierForTarget,
+  calculatePlayedTimeStudyMultiplier,
   calculateTransistorStudySpeedMultiplier,
   calculateAlgorithmBaseStrengths,
   calculateAlgorithmPerformance,
@@ -122,7 +126,6 @@ function buildMeasureBodyHtml(state, config, engine) {
   const hasS2 = hasSciencePerk(state, "s2");
   const hasS4 = hasSciencePerk(state, "s4");
   const hasS11 = hasSciencePerk(state, "s11");
-  const hasS12 = hasSciencePerk(state, "s12");
   const totalSp = Math.max(0, Math.floor(state.science?.totalSp ?? 0));
   const procMult = calculateProcessorDeviceMultiplier(procs, config);
   const e10Mult = hasE10 && totalSp > 0 ? big(perks.e10EnergyRecursionBase ?? 1.12).pow(totalSp) : big(1);
@@ -147,11 +150,9 @@ function buildMeasureBodyHtml(state, config, engine) {
   const s11Mult = hasS11 ? Math.pow(perks.s11RecursiveAiBase ?? 1.15, Math.max(0, compLevel - 1)) : 1;
   const q4Mult = hasQ4 ? Math.pow(Math.max(1, Number(bp.activeMult ?? 1)), perks.q4BackpropagatorExponent ?? 0.15) : 1;
   const microOwned = (state.devices?.microprocessor?.owned ?? 0) > 0;
-  const microPri = state.devices?.microprocessor?.target ?? "AImp";
-  const microSec = hasS12 && state.devices?.microprocessor?.secondaryTarget ? state.devices.microprocessor.secondaryTarget : null;
   const oc = state.devices?.overclocker;
 
-  const studyTargets = ["AImp", "AUpg", "ARec", "ARed"].filter((t) => t === "AImp" || t === "AUpg" || state.unlocks?.[t]);
+  const studyTargets = ["AImp", "AUpg", "ARec", "ARed"].filter((t) => t === "AImp" || state.unlocks?.[t]);
   const studyRowsHtml = studyTargets.map((t) => {
     const tAlloc = Math.max(0, Math.floor(state.devices?.transistorAllocations?.[t] ?? 0));
     const tMult = calculateTransistorStudySpeedMultiplier(tAlloc, config, studySpeedDeviceMult, state);
@@ -160,7 +161,7 @@ function buildMeasureBodyHtml(state, config, engine) {
     const effSpeed = calculateEffectiveStudySpeed(t, state, config, resolver);
     const effDur = calculateEffectiveStudyDuration(t, state, config, resolver);
     const tags = [];
-    if (microOwned && (t === microPri || t === microSec)) tags.push(t === microSec ? "Micro 2nd" : "Micro");
+    if (microOwned && (tAlloc > 0 || (oc?.active && oc.target === t))) tags.push("Micro");
     else if (hasS4 && microOwned) tags.push("s4 check");
     if (oc?.active && oc.target === t) tags.push("OC Active");
     return `
@@ -206,6 +207,7 @@ function buildMeasureBodyHtml(state, config, engine) {
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 8px; margin-bottom: 10px;">
         <div class="tes-stat-box"><span class="muted">${translateCopy("Base Duration:")}</span><strong class="tabular">${baseStudyDur.toFixed(2)} s${hasS1 ? " (s1)" : ""}</strong></div>
         <div class="tes-stat-box"><span class="muted">${translateCopy("Device Speed Mult:")}</span><strong class="tabular">${studySpeedDeviceMult.toFixed(2)}x</strong></div>
+        ${hasSciencePerk(state, "played-time") ? `<div class="tes-stat-box"><span class="muted">${translateCopy("Accumulated Experience")}</span><strong class="tabular">${calculatePlayedTimeStudyMultiplier(state).toFixed(2)}x</strong></div>` : ""}
         ${hasS2 ? `<div class="tes-stat-box"><span class="muted">${translateCopy("Microarch. (s2):")}</span><strong class="tabular">+20% / T</strong></div>` : ""}
         ${hasS11 ? `<div class="tes-stat-box"><span class="muted">${translateCopy("Recursive AI (s11):")}</span><strong class="tabular">${formatNumber(s11Mult, 2)}x</strong></div>` : ""}
         ${hasQ1 ? `<div class="tes-stat-box"><span class="muted">${translateCopy("Quantum Calc (q1):")}</span><strong class="tabular">${qBonuses.q1StudyMult.toFixed(2)}x</strong></div>` : ""}
@@ -319,6 +321,8 @@ export function createRenderer(container, engine) {
   let batchPopoverTarget = null; // target feature id or device id for batch menu
   const crcGrowthTracker = new CrcGrowthTracker();
   let activeNarrativeMilestone = null;
+  let narrativePage = 0;
+  let storySelection = null;
   let achievementToastActive = false;
   let achievementCount = -1;
   let activeTutorialArticleId = null;
@@ -350,6 +354,24 @@ export function createRenderer(container, engine) {
   };
   const studyInfoTopics = new Set(["aimp", "aupg", "arec", "ared"]);
 
+  function getOpeningGuidance(state, requiredData) {
+    if (state.narrative?.introCompleted && !isEnergyObjectiveRevealed(state)) {
+      const { unlocks, discovery } = state;
+      const count = OPENING_STUDY_UNLOCK_COUNT;
+      if (isMachineLearningRevealed(state)) {
+        return t("voice.ml", { data: formatInteger(requiredData) }, "Accumulate {data} Data and run Machine Learning.");
+      }
+      if (unlocks.ARec) {
+        if (state.algorithms.ARec.produced > 0) return t("voice.store", null, "Let the facility build up stored Energy.");
+        return t("voice.arec", { count }, "{count} Algorithm Upgrades let you attempt a Recalculation.");
+      }
+      if (unlocks.AUpg) return t("voice.aupg", { count }, "{count} Algorithm Improvements let you attempt an Upgrade.");
+      if (discovery.firstImprovementCompleted) return t("voice.crc", null, "The CRC produces Energy based on your algorithms. Keep improving them.");
+      return t("voice.first", null, "Start by improving the algorithm.");
+    }
+    return t("voice.silent", null, "The mysterious voice remains silent...");
+  }
+
   function dismissHotkeyHint() {
     if (hotkeyHintTimer) {
       clearTimeout(hotkeyHintTimer);
@@ -369,9 +391,10 @@ export function createRenderer(container, engine) {
     if (!hintEl) return;
     const isMobile = (typeof window !== "undefined" && (window.innerWidth || 1280) <= 860);
     const plural = t(`hint.plural.${target}`, null, meta.plural);
+    const key = getHotkey(engine.state, meta.key);
     const msg = isMobile
-      ? t("hint.mobile", { key: meta.key, plural }, `Hint: Press and hold ${meta.key} on the bottom bar to continuously study ${meta.plural}.`)
-      : t("hint.desktop", { key: meta.key, plural }, `Hint: Hold ${meta.key} to continuously study ${meta.plural}.`);
+      ? t("hint.mobile", { key, plural }, `Hint: Press and hold ${key} on the bottom bar to continuously study ${meta.plural}.`)
+      : t("hint.desktop", { key, plural }, `Hint: Hold ${key} to continuously study ${meta.plural}.`);
     const msgEl = hintEl.querySelector('[data-field="hotkey-hint-text"]');
     if (msgEl) msgEl.textContent = msg;
 
@@ -413,7 +436,7 @@ export function createRenderer(container, engine) {
     hotkeyHintTimer = setTimeout(() => {
       dismissHotkeyHint();
     }, 6000);
-    engine._emitMilestone?.("hotkey_hint_shown", { target, key: meta.key, device: isMobile ? "mobile" : "desktop" });
+    engine._emitMilestone?.("hotkey_hint_shown", { target, key, device: isMobile ? "mobile" : "desktop" });
   }
 
   function recordManualStudyClick(target = "AImp") {
@@ -431,13 +454,14 @@ export function createRenderer(container, engine) {
     }
   }
 
-  function triggerDiscoveryHighlight(el, badgeText = "NEW") {
+  function triggerDiscoveryHighlight(el, badgeText = "NEW", duration = 2600) {
     if (!el || !el.classList) return;
     const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
     const prev = activeHighlightTimers.get(el);
     if (prev) clearTimeout(prev);
     el.classList.remove("tes-discovery-highlight", "tes-discovery-highlight--reduced");
     if (!reduced && el.offsetWidth !== undefined) void el.offsetWidth;
+    if (duration !== 2600) el.style.setProperty("--tes-discovery-duration", `${duration}ms`);
     el.classList.add(reduced ? "tes-discovery-highlight--reduced" : "tes-discovery-highlight");
 
     let badge = null;
@@ -452,9 +476,10 @@ export function createRenderer(container, engine) {
 
     const timer = setTimeout(() => {
       el.classList.remove("tes-discovery-highlight", "tes-discovery-highlight--reduced");
+      if (duration !== 2600) el.style.removeProperty("--tes-discovery-duration");
       if (badge && badge.parentNode === el) badge.remove();
       activeHighlightTimers.delete(el);
-    }, 2600);
+    }, duration);
     activeHighlightTimers.set(el, timer);
   }
 
@@ -472,7 +497,7 @@ export function createRenderer(container, engine) {
     const compLevel = state.computerLevel ?? 1;
     const currentData = calculateEffectiveAvailableData(state, config);
     const reqData = calculateRequiredDataForNextComputerLevel(compLevel, config, state);
-    const canML = currentData >= reqData;
+    const canML = isMachineLearningRevealed(state) && currentData >= reqData;
     const activeTab = state.ui?.activeTab || "energy";
     const hideForModal = Boolean(activeNarrativeMilestone || isPendingFirstMlNarrative(state));
     const showOffscreen = canML && !hideForModal && (activeTab !== "energy" || !isMlCardInViewport());
@@ -527,8 +552,6 @@ export function createRenderer(container, engine) {
     const aRecUnlocked = Boolean(state.unlocks?.ARec || compLvl >= 2 || (state.facilityOptimizations ?? 0) >= 1);
     const aRedUnlocked = Boolean(state.unlocks?.ARed || (state.facilityOptimizations ?? 0) >= 2);
     const soVisible = compLvl >= 3 || (state.facilityOptimizations ?? 0) > 0;
-    const backpropUnlocked = Boolean(state.unlocks?.backpropagator || (state.devices?.backpropagator?.owned ?? 0) > 0);
-
     if (activeTab === "energy" && !activeTutorialArticleId && !activeDrawer) {
       for (const [tier, badge] of [["AImp", dom?.aimpAutoBadge], ["AUpg", dom?.aupgAutoBadge], ["ARec", dom?.arecAutoBadge], ["ARed", dom?.aredAutoBadge]]) {
         if (d.autoCalculatorHighlights?.[tier] === 1 && (state.devices?.chips?.allocations?.[tier] ?? 0) > 0 && badge) {
@@ -542,21 +565,40 @@ export function createRenderer(container, engine) {
     // Prevent overlapping storm of highlights by triggering at most one new highlight per frame when visible
     let triggeredThisFrame = false;
     const tryFire = (flagKey, condition, el, badgeText) => {
-      if (d[flagKey] || !condition) return;
+      if (d[flagKey] || !condition || triggeredThisFrame || !el) return;
+      triggerDiscoveryHighlight(el, t(badgeText === "NEW" ? "common.new" : "common.available", null, badgeText));
       d[flagKey] = true;
-      if (!triggeredThisFrame && el) {
-        triggerDiscoveryHighlight(el, badgeText);
-        triggeredThisFrame = true;
-      }
+      triggeredThisFrame = true;
     };
 
+    const upgWasHighlighted = d.aUpgUnlocked;
+    const recWasHighlighted = d.aRecUnlocked;
+    tryFire("aUpgUnlocked", aUpgUnlocked, activeTab === "energy" ? dom?.aupgRow : null, "NEW");
     tryFire("aRecUnlocked", aRecUnlocked, activeTab === "energy" ? dom?.arecRow : null, "NEW");
+    if (!upgWasHighlighted && d.aUpgUnlocked && aImpOwned >= convCost) d.aUpgAfforded = true;
+    if (!recWasHighlighted && d.aRecUnlocked && aUpgOwned >= convCost) d.aRecAfforded = true;
     tryFire("aUpgAfforded", aUpgUnlocked && aImpOwned >= convCost, activeTab === "energy" ? container.querySelector("#study-row-aupg") : null, "AVAILABLE");
     tryFire("aRecAfforded", aRecUnlocked && aUpgOwned >= convCost, activeTab === "energy" ? dom?.arecRow : null, "AVAILABLE");
     tryFire("soVisible", soVisible, activeTab === "energy" ? dom?.foCard : null, "NEW");
     tryFire("aRedUnlocked", aRedUnlocked, activeTab === "energy" ? dom?.aredRow : null, "NEW");
     tryFire("aRedAfforded", aRedUnlocked && aRecOwned >= convCost, activeTab === "energy" ? dom?.aredRow : null, "AVAILABLE");
-    tryFire("backpropUnlocked", backpropUnlocked, activeTab === "energy" ? dom?.bpStudyRow : null, "NEW");
+  }
+
+  function showPendingBackpropagationHighlight(state) {
+    if (!state.narrative.backpropagationHighlightPending || activeNarrativeMilestone ||
+        storySelection || activeTutorialArticleId || activeDrawer ||
+        (state.ui?.activeTab ?? "energy") !== "energy") return;
+    const row = dom.bpStudyRow;
+    if (!row?.getClientRects().length) return;
+
+    const bounds = row.getBoundingClientRect();
+    if (bounds.top < 0 || bounds.bottom > window.innerHeight) {
+      const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      row.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
+    }
+    triggerDiscoveryHighlight(row, t("common.new", null, "NEW"), 5000);
+    state.narrative.backpropagationHighlightPending = false;
+    engine.save();
   }
 
   // Fallback news items if __TES_NEWS__ is missing or empty
@@ -671,14 +713,19 @@ export function createRenderer(container, engine) {
   }
 
   function showNarrativeModal(milestone, isPreview = false) {
-    if (activeNarrativeMilestone && !isPreview) return;
+    if (!getNarrative(milestone) || storySelection || (activeNarrativeMilestone && !isPreview)) return;
     activeNarrativeMilestone = milestone;
+    narrativePage = 0;
     isNarrativePreview = isPreview;
     showingNarrativeEpilogue = false;
     narrativeOpenedAt = Date.now();
     // Clear held hotkeys so holding A/U/R/G/T/M stops immediately and never dismisses modal
     if (!isPreview) {
       engine.clearAllHotkeys?.();
+      if (milestone === "backpropagation") {
+        engine.state.narrative.backpropagationPending = false;
+        engine.save();
+      }
     }
 
     // Narrative modals always have priority over instructional tutorial modals
@@ -689,6 +736,7 @@ export function createRenderer(container, engine) {
       engine._emitMilestone?.("ml2_narrative_shown", { level: engine.state?.computerLevel ?? 2 });
     }
     renderNarrativeModal(milestone);
+    dom.narrativeModal.scrollTop = 0;
   }
 
   function renderNarrativeModal(milestone) {
@@ -698,195 +746,36 @@ export function createRenderer(container, engine) {
     const actionsEl = dom?.narrativeActions || container.querySelector("#narrative-actions");
     if (!overlay || !titleEl || !bodyEl || !actionsEl) return;
 
-    switch (milestone) {
-      case "ml3-reveal": {
-        titleEl.textContent = isPtBr() ? "ALÉM DO MACHINE LEARNING" : "BEYOND MACHINE LEARNING";
-        bodyEl.innerHTML = isPtBr() ? `
-          <p>Você sente que está sendo observado. Olha ao redor, mas não vê nenhuma câmera.</p>
-          <p>Uma voz feminina suave preenche o ambiente.</p>
-          <p>"Você deve estar se perguntando o que estamos simulando aqui, não é?"</p>
-          <p>"Mas talvez você devesse fazer outra pergunta..."</p>
-          <p>"O que acontece quando um computador aprende o suficiente para otimizar a si mesmo?"</p>
-        ` : `
-          <p>You feel observed. You look around, but there are no cameras in sight.</p>
-          <p>A soft female voice fills the air.</p>
-          <p>"You might be wondering what we're simulating here, aren't you?"</p>
-          <p>"But perhaps you should be asking yourself a different question..."</p>
-          <p>"What happens when a computer learns enough to optimize itself?"</p>
-        `;
-        actionsEl.innerHTML = `<button class="btn-primary tes-pulse-btn" data-action="close-narrative" data-milestone="ml3-reveal">${t("common.gotIt", null, "Continue")}</button>`;
-        break;
-      }
-      case "intro": {
-        titleEl.textContent = isPtBr() ? "DESPERTAR DA INSTALAÇÃO" : "FACILITY AWAKENING";
-        bodyEl.innerHTML = isPtBr() ? `
-          <p>Você não consegue se lembrar de como chegou aqui.</p>
-          <p>Está deitado em uma cama estranha, em uma sala que não reconhece.</p>
-          <p>Do outro lado da sala, um painel azul fraco projeta a única luz, iluminando a poeira suspensa no ar.</p>
-          <p>Ao se aproximar, alguns dispositivos desconhecidos piscam com o mesmo aviso:</p>
-          <p><strong style="color: var(--tes-danger); letter-spacing: 1px;">ENERGIA BAIXA</strong></p>
-          <p>No centro da maior tela, um único botão pulsa silenciosamente.</p>
-          <p>Quase como se estivesse esperando por você.</p>
-        ` : `
-          <p>You can't remember how you got here.</p>
-          <p>You're lying on a strange bed, in a room you don't recognize.</p>
-          <p>Across the room, a dim blue panel casts the only light, its glow catching the dust drifting through the air.</p>
-          <p>As you approach, a handful of unfamiliar devices blink with the same warning:</p>
-          <p><strong style="color: var(--tes-danger); letter-spacing: 1px;">LOW POWER</strong></p>
-          <p>At the center of the largest screen, a single button pulses quietly.</p>
-          <p>Almost as if it has been waiting for you.</p>
-        `;
-        actionsEl.innerHTML = `
-          <button class="btn-primary tes-pulse-btn" data-action="close-narrative" data-milestone="intro">${t("narr.intro.btn", null, "Start Simulation")}</button>
-        `;
-        break;
-      }
-      case "first-ml": {
-        titleEl.textContent = t("narr.firstMl.title", null, "SYSTEM UPDATE");
-        bodyEl.innerHTML = isPtBr() ? t("narr.firstMl.body", null, "") : `
-          <p>A new progress bar appears on the screen.</p>
-          <p style="color: var(--tes-cyan); font-weight: 600;">"Total Stored Energy Required."</p>
-          <p style="font-style: italic; color: var(--tes-text-secondary);">Required for... what?</p>
-          <p>Looks like you'll have to find out.</p>
-        `;
-        actionsEl.innerHTML = `
-          <button class="btn-primary tes-pulse-btn" data-action="close-narrative" data-milestone="first-ml">${t("common.continue", null, "Continue")}</button>
-        `;
-        break;
-      }
-      case "ml2-automation": {
-        titleEl.textContent = t("narr.ml2Auto.title", null, "INCOMING TRANSMISSION");
-        bodyEl.innerHTML = isPtBr() ? t("narr.ml2Auto.body", null, "") : `
-          <p>A faint crackle interrupts the steady hum of the machinery.</p>
-          <p style="font-style: italic; color: var(--tes-cyan);">"Interesting... You're already automating things."</p>
-          <p style="font-style: italic; color: var(--tes-cyan);">"Let's see how you perform as the systems become more complex."</p>
-          <p style="font-style: italic; color: var(--tes-cyan);">"There's still quite a bit of machinery in this facility you haven't discovered yet."</p>
-          <p>The transmission abruptly ends.</p>
-        `;
-        actionsEl.innerHTML = `
-          <button class="btn-primary" data-action="close-narrative" data-milestone="ml2-automation">${t("common.continue", null, "Continue")}</button>
-        `;
-        break;
-      }
-      case "so1": {
-        titleEl.textContent = translateCopy("TRANSMISSION RECEIVED");
-        bodyEl.innerHTML = `
-          <p>${translateCopy("Out of nowhere, a gentle, strangely captivating voice fills the silence.")}</p>
-          <p>${translateCopy("\"Congratulations.")}</p>
-          <p>${translateCopy("It seems you're making progress.")}</p>
-          <p>${translateCopy("You've already gone further than a few others. But there's still a very long way to go.")}</p>
-          <p>${translateCopy("Current record:")}</p>
-          <p><strong style="color: var(--tes-cyan); letter-spacing: 1px;">${translateCopy("333.33 billion years.")}</strong></p>
-          <p>${translateCopy("Good luck.\"")}</p>
-          <p>${translateCopy("The voice disappears as suddenly as it arrived.")}</p>
-        `;
-        actionsEl.innerHTML = `
-          <button class="btn-primary" data-action="close-narrative" data-milestone="so1">${translateCopy("Continue")}</button>
-        `;
-        break;
-      }
-      case "so2": {
-        titleEl.textContent = translateCopy("FACILITY SECTOR UNLOCKED");
-        bodyEl.innerHTML = `
-          <p>${translateCopy("A dry click sounds somewhere behind you.")}</p>
-          <p>${translateCopy("You turn.")}</p>
-          <p>${translateCopy("A heavy iron double door, previously hidden in the darkness, begins to glow faintly around its edges.")}</p>
-          <p>${translateCopy("Above it, an old display flickers to life:")}</p>
-          <p><strong style="color: var(--tes-cyan); letter-spacing: 1px;">${translateCopy("PARTICLE SYNTHESIZER")}</strong></p>
-          <p><strong style="color: var(--tes-danger); letter-spacing: 1px;">${translateCopy("LOW POWER")}</strong></p>
-          <p>${translateCopy("The doors remain shut.")}</p>
-          <p>${translateCopy("For now.")}</p>
-        `;
-        actionsEl.innerHTML = `
-          <button class="btn-primary" data-action="close-narrative" data-milestone="so2">${translateCopy("Continue")}</button>
-        `;
-        break;
-      }
-      case "energy100e9": {
-        titleEl.textContent = translateCopy("CAPACITY ACHIEVED");
-        bodyEl.innerHTML = `
-          <p>${translateCopy("An oddly familiar startup chime fills the room as the Stored Energy indicator reaches 100%.")}</p>
-          <p>${translateCopy("Behind you, the iron double doors begin to open.")}</p>
-          <p>${translateCopy("The sound of ancient machinery echoes through the facility.")}</p>
-          <p>${translateCopy("A new section illuminates on the control panel.")}</p>
-          <p>${translateCopy("In the Devices interface, a new control pulses softly.")}</p>
-          <p>${translateCopy("Its design looks promising.")}</p>
-          <p>${translateCopy("And just a little dangerous.")}</p>
-        `;
-        actionsEl.innerHTML = `
+    const entry = getNarrative(milestone);
+    const canContinue = narrativePage < entry.pages.length - 1;
+    titleEl.textContent = entry.title();
+    bodyEl.innerHTML = entry.pages[narrativePage](engine.state);
+    if (milestone === "energy100e9") {
+      actionsEl.innerHTML = `
           <button class="btn-primary tes-pulse-btn" data-action="open-synthesis-from-modal">${translateCopy("Activate Synthesizer")}</button>
           <button class="btn-secondary" data-action="close-narrative" data-milestone="energy100e9">${translateCopy("Later")}</button>
         `;
-        break;
-      }
-      case "first-synthesis": {
-        titleEl.textContent = translateCopy("SCIENCE TREE UNLOCKED");
-        bodyEl.innerHTML = `
-          <p>${translateCopy("A soft female voice fills the air.")}</p>
-          <p style="font-style: italic; color: var(--tes-purple-light);">${translateCopy("\"You're making progress, aren't you?")}<br />${translateCopy("Even crafted your own fundamental particle: a Quark. What are you going to do when you have enough of them?")}<br />${translateCopy("But even on energy terms you're still crawling.")}</p>
-          <p style="font-style: italic; color: var(--tes-purple-light);">${translateCopy("Come, I will leave you a hand. Welcome to the Science Tree. I hope you will learn more on every new try until you're ready for what comes next.\"")}</p>
-          <p>${translateCopy("A huge screen lights up and reveals technology and knowledge to be obtained.")}</p>
-          <p style="border-left: 2px solid var(--tes-cyan); padding-left: 10px; color: var(--tes-text);">${translateCopy("This is the Science Tree. Every time you finish a run, you will be granted Science Points (SP) and Quarks (Q) according to your progress. Quarks are granted for each 100e9 J you produce, as SP costs scale for each SP you get. Spend them on the Science tab for boosts for your next push.")}</p>
-        `;
-        actionsEl.innerHTML = `
-          <button class="btn-primary tes-pulse-btn" data-action="close-narrative" data-milestone="first-synthesis">${translateCopy("Continue")}</button>
-        `;
-        break;
-      }
-      case "quantum-reveal": {
-        titleEl.textContent = translateCopy("A NEW BRANCH REVEALS ITSELF");
-        bodyEl.innerHTML = `
-          <p>${translateCopy("The soft voice echoes again.")}</p>
-          <p style="font-style: italic; color: var(--tes-purple-light);">${translateCopy("\"Keep going, Sample #0333.")}<br />${translateCopy("Here. Let's give your quarks some use until you reach their real purpose.\"")}</p>
-          <p>${translateCopy("On the Science Tree, a new branch reveals itself.")}</p>
-        `;
-        actionsEl.innerHTML = `
-          <button class="btn-primary tes-pulse-btn" data-action="close-narrative" data-milestone="quantum-reveal">${translateCopy("Continue")}</button>
-        `;
-        break;
-      }
-      case "particle-generator": {
-        titleEl.textContent = translateCopy("PARTICLE GENERATOR ONLINE");
-        bodyEl.innerHTML = `
-          <p>${translateCopy("A deep hum resonates through the floor as the Particle Generator synchronizes with your research.")}</p>
-          <p>${translateCopy("Beyond the heavy doors, a new chamber illuminates on the main terminal.")}</p>
-          <p><strong style="color: var(--tes-cyan); letter-spacing: 1px;">${translateCopy("PARTICLES ERA UNLOCKED")}</strong></p>
-          <p>${translateCopy("This marks the current playable boundary of the Science Era. Industrial Particle production, Matter, and Entropy systems are not yet ready.")}</p>
-        `;
-        actionsEl.innerHTML = `
-          <button class="btn-primary" data-action="close-narrative" data-milestone="particle-generator">${translateCopy("Continue")}</button>
-        `;
-        break;
-      }
-      case "i-am-speed": {
-        titleEl.textContent = translateCopy("ACHIEVEMENT UNLOCKED: I AM SPEED");
-        bodyEl.innerHTML = `
-          <p>${translateCopy("Stored Energy crossed")} <strong>${translateCopy("100 GJ (1e11 J)")}</strong> ${translateCopy("in under")} <strong>${translateCopy("1.000 second")}</strong> ${translateCopy("of a single run.")}</p>
-          <p>${translateCopy("Recorded time:")} <strong style="color: var(--tes-teal);">${(engine.state.science?.records?.iAmSpeedTime ?? 0).toFixed(3)}s</strong></p>
-        `;
-        actionsEl.innerHTML = `
-          <button class="btn-primary" data-action="close-narrative" data-milestone="i-am-speed">${translateCopy("Awesome")}</button>
-        `;
-        break;
-      }
-      case "coming-soon": {
-        titleEl.textContent = translateCopy("COMING SOON...");
-        bodyEl.innerHTML = `
-          <p>${translateCopy("The Particle Synthesizer is responding.")}</p>
-          <p>${translateCopy("But the next experiment is not ready.")}</p>
-          <p>${translateCopy("The simulation will continue.")}</p>
-        `;
-        actionsEl.innerHTML = `
-          <button class="btn-primary" data-action="close-narrative" data-milestone="coming-soon">${translateCopy("Close")}</button>
-        `;
-        break;
-      }
+    } else {
+      const label = canContinue ? t("common.continue", null, "Continue")
+        : entry.closeLabel?.() ?? t("common.continue", null, "Continue");
+      const action = canContinue ? "advance-narrative" : "close-narrative";
+      const target = showingNarrativeEpilogue ? "energy100e9" : milestone;
+      actionsEl.innerHTML = `<button class="btn-primary${entry.pulseButton ? " tes-pulse-btn" : ""}" data-action="${action}" data-milestone="${target}">${label}</button>`;
     }
 
     overlay.classList.add("tes-narrative-overlay--active");
     overlay.setAttribute("aria-hidden", "false");
     const primaryBtn = actionsEl.querySelector("button");
-    if (primaryBtn) primaryBtn.focus();
+    if (primaryBtn) primaryBtn.focus({ preventScroll: entry.pages.length > 1 });
+  }
+
+  function advanceNarrativePage() {
+    const entry = getNarrative(activeNarrativeMilestone);
+    if (!entry || narrativePage >= entry.pages.length - 1) return;
+    narrativePage += 1;
+    narrativeOpenedAt = Date.now();
+    renderNarrativeModal(activeNarrativeMilestone);
+    dom.narrativeModal.scrollTop = 0;
   }
 
   function transitionNarrativeComingSoon() {
@@ -895,30 +784,12 @@ export function createRenderer(container, engine) {
       engine.state.narrative.synthTeaserUnlocked = true;
     }
     showingNarrativeEpilogue = true;
-    renderNarrativeEpilogue();
-  }
-
-  function renderNarrativeEpilogue() {
-    const titleEl = dom?.narrativeTitle || container.querySelector("#narrative-title");
-    const bodyEl = dom?.narrativeBody || container.querySelector("#narrative-body");
-    const actionsEl = dom?.narrativeActions || container.querySelector("#narrative-actions");
-    if (!titleEl || !bodyEl || !actionsEl) return;
-
-    titleEl.textContent = translateCopy("COMING SOON...");
-    bodyEl.innerHTML = `
-      <p>${translateCopy("The Particle Synthesizer is responding.")}</p>
-      <p>${translateCopy("But the next experiment is not ready.")}</p>
-      <p>${translateCopy("The simulation will continue.")}</p>
-    `;
-    actionsEl.innerHTML = `
-      <button class="btn-primary" data-action="close-narrative" data-milestone="energy100e9">${translateCopy("Close")}</button>
-    `;
-    const btn = actionsEl.querySelector("button");
-    if (btn) btn.focus();
+    renderNarrativeModal("coming-soon");
   }
 
   function closeNarrativeModal(milestone) {
     const targetMilestone = milestone || activeNarrativeMilestone;
+    if (narrativePage < (getNarrative(activeNarrativeMilestone)?.pages.length ?? 1) - 1) return;
     const overlay = dom?.narrativeOverlay || container.querySelector("#narrative-overlay");
     if (overlay) {
       overlay.classList.remove("tes-narrative-overlay--active");
@@ -926,24 +797,25 @@ export function createRenderer(container, engine) {
     }
 
     if (!isNarrativePreview && engine.state.narrative) {
-      if (targetMilestone === "intro") engine.state.narrative.introCompleted = true;
-      else if (targetMilestone === "first-ml") engine.state.narrative.firstMlCompleted = true;
-      else if (targetMilestone === "ml2-automation") engine.state.narrative.ml2AutomationCompleted = true;
-      else if (targetMilestone === "ml3-reveal") engine.state.narrative.ml3NarrativeCompleted = true;
-      else if (targetMilestone === "so1") engine.state.narrative.so1Completed = true;
-      else if (targetMilestone === "so2") engine.state.narrative.so2Completed = true;
-      else if (targetMilestone === "first-synthesis") engine.state.narrative.firstSynthesisCompleted = true;
-      else if (targetMilestone === "quantum-reveal") engine.state.narrative.quantumRevealCompleted = true;
-      else if (targetMilestone === "particle-generator") engine.state.narrative.particleGeneratorCompleted = true;
-      else if (targetMilestone === "i-am-speed") engine.state.narrative.iAmSpeedNotified = true;
-      else if (targetMilestone === "energy100e9" || targetMilestone === "coming-soon") {
+      const completedFlag = getNarrative(targetMilestone)?.completedFlag;
+      if (completedFlag) engine.state.narrative[completedFlag] = true;
+      if (targetMilestone === "energy100e9" || targetMilestone === "coming-soon") {
         engine.state.narrative.energy100e9Completed = true;
         engine.state.narrative.synthTeaserUnlocked = true;
+      }
+      const completedStory = recordStoryDiscovery(
+        engine.state,
+        showingNarrativeEpilogue ? "coming-soon" : activeNarrativeMilestone,
+      );
+      if (targetMilestone === "backpropagation") engine.state.narrative.backpropagationHighlightPending = true;
+      if (completedStory || targetMilestone === "backpropagation") {
+        engine.save();
       }
     }
 
     const openBeyondTutorial = targetMilestone === "ml3-reveal" && !isNarrativePreview;
     activeNarrativeMilestone = null;
+    narrativePage = 0;
     isNarrativePreview = false;
     if (openBeyondTutorial) {
       const disc = ensureTutorialMaps(engine.state);
@@ -960,7 +832,9 @@ export function createRenderer(container, engine) {
   }
 
   function checkNarrativeTriggers(state) {
-    if (activeNarrativeMilestone) return;
+    if (activeNarrativeMilestone || storySelection || activeTutorialArticleId || activeDrawer ||
+        scienceController?.isPlanning() || challengesController?.hasOpenModal() ||
+        globalThis.__TES_TELEMETRY__?.isModalOpen?.()) return;
     if (!state.narrative) return;
 
     if (!state.narrative.introCompleted) {
@@ -994,6 +868,12 @@ export function createRenderer(container, engine) {
       showNarrativeModal("so2");
       return;
     }
+    if (state.narrative.backpropagationPending && !activeTutorialArticleId && !activeDrawer &&
+        !scienceController?.isPlanning() && !challengesController?.hasOpenModal() &&
+        !globalThis.__TES_TELEMETRY__?.isModalOpen?.()) {
+      showNarrativeModal("backpropagation");
+      return;
+    }
     if (state.science?.records?.iAmSpeedUnlocked && !state.narrative.iAmSpeedNotified) {
       showNarrativeModal("i-am-speed");
       return;
@@ -1009,6 +889,86 @@ export function createRenderer(container, engine) {
     if (big(state.energy ?? 0).gte(100e9) && !state.narrative.energy100e9Completed) {
       showNarrativeModal("energy100e9");
       return;
+    }
+  }
+
+  function renderStory() {
+    const state = engine.state;
+    const history = state.narrative.storyHistory;
+    const selectedId = storySelection.id;
+    if (!history.includes(selectedId)) {
+      storySelection.id = history.at(-1) ?? null;
+      storySelection.page = 0;
+    }
+    storySelection.historyKey = history.join(",");
+    const entry = getNarrative(storySelection.id);
+    const page = storySelection.page;
+    setElHtml(dom.storyEntries, getDiscoveredNarratives(state).map((scene) => `
+      <button type="button" class="btn-secondary tes-story-entry" data-action="select-story"
+        data-story-id="${scene.id}" aria-current="${scene === entry}">${scene.title()}</button>
+    `).join(""));
+    dom.storyTitle.hidden = !entry;
+    setElText(dom.storyTitle, entry?.title() ?? "");
+    setElHtml(dom.storyBody, entry?.pages[page](state) ?? "");
+    dom.storyPagination.hidden = (entry?.pages.length ?? 0) < 2;
+    dom.storyPagination.querySelector('[data-action="story-previous"]').disabled = page === 0;
+    dom.storyPagination.querySelector('[data-action="story-next"]').disabled = page >= (entry?.pages.length ?? 1) - 1;
+  }
+
+  function openStory() {
+    if (storySelection || activeNarrativeMilestone || activeTutorialArticleId || activeDrawer ||
+        scienceController?.isPlanning() || challengesController?.hasOpenModal() ||
+        globalThis.__TES_TELEMETRY__?.isModalOpen?.()) return;
+
+    storySelection = { id: engine.state.narrative.storyHistory.at(-1) ?? null, page: 0 };
+    renderStory();
+    dom.storyOverlay.classList.add("tes-narrative-overlay--active");
+    dom.storyOverlay.setAttribute("aria-hidden", "false");
+    dom.storyReader.scrollTop = 0;
+    dom.storyOverlay.querySelector('.tes-story-header button').focus({ preventScroll: true });
+  }
+
+  function closeStory() {
+    if (!storySelection) return;
+    storySelection = null;
+    dom.storyOverlay.classList.remove("tes-narrative-overlay--active");
+    dom.storyOverlay.setAttribute("aria-hidden", "true");
+    dom.storyButton.focus({ preventScroll: true });
+  }
+
+  function selectStory(id) {
+    if (!storySelection || !engine.state.narrative.storyHistory.includes(id)) return;
+    storySelection.id = id;
+    storySelection.page = 0;
+    renderStory();
+    dom.storyReader.scrollTop = 0;
+    dom.storyEntries.querySelector('[aria-current="true"]')?.focus({ preventScroll: true });
+  }
+
+  function changeStoryPage(direction) {
+    if (!storySelection) return;
+    const entry = getNarrative(storySelection.id);
+    const page = storySelection.page + direction;
+    if (!entry || page < 0 || page >= entry.pages.length) return;
+    storySelection.page = page;
+    renderStory();
+    dom.storyReader.scrollTop = 0;
+    if (document.activeElement?.disabled) dom.storyReader.focus({ preventScroll: true });
+  }
+
+  function handleStoryKey(event) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeStory();
+    } else if (event.key === "Tab") {
+      const focusable = Array.from(dom.storyOverlay.querySelectorAll('button:not(:disabled), [tabindex="0"]'))
+        .filter((el) => el.getClientRects().length);
+      const first = focusable[0];
+      const last = focusable.at(-1);
+      if (!focusable.includes(document.activeElement) || document.activeElement === (event.shiftKey ? first : last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+      }
     }
   }
 
@@ -1030,7 +990,7 @@ export function createRenderer(container, engine) {
     const meta = getTutorialArticleMeta(articleId);
     if (!meta) return false;
     // Never overlap narrative modals; narrative always has priority
-    if (activeNarrativeMilestone || isPendingFirstMlNarrative(engine.state)) return false;
+    if (activeNarrativeMilestone || storySelection || isPendingFirstMlNarrative(engine.state)) return false;
     const overlay = dom?.tutorialOverlay || container.querySelector("#tutorial-modal-overlay");
     const titleEl = dom?.tutorialTitle || container.querySelector("#tutorial-modal-title");
     const pillEl = dom?.tutorialPill || container.querySelector("#tutorial-modal-pill");
@@ -1082,7 +1042,9 @@ export function createRenderer(container, engine) {
   function checkTutorialTriggers(state) {
     if (!state || !state.narrative) return;
     // Never overlap active or pending narrative modals, or another open tutorial modal
-    if (activeNarrativeMilestone || isPendingFirstMlNarrative(state) || activeTutorialArticleId) return;
+    if (activeNarrativeMilestone || storySelection || isPendingFirstMlNarrative(state) || activeTutorialArticleId ||
+        scienceController?.isPlanning() || challengesController?.hasOpenModal() ||
+        globalThis.__TES_TELEMETRY__?.isModalOpen?.()) return;
     const disc = ensureTutorialMaps(state);
     const autoEnabled = state.settings?.autoOpenTutorials !== false;
 
@@ -1152,8 +1114,7 @@ export function createRenderer(container, engine) {
     } else if (languageChanged) {
       applyI18nAttributes(container);
       if (activeNarrativeMilestone) {
-        if (showingNarrativeEpilogue) renderNarrativeEpilogue();
-        else renderNarrativeModal(activeNarrativeMilestone);
+        renderNarrativeModal(showingNarrativeEpilogue ? "coming-soon" : activeNarrativeMilestone);
       } else if (activeTutorialArticleId) {
         showTutorialModal(activeTutorialArticleId);
       }
@@ -1174,6 +1135,10 @@ export function createRenderer(container, engine) {
     }
     updateDynamicValues(state);
     updateFirstStudyLevelTip(state);
+    showPendingBackpropagationHighlight(state);
+    if (storySelection && (languageChanged || storySelection.historyKey !== state.narrative.storyHistory.join(","))) {
+      renderStory();
+    }
   }
 
   function mountStructure() {
@@ -1195,6 +1160,10 @@ export function createRenderer(container, engine) {
               <button class="btn-utility btn-utility--active" data-action="open-drawer" data-drawer="dev" data-field="dev-mode-btn" title="Developer SandBox & Cheats">
                 <img src="${tesIconPath("icon-settings")}" alt="" class="btn-utility-icon" aria-hidden="true" />
                 <span data-field="dev-btn-label">DEV MODE</span>
+              </button>
+              <button type="button" class="btn-utility" id="btn-story" data-action="open-story" aria-haspopup="dialog">
+                <img src="${TES_ICON_ROOT}icon-book.svg" alt="" class="btn-utility-icon" aria-hidden="true" />
+                <span data-i18n="nav.story">Story</span>
               </button>
               <button data-i18n-title class="btn-utility" id="btn-mechanics-info" data-action="open-mechanics" title="Mechanics Guide">
                 <img src="${tesIconPath("icon-info")}" alt="" class="btn-utility-icon" aria-hidden="true" />
@@ -1272,10 +1241,10 @@ export function createRenderer(container, engine) {
             </div>
 
             <!-- Machine Learning Progress -->
-            <div data-i18n-title class="tes-rail-progress-section" style="cursor: pointer;" data-action="show-info" data-topic="data-xp" title="Click for Data (XP) details">
+            <div data-i18n-title class="tes-rail-progress-section" data-field="rail-data-card" style="cursor: pointer;" data-action="show-info" data-topic="data-xp" title="Click for Data (XP) details">
               <div class="tes-rail-progress-label">
                 <span data-i18n="rail.dataXp">Data (XP)</span>
-                <span data-field="rail-data-fraction">0 / 100</span>
+                <span data-field="rail-data-fraction"></span>
               </div>
               <div class="tes-rail-progress-bar">
                 <div class="tes-rail-progress-fill" data-field="rail-data-bar" style="width: 0%;"></div>
@@ -1314,6 +1283,7 @@ export function createRenderer(container, engine) {
                 </div>
               </div>
             </div>
+            <p class="tes-voice-guidance" data-field="voice-guidance" role="status"></p>
           </aside>
 
           <!-- 2. ACTIVE TAB CONTAINER -->
@@ -1448,8 +1418,8 @@ export function createRenderer(container, engine) {
                   </button>
                 </div>
 
-                <!-- 2. Algorithm Upgrade (AUpg) - Visible from start, locked until ML2 -->
-                <div class="tes-study-unit" id="study-unit-aupg">
+                <!-- 2. Algorithm Upgrade (AUpg) — shown on discovery -->
+                <div class="tes-study-unit" id="study-unit-aupg" style="display: none;">
                   <article class="tes-study-row tes-study-row--locked" id="study-row-aupg">
                     <div class="tes-study-left">
                       <img src="${tesIconPath("algorithm-upgrade")}" alt="" class="tes-study-icon" aria-hidden="true" />
@@ -1478,7 +1448,7 @@ export function createRenderer(container, engine) {
                     </div>
 
                     <div class="tes-study-right">
-                      <span data-i18n-text class="tes-study-locked-slot" data-field="aupg-locked-hint">Requires Machine Learning</span>
+                      <span data-i18n-text class="tes-study-locked-slot" data-field="aupg-locked-hint">Study locked</span>
                       <button data-i18n-title data-i18n-text class="btn-primary" data-action="study-feature" data-target="AUpg" data-count="1" data-field="aupg-study-btn" style="display: none;" title="Study Algorithm Upgrade (Hotkey: U)">
                         Study <kbd class="tes-hotkey-hint">U</kbd>
                       </button>
@@ -1499,7 +1469,7 @@ export function createRenderer(container, engine) {
                 </div>
 
                 <!-- 3. Algorithm Recalculation (ARec) - Visible from start, locked until ML2 -->
-                <div class="tes-study-unit" id="study-unit-arec">
+                <div class="tes-study-unit" id="study-unit-arec" style="display: none;">
                   <article class="tes-study-row tes-study-row--locked" id="study-row-arec">
                     <div class="tes-study-left">
                       <img src="${tesIconPath("algorithm-recalculation")}" alt="" class="tes-study-icon" aria-hidden="true" />
@@ -1528,7 +1498,7 @@ export function createRenderer(container, engine) {
                     </div>
 
                     <div class="tes-study-right">
-                      <span data-i18n-text class="tes-study-locked-slot" data-field="arec-locked-hint">Requires Machine Learning</span>
+                      <span data-i18n-text class="tes-study-locked-slot" data-field="arec-locked-hint">Study locked</span>
                       <button data-i18n-title data-i18n-text class="btn-primary" data-action="study-feature" data-target="ARec" data-count="1" data-field="arec-study-btn" style="display: none;" title="Study Algorithm Recalculation (Hotkey: R)">
                         Study <kbd class="tes-hotkey-hint">R</kbd>
                       </button>
@@ -1627,13 +1597,13 @@ export function createRenderer(container, engine) {
               <!-- Prestige Actions Row (Side-by-Side: Machine Learning & Setup Optimization) -->
               <div class="tes-prestige-row">
                 <!-- D. Machine Learning (Computer Learning) Card (Section 6.4) -->
-                <article class="tes-ml-card" id="ml-card">
+                <article class="tes-ml-card" id="ml-card" hidden>
                   <div class="tes-ml-header">
                     <div class="tes-ml-title-group">
                       <img src="${tesIconPath("run-machine-learning")}" alt="" class="tes-ml-icon" aria-hidden="true" />
                       <div class="tes-ml-heading">
                         <div class="tes-ml-heading-meta">
-                          <span class="eyebrow" data-i18n="ml.eyebrow">COMPUTER LEARNING</span>
+                          <span class="eyebrow" data-field="ml-panel-status">COMPUTER LEARNING</span>
                           <span class="tes-ml-level tabular" data-field="ml-level-range"></span>
                         </div>
                         <h4 class="tes-ml-title" data-i18n="ml.title">Machine Learning (Soft Reset)</h4>
@@ -1649,7 +1619,7 @@ export function createRenderer(container, engine) {
                   <div class="tes-rail-progress-section">
                     <div class="tes-rail-progress-label tes-ml-progress-label">
                       <span data-i18n="ml.availableData">Available Data (XP)</span>
-                      <span data-i18n-text class="tes-ml-data-text tabular" data-field="ml-progress-text"><span class="tes-ml-data-cur" data-field="ml-data-current">0</span> / <span data-field="ml-data-req">100</span> Data</span>
+                      <span data-i18n-text class="tes-ml-data-text tabular" data-field="ml-progress-text"><span class="tes-ml-data-cur" data-field="ml-data-current">0</span> / <span data-field="ml-data-req"></span> Data</span>
                     </div>
                     <div class="tes-rail-progress-bar">
                       <div class="tes-rail-progress-fill" data-field="ml-progress-bar" style="width: 0%;"></div>
@@ -1657,7 +1627,7 @@ export function createRenderer(container, engine) {
                   </div>
 
                   <button data-i18n-title data-i18n-text class="btn-primary tes-ml-action-btn" data-action="run-machine-learning" data-field="ml-action-btn" title="Run Machine Learning (Hotkey: M)">
-                    Need 100 Data <kbd class="tes-hotkey-hint">M</kbd>
+                    <kbd class="tes-hotkey-hint">M</kbd>
                   </button>
                 </article>
 
@@ -1891,7 +1861,7 @@ export function createRenderer(container, engine) {
                         <button data-i18n-text class="btn-primary" data-action="buy-element" data-element-id="microprocessor" data-count="1" data-field="micro-action-btn">
                           Add
                         </button>
-                        <button data-i18n-title data-i18n-text class="btn-secondary" data-action="open-drawer" data-drawer="microprocessor" data-field="micro-configure-btn" title="Configure target & preview bonuses">
+                        <button data-i18n-title data-i18n-text class="btn-secondary" data-action="open-drawer" data-drawer="microprocessor" data-field="micro-configure-btn" title="Preview Study bonuses">
                           Configure
                         </button>
                         <button data-i18n-aria-label class="btn-icon-only" data-action="show-info" data-topic="device-micro" aria-label="Microprocessor info">
@@ -2137,6 +2107,26 @@ export function createRenderer(container, engine) {
           </div>
         </div>
 
+        <div class="tes-narrative-overlay" id="story-overlay" aria-hidden="true" data-action="close-story">
+          <div class="tes-narrative-modal tes-story-modal" role="dialog" aria-modal="true" aria-labelledby="story-title">
+            <div class="tes-story-header">
+              <h3 class="tes-narrative-title" id="story-title" data-i18n="nav.story">Story</h3>
+              <button type="button" class="btn-icon-only" data-action="close-story" data-i18n-aria-label="common.close" aria-label="Close">&times;</button>
+            </div>
+            <div class="tes-story-layout">
+              <nav class="tes-story-sidebar" id="story-entries" data-i18n-aria-label="story.entries" aria-label="Discovered stories"></nav>
+              <div class="tes-story-reader" id="story-reader" tabindex="0">
+                <h4 class="tes-narrative-title" id="story-entry-title" hidden></h4>
+                <div class="tes-narrative-body" id="story-body"></div>
+                <div class="tes-narrative-actions" id="story-pagination" hidden>
+                  <button type="button" class="btn-secondary" data-action="story-previous" data-i18n="story.previous">Previous page</button>
+                  <button type="button" class="btn-secondary" data-action="story-next" data-i18n="story.next">Next page</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- DEDICATED LIGHTWEIGHT TUTORIAL / INSTRUCTIONAL MODAL OVERLAY -->
         <div class="tes-tutorial-overlay" id="tutorial-modal-overlay" data-tut-action="backdrop" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="tutorial-modal-title">
           <div class="tes-tutorial-modal" id="tutorial-modal">
@@ -2316,6 +2306,14 @@ export function createRenderer(container, engine) {
       btnStats: container.querySelector("#btn-stats"),
       synthTeaserCard: container.querySelector("#synth-teaser-card"),
       narrativeOverlay: container.querySelector("#narrative-overlay"),
+      narrativeModal: container.querySelector("#narrative-modal"),
+      storyOverlay: container.querySelector("#story-overlay"),
+      storyButton: container.querySelector("#btn-story"),
+      storyEntries: container.querySelector("#story-entries"),
+      storyReader: container.querySelector("#story-reader"),
+      storyTitle: container.querySelector("#story-entry-title"),
+      storyBody: container.querySelector("#story-body"),
+      storyPagination: container.querySelector("#story-pagination"),
       tutorialOverlay: container.querySelector("#tutorial-modal-overlay"),
       tutorialPill: container.querySelector("#tutorial-modal-pill"),
       tutorialTitle: container.querySelector("#tutorial-modal-title"),
@@ -2333,6 +2331,7 @@ export function createRenderer(container, engine) {
       energyEraTrack: container.querySelector('.tes-energy-era-track'),
 
       aimpTitle: container.querySelector('[data-field="aimp-title"]'),
+      aimpStudyBtn: container.querySelector('[data-field="aimp-study-btn"]'),
       aimpDur: container.querySelector('[data-field="aimp-dur"]'),
       aimpRing: container.querySelector('[data-field="aimp-progress-ring"]'),
       aimpAutoBadge: container.querySelector('[data-field="aimp-auto-badge"]'),
@@ -2343,6 +2342,8 @@ export function createRenderer(container, engine) {
       aimpTransistorCost: container.querySelector('[data-field="aimp-transistor-cost"]'),
 
       aupgRow: container.querySelector("#study-row-aupg"),
+      aupgUnit: container.querySelector("#study-unit-aupg"),
+      voiceGuidance: container.querySelector('[data-field="voice-guidance"]'),
       aupgTitle: container.querySelector('[data-field="aupg-title"]'),
       aupgDur: container.querySelector('[data-field="aupg-dur"]'),
       aupgDesc: container.querySelector('[data-field="aupg-desc"]'),
@@ -2570,6 +2571,15 @@ export function createRenderer(container, engine) {
     if (!dom) cacheDomElements();
     const config = engine.config;
 
+    const mlRevealed = isMachineLearningRevealed(state) || Boolean(state.devMode);
+    const dataCard = dom.railDataFraction.closest('[data-field="rail-data-card"]');
+    dataCard.hidden = !mlRevealed;
+    dom.mlCard.hidden = !mlRevealed;
+    const panelStatus = dom.mlCard.querySelector('[data-field="ml-panel-status"]');
+    const lowPowerPanel = mlRevealed && !isEnergyObjectiveRevealed(state);
+    panelStatus.classList.toggle("tes-ml-panel--powered", lowPowerPanel);
+    setElText(panelStatus, lowPowerPanel ? translateCopy("LOW POWER") : t("ml.eyebrow", null, "COMPUTER LEARNING"));
+
     // 1. Facility Rail Values (Always visible on all screens)
     const compLevel = state.computerLevel ?? 1;
     setElText(dom.railFacilityLevel, t("rail.level", { level: compLevel }, `Level ${compLevel}`));
@@ -2584,6 +2594,8 @@ export function createRenderer(container, engine) {
       dom.railDataFraction,
       `${formatInteger(currentData)} / ${formatInteger(reqData)}`,
     );
+    const guidance = getOpeningGuidance(state, reqData);
+    setElText(dom.voiceGuidance, guidance);
     const dataRatio = Math.min(100, Math.max(0, (currentData / reqData) * 100));
     if (dom.railDataBar) {
       const ratioStr = `${dataRatio.toFixed(1)}%`;
@@ -2633,6 +2645,15 @@ export function createRenderer(container, engine) {
     // Narrative Milestone Triggers Check (Part 2) & Progressive Tutorials
     checkNarrativeTriggers(state);
     checkTutorialTriggers(state);
+    const firstStudyButton = dom.aimpStudyBtn;
+    if (firstStudyButton) {
+      const firstStudyPending = state.narrative.introCompleted && !state.discovery.firstImprovementCompleted;
+      const modalOpen = activeNarrativeMilestone || activeTutorialArticleId || activeDrawer || storySelection ||
+        scienceController?.isPlanning() || challengesController?.hasOpenModal() ||
+        globalThis.__TES_TELEMETRY__?.isModalOpen?.() || document.querySelector("dialog[open]");
+      firstStudyButton.classList.toggle("tes-first-study-pulse", firstStudyPending);
+      firstStudyButton.classList.toggle("tes-first-study-pulse--paused", Boolean(modalOpen || state.ui?.activeTab !== "energy"));
+    }
 
     // Update Mobile Hotkeys bar visibility & live unlocked states (no DOM rebuild)
     if (dom.mobileHotkeysBar) {
@@ -2640,7 +2661,7 @@ export function createRenderer(container, engine) {
       dom.mobileHotkeysBar.classList.toggle("tes-mobile-hotkeys-bar--enabled", showHotkeys);
       if (dom.shellEl) dom.shellEl.classList.toggle("tes-shell--has-hotkeys", showHotkeys);
       if (showHotkeys && dom.mobileHotkeyBtns?.length) {
-        const mlReady = big(currentData ?? 0).gte(reqData);
+        const mlReady = mlRevealed && big(currentData ?? 0).gte(reqData);
         const boardOk = Boolean(state.devices?.transistorBoard?.owned);
         const unlockMap = {
           A: true,
@@ -2653,6 +2674,12 @@ export function createRenderer(container, engine) {
         dom.mobileHotkeyBtns.forEach((btn) => {
           const hk = (btn.dataset.hotkey || "").toUpperCase();
           const available = Boolean(unlockMap[hk]);
+          const key = getHotkey(state, hk);
+          const label = t(`hotkeys.action.${hk}`, null, HOTKEY_ACTIONS[hk]);
+          setElText(btn.querySelector(".tes-mobile-hotkey-key"), key);
+          setElTitle(btn, `${label} (${key})`);
+          btn.setAttribute("aria-label", `${label} (${key})`);
+          btn.hidden = hk === "M" ? !mlRevealed : hk !== "A" && !available;
           btn.disabled = !available;
           btn.classList.toggle("tes-mobile-hotkey-btn--locked", !available);
           btn.classList.toggle("tes-mobile-hotkey-btn--ready", hk === "M" && mlReady);
@@ -3028,7 +3055,7 @@ export function createRenderer(container, engine) {
     if ((!significant && !triggeredNewStudyPop) ||
         (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)) return;
     const intensity = significant ? Math.min(1, Math.max(0, (increase - 0.33) / 9.67)) : 0;
-    const targets = [dom.crcRate?.closest?.("#crc-gross-line") || dom.crcRate, dom.devicesProduction];
+    const targets = [dom.crcRate, dom.devicesProduction];
     for (const target of targets) restartProductionPop(target, intensity);
   }
 
@@ -3253,7 +3280,7 @@ export function createRenderer(container, engine) {
       // 1. Study Improve (Section 1)
       const curImprove = state.studyImproves?.[target] ?? { completions: 0, claimed: 0 };
       const nextMilestone = calculateStudyImproveMilestone(curImprove.claimed, config);
-      const currentStudies = state.algorithms?.[target]?.owned ?? 0;
+      const currentStudies = curImprove.completions;
       const canImprove = currentStudies >= nextMilestone;
       if (btnImprove) {
         const wasAvailable = btnImprove.classList.contains("btn-study-improve--available");
@@ -3295,7 +3322,7 @@ export function createRenderer(container, engine) {
           btnImprove,
           canImprove
             ? translateCopy`Click to claim Level ${curImprove.claimed + 1} Improve (${calculateStudyImproveMultiplier(curImprove.claimed + 1, config).toFixed(3)}x study speed)`
-            : translateCopy`Study Improve: ${curImprove.claimed > 0 ? `Level ${curImprove.claimed} | ` : ""}${formatInteger(currentStudies)} / ${formatInteger(nextMilestone)} current studies`,
+            : t("study.improveProgress", { current: formatInteger(currentStudies), next: formatInteger(nextMilestone) }, "{current} / {next} completions since the last Machine Learning"),
         );
       }
       if (milestoneImprove) {
@@ -3344,6 +3371,14 @@ export function createRenderer(container, engine) {
         }
       }
     };
+
+    for (const [action, target] of Object.entries({ A: "aimp", U: "aupg", R: "arec", G: "ared" })) {
+      const button = container.querySelector(`[data-field="${target}-study-btn"]`);
+      const key = getHotkey(state, action);
+      setElText(button?.querySelector("kbd"), key);
+      if (button) setElTitle(button, `${t(`hotkeys.action.${action}`, null, HOTKEY_ACTIONS[action])} (${key})`);
+    }
+    setElText(dom.aimpInstallTransistor?.querySelector("kbd"), getHotkey(state, "T"));
 
     updateStudyExtraControls("AImp", dom.aimpImproveBtn, dom.aimpImproveBadge, dom.aimpImproveMilestone, dom.aimpInstallTransistor, dom.aimpTransistorCost);
     updateStudyExtraControls("AUpg", dom.aupgImproveBtn, dom.aupgImproveBadge, dom.aupgImproveMilestone, dom.aupgInstallTransistor, dom.aupgTransistorCost);
@@ -3414,6 +3449,7 @@ export function createRenderer(container, engine) {
       (state.facilityOptimizations ?? 0) >= 1
     );
     const showAupgStudyBtn = isAupgUnlocked || Boolean(state.devMode);
+    dom.aupgUnit.style.display = showAupgStudyBtn ? "flex" : "none";
     const aUpgCanAfford = (state.algorithms?.AImp?.owned ?? 0) >= convCost;
     if (isAupgUnlocked && aUpgCanAfford && !state.studyAffordedThisSo.AUpg) {
       state.studyAffordedThisSo.AUpg = true;
@@ -3453,7 +3489,7 @@ export function createRenderer(container, engine) {
       if (dom.aupgBtn) {
         const disabled = !aUpgCanAfford && !state.devMode;
         if (dom.aupgBtn.disabled !== disabled) dom.aupgBtn.disabled = disabled;
-        setElTitle(dom.aupgBtn, t("study.aupg.title", null, "Study Algorithm Upgrade (Hotkey: U)"));
+
       }
       if (dom.aupgRing) {
         const aUpgStudy = state.manualStudies?.AUpg ?? (state.manualStudy?.target === "AUpg" ? state.manualStudy : null);
@@ -3494,7 +3530,7 @@ export function createRenderer(container, engine) {
       setElText(dom.aupgDur, "");
       if (dom.aupgBtn) {
         dom.aupgBtn.disabled = !state.devMode;
-        setElTitle(dom.aupgBtn, t("study.requiresMl", null, "Requires Machine Learning"));
+        setElTitle(dom.aupgBtn, t("tip.aupg.locked", { count: OPENING_STUDY_UNLOCK_COUNT }, "Unlocks the first time you hold {count} Algorithm Improvements."));
       }
       if (dom.aupgAutoBadge) {
         dom.aupgAutoBadge.className = "badge-auto badge-auto--locked";
@@ -3502,10 +3538,9 @@ export function createRenderer(container, engine) {
       }
     }
 
-    // Algorithm Recalculation (always visible from start; locked until ML2)
+    // Algorithm Recalculation
     if (dom.arecRow) {
-      if (dom.arecUnit && dom.arecUnit.style.display !== "flex")
-        dom.arecUnit.style.display = "flex";
+      if (dom.arecUnit) dom.arecUnit.style.display = state.unlocks?.ARec || state.devMode ? "flex" : "none";
       if (dom.arecRow.style.display !== "flex")
         dom.arecRow.style.display = "flex";
 
@@ -3566,7 +3601,7 @@ export function createRenderer(container, engine) {
           const disabled = !aRecCanAfford && !state.devMode;
           if (dom.arecBtn.disabled !== disabled)
             dom.arecBtn.disabled = disabled;
-          setElTitle(dom.arecBtn, t("study.arec.title", null, "Study Algorithm Recalculation (Hotkey: R)"));
+
         }
         if (dom.arecRing) {
           const aRecStudy = state.manualStudies?.ARec ?? (state.manualStudy?.target === "ARec" ? state.manualStudy : null);
@@ -3612,7 +3647,7 @@ export function createRenderer(container, engine) {
         setElText(dom.arecDur, "");
         if (dom.arecBtn) {
           dom.arecBtn.disabled = !state.devMode;
-          setElTitle(dom.arecBtn, translateCopy("Requires Machine Learning"));
+          setElTitle(dom.arecBtn, t("tip.arec.locked", { count: OPENING_STUDY_UNLOCK_COUNT }, "Unlocks the first time you hold {count} Algorithm Upgrades."));
         }
         if (dom.arecAutoBadge) {
           dom.arecAutoBadge.className = "badge-auto badge-auto--locked";
@@ -3746,7 +3781,7 @@ export function createRenderer(container, engine) {
       if (dom.mlProgressBar.style.width !== ratioStr)
         dom.mlProgressBar.style.width = ratioStr;
     }
-    const canML = currentData >= reqData;
+    const canML = isMachineLearningRevealed(state) && currentData >= reqData;
     // Clear pulsed levels when starting back at Level 1 (SO / Synthesis / Challenge reset)
     if (compLevel === 1 && mlEligibilityPulsedLevels.size > 1) {
       mlEligibilityPulsedLevels.clear();
@@ -3773,21 +3808,22 @@ export function createRenderer(container, engine) {
     }
     lastMlEligibleLevel = canML ? compLevel : null;
     if (dom.mlBtn) {
+      setElTitle(dom.mlBtn, `${t("hotkeys.action.M", null, HOTKEY_ACTIONS.M)} (${getHotkey(state, "M")})`);
       if (canML) {
         if (dom.mlBtn.disabled) dom.mlBtn.disabled = false;
         if (dom.mlBtn.className !== "btn-primary tes-ml-action-btn tes-ml-action-btn--eligible")
           dom.mlBtn.className = "btn-primary tes-ml-action-btn tes-ml-action-btn--eligible";
-        setElHtml(dom.mlBtn, `${t("ml.btnRun", { level: compLevel + 1 }, `Run Machine Learning (Adv to Level ${compLevel + 1})`)} <kbd class="tes-hotkey-hint">M</kbd>`);
+        setElHtml(dom.mlBtn, `${t("ml.btnRun", { level: compLevel + 1 }, `Run Machine Learning (Adv to Level ${compLevel + 1})`)} <kbd class="tes-hotkey-hint">${getHotkey(state, "M")}</kbd>`);
       } else if (state.devMode) {
         if (dom.mlBtn.disabled) dom.mlBtn.disabled = false;
         if (dom.mlBtn.className !== "btn-primary tes-ml-action-btn btn-utility--active")
           dom.mlBtn.className = "btn-primary tes-ml-action-btn btn-utility--active";
-        setElHtml(dom.mlBtn, `${t("ml.btnDev", { level: compLevel + 1 }, `[DEV BYPASS] Advance to Level ${compLevel + 1}`)} <kbd class="tes-hotkey-hint">M</kbd>`);
+        setElHtml(dom.mlBtn, `${t("ml.btnDev", { level: compLevel + 1 }, `[DEV BYPASS] Advance to Level ${compLevel + 1}`)} <kbd class="tes-hotkey-hint">${getHotkey(state, "M")}</kbd>`);
       } else {
         if (!dom.mlBtn.disabled) dom.mlBtn.disabled = true;
         if (dom.mlBtn.className !== "btn-primary tes-ml-action-btn")
           dom.mlBtn.className = "btn-primary tes-ml-action-btn";
-        setElHtml(dom.mlBtn, `${t("ml.btnNeed", { req: formatInteger(reqData) }, `Need ${formatInteger(reqData)} Data`)} <kbd class="tes-hotkey-hint">M</kbd>`);
+        setElHtml(dom.mlBtn, `${t("ml.btnNeed", { req: formatInteger(reqData) }, `Need ${formatInteger(reqData)} Data`)} <kbd class="tes-hotkey-hint">${getHotkey(state, "M")}</kbd>`);
       }
     }
 
@@ -4236,25 +4272,8 @@ export function createRenderer(container, engine) {
         const btn =
           controls?.actionBtn ||
           row.querySelector('[data-field="micro-action-btn"]');
-        const mTarget = state.devices?.microprocessor?.target ?? "AImp";
         const mOwned = state.devices?.microprocessor?.owned ?? 0;
-        const studySpeedMult = engine?.statResolver
-          ? engine.statResolver.resolve("devices.studySpeedMultiplier", { state, config })
-          : calculateStudySpeedDeviceMultiplier(state, config);
-        const allocatedT = state.devices?.transistorAllocations?.[mTarget] ?? 0;
-        const microMult = calculateMicroprocessorStudyMultiplier(
-          allocatedT,
-          config,
-          studySpeedMult,
-          mOwned,
-          state,
-        );
-        if (pill) {
-          const txt = mOwned >= 1
-            ? translateCopy`Target: ${mTarget} (${microMult.toFixed(2)}x)`
-            : translateCopy`Target: ${mTarget}`;
-          if (pill.textContent !== txt) pill.textContent = txt;
-        }
+        if (pill) setElText(pill, t("micro.all", null, "All Studies with Transistors"));
         if (btn) {
           if (mOwned >= 1) {
             const txt = translateCopy("Installed");
@@ -4332,6 +4351,8 @@ export function createRenderer(container, engine) {
         const ocOwned = (oc?.owned ?? 0) > 0;
         const mTarget = state.devices?.microprocessor?.target ?? "AImp";
         const tOnTarget = state.devices?.transistorAllocations?.[mTarget] ?? 0;
+        const min = config.devices?.overclocker?.minTransistors ?? 2;
+        const canChoose = Object.values(state.devices?.transistorAllocations ?? {}).some((count) => count >= min);
 
         if (!ocOwned) {
           if (badge) {
@@ -4367,7 +4388,7 @@ export function createRenderer(container, engine) {
               if (actBtn.textContent !== translateCopy("Active"))
                 actBtn.textContent = translateCopy("Active");
             }
-          } else if (tOnTarget >= 2) {
+          } else if (canChoose) {
             if (badge) {
               if (badge.className !== "badge-status badge-status--active")
                 badge.className = "badge-status badge-status--active";
@@ -4375,14 +4396,14 @@ export function createRenderer(container, engine) {
             }
             if (actBtn) {
               if (actBtn.disabled) actBtn.disabled = false;
-              const txt = translateCopy`Activate (${formatInteger(tOnTarget)} T)`;
+              const txt = tOnTarget >= min ? translateCopy`Activate (${formatInteger(tOnTarget)} T)` : translateCopy("Activate");
               if (actBtn.textContent !== txt) actBtn.textContent = txt;
             }
           } else {
             if (badge) {
               if (badge.className !== "badge-status badge-status--off")
                 badge.className = "badge-status badge-status--off";
-              const txt = translateCopy`Need 2+ T on ${mTarget}`;
+              const txt = translateCopy("Needs 2+ T");
               if (badge.textContent !== txt) badge.textContent = txt;
             }
             if (actBtn) {
@@ -4824,24 +4845,6 @@ export function createRenderer(container, engine) {
           config,
           state,
         );
-        const tCount = state.devices?.transistorAllocations?.[mTarget] ?? 0;
-        const studySpeedMult = engine?.statResolver
-          ? engine.statResolver.resolve("devices.studySpeedMultiplier", { state, config })
-          : calculateStudySpeedDeviceMultiplier(state, config);
-        const microMult = calculateMicroprocessorStudyMultiplier(
-          tCount,
-          config,
-          studySpeedMult,
-          mOwned,
-          state,
-        );
-        const currentSpeedMult = calculateEffectiveStudySpeed(
-          mTarget,
-          state,
-          config,
-          engine.statResolver,
-        );
-
         const evalResult = engine.evaluateElement("microprocessor", 1);
         setElText(
           containerEl.querySelector('[data-field="drawer-micro-owned"]'),
@@ -4851,22 +4854,8 @@ export function createRenderer(container, engine) {
           containerEl.querySelector('[data-field="drawer-micro-cost"]'),
           formatEnergy(nextCost),
         );
-        setElText(
-          containerEl.querySelector('[data-field="drawer-micro-t"]'),
-          `${tCount} T`,
-        );
-        setElText(
-          containerEl.querySelector('[data-field="drawer-micro-target"]'),
-          mTarget,
-        );
-        setElText(
-          containerEl.querySelector('[data-field="drawer-micro-direct-mult"]'),
-          `${microMult.toFixed(2)}x`,
-        );
-        setElText(
-          containerEl.querySelector('[data-field="drawer-micro-mult"]'),
-          `${currentSpeedMult.toFixed(2)}x`,
-        );
+        const values = containerEl.querySelector('[data-field="drawer-micro-bonuses"]');
+        setElHtml(values, renderMicroprocessorBonuses(state, config));
 
         const installBtn = containerEl.querySelector(
           '[data-field="drawer-micro-install-btn"]',
@@ -5063,6 +5052,15 @@ export function createRenderer(container, engine) {
       }
 
     }
+  }
+
+  function renderMicroprocessorBonuses(state, config) {
+    const deviceMult = engine.statResolver.resolve("devices.studySpeedMultiplier", { state, config });
+    return ["AImp", "AUpg", "ARec", "ARed"].filter((target) => target === "AImp" || state.unlocks[target]).map((target) => {
+      const transistors = state.devices.transistorAllocations[target];
+      const bonus = getDirectMicroMultiplierForTarget(target, state, config, deviceMult).mult;
+      return `<div>${target} · ${formatInteger(transistors)} T · <strong>${formatNumber(bonus, 2)}×</strong></div>`;
+    }).join("");
   }
 
   function renderDrawersAndModals(state, config) {
@@ -5310,24 +5308,6 @@ export function createRenderer(container, engine) {
           config,
           state,
         );
-        const tCount = state.devices?.transistorAllocations?.[mTarget] ?? 0;
-        const currentSpeedMult = calculateEffectiveStudySpeed(
-          mTarget,
-          state,
-          config,
-          engine.statResolver,
-        );
-        const studySpeedMult = engine?.statResolver
-          ? engine.statResolver.resolve("devices.studySpeedMultiplier", { state, config })
-          : calculateStudySpeedDeviceMultiplier(state, config);
-        const microMult = calculateMicroprocessorStudyMultiplier(
-          tCount,
-          config,
-          studySpeedMult,
-          mOwned,
-          state,
-        );
-
         containerEl.innerHTML = `
           <div class="tes-modal-overlay" data-action="close-drawer">
             <aside class="tes-drawer">
@@ -5341,7 +5321,7 @@ export function createRenderer(container, engine) {
 
               <div>
                 <p class="muted" style="margin-bottom: 14px;">
-                  ${translateCopy("Amplifies study speed on the selected algorithm based on allocated Transistors.")}
+                  ${t("micro.description", null, "Each Study receives a speed boost based on its own allocated Transistors.")}
                 </p>
 
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
@@ -5356,11 +5336,11 @@ export function createRenderer(container, engine) {
                 </div>
 
                 <div class="tes-section-header">
-                  <span class="tes-section-title">${translateCopy("TARGET ALGORITHM")}</span>
+                  <span class="tes-section-title">${t("micro.overclockTarget", null, "Preferred Overclock Study")}</span>
                   <div class="tes-section-line"></div>
                 </div>
 
-                <div style="display: flex; gap: 8px; margin-bottom: 16px;">
+                <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px;">
                   <button data-micro-target-btn="AImp" class="${mTarget === "AImp" ? "btn-primary" : "btn-secondary"}" data-action="set-micro-target" data-target="AImp">${translateCopy("Target A.Imp")}</button>
                   <button data-micro-target-btn="AUpg" class="${mTarget === "AUpg" ? "btn-primary" : "btn-secondary"}" data-action="set-micro-target" data-target="AUpg">${translateCopy("Target A.Upg")}</button>
                   ${state.unlocks?.ARec ? `<button data-micro-target-btn="ARec" class="${mTarget === "ARec" ? "btn-primary" : "btn-secondary"}" data-action="set-micro-target" data-target="ARec">${translateCopy("Target A.Rec")}</button>` : ""}
@@ -5369,11 +5349,7 @@ export function createRenderer(container, engine) {
 
                 <div class="tes-stored-energy-card" style="max-width: 100%; padding: 14px 18px; margin-bottom: 16px;">
                   <span class="eyebrow">${translateCopy("ACTIVE EFFECT PREVIEW")}</span>
-                  <div style="font-size: 13.5px; margin-top: 6px; line-height: 1.5;">
-                    ${translateCopy("Allocated Transistors:")} <strong data-field="drawer-micro-t">${tCount} T</strong> on <span data-field="drawer-micro-target">${mTarget}</span><br />
-                    ${translateCopy("Microprocessor Boost:")} <strong data-field="drawer-micro-direct-mult" style="color: var(--tes-teal);">${microMult.toFixed(2)}x</strong>${studySpeedMult > 1.0001 ? ` <span style="font-size: 11px; color: var(--tes-text-tertiary);">${translateCopy`(${studySpeedMult.toFixed(2)}x prestige bonus)`}</span>` : ""}<br />
-                    ${translateCopy("Effective Target Speed:")} <strong data-field="drawer-micro-mult" style="color: var(--tes-cyan);">${currentSpeedMult.toFixed(2)}x</strong>
-                  </div>
+                  <div data-field="drawer-micro-bonuses">${renderMicroprocessorBonuses(state, config)}</div>
                 </div>
 
                 <div class="tes-section-header">
@@ -5413,6 +5389,8 @@ export function createRenderer(container, engine) {
         const bonus = oc?.active ? (oc.frozenOverclockBonus ?? 1) : prev.bonusMult;
         const pct = dur > 0 && oc?.active ? Math.min(100, ((oc.activeSeconds ?? 0) / dur) * 100) : 0;
 
+        const secondary = hasSciencePerk(state, "s12") && !oc?.active ? state.devices.microprocessor.secondaryTarget : null;
+        const secondaryPreview = secondary && secondary !== mTarget ? calculateOverclockPreview(secondary, state, config) : null;
         containerEl.innerHTML = `
           <div class="tes-modal-overlay" data-action="close-drawer">
             <div class="tes-modal">
@@ -5424,6 +5402,13 @@ export function createRenderer(container, engine) {
                 <button class="btn-icon-only" data-action="close-drawer" aria-label="${translateCopy("Close modal")}">${translateCopy("&times;")}</button>
               </div>
               <div>
+                ${oc?.active ? "" : `<label>${t("micro.overclockTarget", null, "Preferred Overclock Study")}
+                  <select class="sci-input" data-action="set-overclock-target">
+                    ${["AImp", "AUpg", "ARec", "ARed"].filter((target) => target === "AImp" || state.unlocks[target]).map((target) =>
+                      `<option value="${target}"${mTarget === target ? " selected" : ""}>${target}</option>`
+                    ).join("")}
+                  </select>
+                </label>`}
                 <p style="margin-bottom: 14px;">
                   ${oc?.active
                     ? `${translateCopy("Target")} <strong>${mTarget}</strong> ${translateCopy("is locked while reserved Transistors are gradually consumed over the boost duration.")}`
@@ -5439,7 +5424,8 @@ export function createRenderer(container, engine) {
                 </div>
                 <div style="display: flex; justify-content: flex-end; gap: 8px;">
                   <button class="btn-secondary" data-action="close-drawer">${translateCopy("Close")}</button>
-                  ${oc?.active ? "" : `<button class="btn-danger" data-action="activate-overclock" ${prev.eligible ? "" : "disabled"}>${translateCopy("Reserve & Overclock")}</button>`}
+                  ${secondaryPreview?.eligible ? `<button class="btn-secondary" data-action="activate-overclock" data-target="${secondary}">${translateCopy("Activate Overclocker")} · ${secondary}</button>` : ""}
+                  ${oc?.active ? "" : `<button class="btn-danger" data-action="activate-overclock" data-target="${mTarget}" ${prev.eligible ? "" : "disabled"}>${translateCopy("Reserve & Overclock")}</button>`}
                 </div>
               </div>
             </div>
@@ -5794,6 +5780,40 @@ export function createRenderer(container, engine) {
                     </label>
 
                   </div>
+                </div>
+
+                <div class="tes-rail-divider"></div>
+
+                <div class="tes-hotkey-settings">
+                  <label for="settings-hotkey-layout">${t("hotkeys.layout", null, "Keyboard layout")}</label>
+                  <select id="settings-hotkey-layout" class="sci-input" data-action="set-hotkey-layout">
+                    ${Object.entries({ classic: "Classic", sequential: "Sequential (QWERASDF)", custom: "Custom" }).map(([id, label]) =>
+                      `<option value="${id}"${state.settings.hotkeys.layout === id ? " selected" : ""}>${t(`hotkeys.layout.${id}`, null, label)}</option>`
+                    ).join("")}
+                  </select>
+                  ${state.settings.hotkeys.layout === "custom" ? `
+                    <div class="tes-hotkey-remaps">
+                      ${Object.entries(HOTKEY_ACTIONS).map(([action, label]) => `
+                        <label>${t(`hotkeys.action.${action}`, null, label)}
+                          <input class="sci-input" type="text" maxlength="1" data-action="remap-hotkey" data-hotkey-action="${action}" value="${getHotkey(state, action)}" autocomplete="off" spellcheck="false">
+                        </label>
+                      `).join("")}
+                    </div>
+                    <div id="hotkey-settings-status" class="muted" role="status"></div>
+                  ` : ""}
+                </div>
+                <div class="tes-rail-divider"></div>
+
+                <div style="display: flex; flex-direction: column; gap: 8px;">
+                  <label for="offline-accuracy" style="font-size: 13px; font-weight: 600;">${t("settings.offlineAccuracy", null, "Offline Simulation Accuracy")}</label>
+                  <select id="offline-accuracy" class="sci-input" data-action="set-offline-accuracy" aria-describedby="offline-accuracy-description">
+                    ${Object.entries(OFFLINE_ACCURACIES).map(([id, profile]) =>
+                      `<option value="${id}"${normalizeOfflineAccuracy(state.settings.offlineAccuracy) === id ? " selected" : ""}>${t(`settings.offlineAccuracy.${id}`, null, profile.label)}</option>`
+                    ).join("")}
+                  </select>
+                  <p id="offline-accuracy-description" class="muted" style="margin: 0; font-size: 11.5px;">
+                    ${t("settings.offlineAccuracyDescription", null, "Higher accuracy simulates offline progression in smaller time intervals, which may increase loading time. Maximum offline progression is 7 days.")}
+                  </p>
                 </div>
 
                 <div class="tes-rail-divider"></div>
@@ -6192,7 +6212,7 @@ export function createRenderer(container, engine) {
                   </div>
                   <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
                     <span class="muted">${translateCopy("Simulated Duration:")}</span>
-                    <strong style="color: var(--tes-cyan);">${simStr}${summary.capped ? " (Capped)" : ""}</strong>
+                    <strong style="color: var(--tes-cyan);">${simStr}${summary.capped ? ` (${t("offline.capped", null, "Capped")})` : ""}</strong>
                   </div>
                   <div style="display: flex; justify-content: space-between;">
                     <span class="muted">${translateCopy("Net Energy Stored:")}</span>
@@ -6509,6 +6529,7 @@ export function createRenderer(container, engine) {
     if (res.ok) render();
     return res;
   };
+  render.getChallengesController = () => challengesController;
   render.getScienceController = () => {
     if (!scienceController) scienceController = createScienceController(engine, container);
     return scienceController;
@@ -6632,8 +6653,15 @@ export function createRenderer(container, engine) {
   render.getNarrativeOpenedAt = () => narrativeOpenedAt;
   render.getActiveNarrativeMilestone = () => activeNarrativeMilestone;
   render.showNarrativeModal = showNarrativeModal;
+  render.advanceNarrativePage = advanceNarrativePage;
   render.transitionNarrativeComingSoon = transitionNarrativeComingSoon;
   render.closeNarrativeModal = closeNarrativeModal;
+  render.isStoryOpen = () => Boolean(storySelection);
+  render.openStory = openStory;
+  render.closeStory = closeStory;
+  render.selectStory = selectStory;
+  render.changeStoryPage = changeStoryPage;
+  render.handleStoryKey = handleStoryKey;
   render.nextNews = () => {
     advanceWeightedNews();
     startNewsCarousel();
