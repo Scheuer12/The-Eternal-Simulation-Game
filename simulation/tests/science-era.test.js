@@ -57,10 +57,10 @@ const config = JSON.parse(await readFile(path.join(root, "config/game-config.jso
 // ============================================================================
 // 1. SCIENCE TREE STRUCTURE & VALIDATION
 // ============================================================================
-test("§SCI.1: Canonical 45-node Science Tree has unique IDs, exact branch counts & SP totals, and no cycles", () => {
-  assert.equal(SCIENCE_NODES.length, 45);
-  assert.equal(SCIENCE_NODE_MAP.size, 45);
-  assert.equal(computeBuildCost(SCIENCE_NODES.map((n) => n.id)), 97);
+test("§SCI.1: Canonical 46-node Science Tree has unique IDs, exact branch counts & SP totals, and no cycles", () => {
+  assert.equal(SCIENCE_NODES.length, 46);
+  assert.equal(SCIENCE_NODE_MAP.size, 46);
+  assert.equal(computeBuildCost(SCIENCE_NODES.map((n) => n.id)), 98);
 
   for (const b of SCIENCE_BRANCHES) {
     const nodes = SCIENCE_NODES.filter((n) => n.branch === b.id);
@@ -69,8 +69,8 @@ test("§SCI.1: Canonical 45-node Science Tree has unique IDs, exact branch count
     assert.equal(sp, b.expectedSp, `Branch ${b.id} SP total mismatch`);
   }
 
-  // Full tree must validate cleanly with 97 SP and 1e62 milestone
-  const full = validateScienceBuild(SCIENCE_NODES.map((n) => n.id), 97, {
+  // Full tree must validate cleanly with 98 SP and 1e62 milestone
+  const full = validateScienceBuild(SCIENCE_NODES.map((n) => n.id), 98, {
     milestone1e62: true,
     requireRoot: true,
     config,
@@ -79,7 +79,7 @@ test("§SCI.1: Canonical 45-node Science Tree has unique IDs, exact branch count
   assert.equal(full.free, 0);
 
   // Reachability / no cycles check via BFS depth
-  const depth = new Map([["root", 0]]);
+  const depth = new Map([["played-time", 0]]);
   let changed = true;
   while (changed) {
     changed = false;
@@ -91,7 +91,7 @@ test("§SCI.1: Canonical 45-node Science Tree has unique IDs, exact branch count
       }
     }
   }
-  assert.equal(depth.size, 45, "All 45 nodes must be acyclic and reachable from root");
+  assert.equal(depth.size, 46, "All 46 nodes must be acyclic and reachable from root");
 });
 
 test("§SCI.2: AND/OR cascade removal keeps nodes with an alternate valid OR parent", () => {
@@ -108,7 +108,7 @@ test("§SCI.2: AND/OR cascade removal keeps nodes with an alternate valid OR par
   assert.equal(remA11.refund, 2 + 2);
 
   // gen does NOT require q5
-  const genValid = validateScienceBuild(["root", "q1", "q2", "gen"], 12, { milestone1e62: true, config });
+  const genValid = validateScienceBuild(["played-time", "root", "q1", "q2", "gen"], 13, { milestone1e62: true, config });
   assert.equal(genValid.valid, true);
 
   // gen blocked if only 8 free SP left after root+q1+q2 (total 11 < 12)
@@ -253,6 +253,7 @@ test("§SCI.6: Overclocker gradual consumption T0=10 at 0%, 25%, 50%, 99%, 100% 
 
 test("§SCI.7: Overclocker preserves reservation across ML, clears cleanly on SO, migrates legacy pre-debited saves", () => {
   const engine = new GameEngine({ config, developmentMode: false });
+  engine.state.discovery.machineLearningRevealed = true;
   engine.state.devices.microprocessor.owned = 1;
   engine.state.devices.overclocker.owned = 1;
   engine.state.devices.transistorsPurchased = 10;
@@ -545,6 +546,7 @@ test("§SCI.14: Canonical regression builds validate cleanly on Science Tree", (
       milestone1e62: b.m62,
       requireRoot: true,
       config,
+      retainedPerks: b.ids.split(" "),
     });
     assert.equal(res.valid, true, `${b.name} failed validation: ${res.errors.join("; ")}`);
   }
@@ -574,7 +576,7 @@ test("§SCI.16: Direct SP allocation, Synthesis without planning, resetSpOnNextS
   assert.equal(preAlloc.ok, false);
 
   // First Synthesis with draftPerkIds = null grants SP & Quarks with empty activePerks (player allocates directly)
-  engine.state.energy = big("1e12");
+  engine.state.energy = big("1e13");
   engine.state.peakEnergy = big("1e12");
   const syn1 = engine.confirmParticleSynthesis(null);
   assert.equal(syn1.ok, true);
@@ -586,6 +588,8 @@ test("§SCI.16: Direct SP allocation, Synthesis without planning, resetSpOnNextS
   assert.equal(engine.allocateSciencePerk("a1").ok, false);
 
   // Allocate root, then a1 directly on tree
+  assert.equal(engine.allocateSciencePerk("root").ok, false);
+  assert.equal(engine.allocateSciencePerk("played-time").ok, true);
   const rRoot = engine.allocateSciencePerk("root");
   assert.equal(rRoot.ok, true);
   assert.ok(engine.state.science.activePerks.includes("root"));
@@ -608,7 +612,7 @@ test("§SCI.16: Direct SP allocation, Synthesis without planning, resetSpOnNextS
   engine.state.peakEnergy = big("1e13");
   const syn2 = engine.confirmParticleSynthesis(null);
   assert.equal(syn2.ok, true);
-  assert.deepEqual(new Set(syn2.activePerks), new Set(["root", "a1"]));
+  assert.deepEqual(new Set(syn2.activePerks), new Set(["played-time", "root", "a1"]));
   assert.equal(engine.state.science.singleClickAllocate, true);
 
   // Third Synthesis WITH resetSpOnNextSynthesis wipes perks and auto-clears the one-shot toggle

@@ -8,6 +8,7 @@
  * No balancing constants are hardcoded in strings.
  */
 
+import { isEnergyObjectiveRevealed, OPENING_STUDY_UNLOCK_COUNT } from "./state.js";
 import { formatEnergy, formatRate, formatInteger, formatNumber, big } from "./numeric.js";
 import { t, isPtBr, translateCopy } from "./i18n.js";
 import { SCIENCE_NODE_MAP, hasSciencePerk } from "./science-tree.js";
@@ -32,7 +33,7 @@ import {
   calculateStudySpeedDeviceMultiplier,
   calculateCapacitorMultiplier,
   calculateCrcMultiplier,
-  calculateMicroprocessorStudyMultiplier,
+  getDirectMicroMultiplierForTarget,
   calculateEffectiveMicroBase,
   calculateStudyImproveMilestone,
   calculateStudyImproveMultiplier,
@@ -89,7 +90,6 @@ export function getTooltipContent(topic, context = {}) {
     : calculateStudySpeedDeviceMultiplier(state, config);
 
   const foMult = calculateFacilityDeviceMultiplier(state.facilityOptimizations ?? 0, config);
-  const procMult = calculateProcessorDeviceMultiplier(state.devices?.processors ?? 0, config);
 
   const caps = state.devices?.capacitors ?? 0;
   const capBonusPerUnit = config.devices?.capacitor?.bonusPerUnit ?? 0.5;
@@ -121,6 +121,7 @@ export function getTooltipContent(topic, context = {}) {
         body: `
           <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45;">
             <div>${t("tip.energy.p1", null, "Energy is the first layer of The Eternal Simulation.")}</div>
+            ${!isEnergyObjectiveRevealed(state) ? `<div>${t("voice.crc", null, "The CRC produces Energy based on your algorithms. Keep improving them.")}</div>` : `
             <div>${t("tip.energy.p2", null, "Studies generate Energy. Devices automate tasks and improve efficiency.")}</div>
             <div>${t("tip.energy.p3", null, "Spend Energy to develop your facility and increase production. Your ultimate goal in this era is to fill the Required Energy bar and unlock the next layer of the simulation.")}</div>
             <div>${t("tip.energy.net", null, "Net Production is gross production minus energy lost to Overflow Decay.")}</div>
@@ -132,6 +133,7 @@ export function getTooltipContent(topic, context = {}) {
                 <strong style="color: var(--tes-danger);">${t("tip.energy.decay", null, "Overflow Decay active:")}</strong> ${t("tip.energy.decayDesc", { rate: ((config.science?.powerCells?.decayRate ?? 0.01) * 100).toFixed(0) }, `Excess Energy above your protected Power Cell capacity decays at ${((config.science?.powerCells?.decayRate ?? 0.01) * 100).toFixed(0)}%/s.`)}
               </div>
             ` : ""}
+            `}
             ${infoFooter("energy-summary")}
           </div>
         `,
@@ -207,7 +209,7 @@ export function getTooltipContent(topic, context = {}) {
       return studyTooltip("aupg", t("tip.aupg.title", null, "Algorithm Upgrade"),
         t("tip.aupg.data", { data: fmtDataVal(unitData("AUpg")) }, "Each Algorithm Upgrade provides {data} Data (XP)."), {
           requirement: t("tip.aupg.requires", { conv: formatInteger(conversionFactor) }, "Requires {conv} Algorithm Improvements (previous study);"),
-          locked: locked ? t("tip.aupg.locked", null, "Requires Machine Learning (Facility Level 2).") : null,
+          locked: locked ? t("tip.aupg.locked", { count: OPENING_STUDY_UNLOCK_COUNT }, "Unlocks the first time you hold {count} Algorithm Improvements.") : null,
         });
     }
 
@@ -218,7 +220,7 @@ export function getTooltipContent(topic, context = {}) {
       return studyTooltip("arec", t("tip.arec.title", null, "Algorithm Recalculation"),
         t("tip.arec.data", { data: fmtDataVal(unitData("ARec")) }, "Each Algorithm Recalculation provides {data} Data (XP)."), {
           requirement: t("tip.arec.requires", { conv: formatInteger(conversionFactor) }, "Requires {conv} Algorithm Upgrades (previous study);"),
-          locked: locked ? t("tip.arec.locked", null, "Requires Machine Learning (Facility Level 2).") : null,
+          locked: locked ? t("tip.arec.locked", { count: OPENING_STUDY_UNLOCK_COUNT }, "Unlocks the first time you hold {count} Algorithm Upgrades.") : null,
         });
     }
 
@@ -464,43 +466,23 @@ export function getTooltipContent(topic, context = {}) {
     // ------------------------------------------------------------------------
     case "device-micro":
     case "microprocessor": {
-      const target = state.devices?.microprocessor?.target ?? "AImp";
       const isOwned = (state.devices?.microprocessor?.owned ?? 0) >= 1;
       const cost = calculateDeviceCost("microprocessor", 0, config, state);
-      const allocatedT = state.devices?.transistorAllocations?.[target] ?? 0;
-      const multiplierBase = calculateEffectiveMicroBase(allocatedT, state, config);
-      const baseFmt = Math.abs(multiplierBase * 100 - Math.round(multiplierBase * 100)) < 1e-9
-        ? multiplierBase.toFixed(2)
-        : multiplierBase.toFixed(3);
-      const speedMult = calculateEffectiveStudySpeed(target, state, config, resolver);
-      const rawMult = (multiplierBase ** allocatedT);
-      const effectiveMicroMult = calculateMicroprocessorStudyMultiplier(
-        allocatedT,
-        config,
-        studySpeedMult,
-        isOwned ? 1 : 0,
-        state,
-      );
-      const hasPrestigeBonus = studySpeedMult > 1.0001;
-
+      const rows = ["AImp", "AUpg", "ARec", "ARed"].filter((target) => target === "AImp" || state.unlocks?.[target])
+        .map((target) => {
+          const count = state.devices?.transistorAllocations?.[target] ?? 0;
+          const { mult, T0 } = getDirectMicroMultiplierForTarget(target, state, config, studySpeedMult);
+          const effectiveCount = T0 ?? count;
+          const base = calculateEffectiveMicroBase(effectiveCount, state, config, T0 ? state.devices.overclocker.frozenMicroBase : null);
+          return `<div>${target} · ${formatInteger(effectiveCount)} T · <strong>${mult.toFixed(2)}×</strong>${effectiveCount > 0 ? ` (${base.toFixed(3)}<sup>${effectiveCount}</sup>)` : ""}</div>`;
+        }).join("");
       return {
         title: translateCopy("Microprocessor (Unique Device)"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>${translateCopy("Unique hardware providing exponential speed scaling on the targeted study.")}</div>
-            <div><strong>${translateCopy("Status:")}</strong> ${isOwned ? `<span style="color: var(--tes-teal); font-weight: 600;">${translateCopy("Installed (1 of 1)")}</span>` : translateCopy`Uninstalled (Cost: ${formatEnergy(cost)})`}</div>
-            <div><strong>${translateCopy("Selected Target:")}</strong> ${translateCopy`${target} (${formatInteger(allocatedT)} Transistors)`}</div>
-            ${isOwned ? (hasPrestigeBonus ? `
-              <div><strong>${translateCopy("Base Multiplier:")}</strong> ${rawMult.toFixed(2)}x (${baseFmt}<sup>${allocatedT}</sup>)</div>
-              <div><strong>${translateCopy("Prestige Multiplier:")}</strong> ${studySpeedMult.toFixed(2)}x (${foMult > 1.0001 ? `${foMult.toFixed(2)}x SO` : ""}${foMult > 1.0001 && procMult > 1.0001 ? " × " : ""}${procMult > 1.0001 ? translateCopy`${procMult.toFixed(2)}x Processor` : ""})</div>
-              <div><strong>${translateCopy("Effective Microprocessor Multiplier:")}</strong> <span style="color: var(--tes-teal); font-weight: 600;">${effectiveMicroMult.toFixed(2)}x</span></div>
-            ` : `
-              <div><strong>${translateCopy("Speed Multiplier:")}</strong> ${rawMult.toFixed(2)}x (${baseFmt}<sup>${allocatedT}</sup>)</div>
-              <div style="margin-top: 2px; font-family: monospace; font-size: 11px;">${translateCopy`Multiplier = (${baseFmt})`}<sup>T</sup></div>
-            `) : `
-              <div><strong>${translateCopy("Speed Multiplier:")}</strong> ${translateCopy("Inactive (Requires Installation)")}</div>
-            `}
-            <div><strong>${translateCopy("Effective Target Study Speed:")}</strong> ${speedMult.toFixed(2)}x</div>
+            <div>${t("micro.description", null, "Each Study receives a speed boost based on its own allocated Transistors.")}</div>
+            <div>${isOwned ? translateCopy("Installed (1 of 1)") : translateCopy`Uninstalled (Cost: ${formatEnergy(cost)})`}</div>
+            ${isOwned ? rows : ""}
             ${infoFooter(topic)}
           </div>
         `,
@@ -545,7 +527,7 @@ export function getTooltipContent(topic, context = {}) {
         title: translateCopy("Overclocker (Unique Device)"),
         body: `
           <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>${translateCopy("Temporarily supercharges the Microprocessor target by reserving and gradually consuming its allocated Transistors (T0).")}</div>
+            <div>${t("micro.overclockDescription", null, "Temporarily boosts the selected Study by reserving and gradually consuming its allocated Transistors (T0).")}</div>
             <div><strong>${translateCopy("Status:")}</strong> ${oc?.active ? translateCopy`Active on ${oc.target} (${oc.consumedTransistors}/${oc.initialTransistors} consumed)` : isOwned ? translateCopy("Installed") : translateCopy("Uninstalled")}</div>
             <div><strong>${translateCopy("Requirement:")}</strong> ${translateCopy`≥ ${prev.minT} Transistors on target (currently ${formatInteger(prev.T0)} T on ${target}).`}</div>
             <div><strong>${translateCopy("Preview:")}</strong> ${prev.eligible || prev.T0 >= prev.minT ? translateCopy`${prev.bonusMult.toFixed(2)}x OC bonus for ${prev.duration.toFixed(2)}s${prev.hasOverdrive ? " (Overdrive)" : ""}` : translateCopy("Needs more Transistors")}</div>

@@ -246,7 +246,7 @@ test("§CHP.6: EC06 5th/6th Study Level cap, EC07 BP3 vs ML12, EC08 Micro block,
   // EC06
   const e6 = makeScienceEngine(4);
   e6.startChallenge("ec06");
-  e6.state.algorithms.AImp.owned = 100000;
+  e6.state.studyImproves.AImp.completions = 100000;
   for (let i = 0; i < 5; i += 1) {
     assert.equal(e6.claimStudyImprove("AImp"), true);
   }

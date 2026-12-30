@@ -23,6 +23,7 @@ const sources = [
   "js/automation-controller.js",
   "js/narratives.js",
   "js/offline-settings.js",
+  "js/hotkeys.js",
   "js/state.js",
   "js/save-system.js",
   "js/engine.js",

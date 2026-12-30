@@ -125,6 +125,32 @@ export const PT_BR = Object.freeze({
   "hint.plural.ARec": "Algorithm Recalculations",
   "hint.plural.ARed": "Algorithm Redesigns",
 
+  "voice.silent": "A voz misteriosa permanece em silêncio...",
+  "voice.first": "Comece melhorando o algoritmo.",
+  "voice.crc": "O CRC produz Energia com base nos seus algoritmos. Continue melhorando o algoritmo.",
+  "voice.aupg": "Com {count} Algorithm Improvements, você pode tentar um Upgrade.",
+  "voice.arec": "Com {count} Algorithm Upgrades, você pode tentar um Recalculation.",
+  "voice.store": "Deixe a instalação acumular Energia.",
+  "voice.ml": "Acumule {data} Dados e execute o Machine Learning.",
+  "hotkeys.layout": "Layout do teclado",
+  "hotkeys.layout.classic": "Clássico",
+  "hotkeys.layout.sequential": "Sequencial (QWERASDF)",
+  "hotkeys.layout.custom": "Personalizado",
+  "hotkeys.action.A": "Estudar A.Imp",
+  "hotkeys.action.U": "Estudar A.Upg",
+  "hotkeys.action.R": "Estudar A.Rec",
+  "hotkeys.action.G": "Estudar A.Red",
+  "hotkeys.action.T": "Instalar Transistor",
+  "hotkeys.action.M": "Executar Machine Learning",
+  "hotkeys.invalid": "Escolha uma letra de A a Z que ainda não esteja em uso.",
+  "study.improveProgress": "{current} / {next} conclusões desde o último Machine Learning",
+  "micro.all": "Todos os Estudos com Transistores",
+  "micro.description": "Cada Estudo recebe um bônus de velocidade com base nos Transistores alocados nele.",
+  "micro.overclockTarget": "Estudo preferido para Overclock",
+  "micro.overclockDescription": "Acelera temporariamente o Estudo selecionado reservando e consumindo aos poucos os Transistores alocados nele (T0).",
+  "mech.title.played-time": "Experiência Acumulada",
+  "common.available": "DISPONÍVEL",
+
   // Common Buttons & Actions
   "common.continue": "Continuar",
   "common.close": "Fechar",
@@ -215,8 +241,8 @@ export const PT_BR = Object.freeze({
 
   // Tutorials (PT-BR)
   "tut.gettingStarted.p1": "Sua instalação gera Energia por meio de algoritmos. Realizar Estudos melhora esses algoritmos, aumentando a produção de Energia.",
-  "tut.gettingStarted.p2": "Os Estudos também fornecem <strong>Dados (XP)</strong>, usados para subir de nível com Machine Learning.",
-  "tut.gettingStarted.p3": "<strong>Seu primeiro objetivo: executar o Machine Learning.</strong>",
+  "tut.gettingStarted.p2": "Após o primeiro Algorithm Improvement, a taxa inicial do CRC é <strong>{rate}</strong>, ou <strong>{decimal} J por segundo</strong>.",
+  "tut.gettingStarted.p3": "<strong>Seu primeiro objetivo: melhorar o algoritmo.</strong>",
   "tut.gettingStarted.p4": "Use os ícones \"?\" para saber mais.",
 
   "tut.energyOrData.p1": "O Machine Learning reinicia seus Estudos e torna os algoritmos mais poderosos.",
@@ -300,12 +326,12 @@ export const PT_BR = Object.freeze({
   "tip.aimp.data": "Cada Algorithm Improvement fornece {data} Dados (XP).",
 
   "tip.aupg.title": "Algorithm Upgrade",
-  "tip.aupg.locked": "Requer Machine Learning (Nível da Instalação 2).",
+  "tip.aupg.locked": "É liberado quando você acumula {count} Algorithm Improvements pela primeira vez.",
   "tip.aupg.requires": "Requer {conv} Algorithm Improvements (estudo anterior);",
   "tip.aupg.data": "Cada Algorithm Upgrade fornece {data} Dados (XP).",
 
   "tip.arec.title": "Algorithm Recalculation",
-  "tip.arec.locked": "Requer Machine Learning (Nível da Instalação 2).",
+  "tip.arec.locked": "É liberado quando você acumula {count} Algorithm Upgrades pela primeira vez.",
   "tip.arec.requires": "Requer {conv} Algorithm Upgrades (estudo anterior);",
   "tip.arec.data": "Cada Algorithm Recalculation fornece {data} Dados (XP).",
 
@@ -314,7 +340,7 @@ export const PT_BR = Object.freeze({
   "tip.ared.data": "Cada Algorithm Redesign fornece {data} Dados (XP).",
 
   "tip.studyImprove.title": "Níveis de Estudo",
-  "tip.studyImprove.p1": "Acumule algoritmos suficientes do mesmo tipo para melhorar seu Nível de Estudo.",
+  "tip.studyImprove.p1": "Conclua Estudos do mesmo tipo para subir seu Nível de Estudo. Algoritmos já convertidos também contam.",
   "tip.studyImprove.p2": "Níveis de Estudo mais altos reduzem o tempo de pesquisa sem consumir seus algoritmos.",
   "tip.studyImprove.p3": "Os Níveis de Estudo são zerados após Machine Learning ou Setup Optimization.",
 

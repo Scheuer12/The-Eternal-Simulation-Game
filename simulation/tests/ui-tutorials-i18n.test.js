@@ -261,8 +261,9 @@ test("§UI.7: Mechanics Guide bodies translate fully in PT-BR & Measure/Stats si
   try {
     const energyHtml = renderMechanicsArticleHtml("energy", state, config);
     assert.ok(energyHtml.includes("Objetivo") && energyHtml.includes("Como Funciona") && energyHtml.includes("Estratégia"), "Energy article headings must be translated in PT-BR");
-    assert.ok(energyHtml.includes("Energia é o recurso principal"), "Energy article body must be translated in PT-BR");
+    assert.ok(energyHtml.includes("O CRC usa seus algoritmos"), "Energy article body must be translated in PT-BR");
 
+    state.discovery.machineLearningRevealed = true;
     const mlHtml = renderMechanicsArticleHtml("machine-learning", state, config);
     assert.ok(mlHtml.includes("primeira camada de prestígio"), "ML article body must be translated in PT-BR");
 

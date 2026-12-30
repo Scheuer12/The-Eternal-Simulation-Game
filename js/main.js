@@ -10,6 +10,7 @@ import {
   importSaveCode,
 } from "./save-system.js";
 import { serializeState, isDevicesUnlocked } from "./state.js";
+import { getHotkeyAction } from "./hotkeys.js";
 import { simulateOfflineProgressAsync } from "./offline-progress.js";
 import { createTelemetryClient } from "./telemetry.js";
 import { collectStartupAchievementNotifications, evaluateAchievements } from "./achievements.js";
@@ -41,6 +42,10 @@ function downloadFile(content, fileName, mimeType) {
 function bindHotkeys(engine, renderer, isRecoveringOffline) {
   if (typeof window === "undefined") return;
 
+  const isEditing = (target) => target?.matches?.("input, textarea, select") || target?.isContentEditable;
+  document.addEventListener("focusin", (event) => {
+    if (isEditing(event.target)) engine.clearAllHotkeys();
+  });
   window.addEventListener("keydown", (event) => {
     if (isRecoveringOffline()) return;
     if (renderer?.isStoryOpen?.()) {
@@ -62,7 +67,7 @@ function bindHotkeys(engine, renderer, isRecoveringOffline) {
       return;
     }
     if (event.ctrlKey || event.altKey || event.metaKey) return;
-    if (event.target && typeof event.target.matches === "function" && (event.target.matches("input, textarea, select") || event.target.isContentEditable)) {
+    if (isEditing(event.target) || event.isComposing) {
       return;
     }
 
@@ -99,10 +104,10 @@ function bindHotkeys(engine, renderer, isRecoveringOffline) {
       return;
     }
 
-    const key = event.key.toUpperCase();
-    if (["A", "U", "R", "G", "T", "M"].includes(key)) {
+    const action = getHotkeyAction(engine.state, event.key);
+    if (action) {
       event.preventDefault();
-      engine.setHotkeyState(key, true);
+      engine.setHotkeyState(action, true);
       if (renderer?.render) renderer.render();
     }
   });
@@ -110,9 +115,9 @@ function bindHotkeys(engine, renderer, isRecoveringOffline) {
   window.addEventListener("keyup", (event) => {
     if (isRecoveringOffline() || renderer?.isNarrativeModalOpen?.()) return;
 
-    const key = event.key.toUpperCase();
-    if (["A", "U", "R", "G", "T", "M"].includes(key)) {
-      engine.setHotkeyState(key, false);
+    const action = getHotkeyAction(engine.state, event.key);
+    if (action) {
+      engine.setHotkeyState(action, false);
       if (renderer?.render) renderer.render();
     }
   });
@@ -489,7 +494,7 @@ function bindActions(app, engine, saveActions, config, renderer) {
 
       // 12. Overclocker Activation
       case "activate-overclock": {
-        engine.activateOverclocker();
+        engine.activateOverclocker(target.dataset.target || null);
         if (renderer?.refreshDrawer) renderer.refreshDrawer();
         break;
       }
@@ -867,6 +872,18 @@ function bindActions(app, engine, saveActions, config, renderer) {
         engine.setNotation(notation);
         if (renderer?.refreshDrawer) renderer.refreshDrawer();
         renderer.render();
+      }
+    } else if (action === "set-overclock-target") {
+      if (engine.setMicroprocessorTarget(target.value)) renderer.refreshDrawer();
+    } else if (action === "set-hotkey-layout") {
+      if (engine.setHotkeyLayout(target.value)) renderer.refreshDrawer();
+    } else if (action === "remap-hotkey") {
+      const accepted = engine.remapHotkey(target.dataset.hotkeyAction, target.value.trim().toUpperCase());
+      if (accepted) renderer.refreshDrawer();
+      else {
+        target.value = engine.state.settings.hotkeys.custom[target.dataset.hotkeyAction];
+        const status = app.querySelector("#hotkey-settings-status");
+        if (status) status.textContent = t("hotkeys.invalid", null, "Choose an unused letter from A to Z.");
       }
     } else if (action === "set-offline-accuracy") {
       engine.setOfflineAccuracy(target.value);
@@ -1278,6 +1295,10 @@ async function start() {
             engine.state.narrative?.introCompleted &&
             !renderer.isNarrativeModalOpen?.() &&
             !renderer.isStoryOpen?.() &&
+            !renderer.isTutorialModalOpen?.() &&
+            !renderer.getActiveDrawer?.() &&
+            !renderer.getScienceController?.()?.isPlanning() &&
+            !renderer.getChallengesController?.()?.hasOpenModal() &&
             !telemetry.isModalOpen() &&
             telemetry.getConsentStatus() === "undecided"
           ) {

@@ -126,10 +126,10 @@ test("§UI.4: Machine Learning progress ratio and required data display values",
   assert.equal(currentData, 210);
 
   const reqLevel1to2 = calculateRequiredDataForNextComputerLevel(1, config);
-  assert.equal(reqLevel1to2, 100);
+  assert.equal(reqLevel1to2, 281);
 
   const ratio = (currentData / reqLevel1to2) * 100;
-  assert.ok(ratio >= 100, "210 Data exceeds 100 Data requirement for ML1->ML2");
+  assert.ok(ratio < 100, "210 Data is below the 281 Data requirement");
 });
 
 test("§UI.5: Filter bar category grouping logic", () => {
@@ -227,8 +227,8 @@ test("§UI.8: formatNumber handles options objects, integer bounds, and prevents
   engine.state.devices.transistorAllocations.AImp = 1;
   engine.state.science.activePerks = ["root"];
   const microRootTip = getTooltipContent("device-micro", { state: engine.state, config, statResolver: engine.statResolver });
-  assert.ok(microRootTip.body.includes("1.21x"), `Expected 1.21x with root perk, got: ${microRootTip.body}`);
-  assert.ok(microRootTip.body.includes("(1.21)<sup>T</sup>") || microRootTip.body.includes("1.21<sup>1</sup>"));
+  assert.ok(microRootTip.body.includes("AImp · 1 T · <strong>1.60×</strong>"));
+  assert.ok(microRootTip.body.includes("1.210<sup>1</sup>"));
   engine.state.devices.transistorAllocations.AImp = 10;
   engine.state.science.activePerks = ["root", "s8"];
   const microS8Tip = getTooltipContent("device-micro", { state: engine.state, config, statResolver: engine.statResolver });

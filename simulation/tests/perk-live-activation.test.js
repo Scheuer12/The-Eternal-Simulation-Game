@@ -126,7 +126,7 @@ test("§LIVE.2: All 29 numeric Science perks activate immediately mid-run after 
   const cases = [
     {
       id: "root",
-      prereqs: [],
+      prereqs: ["played-time"],
       measure: (e) => calculateEffectiveMicroBase(20, e.state, e.config),
       assertChanged: (b, a) => assert.ok(a > b, `root microBase: ${b} -> ${a}`),
     },
@@ -151,6 +151,7 @@ test("§LIVE.2: All 29 numeric Science perks activate immediately mid-run after 
     {
       id: "s4",
       prereqs: ["root", "s1", "s2"],
+      setup: (e) => { e.state.devices.transistorAllocations.AUpg = 0; },
       measure: (e) => calculateEffectiveStudySpeed("AUpg", e.state, e.config, e.statResolver),
       assertChanged: (b, a) => assert.ok(a > b, `s4 multithread AUpg speed: ${b} -> ${a}`),
     },

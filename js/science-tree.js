@@ -1,11 +1,11 @@
 /**
  * science-tree.js
- * Canonical declarative 45-node Science Tree definition and pure DAG helpers.
+ * Canonical declarative 46-node Science Tree definition and pure DAG helpers.
  * Position/layout metadata never determines unlock or dependency logic.
  */
 
 export const SCIENCE_BRANCHES = Object.freeze([
-  { id: "central", label: "Central", accent: "neutral", expectedNodes: 2, expectedSp: 10 },
+  { id: "central", label: "Central", accent: "neutral", expectedNodes: 3, expectedSp: 11 },
   { id: "automation", label: "Life Quality", accent: "automation", expectedNodes: 14, expectedSp: 25 },
   { id: "studies", label: "Computation", accent: "studies", expectedNodes: 12, expectedSp: 25 },
   { id: "energy", label: "Power House", accent: "energy", expectedNodes: 12, expectedSp: 26 },
@@ -13,13 +13,27 @@ export const SCIENCE_BRANCHES = Object.freeze([
 ]);
 
 export const SCIENCE_NODES = Object.freeze([
-  // Central (2 nodes, 10 SP)
+  // Central (3 nodes, 11 SP)
+  {
+    id: "played-time",
+    name: "Accumulated Experience",
+    branch: "central",
+    cost: 1,
+    requires: [],
+    requiresMode: "AND",
+    row: -1,
+    col: 5.5,
+    effectSummary: "Increases the speed of every Study based on total time played, including previous runs.",
+    formulaText: "1 + 8 × ln(1 + totalPlayedHours)",
+    target: "All Studies",
+    revealCondition: "Available at first synthesis",
+  },
   {
     id: "root",
     name: "Redundancy Elimination",
     branch: "central",
     cost: 1,
-    requires: [],
+    requires: ["played-time"],
     requiresMode: "AND",
     row: 0,
     col: 5.5,
@@ -171,9 +185,9 @@ export const SCIENCE_NODES = Object.freeze([
     requiresMode: "AND",
     row: 3,
     col: 1.08,
-    effectSummary: "Switches Microprocessor target (and s12 secondary target) by trigger rules independently of Transistor allocation.",
+    effectSummary: "Switches the preferred Overclock Study (and the s12 secondary option) by rule, independently of Transistor allocation.",
     formulaText: "Explicit target overrides preset target",
-    target: "Microprocessor",
+    target: "Overclocker",
   },
   {
     id: "a10",
@@ -403,9 +417,9 @@ export const SCIENCE_NODES = Object.freeze([
     requiresMode: "AND",
     row: 7,
     col: 5,
-    effectSummary: "Applies Microprocessor fully to a second distinct Study using its own Transistor allocation.",
-    formulaText: "2 distinct Microprocessor targets (direct overrides s4)",
-    target: "Microprocessor",
+    effectSummary: "Keeps a second distinct Overclock Study available as a preset and automation target.",
+    formulaText: "2 configurable Overclock targets",
+    target: "Overclocker",
   },
 
   // Energy (12 nodes, 26 SP)
@@ -916,10 +930,7 @@ export function canAddNode(
  */
 export function computeCascadeRemoval(nodeId, draftSet) {
   if (!draftSet.has(nodeId)) return { removed: [], refund: 0, nextSet: new Set(draftSet) };
-  if (nodeId === "root") {
-    const removed = Array.from(draftSet);
-    return { removed, refund: computeBuildCost(removed), nextSet: new Set() };
-  }
+  const legacyRoot = draftSet.has("root") && !draftSet.has("played-time");
   const nextSet = new Set(draftSet);
   nextSet.delete(nodeId);
   const removed = [nodeId];
@@ -929,7 +940,7 @@ export function computeCascadeRemoval(nodeId, draftSet) {
     changed = false;
     for (const candidateId of Array.from(nextSet)) {
       const node = SCIENCE_NODE_MAP.get(candidateId);
-      if (node && !areNodePrerequisitesMet(node, nextSet)) {
+      if (node && !(legacyRoot && candidateId === "root") && !areNodePrerequisitesMet(node, nextSet)) {
         nextSet.delete(candidateId);
         removed.push(candidateId);
         changed = true;
@@ -968,8 +979,11 @@ export function validateScienceBuild(
     set.add(id);
   }
 
-  if (requireRoot && !set.has("root")) {
-    errors.push("Redundancy Elimination (root) is required.");
+  // A build bought under the previous tree may keep its paid root without buying the new perk.
+  const retainedLegacyRoot = retainedSet.has("root") && !retainedSet.has("played-time");
+  const legacyEntry = retainedLegacyRoot && set.has("root");
+  if (requireRoot && !set.has("played-time") && !legacyEntry) {
+    errors.push("Accumulated Experience is required.");
   }
 
   for (const id of set) {
@@ -977,7 +991,7 @@ export function validateScienceBuild(
     if (!isNodeRevealed(node, { totalSp: totalBudgetSp, milestone1e62, config })) {
       errors.push(`${node.name} is not yet unlocked.`);
     }
-    if (!areNodePrerequisitesMet(node, set)) {
+    if (!(id === "root" && legacyEntry) && !areNodePrerequisitesMet(node, set)) {
       errors.push(`Missing prerequisites for ${node.name}.`);
     }
     const reqChallenge = getNodeChallengeReq(node);
@@ -997,8 +1011,8 @@ export function validateScienceBuild(
   }
 
   // Ensure reachability from root (guards against theoretical cycles)
-  if (set.has("root")) {
-    const reachable = new Set(["root"]);
+  if (set.has("played-time") || legacyEntry) {
+    const reachable = new Set(legacyEntry ? ["root"] : ["played-time"]);
     let grew = true;
     while (grew) {
       grew = false;

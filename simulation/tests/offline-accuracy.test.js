@@ -18,7 +18,8 @@ test("offline accuracy defaults to Balanced and survives save codes and resets",
   const game = new GameEngine({ config, persistSaves: false });
   assert.equal(game.setOfflineAccuracy("maximum"), true);
   assert.equal(game.setOfflineAccuracy("invalid"), false);
-  game.state.algorithms.AImp.owned = 100;
+  game.state.discovery.machineLearningRevealed = true;
+  game.state.algorithms.AImp.owned = 281;
   assert.equal(game.runMachineLearning(), true);
   assert.equal(game.state.settings.offlineAccuracy, "maximum");
   game.state.computerLevel = 6;

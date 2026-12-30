@@ -17,6 +17,7 @@ const narratives = [
       <p><strong style="color: var(--tes-danger); letter-spacing: 1px;">ENERGIA BAIXA</strong></p>
       <p>No centro da maior tela, um único botão pulsa silenciosamente.</p>
       <p>Quase como se estivesse esperando por você.</p>
+      <p>Uma voz feminina suave preenche o ambiente.</p>
     ` : `
       <p>You can't remember how you got here.</p>
       <p>You're lying on a strange bed, in a room you don't recognize.</p>
@@ -25,6 +26,7 @@ const narratives = [
       <p><strong style="color: var(--tes-danger); letter-spacing: 1px;">LOW POWER</strong></p>
       <p>At the center of the largest screen, a single button pulses quietly.</p>
       <p>Almost as if it has been waiting for you.</p>
+      <p>A soft female voice fills the air.</p>
     `],
   },
   {
@@ -59,13 +61,13 @@ const narratives = [
     closeLabel: () => t("common.gotIt", null, "Continue"),
     pages: [() => isPtBr() ? `
       <p>Você sente que está sendo observado. Olha ao redor, mas não vê nenhuma câmera.</p>
-      <p>Uma voz feminina suave preenche o ambiente.</p>
+      <p>A voz suave ecoa novamente.</p>
       <p>"Você deve estar se perguntando o que estamos simulando aqui, não é?"</p>
       <p>"Mas talvez você devesse fazer outra pergunta..."</p>
       <p>"O que acontece quando um computador aprende o suficiente para otimizar a si mesmo?"</p>
     ` : `
       <p>You feel observed. You look around, but there are no cameras in sight.</p>
-      <p>A soft female voice fills the air.</p>
+      <p>The soft voice echoes again.</p>
       <p>"You might be wondering what we're simulating here, aren't you?"</p>
       <p>"But perhaps you should be asking yourself a different question..."</p>
       <p>"What happens when a computer learns enough to optimize itself?"</p>
@@ -157,7 +159,7 @@ const narratives = [
     completedFlag: "firstSynthesisCompleted",
     pulseButton: true,
     pages: [() => `
-      <p>${translateCopy("A soft female voice fills the air.")}</p>
+      <p>${translateCopy("The soft voice echoes again.")}</p>
       <p style="font-style: italic; color: var(--tes-purple-light);">${translateCopy("\"You're making progress, aren't you?")}<br />${translateCopy("Even crafted your own fundamental particle: a Quark. What are you going to do when you have enough of them?")}<br />${translateCopy("But even on energy terms you're still crawling.")}</p>
       <p style="font-style: italic; color: var(--tes-purple-light);">${translateCopy("Come, I will leave you a hand. Welcome to the Science Tree. I hope you will learn more on every new try until you're ready for what comes next.\"")}</p>
       <p>${translateCopy("A huge screen lights up and reveals technology and knowledge to be obtained.")}</p>

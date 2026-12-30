@@ -233,14 +233,19 @@
           }
           pass("QA-12B: Microprocessor Successfully Installed via Drawer Click & UI State Updated to Installed");
 
-          // Test target switching
+          // Both allocated Studies are boosted before and after changing the Overclock preference.
+          const boosts = microDrawer.querySelector('[data-field="drawer-micro-bonuses"]');
+          if (!boosts?.textContent.includes("AImp · 5 T") || !boosts?.textContent.includes("AUpg · 5 T")) {
+            throw new Error("Microprocessor breakdown did not include both allocated Studies");
+          }
+          const previousBoosts = boosts.textContent;
           const targetUpgBtn = microDrawer.querySelector('[data-micro-target-btn="AUpg"]');
           if (!targetUpgBtn) throw new Error("Target AUpg button not found in Microprocessor drawer");
           targetUpgBtn.click();
           await wait(60);
-          const targetText = microDrawer.querySelector('[data-field="drawer-micro-target"]')?.textContent;
-          if (targetText !== "AUpg") throw new Error(`Micro target did not change to AUpg, shows ${targetText}`);
-          pass("QA-12C: Microprocessor Target Successfully Switched to AUpg in Drawer");
+          if (window.__TES_ENGINE__.state.devices.microprocessor.target !== "AUpg") throw new Error("Overclock preference did not change to AUpg");
+          if (boosts.textContent !== previousBoosts) throw new Error("Overclock preference changed Study bonuses before activation");
+          pass("QA-12C: Microprocessor boosts both Studies with independent Overclock preference");
 
           // Close micro drawer
           const closeMicroBtn = microDrawer.querySelector('[data-action="close-drawer"]');
@@ -604,6 +609,11 @@
             if (window.__TES_RENDERER__.isNarrativeModalOpen()) {
               throw new Error("Transmission still open before keyboard QA");
             }
+            window.__TES_TELEMETRY__?.decline();
+            window.__TES_TELEMETRY__?.closeConsentModal();
+            window.__TES_RENDERER__.closeTutorialModal();
+            window.__TES_RENDERER__.closeDrawer();
+            await wait(60);
             const startAImpOwned = window.__TES_ENGINE__.state.algorithms.AImp.owned;
             // Dispatch 'A' keydown
             window.dispatchEvent(new KeyboardEvent("keydown", { key: "a", code: "KeyA", bubbles: true }));
