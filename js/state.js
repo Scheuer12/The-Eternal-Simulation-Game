@@ -145,6 +145,7 @@ export function createInitialDiscoveryState() {
     soVisible: false,
     backpropUnlocked: false,
     energyBarRevealed: false,
+    energyPulsePending: false,
     firstStudyLevelAvailable: false,
     firstTransistorBoardGranted: false,
     autoCalculatorHighlights: { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 },
@@ -435,6 +436,7 @@ export function createInitialState(config = {}) {
       scienceSubtab: "perks",
       transistorBoardExpanded: true,
       transistorMoveMode: 1, // 1 | 10 | 'max'
+      guidanceExpanded: true,
       milestonesExpanded: true,
       narrativeDismissed: false,
       bulkMode: 1,
@@ -1056,6 +1058,7 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
           arecAutoPurchased: Boolean(rawDisc.arecAutoPurchased ?? ((raw.devices?.chips?.allocations?.ARec ?? 0) >= 1 && !raw.devices?.chips?.freePersistent?.ARec)),
           soVisible: Boolean(rawDisc.soVisible),
           backpropUnlocked: Boolean(rawDisc.backpropUnlocked),
+          energyPulsePending: Boolean(rawDisc.energyPulsePending),
           energyBarRevealed: Boolean(rawDisc.energyBarRevealed || hadEnergyBar),
           firstStudyLevelAvailable: Boolean(rawDisc.firstStudyLevelAvailable),
           firstTransistorBoardGranted: Boolean(rawDisc.firstTransistorBoardGranted || hadBoardOwned),
@@ -1356,6 +1359,7 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
     ui: {
       ...initial.ui,
       ...(raw.ui ?? {}),
+      guidanceExpanded: raw.ui?.guidanceExpanded !== false,
       milestonesExpanded: raw.ui?.milestonesExpanded !== false,
     },
 

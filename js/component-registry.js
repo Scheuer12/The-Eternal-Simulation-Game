@@ -447,7 +447,7 @@ registerElement({
   category: "computation",
   lane: "efficiency",
   icon: "microprocessor",
-  description: "Amplifies the speed of the selected study.",
+  description: "Strongly increases transistors effect on studies.",
   unique: true,
   getCost: (state, config) => calculateDeviceCost("microprocessor", 0, config, state),
   getOwned: (state) => state.devices?.microprocessor?.owned ?? 0,

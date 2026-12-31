@@ -1084,6 +1084,14 @@ export class GameEngine {
     return valid;
   }
 
+  toggleGuidanceExpanded() {
+    if (!this.state.ui) this.state.ui = {};
+    this.state.ui.guidanceExpanded = this.state.ui.guidanceExpanded === false;
+    this.save();
+    this.notify();
+    return this.state.ui.guidanceExpanded;
+  }
+
   toggleMilestonesExpanded() {
     if (!this.state.ui) this.state.ui = {};
     this.state.ui.milestonesExpanded = this.state.ui.milestonesExpanded === false;
@@ -2861,6 +2869,7 @@ export class GameEngine {
     };
     initial.ui = {
       ...initial.ui,
+      guidanceExpanded: this.state.ui?.guidanceExpanded !== false,
       milestonesExpanded: this.state.ui?.milestonesExpanded !== false,
     };
     initial.mechanicsDiscovered = Array.isArray(this.state.mechanicsDiscovered)

@@ -196,7 +196,7 @@ export const PT_BR_COPY = Object.freeze({
   "Amplifies Cosmic Radiation Condenser energy output.": "Aumenta a produção de Energia do Cosmic Radiation Condenser.",
   "Amplifies study speed on the selected algorithm based on allocated Transistors.": "Amplifica a velocidade de estudo no algoritmo selecionado com base em transistores alocados.",
   "Amplifies the energy contribution of the entire Algorithm Feature chain.": "Aumenta a contribuição de toda a cadeia de algoritmos para a produção de Energia.",
-  "Amplifies the speed of the selected study.": "Amplifica a velocidade do estudo selecionado.",
+  "Strongly increases transistors effect on studies.": "Aumenta significativamente o efeito dos transistores nos estudos.",
   "An error occurred while loading the game.": "Ocorreu um erro ao carregar o jogo.",
   "An oddly familiar startup chime fills the room as the Stored Energy indicator reaches 100%.": "Um som de inicialização estranhamente familiar preenche a sala quando o indicador de Energia Armazenada chega a 100%.",
   "AND": "E",

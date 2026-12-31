@@ -34,7 +34,6 @@ import {
   calculateBackpropagatorDetails,
   calculateBackpropagatorARedCost,
   calculateEnergyProduction,
-  calculateEnergyEraPercent,
   calculateAvailableData,
   calculateRequiredDataForNextComputerLevel,
   calculateRamAImpBonus,
@@ -290,7 +289,6 @@ function createArticleDefinitions() {
       render: (state, config, resolver) => {
         const gross = calculateEnergyProduction(state, config, resolver);
         const eraTarget = big(config.energyEraProgress?.targetStoredEnergy ?? 1e11);
-        const eraPct = calculateEnergyEraPercent(state.energy ?? 0, config);
         const objectiveRevealed = isEnergyObjectiveRevealed(state);
         const decayActive = Boolean(state.science?.decayActive);
         const cap = decayActive ? calculatePowerCellCapacity(state.science?.powerCells ?? 0, config) : null;
@@ -308,13 +306,13 @@ function createArticleDefinitions() {
             ? `<p>Energia é o recurso principal da Era da Energia. Os Estudos geram Energia através do Cosmic Radiation Condenser, e você gasta Energia em Dispositivos para automatizar pesquisas e acelerar o avanço até a meta de Energia Necessária.</p>`
             : `<p>Energy is the primary currency of the Energy Era. Studies generate Energy through the Cosmic Radiation Condenser, and you spend Energy on Devices to automate research and accelerate progression toward the Required Energy milestone.</p>`),
           section("How It Works", !objectiveRevealed ? (pt ? "<p>A taxa do CRC indica quanta Energia é produzida por segundo. Essa produção se acumula no seu saldo.</p>" : "<p>The CRC rate shows how much Energy you produce per second. That production adds to your balance.</p>") : pt
-            ? `<p>A cada tick da simulação, a Energia líquida por segundo é adicionada à sua Energia Armazenada. Durante a primeira Era da Energia, a Energia se acumula sem decaimento. Ao atingir a meta de Energia Necessária (<code>${formatEnergy(eraTarget)}</code>), a próxima camada da simulação é liberada.</p>`
-            : `<p>Every simulation tick adds net Energy per second to your Stored Energy balance. During the first Energy Era, Stored Energy accumulates without decay. Once you reach the Required Energy target (<code>${formatEnergy(eraTarget)}</code>), the next major simulation layer opens.</p>`),
+            ? `<p>A cada tick da simulação, a Energia líquida por segundo é adicionada à sua Energia Armazenada. Durante a primeira Era da Energia, a Energia se acumula sem decaimento. Ao atingir a meta de Energia Necessária (<code>${state.science?.unlocked ? formatEnergy(eraTarget) : "100%"}</code>), a próxima camada da simulação é liberada.</p>`
+            : `<p>Every simulation tick adds net Energy per second to your Stored Energy balance. During the first Energy Era, Stored Energy accumulates without decay. Once you reach the Required Energy target (<code>${state.science?.unlocked ? formatEnergy(eraTarget) : "100%"}</code>), the next major simulation layer opens.</p>`),
           section("Current Values & Active Modifiers", kvGrid([
             [pt ? "Energia Armazenada" : "Stored Energy", formatEnergy(state.energy ?? 0)],
             [pt ? "Produção Bruta" : "Gross Production", formatRate(gross)],
             [pt ? "Produção Líquida" : "Net Production", `${net.gte(0) ? (formatRate(net).startsWith("+") ? "" : "+") : ""}${formatRate(net)}`],
-            ...(objectiveRevealed ? [[pt ? "Meta da Era da Energia" : "Energy Era Target", `${formatEnergy(eraTarget)} (${eraPct.toFixed(1)}%)`]] : []),
+            ...(objectiveRevealed ? [[pt ? "Meta da Era da Energia" : "Energy Era Target", state.science?.unlocked ? formatEnergy(eraTarget) : "100%"]] : []),
             ...(decayActive
               ? [[pt ? "Capacidade Protegida" : "Protected Capacity", formatEnergy(cap)], [pt ? "Decaimento por Excedente" : "Overflow Decay", `-${formatRate(decayPerSec)}`]]
               : [[pt ? "Decaimento por Excedente" : "Overflow Decay", pt ? "Inativo na 1ª Era da Energia" : "Inactive in 1st Energy Era"]]),
