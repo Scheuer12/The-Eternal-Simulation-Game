@@ -189,10 +189,14 @@ test("§UI.7: Algorithm Redesign (ARed) template markup and components present i
   assert.ok(uiSource.includes('data-field="ared-install-transistor"'), "Must contain ared-install-transistor");
   assert.ok(uiSource.includes('data-field="ared-auto-badge"'), "Must contain ared-auto-badge");
 
-  // Transistor drawer ARed row & reassign buttons
+  // Transistor drawer ARed row & Microprocessor Analysis drawer cross-links
   assert.ok(uiSource.includes('data-field="drawer-row-ared"'), "Must contain drawer-row-ared in transistor drawer");
   assert.ok(uiSource.includes('data-field="drawer-t-ared"'), "Must contain drawer-t-ared in transistor drawer");
-  assert.ok(uiSource.includes('data-micro-target-btn="ARed"'), "Must contain Target A.Red button in microprocessor drawer");
+  assert.ok(uiSource.includes('data-field="drawer-view-micro-btn"'), "Must contain View Microprocessor button in transistor drawer");
+  assert.ok(uiSource.includes('data-field="drawer-micro-bonuses"'), "Must contain per-study breakdown in microprocessor analysis drawer");
+  assert.ok(uiSource.includes('data-field="drawer-micro-manage-transistors"'), "Must contain Manage Transistors button in microprocessor analysis drawer");
+  assert.ok(!uiSource.includes('data-field="drawer-micro-summary"'), "Must not contain removed KPI summary cards in microprocessor analysis drawer");
+  assert.ok(!uiSource.includes('data-micro-target-btn='), "Must not contain legacy target toggle buttons in microprocessor analysis drawer");
 });
 
 test("§UI.8: formatNumber handles options objects, integer bounds, and prevents Devices tab crashes", async () => {

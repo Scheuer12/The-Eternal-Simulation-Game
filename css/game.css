@@ -5549,6 +5549,89 @@ button:disabled {
   border-radius: 4px;
 }
 
+/* Microprocessor Analysis Drawer */
+.tes-transistor-study-meta {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--tes-text-secondary);
+  line-height: 1.25;
+  margin-top: 2px;
+}
+
+.tes-micro-table {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tes-micro-table-head,
+.tes-micro-table-row {
+  display: grid;
+  grid-template-columns: 0.9fr 1.3fr 0.9fr 0.85fr;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+}
+
+.tes-micro-table-head {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--tes-text-secondary);
+  border-bottom: 1px solid var(--tes-border);
+  padding-bottom: 6px;
+}
+
+.tes-micro-table-head span:nth-child(n+3),
+.tes-micro-table-row > :nth-child(n+3) {
+  text-align: right;
+}
+
+.tes-micro-table-row {
+  font-size: 12.5px;
+  color: var(--tes-text-secondary);
+}
+
+.tes-micro-table-row--active {
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--tes-text);
+}
+
+.tes-micro-study-cell {
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.tes-micro-sub-mult {
+  font-size: 11px;
+  color: var(--tes-text-secondary);
+}
+
+.tes-micro-boost-val {
+  color: var(--tes-cyan);
+  font-weight: 600;
+}
+
+.tes-micro-total-val {
+  color: var(--tes-teal, var(--tes-cyan));
+  font-weight: 700;
+}
+
+.tes-micro-oc-tag {
+  font-size: 9px;
+  font-weight: 800;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: rgba(239, 68, 68, 0.16);
+  color: var(--tes-danger);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .tes-energy-reveal-pulse {
     animation: tes-energy-reveal 1.35s ease-in-out 3;
