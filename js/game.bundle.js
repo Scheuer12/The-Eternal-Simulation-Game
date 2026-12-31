@@ -8693,7 +8693,13 @@ const PT_BR_COPY = Object.freeze({
   "Microprocessor / Overclocker": "Microprocessador / Overclocker",
   "Microprocessor base rises from 1.12 to 1.21 (also applies to Overclocker).": "A base do microprocessador sobe de 1.12 para 1.21 (também se aplica a Overclocker).",
   "Microprocessor Boost:": "Aumento do Microprocessador:",
+  "Analysis": "Análise",
+  "Analyze Transistor and Microprocessor bonuses": "Analisar bônus de Transistores e Microprocessador",
+  "EFFECT BY STUDY": "EFEITO POR ESTUDO",
+  "Manage Transistors": "Gerenciar Transistores",
+  "Microprocessor Analysis": "Análise do Microprocessador",
   "Microprocessor Configuration": "Configuração do Microprocessador",
+  "View Microprocessor": "Ver Microprocessador",
   "Microprocessor info": "Informações sobre o Microprocessador",
   "Microprocessor is disabled for the entire attempt.": "O microprocessador está desativado para toda a tentativa.",
   "Microprocessor not owned": "Microprocessador ainda não adquirido",
@@ -28791,8 +28797,8 @@ function createRenderer(container, engine) {
                         <button data-i18n-text class="btn-primary" data-action="buy-element" data-element-id="microprocessor" data-count="1" data-field="micro-action-btn">
                           Add
                         </button>
-                        <button data-i18n-title data-i18n-text class="btn-secondary" data-action="open-drawer" data-drawer="microprocessor" data-field="micro-configure-btn" title="Preview Study bonuses">
-                          Configure
+                        <button data-i18n-title data-i18n-text class="btn-secondary" data-action="open-drawer" data-drawer="microprocessor" data-field="micro-configure-btn" style="display: none;" title="Analyze Transistor and Microprocessor bonuses">
+                          Analysis
                         </button>
                         <button data-i18n-aria-label class="btn-icon-only" data-action="show-info" data-topic="device-micro" aria-label="Microprocessor info">
                           <img src="${tesIconPath("icon-info")}" alt="" />
@@ -31254,8 +31260,15 @@ function createRenderer(container, engine) {
         const btn =
           controls?.actionBtn ||
           row.querySelector('[data-field="micro-action-btn"]');
+        const analysisBtn = row.querySelector('[data-field="micro-configure-btn"]');
         const mOwned = state.devices?.microprocessor?.owned ?? 0;
         if (pill) setElText(pill, t("micro.all", null, "All Studies with Transistors"));
+        if (analysisBtn) {
+          const wantDisplay = mOwned >= 1 ? "" : "none";
+          if (analysisBtn.style.display !== wantDisplay) {
+            analysisBtn.style.display = wantDisplay;
+          }
+        }
         if (btn) {
           if (mOwned >= 1) {
             const txt = translateCopy("Installed");
@@ -31739,6 +31752,25 @@ function createRenderer(container, engine) {
           if (b.textContent !== wantTxt) b.textContent = wantTxt;
         };
 
+        const deviceMultT = engine.statResolver.resolve("devices.studySpeedMultiplier", { state, config });
+        const fmtMeta = (targetKey, durVal) => {
+          const isOc = Boolean(oc?.active && oc.target === targetKey);
+          const effT = isOc
+            ? Math.max(2, Math.floor(oc.initialTransistors || oc.consumedTransistors || 2))
+            : (state.devices?.transistorAllocations?.[targetKey] ?? 0);
+          const tM = calculateTransistorStudySpeedMultiplier(effT, config, deviceMultT, state);
+          const dM = getDirectMicroMultiplierForTarget(targetKey, state, config, deviceMultT).mult;
+          const totalM = tM * dM;
+          const rate = durVal > 0 ? (1 / durVal) : 0;
+          const rateStr = rate >= 100 ? `${formatNumber(rate, 0)}/s` : `${rate.toFixed(1)}/s`;
+          return `${formatNumber(totalM, 2)}× · ${rateStr}`;
+        };
+        const viewMicroBtn = containerEl.querySelector('[data-field="drawer-view-micro-btn"]');
+        if (viewMicroBtn) {
+          const showMicro = (state.devices?.microprocessor?.owned ?? 0) >= 1;
+          viewMicroBtn.style.display = showMicro ? "" : "none";
+        }
+        setElText(containerEl.querySelector('[data-field="drawer-meta-aimp"]'), fmtMeta("AImp", durAImp));
         syncMoveBtn('[data-field="drawer-reassign-aupg-aimp"]', "AUpg");
         syncMoveBtn('[data-field="drawer-reassign-arec-aimp"]', "ARec");
         syncMoveBtn('[data-field="drawer-reassign-ared-aimp"]', "ARed");
@@ -31755,6 +31787,7 @@ function createRenderer(container, engine) {
           containerEl.querySelector('[data-field="drawer-speed-aupg"]'),
           `${speedAUpg.toFixed(2)}x`,
         );
+        setElText(containerEl.querySelector('[data-field="drawer-meta-aupg"]'), fmtMeta("AUpg", durAUpg));
         syncMoveBtn('[data-field="drawer-reassign-aimp-aupg"]', "AImp");
         syncMoveBtn('[data-field="drawer-reassign-arec-aupg"]', "ARec");
         syncMoveBtn('[data-field="drawer-reassign-ared-aupg"]', "ARed");
@@ -31775,6 +31808,7 @@ function createRenderer(container, engine) {
             containerEl.querySelector('[data-field="drawer-speed-arec"]'),
             `${speedARec.toFixed(2)}x`,
           );
+          setElText(containerEl.querySelector('[data-field="drawer-meta-arec"]'), fmtMeta("ARec", durARec));
           syncMoveBtn('[data-field="drawer-reassign-aimp-arec"]', "AImp");
           syncMoveBtn('[data-field="drawer-reassign-aupg-arec"]', "AUpg");
           syncMoveBtn('[data-field="drawer-reassign-ared-arec"]', "ARed");
@@ -31796,6 +31830,7 @@ function createRenderer(container, engine) {
             containerEl.querySelector('[data-field="drawer-speed-ared"]'),
             `${speedARed.toFixed(2)}x`,
           );
+          setElText(containerEl.querySelector('[data-field="drawer-meta-ared"]'), fmtMeta("ARed", durARed));
           syncMoveBtn('[data-field="drawer-reassign-aimp-ared"]', "AImp");
           syncMoveBtn('[data-field="drawer-reassign-aupg-ared"]', "AUpg");
           syncMoveBtn('[data-field="drawer-reassign-arec-ared"]', "ARec");
@@ -31804,21 +31839,6 @@ function createRenderer(container, engine) {
       }
 
       case "microprocessor": {
-        const hasARecBtn = Boolean(
-          containerEl.querySelector('[data-micro-target-btn="ARec"]'),
-        );
-        const isARecUnlocked = Boolean(state.unlocks?.ARec);
-        const hasARedBtn = Boolean(
-          containerEl.querySelector('[data-micro-target-btn="ARed"]'),
-        );
-        const isARedUnlocked = Boolean(state.unlocks?.ARed);
-        if (hasARecBtn !== isARecUnlocked || hasARedBtn !== isARedUnlocked) {
-          lastActiveDrawer = null;
-          renderDrawersAndModals(state, config);
-          return;
-        }
-
-        const mTarget = state.devices?.microprocessor?.target ?? "AImp";
         const mOwned = state.devices?.microprocessor?.owned ?? 0;
         const nextCost = calculateBulkDeviceCost(
           "microprocessor",
@@ -31850,8 +31870,8 @@ function createRenderer(container, engine) {
         );
 
         if (mOwned >= 1) {
-          if (installContainer && !installContainer.querySelector(".badge-status--active")) {
-            installContainer.innerHTML = `<span class="badge-status badge-status--active" style="display: inline-block; padding: 6px 14px; font-weight: 600;">${translateCopy("Installed (Unique Device)")}</span>`;
+          if (installContainer && !installContainer.querySelector('[data-field="drawer-micro-manage-transistors"]')) {
+            installContainer.innerHTML = `<button type="button" class="btn-secondary" data-action="open-drawer" data-drawer="transistor" data-field="drawer-micro-manage-transistors">${translateCopy("Manage Transistors")}</button>`;
           }
         } else {
           if (installBtn) {
@@ -31866,13 +31886,6 @@ function createRenderer(container, engine) {
             }
           }
         }
-
-        containerEl
-          .querySelectorAll("[data-micro-target-btn]")
-          .forEach((btn) => {
-            const isTarget = btn.dataset.microTargetBtn === mTarget;
-            btn.className = isTarget ? "btn-primary" : "btn-secondary";
-          });
         break;
       }
 
@@ -32036,13 +32049,59 @@ function createRenderer(container, engine) {
     }
   }
 
-  function renderMicroprocessorBonuses(state, config) {
+  function getMicroAnalysisRows(state, config) {
     const deviceMult = engine.statResolver.resolve("devices.studySpeedMultiplier", { state, config });
-    return ["AImp", "AUpg", "ARec", "ARed"].filter((target) => target === "AImp" || state.unlocks[target]).map((target) => {
-      const transistors = state.devices.transistorAllocations[target];
-      const bonus = getDirectMicroMultiplierForTarget(target, state, config, deviceMult).mult;
-      return `<div>${target} · ${formatInteger(transistors)} T · <strong>${formatNumber(bonus, 2)}×</strong></div>`;
-    }).join("");
+    const oc = state.devices?.overclocker;
+    const targets = ["AImp", "AUpg", "ARec", "ARed"].filter((target) => target === "AImp" || state.unlocks?.[target]);
+    const rows = targets.map((target) => {
+      const isOverclocked = Boolean(oc?.active && oc.target === target);
+      const transistors = isOverclocked
+        ? Math.max(2, Math.floor(oc.initialTransistors || oc.consumedTransistors || 2))
+        : (state.devices?.transistorAllocations?.[target] ?? 0);
+      const tMult = calculateTransistorStudySpeedMultiplier(transistors, config, deviceMult, state);
+      const direct = getDirectMicroMultiplierForTarget(target, state, config, deviceMult);
+      const microMult = direct.mult;
+      const totalMult = tMult * microMult;
+      return { target, transistors, tMult, microMult, totalMult, isOverclocked };
+    });
+    return { rows };
+  }
+
+  function formatStudyMetaForTransistorDrawer(targetKey, durVal, state, config) {
+    const deviceMult = engine.statResolver.resolve("devices.studySpeedMultiplier", { state, config });
+    const oc = state.devices?.overclocker;
+    const isOc = Boolean(oc?.active && oc.target === targetKey);
+    const effT = isOc
+      ? Math.max(2, Math.floor(oc.initialTransistors || oc.consumedTransistors || 2))
+      : (state.devices?.transistorAllocations?.[targetKey] ?? 0);
+    const tM = calculateTransistorStudySpeedMultiplier(effT, config, deviceMult, state);
+    const dM = getDirectMicroMultiplierForTarget(targetKey, state, config, deviceMult).mult;
+    const totalM = tM * dM;
+    const rate = durVal > 0 ? (1 / durVal) : 0;
+    const rateStr = rate >= 100 ? `${formatNumber(rate, 0)}/s` : `${rate.toFixed(1)}/s`;
+    return `${formatNumber(totalM, 2)}× · ${rateStr}`;
+  }
+
+  function renderMicroprocessorBonuses(state, config) {
+    const pt = isPtBr();
+    const { rows } = getMicroAnalysisRows(state, config);
+    const header = `
+      <div class="tes-micro-table-head">
+        <span>${pt ? "Estudo" : "Study"}</span>
+        <span>${pt ? "Transistores" : "Transistors"}</span>
+        <span>${pt ? "Boost Micro" : "Micro Boost"}</span>
+        <span>${pt ? "Total" : "Total"}</span>
+      </div>
+    `;
+    const body = rows.map((r) => `
+      <div class="tes-micro-table-row${r.transistors > 0 ? " tes-micro-table-row--active" : ""}">
+        <span class="tes-micro-study-cell">${r.target}${r.isOverclocked ? ` <span class="tes-micro-oc-tag">OC</span>` : ""}</span>
+        <span class="tabular">${formatInteger(r.transistors)} T <span class="tes-micro-sub-mult">(${formatNumber(r.tMult, 2)}×)</span></span>
+        <span class="tabular${r.microMult > 1 ? " tes-micro-boost-val" : ""}">${formatNumber(r.microMult, 2)}×</span>
+        <strong class="tabular${r.totalMult > 1 ? " tes-micro-total-val" : ""}">${formatNumber(r.totalMult, 2)}×</strong>
+      </div>
+    `).join("");
+    return `<div class="tes-micro-table">${header}${body}</div>`;
   }
 
   function renderDrawersAndModals(state, config) {
@@ -32206,7 +32265,10 @@ function createRenderer(container, engine) {
                   </thead>
                   <tbody>
                     <tr>
-                      <td><strong>${translateCopy("A.Improvement")}</strong></td>
+                      <td>
+                        <strong>${translateCopy("A.Improvement")}</strong>
+                        <span class="tes-transistor-study-meta tabular" data-field="drawer-meta-aimp">${formatStudyMetaForTransistorDrawer("AImp", durAImp, state, config)}</span>
+                      </td>
                       <td data-field="drawer-t-aimp" style="color: var(--tes-cyan); font-weight: 600;">${formatInteger(tAImp)}</td>
                       <td data-field="drawer-dur-aimp">${formatStudyDuration(durAImp)}</td>
                       <td data-field="drawer-speed-aimp">${speedAImp.toFixed(2)}x</td>
@@ -32219,7 +32281,10 @@ function createRenderer(container, engine) {
                       </td>
                     </tr>
                     <tr>
-                      <td><strong>${translateCopy("A.Upgrade")}</strong></td>
+                      <td>
+                        <strong>${translateCopy("A.Upgrade")}</strong>
+                        <span class="tes-transistor-study-meta tabular" data-field="drawer-meta-aupg">${formatStudyMetaForTransistorDrawer("AUpg", durAUpg, state, config)}</span>
+                      </td>
                       <td data-field="drawer-t-aupg" style="color: var(--tes-cyan); font-weight: 600;">${formatInteger(tAUpg)}</td>
                       <td data-field="drawer-dur-aupg">${formatStudyDuration(durAUpg)}</td>
                       <td data-field="drawer-speed-aupg">${speedAUpg.toFixed(2)}x</td>
@@ -32235,7 +32300,10 @@ function createRenderer(container, engine) {
                       state.unlocks?.ARec
                         ? `
                     <tr data-field="drawer-row-arec">
-                      <td><strong>${translateCopy("A.Recalculation")}</strong></td>
+                      <td>
+                        <strong>${translateCopy("A.Recalculation")}</strong>
+                        <span class="tes-transistor-study-meta tabular" data-field="drawer-meta-arec">${formatStudyMetaForTransistorDrawer("ARec", durARec, state, config)}</span>
+                      </td>
                       <td data-field="drawer-t-arec" style="color: var(--tes-cyan); font-weight: 600;">${formatInteger(tARec)}</td>
                       <td data-field="drawer-dur-arec">${formatStudyDuration(durARec)}</td>
                       <td data-field="drawer-speed-arec">${speedARec.toFixed(2)}x</td>
@@ -32254,7 +32322,10 @@ function createRenderer(container, engine) {
                       state.unlocks?.ARed
                         ? `
                     <tr data-field="drawer-row-ared">
-                      <td><strong>${translateCopy("A.Redesign")}</strong></td>
+                      <td>
+                        <strong>${translateCopy("A.Redesign")}</strong>
+                        <span class="tes-transistor-study-meta tabular" data-field="drawer-meta-ared">${formatStudyMetaForTransistorDrawer("ARed", durARed, state, config)}</span>
+                      </td>
                       <td data-field="drawer-t-ared" style="color: var(--tes-cyan); font-weight: 600;">${formatInteger(tARed)}</td>
                       <td data-field="drawer-dur-ared">${formatStudyDuration(durARed)}</td>
                       <td data-field="drawer-speed-ared">${speedARed.toFixed(2)}x</td>
@@ -32271,6 +32342,9 @@ function createRenderer(container, engine) {
                     }
                   </tbody>
                 </table>
+                <div style="margin-top: 14px;">
+                  <button type="button" class="btn-secondary" data-action="open-drawer" data-drawer="microprocessor" data-field="drawer-view-micro-btn" style="${(state.devices?.microprocessor?.owned ?? 0) >= 1 ? "" : "display: none;"}">${translateCopy("View Microprocessor")}</button>
+                </div>
               </div>
             </aside>
           </div>
@@ -32278,9 +32352,8 @@ function createRenderer(container, engine) {
         break;
       }
 
-      // 2. Microprocessor Configuration Drawer (Section 7.7)
+      // 2. Microprocessor Analysis Drawer
       case "microprocessor": {
-        const mTarget = state.devices?.microprocessor?.target ?? "AImp";
         const mOwned = state.devices?.microprocessor?.owned ?? 0;
         const evalResult = engine.evaluateElement("microprocessor", 1);
         const nextCost = evalResult.cost ?? calculateBulkDeviceCost(
@@ -32296,7 +32369,7 @@ function createRenderer(container, engine) {
               <div class="tes-modal-header">
                 <div style="display: flex; align-items: center; gap: 8px;">
                   <img src="${tesIconPath("microprocessor")}" alt="" style="width: 24px; height: 24px;" />
-                  <h3 class="tes-modal-title">${translateCopy("Microprocessor Configuration")}</h3>
+                  <h3 class="tes-modal-title">${translateCopy("Microprocessor Analysis")}</h3>
                 </div>
                 <button class="btn-icon-only" data-action="close-drawer" aria-label="${translateCopy("Close drawer")}">${translateCopy("&times;")}</button>
               </div>
@@ -32318,19 +32391,11 @@ function createRenderer(container, engine) {
                 </div>
 
                 <div class="tes-section-header">
-                  <span class="tes-section-title">${t("micro.overclockTarget", null, "Preferred Overclock Study")}</span>
+                  <span class="tes-section-title">${translateCopy("EFFECT BY STUDY")}</span>
                   <div class="tes-section-line"></div>
                 </div>
 
-                <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px;">
-                  <button data-micro-target-btn="AImp" class="${mTarget === "AImp" ? "btn-primary" : "btn-secondary"}" data-action="set-micro-target" data-target="AImp">${translateCopy("Target A.Imp")}</button>
-                  <button data-micro-target-btn="AUpg" class="${mTarget === "AUpg" ? "btn-primary" : "btn-secondary"}" data-action="set-micro-target" data-target="AUpg">${translateCopy("Target A.Upg")}</button>
-                  ${state.unlocks?.ARec ? `<button data-micro-target-btn="ARec" class="${mTarget === "ARec" ? "btn-primary" : "btn-secondary"}" data-action="set-micro-target" data-target="ARec">${translateCopy("Target A.Rec")}</button>` : ""}
-                  ${state.unlocks?.ARed ? `<button data-micro-target-btn="ARed" class="${mTarget === "ARed" ? "btn-primary" : "btn-secondary"}" data-action="set-micro-target" data-target="ARed">${translateCopy("Target A.Red")}</button>` : ""}
-                </div>
-
-                <div class="tes-stored-energy-card" style="max-width: 100%; padding: 14px 18px; margin-bottom: 16px;">
-                  <span class="eyebrow">${translateCopy("ACTIVE EFFECT PREVIEW")}</span>
+                <div class="tes-stored-energy-card" style="max-width: 100%; padding: 12px 14px; margin-bottom: 16px;">
                   <div data-field="drawer-micro-bonuses">${renderMicroprocessorBonuses(state, config)}</div>
                 </div>
 
@@ -32341,7 +32406,7 @@ function createRenderer(container, engine) {
 
                 <div data-field="drawer-micro-install-container">
                   ${mOwned >= 1
-                    ? `<span class="badge-status badge-status--active" style="display: inline-block; padding: 6px 14px; font-weight: 600;">${translateCopy("Installed (Unique Device)")}</span>`
+                    ? `<button type="button" class="btn-secondary" data-action="open-drawer" data-drawer="transistor" data-field="drawer-micro-manage-transistors">${translateCopy("Manage Transistors")}</button>`
                     : `
                       <button class="btn-primary" data-field="drawer-micro-install-btn" data-action="buy-element" data-element-id="microprocessor" data-count="1" ${!evalResult.canClick ? "disabled" : ""}>
                         ${translateCopy`Install Microprocessor (${formatEnergy(nextCost)})`}
