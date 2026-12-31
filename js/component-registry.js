@@ -661,7 +661,7 @@ registerElement({
   category: "computation",
   lane: "efficiency",
   icon: "processor",
-  description: "Improves the effectiveness of study speed-efficiency devices (+5% per unit).",
+  description: "Increases microprocessor power.",
   unique: false,
   getCost: (state, config, count = 1) =>
     calculateBulkDeviceCost("processor", state.devices?.processors ?? 0, count, config, state),
@@ -709,7 +709,7 @@ registerElement({
   category: "learning",
   lane: "resources",
   icon: "ram",
-  description: "Passively multiplies AImp Data contribution up to a cap scaled by Setup Optimizations (no energy drain).",
+  description: "A. Improvements produce more data.",
   unique: false,
   getCost: (state, config, count = 1) =>
     calculateBulkDeviceCost("ram", state.devices?.ram?.owned ?? 0, count, config, state),
