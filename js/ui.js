@@ -308,6 +308,51 @@ class CrcGrowthTracker {
   }
 }
 
+export function getNextMilestoneInfo(state, config) {
+  const pt = isPtBr();
+  const header = t("milestone.label", null, "Next Milestone");
+  const card = (label, value) => ({ header, label, value });
+  const level = state.computerLevel ?? 1;
+  const so = state.facilityOptimizations ?? 0;
+  const count = OPENING_STUDY_UNLOCK_COUNT;
+  const levelTarget = (n) => (pt ? `Alcance o nível ${n}` : `Reach Facility Level ${n}`);
+  if (state.science?.unlocked) {
+    if (state.science.milestone1e62Reached) return null;
+    const next = config.science?.generatorEnergyThreshold ?? 1e62;
+    return card(formatEnergy(next, 2, state.settings?.notation), pt ? "Novo perk na árvore de Ciência" : "New Science Tree perk");
+  }
+  const eraTarget = big(config.energyEraProgress?.targetStoredEnergy ?? 1e11);
+  if (big(state.energy ?? 0).gte(eraTarget)) {
+    return state.narrative?.energy100e9Completed
+      ? card(pt ? "Realize a primeira síntese" : "Perform your first synthesis", pt ? "Uma nova era" : "A new era")
+      : null;
+  }
+  if (!isEnergyObjectiveRevealed(state)) {
+    if (isMachineLearningRevealed(state)) {
+      return card(levelTarget(2), pt ? "Dispositivos e automação" : "Devices and automation");
+    }
+    if (!state.unlocks?.AUpg || !state.unlocks?.ARec) {
+      const tier = state.unlocks?.AUpg ? "Upgrades" : "Improvements";
+      return card(`${count} Algorithm ${tier}`, pt ? "Novo tipo de estudo" : "New Study tier");
+    }
+    const hasEnergy = big(state.stats?.highestStoredEnergy ?? 0).gte(OPENING_ML_ENERGY) || big(state.energy ?? 0).gte(OPENING_ML_ENERGY);
+    const hasStudy = (state.algorithms?.ARec?.produced ?? 0) > 0 || (state.algorithms?.ARec?.owned ?? 0) > 0 || (state.stats?.studiesCompleted?.ARec ?? 0) > 0 || Boolean(state.discovery?.firstStudiesPurchased?.ARec);
+    const goal = [!hasStudy && "1 Algorithm Recalculation", !hasEnergy && formatEnergy(OPENING_ML_ENERGY, 0, state.settings?.notation)].filter(Boolean);
+    return goal.length ? card(goal.join(" + "), pt ? "Um novo painel" : "A new panel") : null;
+  }
+  if (level < 3 && so === 0) return card(levelTarget(3), pt ? "Nova forma de otimização" : "New optimization system");
+  if (so < 2) {
+    const required = calculateFacilityOptimizationRequirement(so, config);
+    const goal = pt ? `Realize a ${so + 1}ª SO` : `Perform SO ${so + 1}`;
+    const reward = (so === 0 || state.unlocks?.ARed)
+      ? (pt ? "Dispositivos mais eficientes" : "More efficient Devices")
+      : (pt ? "Novo tipo de estudo" : "New Study tier");
+    return card(level < required ? levelTarget(required) + " · " + goal : goal, reward);
+  }
+  return card(pt ? "Alcance 100% de energia armazenada" : "Reach 100% Stored Energy",
+    pt ? "Acesso a uma nova área" : "Access to a new area");
+}
+
 export function createRenderer(container, engine) {
   let isMounted = false;
   let activeDrawer = null;
@@ -343,6 +388,7 @@ export function createRenderer(container, engine) {
   let lastMlEligibleLevel = null;
   const mlEligibilityPulsedLevels = new Set();
   let mlPulseTimer = null;
+  let energyPulseTimer = null;
   let isMlOffscreenListenerBound = false;
   let mlOffscreenRafPending = false;
 
@@ -360,8 +406,7 @@ export function createRenderer(container, engine) {
     }
     const { unlocks, discovery, algorithms, stats, narrative } = state;
     const count = OPENING_STUDY_UNLOCK_COUNT;
-    const energyTargetStr = "5e-12 J";
-    const hasMlEnergy = big(state.energy ?? 0).gte(OPENING_ML_ENERGY) || big(stats?.highestStoredEnergy ?? 0).gte(OPENING_ML_ENERGY);
+    const energyTargetStr = formatEnergy(OPENING_ML_ENERGY, 0, state.settings?.notation);
     const hasAUpgCompleted = (algorithms?.AUpg?.produced ?? 0) > 0 || (algorithms?.AUpg?.owned ?? 0) > 0 || (stats?.studiesCompleted?.AUpg ?? 0) > 0 || Boolean(discovery?.firstStudiesPurchased?.AUpg);
     const hasARecCompleted = (algorithms?.ARec?.produced ?? 0) > 0 || (algorithms?.ARec?.owned ?? 0) > 0 || (stats?.studiesCompleted?.ARec ?? 0) > 0 || Boolean(discovery?.firstStudiesPurchased?.ARec);
 
@@ -397,30 +442,6 @@ export function createRenderer(container, engine) {
       return t("voice.firstSo", null, "Perform your first Setup Optimization.");
     }
     return t("voice.silent", null, "The mysterious voice remains silent...");
-  }
-
-  function getNextMilestoneInfo(state, config) {
-    const header = t("milestone.label", null, "Next Milestones");
-    if (!isEnergyObjectiveRevealed(state)) {
-      return { header, label: isPtBr() ? "Objetivo" : "Target", value: "???" };
-    }
-    const targetEnergy = big(config.energyEraProgress?.targetStoredEnergy ?? 1e11);
-    if (big(state.energy ?? 0).lt(targetEnergy) && big(state.stats?.highestStoredEnergy ?? 0).lt(targetEnergy)) {
-      return {
-        header,
-        label: t("energy.storedTitle", null, "Stored Energy"),
-        value: formatEnergy(targetEnergy, 0, state.settings?.notation),
-      };
-    }
-    if (state.science?.unlocked && !state.science?.milestone1e62Reached) {
-      const genThresh = big(config.science?.generatorEnergyThreshold ?? 1e62);
-      return {
-        header,
-        label: t("energy.storedTitle", null, "Stored Energy"),
-        value: formatEnergy(genThresh, 0, state.settings?.notation),
-      };
-    }
-    return null;
   }
 
   function dismissHotkeyHint() {
@@ -885,6 +906,10 @@ export function createRenderer(container, engine) {
     if (!wasPreview) {
       const disc = ensureTutorialMaps(engine.state);
       let discChanged = false;
+      if (finishedMilestone === "first-ml") {
+        disc.energyPulsePending = true;
+        discChanged = true;
+      }
       if (finishedMilestone === "intro" && !disc.tutorialsUnlocked.gettingStarted) {
         disc.tutorialsUnlocked.gettingStarted = true;
         disc.tutorialsAutoOpened.gettingStarted = true;
@@ -1427,12 +1452,25 @@ export function createRenderer(container, engine) {
                 </div>
               </div>
             </div>
-            <p class="tes-voice-guidance" data-field="voice-guidance" role="status"></p>
           </aside>
+
+          <section class="tes-milestones-card" id="guidance-card" data-field="guidance-card" aria-labelledby="guidance-header-label">
+            <button type="button" class="tes-milestones-header" data-action="toggle-guidance" data-field="guidance-toggle" aria-expanded="true" aria-controls="guidance-body">
+              <span class="tes-milestones-title" id="guidance-header-label" data-field="guidance-header-label">Mysterious Guidance</span>
+              <svg class="tes-milestones-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="4 6 8 10 12 6"></polyline>
+              </svg>
+            </button>
+            <div class="tes-milestones-body-wrap" id="guidance-body">
+              <div class="tes-milestones-body">
+                <p class="tes-voice-guidance" data-field="voice-guidance" role="status"></p>
+              </div>
+            </div>
+          </section>
 
           <section class="tes-milestones-card" id="milestones-card" data-field="milestones-card" aria-labelledby="milestones-header-label">
             <button type="button" class="tes-milestones-header" data-action="toggle-milestones" data-field="milestones-toggle" aria-expanded="true" aria-controls="milestones-body">
-              <span class="tes-milestones-title" id="milestones-header-label" data-field="milestones-header-label">Next Milestones</span>
+              <span class="tes-milestones-title" id="milestones-header-label" data-field="milestones-header-label">Next Milestone</span>
               <svg class="tes-milestones-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="4 6 8 10 12 6"></polyline>
               </svg>
@@ -1440,8 +1478,8 @@ export function createRenderer(container, engine) {
             <div class="tes-milestones-body-wrap" id="milestones-body">
               <div class="tes-milestones-body">
                 <div class="tes-next-milestone" data-field="next-milestone">
-                  <span data-field="next-milestone-label">Target</span>
-                  <strong class="tabular" data-field="next-milestone-value">???</strong>
+                  <span data-field="next-milestone-label"></span>
+                  <strong data-field="next-milestone-value"></strong>
                 </div>
               </div>
             </div>
@@ -2015,7 +2053,7 @@ export function createRenderer(container, engine) {
                             <span data-i18n-text class="tes-device-name">Microprocessor</span>
                             <span data-i18n-text class="tes-device-data-pill" data-field="micro-data-pill">Target: AImp</span>
                           </div>
-                          <span data-i18n-text class="tes-device-desc">Amplifies the speed of the selected study.</span>
+                          <span data-i18n-text class="tes-device-desc">Strongly increases transistors effect on studies.</span>
                         </div>
                       </div>
                       <div class="tes-device-row-right">
@@ -2504,6 +2542,9 @@ export function createRenderer(container, engine) {
 
       aupgRow: container.querySelector("#study-row-aupg"),
       aupgUnit: container.querySelector("#study-unit-aupg"),
+      guidanceCard: container.querySelector('[data-field="guidance-card"]'),
+      guidanceToggle: container.querySelector('[data-field="guidance-toggle"]'),
+      guidanceTitle: container.querySelector('[data-field="guidance-header-label"]'),
       voiceGuidance: container.querySelector('[data-field="voice-guidance"]'),
       milestonesCard: container.querySelector('[data-field="milestones-card"]'),
       milestonesToggle: container.querySelector('[data-field="milestones-toggle"]'),
@@ -2763,12 +2804,20 @@ export function createRenderer(container, engine) {
       `${formatInteger(currentData)} / ${formatInteger(reqData)}`,
     );
     const guidance = getOpeningGuidance(state, reqData, currentData);
-    setElText(dom.voiceGuidance, guidance);
+    const guidanceExpanded = state.ui?.guidanceExpanded !== false;
+    if (dom.guidanceCard) {
+      dom.guidanceCard.classList.toggle("tes-milestones-card--collapsed", !guidanceExpanded);
+      dom.guidanceToggle?.setAttribute("aria-expanded", String(guidanceExpanded));
+      if (dom.voiceGuidance) dom.voiceGuidance.hidden = !guidanceExpanded;
+      setElText(dom.guidanceTitle, t("voice.title", null, "Mysterious Guidance"));
+      setElText(dom.voiceGuidance, guidance);
+    }
     const milestoneInfo = getNextMilestoneInfo(state, config);
     if (dom.milestonesCard) {
       dom.milestonesCard.hidden = !milestoneInfo;
       if (milestoneInfo) {
         const expanded = state.ui?.milestonesExpanded !== false;
+        if (dom.nextMilestone) dom.nextMilestone.hidden = !expanded;
         dom.milestonesCard.classList.toggle("tes-milestones-card--collapsed", !expanded);
         dom.milestonesToggle?.setAttribute("aria-expanded", String(expanded));
         setElText(dom.milestonesHeaderLabel, milestoneInfo.header);
@@ -2995,7 +3044,7 @@ export function createRenderer(container, engine) {
       dom.navTabScience.disabled = !sciUnlocked;
       dom.navTabScience.classList.toggle("tes-nav-tab--disabled", !sciUnlocked);
       if (dom.navScienceLabel) setElText(dom.navScienceLabel, sciUnlocked ? translateCopy("Science") : "???");
-      setElTitle(dom.navTabScience, sciUnlocked ? translateCopy("Science Tree & Automation") : translateCopy("Unlock via Particle Synthesis (100e9 J)"));
+      setElTitle(dom.navTabScience, sciUnlocked ? translateCopy("Science Tree & Automation") : (isPtBr() ? "Alcance 100% de energia armazenada" : "Reach 100% Stored Energy"));
     }
     const partUnlocked = Boolean(state.science?.particlesUnlocked);
     if (dom.navTabParticles) {
@@ -3400,6 +3449,25 @@ export function createRenderer(container, engine) {
           if (dom.energyEraSection.offsetWidth !== undefined) void dom.energyEraSection.offsetWidth;
           dom.energyEraSection.classList.add("tes-energy-era-section--fade-in");
         }
+      }
+    }
+    // Wait for the first-ML dialog (and any other blocking modal) to close and the bar to enter the viewport.
+    if (energyBarRevealed && state.discovery?.energyPulsePending && state.ui?.activeTab === "energy" &&
+        !activeNarrativeMilestone && !activeTutorialArticleId && !activeDrawer && !storySelection &&
+        !scienceController?.isPlanning?.() && !challengesController?.hasOpenModal?.() &&
+        !globalThis.__TES_TELEMETRY__?.isModalOpen?.() && !document.hidden) {
+      const bar = dom.energyEraSection;
+      const rect = bar?.getBoundingClientRect?.();
+      if (rect?.height > 0 && rect.top >= 0 && rect.bottom <= window.innerHeight) {
+        state.discovery.energyPulsePending = false;
+        bar.classList.remove("tes-energy-era-section--fade-in");
+        bar.classList.add("tes-energy-reveal-pulse");
+        if (energyPulseTimer) clearTimeout(energyPulseTimer);
+        energyPulseTimer = setTimeout(() => {
+          bar.classList.remove("tes-energy-reveal-pulse");
+          energyPulseTimer = null;
+        }, 4200);
+        engine.save?.();
       }
     }
     lastEnergyBarRevealed = energyBarRevealed;
@@ -6128,7 +6196,7 @@ export function createRenderer(container, engine) {
                     <strong data-field="stat-so-time">${formatDuration(state.stats?.timeSinceLastSO ?? state.stats?.gameTime ?? 0)}</strong>
                   </div>
                   <div class="tes-stat-box">
-                    <span class="muted">${translateCopy("Fastest 100e9 J Run:")}</span>
+                    <span class="muted">${state.science?.unlocked ? translateCopy("Fastest 100e9 J Run:") : (isPtBr() ? "Menor tempo até 100%" : "Fastest run to 100%")}</span>
                     <strong data-field="stat-fastest-100e9">${state.stats?.fastest100e9Time != null ? formatDuration(state.stats.fastest100e9Time) : translateCopy("Not recorded")}</strong>
                   </div>
                 </div>

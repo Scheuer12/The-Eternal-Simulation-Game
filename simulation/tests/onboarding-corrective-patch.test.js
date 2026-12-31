@@ -36,7 +36,7 @@ test("§OCP.1: All approved English narrative scenes match exact wording", () =>
   assert.ok(firstAimpHtml.includes("<strong>1e-15 Joules per second?</strong>"));
   assert.equal(
     stripHtml(firstAimpHtml),
-    `A stored energy counter starts to load on the screen. 1e-15 Joules per second? That's 0.000000000000001 Joules per second. "Just too little. You will need a whole lot more energy to move further. Improve your algorithm 12 times."`,
+    `A stored energy counter starts to load on the screen. 1e-15 Joules per second? That’s 15 decimal places! That's 0.000000000000001 Joules per second. "Just too little. You will need a whole lot more energy to move further. Improve your algorithm 12 times."`,
   );
 
   const aupg = getNarrative("aupg-discovery");

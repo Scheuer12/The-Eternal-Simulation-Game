@@ -803,7 +803,7 @@ button:focus-visible {
   width: var(--tes-rail-width);
   display: flex;
   flex-direction: column;
-  gap: var(--tes-layout-gap);
+  gap: 12px;
   z-index: 10;
 }
 
@@ -843,9 +843,9 @@ button:focus-visible {
   border: none;
   color: var(--tes-text);
   font: inherit;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.015em;
   text-transform: uppercase;
   cursor: pointer;
   text-align: left;
@@ -2341,6 +2341,26 @@ button:focus-visible {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.tes-device-row[data-device-id="microprocessor"] {
+  flex-wrap: wrap;
+  row-gap: 10px;
+}
+
+.tes-device-row[data-device-id="microprocessor"] .tes-device-row-left {
+  flex: 1 1 240px;
+}
+
+.tes-device-row[data-device-id="microprocessor"] .tes-device-data-pill {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.tes-device-row[data-device-id="microprocessor"] .tes-device-desc {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
 }
 
 /* ==========================================================================
@@ -5503,13 +5523,13 @@ button:disabled {
 }
 
 .tes-next-milestone {
-  margin: 0;
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  gap: 5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
   font-size: 12px;
-  color: var(--tes-text-secondary);
+  color: var(--tes-text);
 }
 
 .tes-next-milestone[hidden] {
@@ -5517,8 +5537,24 @@ button:disabled {
 }
 
 .tes-next-milestone strong {
-  color: var(--tes-text);
+  color: var(--tes-cyan);
   font-weight: 600;
+}
+
+.tes-energy-reveal-pulse {
+  outline: 2px solid var(--tes-cyan);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tes-energy-reveal-pulse {
+    animation: tes-energy-reveal 1.35s ease-in-out 3;
+  }
+  @keyframes tes-energy-reveal {
+    0%, 100% { outline-color: transparent; }
+    50% { outline-color: var(--tes-cyan); box-shadow: 0 0 16px color-mix(in srgb, var(--tes-cyan) 40%, transparent); }
+  }
 }
 
 .tes-ml-card[hidden],

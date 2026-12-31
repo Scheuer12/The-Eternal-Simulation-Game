@@ -36,11 +36,11 @@ import {
   calculateQuantumBonuses,
   calculateSynthesisPreview,
   calculateEffectiveConversionFactor,
-  calculatePlayedTimeStudyMultiplier,
   calculatePowerCellCapacity,
   calculatePowerCellCost,
   calculateMaxAffordablePowerCells,
 } from "./science-economy.js";
+import { calculatePlayedTimeStudyMultiplier } from "./formulas.js";
 import {
   AUTOMATION_DEVICE_ORDER,
   STUDY_TIE_BREAK,

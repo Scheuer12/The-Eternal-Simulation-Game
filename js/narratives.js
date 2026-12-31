@@ -49,13 +49,13 @@ const narratives = [
     pages: [() => isPtBr() ? `
       <p>Um contador de energia armazenada começa a carregar na tela.</p>
       <p><strong>1e-15 Joules por segundo?</strong></p>
-      <p>Isso é 0,000000000000001 Joules por segundo.</p>
+      <p>Isso é 15 casas depois da vírgula! É 0,000000000000001 J por segundo!</p>
       <p class="tes-narrative-dialogue">"É muito pouco. Você vai precisar de muito mais energia para avançar.</p>
       <p class="tes-narrative-dialogue">Melhore seu algoritmo 12 vezes."</p>
     ` : `
       <p>A stored energy counter starts to load on the screen.</p>
       <p><strong>1e-15 Joules per second?</strong></p>
-      <p>That's 0.000000000000001 Joules per second.</p>
+      <p>That’s 15 decimal places! That's 0.000000000000001 Joules per second.</p>
       <p class="tes-narrative-dialogue">"Just too little. You will need a whole lot more energy to move further.</p>
       <p class="tes-narrative-dialogue">Improve your algorithm 12 times."</p>
     `],

@@ -4,6 +4,8 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { getNextMilestoneInfo } from "../../js/ui.js";
+import { syncOpeningDiscoveries } from "../../js/state.js";
 import { GameEngine } from "../../js/engine.js";
 import { big } from "../../js/numeric.js";
 import { getNarrative } from "../../js/narratives.js";
@@ -19,12 +21,16 @@ test("§UXR.1: Milestones card expanded preference defaults to true and persists
   engine.save = () => ({ ok: true });
 
   assert.equal(engine.state.ui.milestonesExpanded, true);
+  assert.equal(engine.state.ui.guidanceExpanded, true);
+  assert.equal(engine.toggleGuidanceExpanded(), false);
+  assert.equal(engine.state.ui.milestonesExpanded, true);
   assert.equal(engine.toggleMilestonesExpanded(), false);
   assert.equal(engine.state.ui.milestonesExpanded, false);
 
   // Save code roundtrip
   const restored = importSaveCode(exportSaveCode(engine.state), config).state;
   assert.equal(restored.ui.milestonesExpanded, false);
+  assert.equal(restored.ui.guidanceExpanded, false);
 
   // ML preserves collapsed choice
   engine.state.discovery.machineLearningRevealed = true;
@@ -49,6 +55,8 @@ test("§UXR.1: Milestones card expanded preference defaults to true and persists
   // resetCurrentRun preserves collapsed choice
   engine.resetCurrentRun();
   assert.equal(engine.state.ui.milestonesExpanded, false);
+
+  assert.equal(engine.state.ui.guidanceExpanded, false);
 
   // Legacy saves without the property default to expanded (true)
   const legacy = normalizeState({ saveVersion: 7, ui: { activeTab: "energy" } }, config);
@@ -98,7 +106,7 @@ test("§UXR.3: Study cards remove obsolete descriptions, show dynamic Cost/Custo
   // PT-BR dynamic Cost labels and guidance keys
   setLanguage("pt-BR");
   try {
-    assert.equal(t("milestone.label", null, "Next Milestones"), "Próximos Marcos");
+    assert.equal(t("milestone.label", null, "Next Milestone"), "Próximo Marco");
     assert.equal(t("study.cost.aupg", { cost: "12" }, "Cost: {cost} A.Improvements"), "Custo: 12 A.Improvements");
     assert.equal(t("study.cost.arec", { cost: "10" }, "Cost: {cost} A.Upgrades"), "Custo: 10 A.Upgrades");
     assert.equal(t("study.cost.ared", { cost: "8" }, "Cost: {cost} A.Recalculations"), "Custo: 8 A.Recalculations");
@@ -114,4 +122,91 @@ test("§UXR.3: Study cards remove obsolete descriptions, show dynamic Cost/Custo
   assert.equal(config.dataXP.machineLearning.baseRequirement, 281);
   assert.equal(config.dataXP.machineLearning.earlyPressureCoeff, 0.55);
   assert.equal(createInitialState(config).ui.milestonesExpanded, true);
+});
+
+test("First era milestones follow unlocks, including partial ML requirements, without revealing the end target", () => {
+  const s = createInitialState(config);
+  const next = () => {
+    syncOpeningDiscoveries(s);
+    const info = getNextMilestoneInfo(s, config);
+    assert.doesNotMatch(JSON.stringify(info), /\?\?\?|100e9|1e11|Objetivo|Target/);
+    assert.ok(info.value);
+    return info.label;
+  };
+  assert.equal(next(), "12 Algorithm Improvements");
+  s.algorithms.AImp.owned = 12;
+  assert.equal(next(), "12 Algorithm Upgrades");
+  s.algorithms.AUpg.owned = 12;
+  assert.equal(next(), "1 Algorithm Recalculation + 5e-12 J");
+  s.energy = big("5e-12");
+  assert.equal(next(), "1 Algorithm Recalculation");
+  s.algorithms.ARec.owned = 1;
+  assert.equal(next(), "Reach Facility Level 2");
+  s.computerLevel = 2;
+  assert.equal(next(), "Reach Facility Level 3");
+  s.computerLevel = 3;
+  assert.match(next(), /Level 6.*SO 1/);
+  s.computerLevel = 6;
+  assert.equal(next(), "Perform SO 1");
+  s.facilityOptimizations = 1;
+  assert.match(next(), /Level 9.*SO 2/);
+  s.facilityOptimizations = 2;
+  assert.equal(next(), "Reach 100% Stored Energy");
+  setLanguage("pt-BR");
+  try {
+    assert.equal(next(), "Alcance 100% de energia armazenada");
+    s.energy = big("1e11");
+    s.narrative.energy100e9Completed = true;
+    assert.equal(next(), "Realize a primeira síntese");
+  } finally {
+    setLanguage("en");
+  }
+});
+
+test("Bar highlight survives a reload while pending, old saves don't replay it", () => {
+  const s = createInitialState(config);
+  s.computerLevel = 2;
+  s.discovery.energyPulsePending = true;
+  assert.equal(importSaveCode(exportSaveCode(s), config).state.discovery.energyPulsePending, true);
+  delete s.discovery.energyPulsePending;
+  assert.equal(normalizeState(s, config).discovery.energyPulsePending, false);
+});
+
+test("Microprocessor card copy and locked Science spoiler protection match approved wording", async () => {
+  const uiSrc = await readFile(path.join(root, "js", "ui.js"), "utf8");
+  const regSrc = await readFile(path.join(root, "js", "component-registry.js"), "utf8");
+  const ptUiSrc = await readFile(path.join(root, "js", "locales", "pt-BR-ui.js"), "utf8");
+
+  assert.ok(uiSrc.includes("Strongly increases transistors effect on studies."));
+  assert.ok(regSrc.includes('description: "Strongly increases transistors effect on studies."'));
+  assert.ok(ptUiSrc.includes('"Strongly increases transistors effect on studies.": "Aumenta significativamente o efeito dos transistores nos estudos."'));
+  assert.ok(!uiSrc.includes("Amplifies the speed of the selected study."));
+
+  setLanguage("pt-BR");
+  try {
+    assert.ok(!t("nav.scienceTitleLocked", null, "").includes("100e9"));
+    assert.equal(t("voice.title", null, "Mysterious Guidance"), "Orientação Misteriosa");
+  } finally {
+    setLanguage("en");
+  }
+
+  // Science Era milestone & ARed-already-unlocked safety & firstStudiesPurchased.ARec parity
+  const s = createInitialState(config);
+  s.unlocks.AUpg = true;
+  s.unlocks.ARec = true;
+  s.discovery.firstStudiesPurchased.ARec = true;
+  assert.equal(getNextMilestoneInfo(s, config).label, "5e-12 J");
+
+  const sSo = createInitialState(config);
+  sSo.computerLevel = 6;
+  sSo.facilityOptimizations = 1;
+  sSo.unlocks.ARed = true;
+  assert.equal(getNextMilestoneInfo(sSo, config).value, "More efficient Devices");
+
+  const sSci = createInitialState(config);
+  sSci.science.unlocked = true;
+  sSci.science.milestone1e62Reached = false;
+  assert.equal(getNextMilestoneInfo(sSci, config).value, "New Science Tree perk");
+  sSci.science.milestone1e62Reached = true;
+  assert.equal(getNextMilestoneInfo(sSci, config), null);
 });

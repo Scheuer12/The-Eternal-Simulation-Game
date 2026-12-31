@@ -376,6 +376,10 @@ function bindActions(app, engine, saveActions, config, renderer) {
         renderer?.dismissHotkeyHint?.();
         break;
       }
+      case "toggle-guidance": {
+        engine.toggleGuidanceExpanded();
+        break;
+      }
       case "toggle-milestones": {
         engine.toggleMilestonesExpanded?.();
         break;
