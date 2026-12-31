@@ -1706,17 +1706,17 @@ button:focus-visible {
 
 /* Install Transistor Compact Card (Section 3) */
 .tes-install-transistor-card {
-  width: 106px;
-  min-height: 60px;
+  width: 168px;
+  min-height: 54px;
   background: var(--tes-surface);
   border: 1px solid var(--tes-border);
   border-radius: var(--tes-radius-card);
-  padding: 8px 6px;
+  padding: 5px 10px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 2px;
   text-align: center;
   flex-shrink: 0;
   cursor: pointer;
@@ -1726,18 +1726,20 @@ button:focus-visible {
 }
 
 .tes-install-transistor-label {
-  font-size: 11px;
+  font-size: 9.5px;
   font-weight: 700;
-  line-height: 1.25;
+  line-height: 1.2;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
   color: var(--tes-text);
+  white-space: nowrap;
   pointer-events: none;
 }
 
 .tes-install-transistor-cost {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
+  line-height: 1.2;
   color: var(--tes-cyan);
   font-variant-numeric: tabular-nums;
   pointer-events: none;
