@@ -362,7 +362,8 @@ export function createRenderer(container, engine) {
     const count = OPENING_STUDY_UNLOCK_COUNT;
     const energyTargetStr = "5e-12 J";
     const hasMlEnergy = big(state.energy ?? 0).gte(OPENING_ML_ENERGY) || big(stats?.highestStoredEnergy ?? 0).gte(OPENING_ML_ENERGY);
-    const hasARecCompleted = (algorithms?.ARec?.produced ?? 0) > 0 || (algorithms?.ARec?.owned ?? 0) > 0 || (stats?.studiesCompleted?.ARec ?? 0) > 0;
+    const hasAUpgCompleted = (algorithms?.AUpg?.produced ?? 0) > 0 || (algorithms?.AUpg?.owned ?? 0) > 0 || (stats?.studiesCompleted?.AUpg ?? 0) > 0 || Boolean(discovery?.firstStudiesPurchased?.AUpg);
+    const hasARecCompleted = (algorithms?.ARec?.produced ?? 0) > 0 || (algorithms?.ARec?.owned ?? 0) > 0 || (stats?.studiesCompleted?.ARec ?? 0) > 0 || Boolean(discovery?.firstStudiesPurchased?.ARec);
 
     if (!isEnergyObjectiveRevealed(state)) {
       if (isMachineLearningRevealed(state)) {
@@ -372,19 +373,16 @@ export function createRenderer(container, engine) {
         return t("voice.ml", { data: formatInteger(requiredData) }, "Accumulate {data} Data and perform Machine Learning.");
       }
       if (unlocks.ARec) {
-        if (!hasARecCompleted && !hasMlEnergy) {
-          return t("voice.arecAndEnergy", { energy: energyTargetStr }, "Perform an Algorithm Recalculation and reach {energy} Stored Energy.");
-        }
         if (!hasARecCompleted) {
           return t("voice.arecOnly", null, "Perform an Algorithm Recalculation.");
         }
         return t("voice.energyOnly", { energy: energyTargetStr }, "Reach {energy} Stored Energy.");
       }
       if (unlocks.AUpg) {
-        if (!hasMlEnergy) {
-          return t("voice.aupgAndEnergy", { energy: energyTargetStr }, "Perform an Algorithm Upgrade and progress toward {energy} Stored Energy.");
+        if (!hasAUpgCompleted) {
+          return t("voice.aupgOnly", null, "Perform an Algorithm Upgrade.");
         }
-        return t("voice.aupgOnly", null, "Perform an Algorithm Upgrade.");
+        return t("voice.accumulateAupg", { count }, "Accumulate {count} Algorithm Upgrades.");
       }
       if (discovery.firstImprovementCompleted) {
         return t("voice.accumulateAimp", { count }, "Accumulate {count} Algorithm Improvements.");
@@ -402,20 +400,23 @@ export function createRenderer(container, engine) {
   }
 
   function getNextMilestoneInfo(state, config) {
+    const header = t("milestone.label", null, "Next Milestones");
     if (!isEnergyObjectiveRevealed(state)) {
-      return { label: t("milestone.label", null, "Next milestone"), value: "???" };
+      return { header, label: isPtBr() ? "Objetivo" : "Target", value: "???" };
     }
     const targetEnergy = big(config.energyEraProgress?.targetStoredEnergy ?? 1e11);
     if (big(state.energy ?? 0).lt(targetEnergy) && big(state.stats?.highestStoredEnergy ?? 0).lt(targetEnergy)) {
       return {
-        label: t("milestone.label", null, "Next milestone"),
+        header,
+        label: t("energy.storedTitle", null, "Stored Energy"),
         value: formatEnergy(targetEnergy, 0, state.settings?.notation),
       };
     }
     if (state.science?.unlocked && !state.science?.milestone1e62Reached) {
       const genThresh = big(config.science?.generatorEnergyThreshold ?? 1e62);
       return {
-        label: t("milestone.label", null, "Next milestone"),
+        header,
+        label: t("energy.storedTitle", null, "Stored Energy"),
         value: formatEnergy(genThresh, 0, state.settings?.notation),
       };
     }
@@ -627,7 +628,7 @@ export function createRenderer(container, engine) {
     const upgWasHighlighted = d.aUpgUnlocked;
     const recWasHighlighted = d.aRecUnlocked;
     const aUpgReadyToHighlight = aUpgUnlocked && (state.challenges?.active || state.narrative?.aUpgDiscoveryCompleted);
-    const aRecReadyToHighlight = aRecUnlocked && (state.challenges?.active || state.narrative?.aRecDiscoveryCompleted);
+    const aRecReadyToHighlight = aRecUnlocked;
     tryFire("aUpgUnlocked", aUpgReadyToHighlight, activeTab === "energy" ? dom?.aupgRow : null, "NEW");
     tryFire("aRecUnlocked", aRecReadyToHighlight, activeTab === "energy" ? dom?.arecRow : null, "NEW");
     if (!upgWasHighlighted && d.aUpgUnlocked && aImpOwned >= convCost) d.aUpgAfforded = true;
@@ -937,9 +938,16 @@ export function createRenderer(container, engine) {
       showNarrativeModal("aupg-discovery");
       return;
     }
+    // Silent ARec discovery: persist completion and unlock Story entry without opening a modal.
     if (state.unlocks?.ARec && !state.narrative.aRecDiscoveryCompleted && !state.challenges?.active) {
-      showNarrativeModal("arec-discovery");
-      return;
+      if (state.narrative.aRecVariant == null) {
+        const alreadyEnough = big(state.energy ?? 0).gte(OPENING_ML_ENERGY) ||
+          big(state.stats?.highestStoredEnergy ?? 0).gte(OPENING_ML_ENERGY);
+        state.narrative.aRecVariant = alreadyEnough ? "energy-already-reached" : "default";
+      }
+      state.narrative.aRecDiscoveryCompleted = true;
+      recordStoryDiscovery(state, "arec-discovery");
+      engine.save?.();
     }
     if (
       isMachineLearningRevealed(state) &&
@@ -1365,6 +1373,7 @@ export function createRenderer(container, engine) {
         <!-- MAIN SHELL: Sticky Rail + Content (Section 5) -->
         <main class="tes-main-layout">
           <!-- 1. PERSISTENT STICKY FACILITY & CURRENCY RAIL (Section 5) -->
+          <div class="tes-rail-column">
           <aside data-i18n-aria-label class="tes-rail" id="facility-rail" aria-label="Facility Status Rail">
             <!-- Facility Level -->
             <div class="tes-rail-header">
@@ -1419,11 +1428,25 @@ export function createRenderer(container, engine) {
               </div>
             </div>
             <p class="tes-voice-guidance" data-field="voice-guidance" role="status"></p>
-            <p class="tes-next-milestone" data-field="next-milestone">
-              <span data-field="next-milestone-label">Next milestone</span>
-              <strong class="tabular" data-field="next-milestone-value">???</strong>
-            </p>
           </aside>
+
+          <section class="tes-milestones-card" id="milestones-card" data-field="milestones-card" aria-labelledby="milestones-header-label">
+            <button type="button" class="tes-milestones-header" data-action="toggle-milestones" data-field="milestones-toggle" aria-expanded="true" aria-controls="milestones-body">
+              <span class="tes-milestones-title" id="milestones-header-label" data-field="milestones-header-label">Next Milestones</span>
+              <svg class="tes-milestones-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="4 6 8 10 12 6"></polyline>
+              </svg>
+            </button>
+            <div class="tes-milestones-body-wrap" id="milestones-body">
+              <div class="tes-milestones-body">
+                <div class="tes-next-milestone" data-field="next-milestone">
+                  <span data-field="next-milestone-label">Target</span>
+                  <strong class="tabular" data-field="next-milestone-value">???</strong>
+                </div>
+              </div>
+            </div>
+          </section>
+          </div>
 
           <!-- 2. ACTIVE TAB CONTAINER -->
           <div class="tes-tab-viewport">
@@ -1516,7 +1539,6 @@ export function createRenderer(container, engine) {
                         <div class="tes-study-title-line">
                           <div data-i18n-text class="tes-study-name" data-field="aimp-title">Algorithm Improvement (0)</div>
                         </div>
-                        <span class="tes-study-desc" data-i18n="study.aimp.desc">Generates Energy through computational improvements.</span>
                       </div>
                     </div>
 
@@ -1565,8 +1587,8 @@ export function createRenderer(container, engine) {
                       <div class="tes-study-info">
                         <div class="tes-study-title-line">
                           <div data-i18n-text class="tes-study-name" data-field="aupg-title">Algorithm Upgrade</div>
+                          <span class="tes-study-cost" data-field="aupg-cost"></span>
                         </div>
-                        <span class="tes-study-desc" data-field="aupg-desc"></span>
                       </div>
                     </div>
 
@@ -1615,8 +1637,8 @@ export function createRenderer(container, engine) {
                       <div class="tes-study-info">
                         <div class="tes-study-title-line">
                           <div data-i18n-text class="tes-study-name" data-field="arec-title">Algorithm Recalculation (0)</div>
+                          <span class="tes-study-cost" data-field="arec-cost"></span>
                         </div>
-                        <span class="tes-study-desc" data-field="arec-desc"></span>
                       </div>
                     </div>
 
@@ -1665,8 +1687,8 @@ export function createRenderer(container, engine) {
                       <div class="tes-study-info">
                         <div class="tes-study-title-line">
                           <div data-i18n-text class="tes-study-name" data-field="ared-title">Algorithm Redesign (0)</div>
+                          <span class="tes-study-cost" data-field="ared-cost"></span>
                         </div>
-                        <span class="tes-study-desc" data-field="ared-desc"></span>
                       </div>
                     </div>
 
@@ -2483,12 +2505,15 @@ export function createRenderer(container, engine) {
       aupgRow: container.querySelector("#study-row-aupg"),
       aupgUnit: container.querySelector("#study-unit-aupg"),
       voiceGuidance: container.querySelector('[data-field="voice-guidance"]'),
+      milestonesCard: container.querySelector('[data-field="milestones-card"]'),
+      milestonesToggle: container.querySelector('[data-field="milestones-toggle"]'),
+      milestonesHeaderLabel: container.querySelector('[data-field="milestones-header-label"]'),
       nextMilestone: container.querySelector('[data-field="next-milestone"]'),
       nextMilestoneLabel: container.querySelector('[data-field="next-milestone-label"]'),
       nextMilestoneValue: container.querySelector('[data-field="next-milestone-value"]'),
       aupgTitle: container.querySelector('[data-field="aupg-title"]'),
       aupgDur: container.querySelector('[data-field="aupg-dur"]'),
-      aupgDesc: container.querySelector('[data-field="aupg-desc"]'),
+      aupgCost: container.querySelector('[data-field="aupg-cost"]'),
       aupgLockedHint: container.querySelector('[data-field="aupg-locked-hint"]'),
       aupgRing: container.querySelector('[data-field="aupg-progress-ring"]'),
       aupgAutoBadge: container.querySelector('[data-field="aupg-auto-badge"]'),
@@ -2503,7 +2528,7 @@ export function createRenderer(container, engine) {
       arecRow: container.querySelector("#study-row-arec"),
       arecTitle: container.querySelector('[data-field="arec-title"]'),
       arecDur: container.querySelector('[data-field="arec-dur"]'),
-      arecDesc: container.querySelector('[data-field="arec-desc"]'),
+      arecCost: container.querySelector('[data-field="arec-cost"]'),
       arecLockedHint: container.querySelector('[data-field="arec-locked-hint"]'),
       arecRing: container.querySelector('[data-field="arec-progress-ring"]'),
       arecAutoBadge: container.querySelector('[data-field="arec-auto-badge"]'),
@@ -2518,7 +2543,7 @@ export function createRenderer(container, engine) {
       aredRow: container.querySelector("#study-row-ared"),
       aredTitle: container.querySelector('[data-field="ared-title"]'),
       aredDur: container.querySelector('[data-field="ared-dur"]'),
-      aredDesc: container.querySelector('[data-field="ared-desc"]'),
+      aredCost: container.querySelector('[data-field="ared-cost"]'),
       aredRing: container.querySelector('[data-field="ared-progress-ring"]'),
       aredAutoBadge: container.querySelector('[data-field="ared-auto-badge"]'),
       aredBtn: container.querySelector('[data-field="ared-study-btn"]'),
@@ -2740,9 +2765,13 @@ export function createRenderer(container, engine) {
     const guidance = getOpeningGuidance(state, reqData, currentData);
     setElText(dom.voiceGuidance, guidance);
     const milestoneInfo = getNextMilestoneInfo(state, config);
-    if (dom.nextMilestone) {
-      dom.nextMilestone.hidden = !milestoneInfo;
+    if (dom.milestonesCard) {
+      dom.milestonesCard.hidden = !milestoneInfo;
       if (milestoneInfo) {
+        const expanded = state.ui?.milestonesExpanded !== false;
+        dom.milestonesCard.classList.toggle("tes-milestones-card--collapsed", !expanded);
+        dom.milestonesToggle?.setAttribute("aria-expanded", String(expanded));
+        setElText(dom.milestonesHeaderLabel, milestoneInfo.header);
         setElText(dom.nextMilestoneLabel, milestoneInfo.label);
         setElText(dom.nextMilestoneValue, milestoneInfo.value);
       }
@@ -3591,10 +3620,10 @@ export function createRenderer(container, engine) {
       state.studyAffordedThisSo = { AUpg: false, ARec: false, ARed: false };
     }
     const convCost = calculateEffectiveConversionFactor(state, config);
-    const cost = `<strong class="tes-conv-num">${formatInteger(convCost)}</strong>`;
-    setElHtml(dom.aupgDesc, t("study.aupg.desc", { cost }, "Accelerate energy production: convert {cost} Algorithm Improvements into a more powerful version!"));
-    setElHtml(dom.arecDesc, t("study.arec.desc", { cost }, "Accelerate energy production: convert {cost} Algorithm Upgrades into a more powerful version!"));
-    setElHtml(dom.aredDesc, t("study.ared.desc", { cost }, "Accelerate energy production: convert {cost} Algorithm Recalculations into a more powerful version!"));
+    const cost = `<span class="tes-conv-num">${formatInteger(convCost)}</span>`;
+    setElHtml(dom.aupgCost, t("study.cost.aupg", { cost }, "Cost: {cost} A.Improvements"));
+    setElHtml(dom.arecCost, t("study.cost.arec", { cost }, "Cost: {cost} A.Upgrades"));
+    setElHtml(dom.aredCost, t("study.cost.ared", { cost }, "Cost: {cost} A.Recalculations"));
     const isAupgUnlocked = Boolean(
       state.unlocks?.AUpg ||
       (state.computerLevel ?? 1) >= 2 ||

@@ -376,6 +376,10 @@ function bindActions(app, engine, saveActions, config, renderer) {
         renderer?.dismissHotkeyHint?.();
         break;
       }
+      case "toggle-milestones": {
+        engine.toggleMilestonesExpanded?.();
+        break;
+      }
 
       // 2. Drawer & Modal Management
       case "open-drawer": {

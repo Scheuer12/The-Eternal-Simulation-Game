@@ -92,6 +92,9 @@ export const PT_BR = Object.freeze({
   "study.arec.title": "Estudar Algorithm Recalculation (Atalho: R)",
   "study.ared.name": "Algorithm Redesign",
   "study.ared.desc": "Acelere a produção de energia: converta {cost} Algorithm Recalculations em uma versão mais poderosa!",
+  "study.cost.aupg": "Custo: {cost} A.Improvements",
+  "study.cost.arec": "Custo: {cost} A.Upgrades",
+  "study.cost.ared": "Custo: {cost} A.Recalculations",
 
   // Prestige Cards
   "ml.eyebrow": "APRENDIZADO DE MÁQUINA",
@@ -129,6 +132,7 @@ export const PT_BR = Object.freeze({
   "voice.first": "Melhore o algoritmo.",
   "voice.crc": "O CRC produz Energia com base nos seus algoritmos. Continue melhorando o algoritmo.",
   "voice.accumulateAimp": "Acumule {count} Algorithm Improvements.",
+  "voice.accumulateAupg": "Acumule {count} Algorithm Upgrades.",
   "voice.aupgAndEnergy": "Realize um Algorithm Upgrade e avance rumo a {energy} de Energia Armazenada.",
   "voice.aupgOnly": "Realize um Algorithm Upgrade.",
   "voice.arecAndEnergy": "Realize um Algorithm Recalculation e alcance {energy} de Energia Armazenada.",
@@ -141,7 +145,7 @@ export const PT_BR = Object.freeze({
   "voice.mlReady": "Machine Learning está pronto.",
   "voice.devices": "Dê uma olhada nos seus Dispositivos.",
   "voice.firstSo": "Realize seu primeiro Setup Optimization.",
-  "milestone.label": "Próximo marco",
+  "milestone.label": "Próximos Marcos",
   "hotkeys.layout": "Layout do teclado",
   "hotkeys.layout.classic": "Clássico",
   "hotkeys.layout.sequential": "Sequencial (QWERASDF)",

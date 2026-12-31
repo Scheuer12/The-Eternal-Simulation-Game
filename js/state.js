@@ -435,6 +435,7 @@ export function createInitialState(config = {}) {
       scienceSubtab: "perks",
       transistorBoardExpanded: true,
       transistorMoveMode: 1, // 1 | 10 | 'max'
+      milestonesExpanded: true,
       narrativeDismissed: false,
       bulkMode: 1,
     },
@@ -1355,6 +1356,7 @@ export function normalizeState(raw = {}, config = {}, { isLegacyMigration = fals
     ui: {
       ...initial.ui,
       ...(raw.ui ?? {}),
+      milestonesExpanded: raw.ui?.milestonesExpanded !== false,
     },
 
     settings: {
