@@ -42,11 +42,18 @@ const ALLOWED_EVENT_TYPES = new Set([
 
 const ALLOWED_MILESTONES = new Set([
   "first_manual_study",
+  "first_aimp",
   "achievement_unlock",
+  "aupg_discovered",
   "first_aupg",
+  "arec_discovered",
   "first_study_level",
+  "first_pointer_continuous_study",
   "first_continuous_study",
+  "fifth_manual_study",
   "hotkey_hint_shown",
+  "ml_discovered",
+  "first_ml",
   "devices_unlocked",
   "first_devices_visit",
   "first_autocalc_purchase",

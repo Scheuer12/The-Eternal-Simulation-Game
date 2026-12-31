@@ -139,38 +139,141 @@ function bindHotkeys(engine, renderer, isRecoveringOffline) {
       if (!key) return;
       if (btn.classList.contains("tes-mobile-hotkey-btn--held")) {
         btn.classList.remove("tes-mobile-hotkey-btn--held");
-        engine.setHotkeyState(key, false);
+        engine.setHotkeyState(key, false, "mobile-hotkey");
         if (renderer?.render) renderer.render();
       }
     };
 
-    appRoot.addEventListener("pointerdown", (event) => {
-      const btn = event.target.closest?.(".tes-mobile-hotkey-btn");
-      if (!btn || btn.disabled) return;
-      const key = (btn.dataset.hotkey || "").toUpperCase();
-      if (!["A", "U", "R", "G", "T", "M"].includes(key)) return;
-      if (typeof btn.setPointerCapture === "function") {
-        try { btn.setPointerCapture(event.pointerId); } catch {}
+    // Press-and-hold Study buttons (desktop mouse + mobile touch, reusing continuousStudyTargets)
+    const activeStudyHolds = new Map(); // pointerId -> { btn, target, timer, startedContinuous }
+    const suppressedStudyClicks = new WeakMap(); // btn -> timestamp
+
+    const stopStudyPointerHold = (pointerId) => {
+      const hold = activeStudyHolds.get(pointerId);
+      if (!hold) return;
+      activeStudyHolds.delete(pointerId);
+      if (hold.timer) clearTimeout(hold.timer);
+      hold.btn?.classList?.remove("tes-study-btn--held");
+      if (hold.startedContinuous) {
+        engine.stopContinuousStudy(hold.target, "pointer");
       }
-      btn.classList.add("tes-mobile-hotkey-btn--held");
-      engine.setHotkeyState(key, true);
+      if (renderer?.render) renderer.render();
+    };
+
+    const stopAllStudyPointerHolds = () => {
+      for (const pointerId of Array.from(activeStudyHolds.keys())) {
+        stopStudyPointerHold(pointerId);
+      }
+    };
+
+    if (renderer) {
+      renderer.stopStudyPointerHolds = stopAllStudyPointerHolds;
+    }
+
+    const isAnyBlockingModalOpen = () => Boolean(
+      renderer?.isNarrativeModalOpen?.() ||
+      renderer?.isStoryOpen?.() ||
+      renderer?.isTutorialModalOpen?.() ||
+      renderer?.getActiveDrawer?.() ||
+      renderer?.getScienceController?.()?.isPlanning?.() ||
+      renderer?.getChallengesController?.()?.hasOpenModal?.() ||
+      globalThis.__TES_TELEMETRY__?.isModalOpen?.() ||
+      document.querySelector("dialog[open]")
+    );
+
+    appRoot.addEventListener("pointerdown", (event) => {
+      const mobileBtn = event.target.closest?.(".tes-mobile-hotkey-btn");
+      if (mobileBtn) {
+        if (mobileBtn.disabled) return;
+        const key = (mobileBtn.dataset.hotkey || "").toUpperCase();
+        if (!["A", "U", "R", "G", "T", "M"].includes(key)) return;
+        if (typeof mobileBtn.setPointerCapture === "function") {
+          try { mobileBtn.setPointerCapture(event.pointerId); } catch {}
+        }
+        mobileBtn.classList.add("tes-mobile-hotkey-btn--held");
+        engine.setHotkeyState(key, true, "mobile-hotkey");
+        if (renderer?.render) renderer.render();
+        return;
+      }
+
+      const studyBtn = event.target.closest?.('[data-action="study-feature"]');
+      if (!studyBtn || studyBtn.disabled) return;
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      if (isAnyBlockingModalOpen()) return;
+      const target = studyBtn.dataset.target;
+      if (!["AImp", "AUpg", "ARec", "ARed"].includes(target)) return;
+      if (target !== "AImp" && !engine.state.unlocks?.[target]) return;
+
+      if (typeof studyBtn.setPointerCapture === "function") {
+        try { studyBtn.setPointerCapture(event.pointerId); } catch {}
+      }
+      // Mark this button so the trailing click from pointerup won't enqueue a duplicate Study
+      suppressedStudyClicks.set(studyBtn, Date.now());
+      studyBtn.classList.add("tes-study-btn--held");
+
+      // Immediately start the first Study once
+      const started = engine.startManualStudy(target, 1, { source: "button" });
+      if (!started) {
+        studyBtn.classList.remove("tes-study-btn--held");
+        return;
+      }
+
+      const holdState = { btn: studyBtn, target, timer: null, startedContinuous: false };
+      holdState.timer = setTimeout(() => {
+        holdState.timer = null;
+        if (!activeStudyHolds.has(event.pointerId)) return;
+        if (document.hidden || isAnyBlockingModalOpen() || (engine.state.ui?.activeTab || "energy") !== "energy" || (target !== "AImp" && !engine.state.unlocks?.[target])) {
+          stopStudyPointerHold(event.pointerId);
+          return;
+        }
+        holdState.startedContinuous = true;
+        engine.startContinuousStudy(target, "pointer");
+      }, 250);
+      activeStudyHolds.set(event.pointerId, holdState);
       if (renderer?.render) renderer.render();
     });
 
     appRoot.addEventListener("pointerup", (event) => {
       releaseHotkeyBtn(event.target.closest?.(".tes-mobile-hotkey-btn"));
+      stopStudyPointerHold(event.pointerId);
     });
     appRoot.addEventListener("pointercancel", (event) => {
       releaseHotkeyBtn(event.target.closest?.(".tes-mobile-hotkey-btn"));
+      stopStudyPointerHold(event.pointerId);
     });
     appRoot.addEventListener("lostpointercapture", (event) => {
       releaseHotkeyBtn(event.target.closest?.(".tes-mobile-hotkey-btn"));
+      stopStudyPointerHold(event.pointerId);
     });
     appRoot.addEventListener("contextmenu", (event) => {
-      if (event.target.closest?.(".tes-mobile-hotkey-btn")) {
+      if (event.target.closest?.(".tes-mobile-hotkey-btn") || event.target.closest?.('[data-action="study-feature"]')) {
         event.preventDefault();
       }
     });
+
+    window.addEventListener("pointerup", (event) => {
+      stopStudyPointerHold(event.pointerId);
+    });
+    window.addEventListener("pointercancel", (event) => {
+      stopStudyPointerHold(event.pointerId);
+    });
+    window.addEventListener("blur", () => {
+      stopAllStudyPointerHolds();
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        stopAllStudyPointerHolds();
+        engine.clearAllHotkeys();
+      }
+    });
+
+    // Expose click-suppression check to bindActions
+    appRoot.__tesConsumeSuppressedStudyClick = (btn) => {
+      const ts = suppressedStudyClicks.get(btn);
+      if (!ts) return false;
+      suppressedStudyClicks.delete(btn);
+      return Date.now() - ts < 10000;
+    };
   }
 }
 
@@ -243,6 +346,7 @@ function bindActions(app, engine, saveActions, config, renderer) {
           break;
         }
         if (engine.state.ui.activeTab !== tab) {
+          renderer?.stopStudyPointerHolds?.();
           engine.state.ui.activeTab = tab;
           if (tab === "devices") {
             if (engine.state.discovery && !engine.state.discovery.devicesVisited) {
@@ -385,9 +489,12 @@ function bindActions(app, engine, saveActions, config, renderer) {
 
       // 5. Algorithm Studies & Automation Toggles
       case "study-feature": {
+        if (app.__tesConsumeSuppressedStudyClick?.(target)) {
+          break;
+        }
         const feat = target.dataset.target;
         const count = parseInt(target.dataset.count || "1", 10);
-        const started = engine.startManualStudy(feat, count);
+        const started = engine.startManualStudy(feat, count, { source: event.isTrusted !== false ? "button" : null });
         if (started && event.isTrusted !== false) {
           renderer?.recordManualStudyClick?.(feat);
         }
@@ -802,6 +909,7 @@ function bindActions(app, engine, saveActions, config, renderer) {
           translateCopy("Delete all simulation progress? This cannot be undone.")
         );
         if (confirmed) {
+          renderer?.stopStudyPointerHolds?.();
           const result = engine.resetAllProgress();
           if (!result?.ok) {
             window.alert(translateCopy`Could not wipe progress: ${translateMessage(result?.error) || "storage error"}`);

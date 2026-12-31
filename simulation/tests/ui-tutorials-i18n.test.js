@@ -65,9 +65,10 @@ test("§UI.2: ML2 automation narrative triggers only upon purchasing ARec AutoCa
   const blockMatch = uiSrc.match(/if \(\s*!state\.narrative\.ml2AutomationCompleted[\s\S]*?showNarrativeModal\("ml2-automation"\)/);
   assert.ok(blockMatch, "ml2-automation trigger block must exist");
   const block = blockMatch[0];
-  assert.ok(block.includes("allocations?.ARec"), "Trigger must require ARec AutoCalculator purchase");
+  assert.ok(block.includes("arecAutoPurchased"), "Trigger must require legitimate ARec AutoCalculator purchase flag");
   assert.ok(!block.includes("0.4"), "Old 40% Data gate must be removed");
   assert.ok(!block.includes("chips?.owned"), "Earlier AutoCalculators must not trigger ml2-automation");
+  assert.ok(!block.includes("facilityOptimizations"), "Legacy SO0 gate must not block later ARec AutoCalculator purchase");
 
   // Migration: returning player owning ARec AutoCalculator must not get retroactive modal
   const migrated = normalizeState({

@@ -239,6 +239,7 @@ registerElement({
     if (state.discovery) {
       state.discovery.autoCalculatorHighlights ??= {};
       if (!state.discovery.autoCalculatorHighlights.ARec) state.discovery.autoCalculatorHighlights.ARec = 1;
+      if (!isForced) state.discovery.arecAutoPurchased = true;
     }
     if (!state.devices.chips.enabled) state.devices.chips.enabled = { AImp: true, AUpg: true, ARec: true, ARed: true };
     state.devices.chips.enabled.ARec = true;

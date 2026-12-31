@@ -55,7 +55,16 @@ test("Story history backfills legacy discoveries and filters out undiscovered or
     mechanicsDiscovered: ["backpropagator"],
     narrative: { introCompleted: true, iAmSpeedNotified: true },
   }, config);
-  assert.deepEqual(legacy.narrative.storyHistory, ["intro", "first-ml", "ml3-reveal", "backpropagation"]);
+  assert.deepEqual(legacy.narrative.storyHistory, [
+    "intro",
+    "first-aimp",
+    "aupg-discovery",
+    "arec-discovery",
+    "ml-online",
+    "first-ml",
+    "ml3-reveal",
+    "backpropagation",
+  ]);
   assert.equal(legacy.narrative.backpropagationPending, false);
   assert.equal(legacy.narrative.backpropagationHighlightPending, false);
 
