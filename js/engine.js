@@ -12,7 +12,7 @@
 
 import { big, bigMax, bigMin, toFiniteNumber, setGlobalNotation } from "./numeric.js";
 import { evaluateAchievements } from "./achievements.js";
-import { createInitialState, normalizeState, serializeState, serializeSnapshot, isDevicesUnlocked, hasAnyOwnedDevice, createInitialDiscoveryState, syncOpeningDiscoveries } from "./state.js";
+import { createInitialState, normalizeState, serializeState, serializeSnapshot, isDevicesUnlocked, hasAnyOwnedDevice, createInitialDiscoveryState, syncOpeningDiscoveries, OPENING_ML_ENERGY } from "./state.js";
 import { getElement, evaluateElement } from "./component-registry.js";
 import { defaultStatResolver } from "./stat-resolver.js";
 import { defaultEffectRegistry } from "./effect-registry.js";
@@ -829,6 +829,15 @@ export class GameEngine {
       this._emitMilestone("aupg_discovered", { ownedAImp: this.state.algorithms?.AImp?.owned ?? 0 });
     }
     if (!aRecWasUnlocked && u.ARec) {
+      if (this.state.narrative) {
+        if (this.state.narrative.aRecVariant == null) {
+          const alreadyEnough = big(this.state.energy ?? 0).gte(OPENING_ML_ENERGY) ||
+            big(this.state.stats?.highestStoredEnergy ?? 0).gte(OPENING_ML_ENERGY);
+          this.state.narrative.aRecVariant = alreadyEnough ? "energy-already-reached" : "default";
+        }
+        this.state.narrative.aRecDiscoveryCompleted = true;
+        recordStoryDiscovery(this.state, "arec-discovery");
+      }
       this._emitMilestone("arec_discovered", { ownedAUpg: this.state.algorithms?.AUpg?.owned ?? 0 });
     }
     if (!mlRevealed && this.state.discovery.machineLearningRevealed) {
@@ -1073,6 +1082,14 @@ export class GameEngine {
     this.save();
     this.notify();
     return valid;
+  }
+
+  toggleMilestonesExpanded() {
+    if (!this.state.ui) this.state.ui = {};
+    this.state.ui.milestonesExpanded = this.state.ui.milestonesExpanded === false;
+    this.save();
+    this.notify();
+    return this.state.ui.milestonesExpanded;
   }
 
   reassignTransistors(fromTarget, toTarget, count = 1) {
@@ -2841,6 +2858,10 @@ export class GameEngine {
     initial.settings = {
       ...initial.settings,
       ...(this.state.settings ?? {}),
+    };
+    initial.ui = {
+      ...initial.ui,
+      milestonesExpanded: this.state.ui?.milestonesExpanded !== false,
     };
     initial.mechanicsDiscovered = Array.isArray(this.state.mechanicsDiscovered)
       ? [...this.state.mechanicsDiscovered]
