@@ -13,7 +13,7 @@ import { formatEnergy, formatRate, formatInteger, formatNumber, formatDuration, 
 import { t, getLanguage, setLanguage, SUPPORTED_LANGUAGES, applyI18nAttributes, isPtBr, translateCopy, translateMessage } from "./i18n.js";
 import { selectNextNews } from "./news.js";
 import { ACHIEVEMENTS } from "./achievements.js";
-import { isDevicesUnlocked, isEnergyObjectiveRevealed, isMachineLearningRevealed, OPENING_STUDY_UNLOCK_COUNT, createInitialDiscoveryState } from "./state.js";
+import { isDevicesUnlocked, isEnergyObjectiveRevealed, isMachineLearningRevealed, OPENING_STUDY_UNLOCK_COUNT, OPENING_ML_ENERGY, createInitialDiscoveryState } from "./state.js";
 import {
   MECHANICS_CATEGORIES,
   getMechanicsCategoryLabel,
@@ -354,22 +354,72 @@ export function createRenderer(container, engine) {
   };
   const studyInfoTopics = new Set(["aimp", "aupg", "arec", "ared"]);
 
-  function getOpeningGuidance(state, requiredData) {
-    if (state.narrative?.introCompleted && !isEnergyObjectiveRevealed(state)) {
-      const { unlocks, discovery } = state;
-      const count = OPENING_STUDY_UNLOCK_COUNT;
+  function getOpeningGuidance(state, requiredData, currentData = 0) {
+    if (!state.narrative?.introCompleted) {
+      return t("voice.silent", null, "The mysterious voice remains silent...");
+    }
+    const { unlocks, discovery, algorithms, stats, narrative } = state;
+    const count = OPENING_STUDY_UNLOCK_COUNT;
+    const energyTargetStr = "5e-12 J";
+    const hasMlEnergy = big(state.energy ?? 0).gte(OPENING_ML_ENERGY) || big(stats?.highestStoredEnergy ?? 0).gte(OPENING_ML_ENERGY);
+    const hasARecCompleted = (algorithms?.ARec?.produced ?? 0) > 0 || (algorithms?.ARec?.owned ?? 0) > 0 || (stats?.studiesCompleted?.ARec ?? 0) > 0;
+
+    if (!isEnergyObjectiveRevealed(state)) {
       if (isMachineLearningRevealed(state)) {
-        return t("voice.ml", { data: formatInteger(requiredData) }, "Accumulate {data} Data and run Machine Learning.");
+        if (currentData >= requiredData) {
+          return t("voice.mlReady", null, "Machine Learning is ready.");
+        }
+        return t("voice.ml", { data: formatInteger(requiredData) }, "Accumulate {data} Data and perform Machine Learning.");
       }
       if (unlocks.ARec) {
-        if (state.algorithms.ARec.produced > 0) return t("voice.store", null, "Let the facility build up stored Energy.");
-        return t("voice.arec", { count }, "{count} Algorithm Upgrades let you attempt a Recalculation.");
+        if (!hasARecCompleted && !hasMlEnergy) {
+          return t("voice.arecAndEnergy", { energy: energyTargetStr }, "Perform an Algorithm Recalculation and reach {energy} Stored Energy.");
+        }
+        if (!hasARecCompleted) {
+          return t("voice.arecOnly", null, "Perform an Algorithm Recalculation.");
+        }
+        return t("voice.energyOnly", { energy: energyTargetStr }, "Reach {energy} Stored Energy.");
       }
-      if (unlocks.AUpg) return t("voice.aupg", { count }, "{count} Algorithm Improvements let you attempt an Upgrade.");
-      if (discovery.firstImprovementCompleted) return t("voice.crc", null, "The CRC produces Energy based on your algorithms. Keep improving them.");
-      return t("voice.first", null, "Start by improving the algorithm.");
+      if (unlocks.AUpg) {
+        if (!hasMlEnergy) {
+          return t("voice.aupgAndEnergy", { energy: energyTargetStr }, "Perform an Algorithm Upgrade and progress toward {energy} Stored Energy.");
+        }
+        return t("voice.aupgOnly", null, "Perform an Algorithm Upgrade.");
+      }
+      if (discovery.firstImprovementCompleted) {
+        return t("voice.accumulateAimp", { count }, "Accumulate {count} Algorithm Improvements.");
+      }
+      return t("voice.first", null, "Improve the algorithm.");
+    }
+
+    if (isDevicesUnlocked(state) && !discovery.devicesVisited) {
+      return t("voice.devices", null, "Take a look at your Devices.");
+    }
+    if (narrative?.ml3NarrativeCompleted && (state.facilityOptimizations ?? 0) === 0 && (stats?.totalFacilityOptimizations ?? 0) === 0) {
+      return t("voice.firstSo", null, "Perform your first Setup Optimization.");
     }
     return t("voice.silent", null, "The mysterious voice remains silent...");
+  }
+
+  function getNextMilestoneInfo(state, config) {
+    if (!isEnergyObjectiveRevealed(state)) {
+      return { label: t("milestone.label", null, "Next milestone"), value: "???" };
+    }
+    const targetEnergy = big(config.energyEraProgress?.targetStoredEnergy ?? 1e11);
+    if (big(state.energy ?? 0).lt(targetEnergy) && big(state.stats?.highestStoredEnergy ?? 0).lt(targetEnergy)) {
+      return {
+        label: t("milestone.label", null, "Next milestone"),
+        value: formatEnergy(targetEnergy, 0, state.settings?.notation),
+      };
+    }
+    if (state.science?.unlocked && !state.science?.milestone1e62Reached) {
+      const genThresh = big(config.science?.generatorEnergyThreshold ?? 1e62);
+      return {
+        label: t("milestone.label", null, "Next milestone"),
+        value: formatEnergy(genThresh, 0, state.settings?.notation),
+      };
+    }
+    return null;
   }
 
   function dismissHotkeyHint() {
@@ -392,11 +442,12 @@ export function createRenderer(container, engine) {
     const isMobile = (typeof window !== "undefined" && (window.innerWidth || 1280) <= 860);
     const plural = t(`hint.plural.${target}`, null, meta.plural);
     const key = getHotkey(engine.state, meta.key);
-    const msg = isMobile
-      ? t("hint.mobile", { key, plural }, `Hint: Press and hold ${key} on the bottom bar to continuously study ${meta.plural}.`)
-      : t("hint.desktop", { key, plural }, `Hint: Hold ${key} to continuously study ${meta.plural}.`);
+    const keyHtml = `<kbd class="tes-hotkey-hint">${key}</kbd>`;
+    const msgHtml = isMobile
+      ? t("hint.mobile", { key: keyHtml, plural }, `Hint: Press and hold ${keyHtml} on the bottom bar to continuously perform ${meta.plural}.`)
+      : t("hint.desktop", { key: keyHtml, plural }, `Hint: You can also hold ${keyHtml} to continuously perform ${meta.plural}.`);
     const msgEl = hintEl.querySelector('[data-field="hotkey-hint-text"]');
-    if (msgEl) msgEl.textContent = msg;
+    if (msgEl) msgEl.innerHTML = msgHtml;
 
     hintEl.style.display = "flex";
     hintEl.classList.add("tes-hotkey-hint-toast--visible");
@@ -435,23 +486,25 @@ export function createRenderer(container, engine) {
     if (hotkeyHintTimer) clearTimeout(hotkeyHintTimer);
     hotkeyHintTimer = setTimeout(() => {
       dismissHotkeyHint();
-    }, 6000);
+    }, 8000);
     engine._emitMilestone?.("hotkey_hint_shown", { target, key, device: isMobile ? "mobile" : "desktop" });
   }
 
-  function recordManualStudyClick(target = "AImp") {
-    const st = engine.state;
-    if (!st) return;
-    if (!st.discovery) st.discovery = createInitialDiscoveryState();
-    const d = st.discovery;
-    if (d.hotkeyHintShown || d.holdToStudyUsed) return;
-    d.manualStudyClicks = (d.manualStudyClicks ?? 0) + 1;
-    if (d.manualStudyClicks >= 5) {
-      d.hotkeyHintShown = true;
-      showHotkeyHint(target);
-      engine.save?.();
-
+  function flushPendingHotkeyHint() {
+    if (!engine.pendingHotkeyHintTarget) return;
+    if (activeNarrativeMilestone || activeTutorialArticleId || activeDrawer || storySelection ||
+        scienceController?.isPlanning() || challengesController?.hasOpenModal() ||
+        globalThis.__TES_TELEMETRY__?.isModalOpen?.() || document.querySelector("dialog[open]")) {
+      return;
     }
+    const target = engine.pendingHotkeyHintTarget;
+    engine.pendingHotkeyHintTarget = null;
+    showHotkeyHint(target);
+  }
+
+  function recordManualStudyClick() {
+    // Hotkey hint now counts successfully completed manual Studies in GameEngine._executeSingleStudyCompletion.
+    flushPendingHotkeyHint();
   }
 
   function triggerDiscoveryHighlight(el, badgeText = "NEW", duration = 2600) {
@@ -573,12 +626,14 @@ export function createRenderer(container, engine) {
 
     const upgWasHighlighted = d.aUpgUnlocked;
     const recWasHighlighted = d.aRecUnlocked;
-    tryFire("aUpgUnlocked", aUpgUnlocked, activeTab === "energy" ? dom?.aupgRow : null, "NEW");
-    tryFire("aRecUnlocked", aRecUnlocked, activeTab === "energy" ? dom?.arecRow : null, "NEW");
+    const aUpgReadyToHighlight = aUpgUnlocked && (state.challenges?.active || state.narrative?.aUpgDiscoveryCompleted);
+    const aRecReadyToHighlight = aRecUnlocked && (state.challenges?.active || state.narrative?.aRecDiscoveryCompleted);
+    tryFire("aUpgUnlocked", aUpgReadyToHighlight, activeTab === "energy" ? dom?.aupgRow : null, "NEW");
+    tryFire("aRecUnlocked", aRecReadyToHighlight, activeTab === "energy" ? dom?.arecRow : null, "NEW");
     if (!upgWasHighlighted && d.aUpgUnlocked && aImpOwned >= convCost) d.aUpgAfforded = true;
     if (!recWasHighlighted && d.aRecUnlocked && aUpgOwned >= convCost) d.aRecAfforded = true;
-    tryFire("aUpgAfforded", aUpgUnlocked && aImpOwned >= convCost, activeTab === "energy" ? container.querySelector("#study-row-aupg") : null, "AVAILABLE");
-    tryFire("aRecAfforded", aRecUnlocked && aUpgOwned >= convCost, activeTab === "energy" ? dom?.arecRow : null, "AVAILABLE");
+    tryFire("aUpgAfforded", aUpgReadyToHighlight && aImpOwned >= convCost, activeTab === "energy" ? container.querySelector("#study-row-aupg") : null, "AVAILABLE");
+    tryFire("aRecAfforded", aRecReadyToHighlight && aUpgOwned >= convCost, activeTab === "energy" ? dom?.arecRow : null, "AVAILABLE");
     tryFire("soVisible", soVisible, activeTab === "energy" ? dom?.foCard : null, "NEW");
     tryFire("aRedUnlocked", aRedUnlocked, activeTab === "energy" ? dom?.aredRow : null, "NEW");
     tryFire("aRedAfforded", aRedUnlocked && aRecOwned >= convCost, activeTab === "energy" ? dom?.aredRow : null, "AVAILABLE");
@@ -719,9 +774,16 @@ export function createRenderer(container, engine) {
     isNarrativePreview = isPreview;
     showingNarrativeEpilogue = false;
     narrativeOpenedAt = Date.now();
-    // Clear held hotkeys so holding A/U/R/G/T/M stops immediately and never dismisses modal
+    // Clear held hotkeys & pointer holds so holding A/U/R/G/T/M or a Study button stops immediately and never dismisses modal
     if (!isPreview) {
+      render.stopStudyPointerHolds?.();
       engine.clearAllHotkeys?.();
+      if (milestone === "arec-discovery" && engine.state?.narrative && engine.state.narrative.aRecVariant == null) {
+        const alreadyEnough = big(engine.state.energy ?? 0).gte(OPENING_ML_ENERGY) ||
+          big(engine.state.stats?.highestStoredEnergy ?? 0).gte(OPENING_ML_ENERGY);
+        engine.state.narrative.aRecVariant = alreadyEnough ? "energy-already-reached" : "default";
+        engine.save?.();
+      }
       if (milestone === "backpropagation") {
         engine.state.narrative.backpropagationPending = false;
         engine.save();
@@ -813,21 +875,47 @@ export function createRenderer(container, engine) {
       }
     }
 
-    const openBeyondTutorial = targetMilestone === "ml3-reveal" && !isNarrativePreview;
+    const wasPreview = isNarrativePreview;
+    const finishedMilestone = targetMilestone;
     activeNarrativeMilestone = null;
     narrativePage = 0;
     isNarrativePreview = false;
-    if (openBeyondTutorial) {
+
+    if (!wasPreview) {
       const disc = ensureTutorialMaps(engine.state);
-      disc.tutorialsUnlocked.beyondMl = true;
-      disc.tutorialsAutoOpened.beyondMl = true;
-      syncDiscoveredMechanics(engine.state, engine.config);
-      if (engine.state.settings?.autoOpenTutorials !== false) {
-        showTutorialModal("tutorial-beyond-ml");
-      } else {
-        triggerDiscoveryHighlight(dom?.foCard, "");
+      let discChanged = false;
+      if (finishedMilestone === "intro" && !disc.tutorialsUnlocked.gettingStarted) {
+        disc.tutorialsUnlocked.gettingStarted = true;
+        disc.tutorialsAutoOpened.gettingStarted = true;
+        discChanged = true;
+      } else if (finishedMilestone === "first-ml" && !disc.tutorialsUnlocked.energyOrData) {
+        disc.tutorialsUnlocked.energyOrData = true;
+        disc.tutorialsAutoOpened.energyOrData = true;
+        discChanged = true;
+      } else if (finishedMilestone === "first-devices" && !disc.tutorialsUnlocked.infrastructure) {
+        disc.tutorialsUnlocked.infrastructure = true;
+        disc.tutorialsAutoOpened.infrastructure = true;
+        discChanged = true;
+      } else if (finishedMilestone === "first-transistor-board" && !disc.tutorialsUnlocked.transistors) {
+        disc.tutorialsUnlocked.transistors = true;
+        disc.tutorialsAutoOpened.transistors = true;
+        discChanged = true;
+      } else if (finishedMilestone === "ml3-reveal") {
+        disc.tutorialsUnlocked.beyondMl = true;
+        disc.tutorialsAutoOpened.beyondMl = true;
+        discChanged = true;
+        triggerDiscoveryHighlight(dom?.foCard, t("common.new", null, "NEW"));
+      } else if (finishedMilestone === "ml-online") {
+        if (dom?.mlCard) {
+          const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+          dom.mlCard.scrollIntoView?.({ behavior: reduced ? "auto" : "smooth", block: "center" });
+          triggerDiscoveryHighlight(dom.mlCard, t("common.new", null, "NEW"));
+        }
       }
-      engine.save?.();
+      if (discChanged) {
+        syncDiscoveredMechanics(engine.state, engine.config);
+        engine.save?.();
+      }
     }
   }
 
@@ -841,17 +929,51 @@ export function createRenderer(container, engine) {
       showNarrativeModal("intro");
       return;
     }
+    if (state.discovery?.firstImprovementCompleted && !state.narrative.firstAImpCompleted) {
+      showNarrativeModal("first-aimp");
+      return;
+    }
+    if (state.unlocks?.AUpg && !state.narrative.aUpgDiscoveryCompleted && !state.challenges?.active) {
+      showNarrativeModal("aupg-discovery");
+      return;
+    }
+    if (state.unlocks?.ARec && !state.narrative.aRecDiscoveryCompleted && !state.challenges?.active) {
+      showNarrativeModal("arec-discovery");
+      return;
+    }
+    if (
+      isMachineLearningRevealed(state) &&
+      !state.narrative.mlOnlineCompleted &&
+      !isEnergyObjectiveRevealed(state) &&
+      !state.challenges?.active
+    ) {
+      showNarrativeModal("ml-online");
+      return;
+    }
     if (isPendingFirstMlNarrative(state) && isEnergyObjectiveRevealed(state)) {
       showNarrativeModal("first-ml");
       return;
     }
     if (
+      isDevicesUnlocked(state) &&
+      state.discovery?.devicesVisited &&
+      !state.narrative.firstDevicesCompleted
+    ) {
+      showNarrativeModal("first-devices");
+      return;
+    }
+    if (
+      state.devices?.transistorBoard?.owned &&
+      state.discovery?.firstTransistorBoardGranted &&
+      !state.narrative.firstTransistorBoardCompleted
+    ) {
+      showNarrativeModal("first-transistor-board");
+      return;
+    }
+    if (
       !state.narrative.ml2AutomationCompleted &&
-      (state.devices?.chips?.allocations?.ARec ?? 0) >= 1 &&
-      !state.devices?.chips?.freePersistent?.ARec &&
-      (state.facilityOptimizations ?? 0) === 0 &&
-      !state.science?.unlocked &&
-      (state.science?.synthesisCount ?? 0) === 0
+      state.discovery?.arecAutoPurchased &&
+      !state.devices?.chips?.freePersistent?.ARec
     ) {
       showNarrativeModal("ml2-automation");
       return;
@@ -919,6 +1041,8 @@ export function createRenderer(container, engine) {
     if (storySelection || activeNarrativeMilestone || activeTutorialArticleId || activeDrawer ||
         scienceController?.isPlanning() || challengesController?.hasOpenModal() ||
         globalThis.__TES_TELEMETRY__?.isModalOpen?.()) return;
+    render.stopStudyPointerHolds?.();
+    engine.clearAllHotkeys?.();
 
     storySelection = { id: engine.state.narrative.storyHistory.at(-1) ?? null, page: 0 };
     renderStory();
@@ -975,13 +1099,13 @@ export function createRenderer(container, engine) {
   function ensureTutorialMaps(state) {
     if (!state.discovery) state.discovery = createInitialDiscoveryState();
     if (!state.discovery.tutorialsUnlocked) {
-      state.discovery.tutorialsUnlocked = { gettingStarted: false, energyOrData: false, infrastructure: false, transistors: false };
+      state.discovery.tutorialsUnlocked = { beyondMl: false, gettingStarted: false, energyOrData: false, infrastructure: false, transistors: false };
     }
     if (!state.discovery.tutorialsViewed) {
-      state.discovery.tutorialsViewed = { gettingStarted: false, energyOrData: false, infrastructure: false, transistors: false };
+      state.discovery.tutorialsViewed = { beyondMl: false, gettingStarted: false, energyOrData: false, infrastructure: false, transistors: false };
     }
     if (!state.discovery.tutorialsAutoOpened) {
-      state.discovery.tutorialsAutoOpened = { gettingStarted: false, energyOrData: false, infrastructure: false, transistors: false };
+      state.discovery.tutorialsAutoOpened = { beyondMl: false, gettingStarted: false, energyOrData: false, infrastructure: false, transistors: false };
     }
     return state.discovery;
   }
@@ -991,6 +1115,8 @@ export function createRenderer(container, engine) {
     if (!meta) return false;
     // Never overlap narrative modals; narrative always has priority
     if (activeNarrativeMilestone || storySelection || isPendingFirstMlNarrative(engine.state)) return false;
+    render.stopStudyPointerHolds?.();
+    engine.clearAllHotkeys?.();
     const overlay = dom?.tutorialOverlay || container.querySelector("#tutorial-modal-overlay");
     const titleEl = dom?.tutorialTitle || container.querySelector("#tutorial-modal-title");
     const pillEl = dom?.tutorialPill || container.querySelector("#tutorial-modal-pill");
@@ -1039,6 +1165,14 @@ export function createRenderer(container, engine) {
     return activeTutorialArticleId !== null;
   }
 
+  const NARRATIVE_REPLACED_TUTORIALS = new Set([
+    "gettingStarted",
+    "energyOrData",
+    "infrastructure",
+    "transistors",
+    "beyondMl",
+  ]);
+
   function checkTutorialTriggers(state) {
     if (!state || !state.narrative) return;
     // Never overlap active or pending narrative modals, or another open tutorial modal
@@ -1048,7 +1182,7 @@ export function createRenderer(container, engine) {
     const disc = ensureTutorialMaps(state);
     const autoEnabled = state.settings?.autoOpenTutorials !== false;
 
-    const maybeOpen = (tutKey, articleId, condition) => {
+    const maybeUnlock = (tutKey, articleId, condition) => {
       if (!condition) return false;
       let changed = false;
       if (!disc.tutorialsUnlocked[tutKey]) {
@@ -1056,10 +1190,18 @@ export function createRenderer(container, engine) {
         changed = true;
         syncDiscoveredMechanics(state, engine.config);
       }
+      if (NARRATIVE_REPLACED_TUTORIALS.has(tutKey)) {
+        // Replaced by narrative scenes: unlock article in Mechanics Guide without auto-opening a modal or marking viewed.
+        if (!disc.tutorialsAutoOpened[tutKey]) {
+          disc.tutorialsAutoOpened[tutKey] = true;
+          changed = true;
+        }
+        if (changed) engine.save?.();
+        return false;
+      }
       if (!disc.tutorialsAutoOpened[tutKey] && autoEnabled && !activeDrawer) {
         disc.tutorialsAutoOpened[tutKey] = true;
         disc.tutorialsViewed[tutKey] = true;
-        // Dedicated lightweight tutorial modal (NEVER auto-opens Mechanics Guide)
         const shown = showTutorialModal(articleId);
         engine.save?.();
         return shown;
@@ -1070,37 +1212,30 @@ export function createRenderer(container, engine) {
       return false;
     };
 
-    // Tutorial 1 — Getting Started: after dismissing initial Facility Awakening narrative
-    if (maybeOpen("gettingStarted", "tutorial-getting-started", Boolean(state.narrative.introCompleted))) {
-      return;
-    }
-    // Tutorial 2 — Energy or Data?: after first successful ML and its narrative modal is dismissed
-    if (maybeOpen(
+    maybeUnlock("gettingStarted", "tutorial-getting-started", Boolean(state.narrative.introCompleted));
+    maybeUnlock(
       "energyOrData",
       "tutorial-energy-or-data",
       Boolean(
         state.narrative.firstMlCompleted &&
         ((state.computerLevel ?? 1) >= 2 || (state.stats?.highestComputerLevel ?? 1) >= 2 || (state.stats?.totalMachineLearnings ?? 0) >= 1)
       ),
-    )) {
-      return;
-    }
-    // Tutorial 3 — Building Your Infrastructure: upon opening Devices tab for the first time
-    if (maybeOpen(
+    );
+    maybeUnlock(
       "infrastructure",
       "tutorial-infrastructure",
-      Boolean(state.ui?.activeTab === "devices" || state.discovery?.devicesVisited),
-    )) {
-      return;
-    }
-    // Tutorial 4 — Transistors: immediately after first Transistor Board purchase
-    if (maybeOpen(
+      Boolean(state.narrative.firstDevicesCompleted || state.discovery?.devicesVisited),
+    );
+    maybeUnlock(
       "transistors",
       "tutorial-transistors",
-      Boolean(state.discovery?.firstTransistorBoardGranted || state.devices?.transistorBoard?.owned),
-    )) {
-      return;
-    }
+      Boolean(state.narrative.firstTransistorBoardCompleted || state.discovery?.firstTransistorBoardGranted || state.devices?.transistorBoard?.owned),
+    );
+    maybeUnlock(
+      "beyondMl",
+      "tutorial-beyond-ml",
+      Boolean(state.narrative.ml3NarrativeCompleted),
+    );
   }
 
   function render() {
@@ -1284,6 +1419,10 @@ export function createRenderer(container, engine) {
               </div>
             </div>
             <p class="tes-voice-guidance" data-field="voice-guidance" role="status"></p>
+            <p class="tes-next-milestone" data-field="next-milestone">
+              <span data-field="next-milestone-label">Next milestone</span>
+              <strong class="tabular" data-field="next-milestone-value">???</strong>
+            </p>
           </aside>
 
           <!-- 2. ACTIVE TAB CONTAINER -->
@@ -2344,6 +2483,9 @@ export function createRenderer(container, engine) {
       aupgRow: container.querySelector("#study-row-aupg"),
       aupgUnit: container.querySelector("#study-unit-aupg"),
       voiceGuidance: container.querySelector('[data-field="voice-guidance"]'),
+      nextMilestone: container.querySelector('[data-field="next-milestone"]'),
+      nextMilestoneLabel: container.querySelector('[data-field="next-milestone-label"]'),
+      nextMilestoneValue: container.querySelector('[data-field="next-milestone-value"]'),
       aupgTitle: container.querySelector('[data-field="aupg-title"]'),
       aupgDur: container.querySelector('[data-field="aupg-dur"]'),
       aupgDesc: container.querySelector('[data-field="aupg-desc"]'),
@@ -2576,9 +2718,10 @@ export function createRenderer(container, engine) {
     dataCard.hidden = !mlRevealed;
     dom.mlCard.hidden = !mlRevealed;
     const panelStatus = dom.mlCard.querySelector('[data-field="ml-panel-status"]');
-    const lowPowerPanel = mlRevealed && !isEnergyObjectiveRevealed(state);
-    panelStatus.classList.toggle("tes-ml-panel--powered", lowPowerPanel);
-    setElText(panelStatus, lowPowerPanel ? translateCopy("LOW POWER") : t("ml.eyebrow", null, "COMPUTER LEARNING"));
+    if (panelStatus) {
+      panelStatus.classList.remove("tes-ml-panel--powered");
+      setElText(panelStatus, t("ml.eyebrow", null, "COMPUTER LEARNING"));
+    }
 
     // 1. Facility Rail Values (Always visible on all screens)
     const compLevel = state.computerLevel ?? 1;
@@ -2594,8 +2737,16 @@ export function createRenderer(container, engine) {
       dom.railDataFraction,
       `${formatInteger(currentData)} / ${formatInteger(reqData)}`,
     );
-    const guidance = getOpeningGuidance(state, reqData);
+    const guidance = getOpeningGuidance(state, reqData, currentData);
     setElText(dom.voiceGuidance, guidance);
+    const milestoneInfo = getNextMilestoneInfo(state, config);
+    if (dom.nextMilestone) {
+      dom.nextMilestone.hidden = !milestoneInfo;
+      if (milestoneInfo) {
+        setElText(dom.nextMilestoneLabel, milestoneInfo.label);
+        setElText(dom.nextMilestoneValue, milestoneInfo.value);
+      }
+    }
     const dataRatio = Math.min(100, Math.max(0, (currentData / reqData) * 100));
     if (dom.railDataBar) {
       const ratioStr = `${dataRatio.toFixed(1)}%`;
@@ -2645,6 +2796,7 @@ export function createRenderer(container, engine) {
     // Narrative Milestone Triggers Check (Part 2) & Progressive Tutorials
     checkNarrativeTriggers(state);
     checkTutorialTriggers(state);
+    flushPendingHotkeyHint();
     const firstStudyButton = dom.aimpStudyBtn;
     if (firstStudyButton) {
       const firstStudyPending = state.narrative.introCompleted && !state.discovery.firstImprovementCompleted;
@@ -3540,16 +3692,18 @@ export function createRenderer(container, engine) {
 
     // Algorithm Recalculation
     if (dom.arecRow) {
-      if (dom.arecUnit) dom.arecUnit.style.display = state.unlocks?.ARec || state.devMode ? "flex" : "none";
-      if (dom.arecRow.style.display !== "flex")
-        dom.arecRow.style.display = "flex";
-
       const isArecUnlocked = Boolean(
         state.unlocks?.ARec ||
         (state.computerLevel ?? 1) >= 2 ||
         (state.facilityOptimizations ?? 0) >= 1
       );
       const showArecStudyBtn = isArecUnlocked || Boolean(state.devMode);
+      if (dom.arecUnit) {
+        const wantUnitDisp = showArecStudyBtn ? "flex" : "none";
+        if (dom.arecUnit.style.display !== wantUnitDisp) dom.arecUnit.style.display = wantUnitDisp;
+      }
+      const wantRowDisp = showArecStudyBtn ? "flex" : "none";
+      if (dom.arecRow.style.display !== wantRowDisp) dom.arecRow.style.display = wantRowDisp;
       const aRecCanAffordNow = (state.algorithms?.AUpg?.owned ?? 0) >= convCost;
       if (isArecUnlocked && aRecCanAffordNow && !state.studyAffordedThisSo.ARec) {
         state.studyAffordedThisSo.ARec = true;
@@ -6536,6 +6690,8 @@ export function createRenderer(container, engine) {
   };
   render.openDrawer = (drawerName) => {
     if (activeDrawer !== drawerName) {
+      render.stopStudyPointerHolds?.();
+      engine.clearAllHotkeys?.();
       activeDrawer = drawerName;
       lastActiveDrawer = null;
       render();

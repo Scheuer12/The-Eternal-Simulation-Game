@@ -181,22 +181,14 @@ function createArticleDefinitions() {
       title: "Getting Started",
       keywords: "tutorial getting started energy data xp machine learning first objective",
       isDiscovered: (state) => Boolean(state?.discovery?.tutorialsUnlocked?.gettingStarted),
-      render: (state, config) => {
-        const example = calculateAlgorithmStrengths(1, config).AImp;
-        const rate = formatRate(example, 2, state.settings?.notation);
-        const decimal = new Intl.NumberFormat(isPtBr() ? "pt-BR" : "en", {
-          maximumFractionDigits: 20, useGrouping: false,
-        }).format(example);
-        return `
+      render: (state) => `
         <div class="tes-mech-tutorial-body">
           <p>${t("tut.gettingStarted.p1", null, "Your facility generates Energy through algorithms. Performing Studies improves these algorithms, increasing Energy production.")}</p>
-          <p>${t("tut.gettingStarted.p2", { rate, decimal }, "After your first Algorithm Improvement, the starting CRC rate is <strong>{rate}</strong>, or <strong>{decimal} J per second</strong>.")}</p>
           <p>${t("tut.gettingStarted.p3", null, "<strong>Your first objective: improve the algorithm.</strong>")}</p>
-          <p>${t("tut.gettingStarted.p4", null, "Use \"?\" icons to learn more.")}</p>
+          <p>${t("tut.gettingStarted.p4", null, "Use the \"?\" buttons or the Mechanics Guide to learn more.")}</p>
         </div>
         ${renderTutorialFooter(state)}
-        `;
-      },
+      `,
     },
     {
       id: "tutorial-energy-or-data",
@@ -207,13 +199,23 @@ function createArticleDefinitions() {
       keywords: "tutorial energy data conversion machine learning study level",
       isDiscovered: (state) => Boolean(state?.discovery?.tutorialsUnlocked?.energyOrData),
       render: (state, config) => {
-        const conv = formatInteger(calculateEffectiveConversionFactor(state, config));
+        const convNum = calculateEffectiveConversionFactor(state, config);
+        const conv = formatInteger(convNum);
+        const ramBonus = calculateRamAImpBonus(state, config);
+        const s3Mult = hasSciencePerk(state, "s3") ? (config.science?.perks?.s3ConversionDataMult ?? 1.5) : 1;
+        const inData = convNum * (config.dataXP?.aImpData ?? 1) * (1 + ramBonus) * s3Mult;
+        const outData = (config.dataXP?.aUpgData ?? 9) * s3Mult;
+        const tradeOffNote = outData >= inData
+          ? t("tut.energyOrData.p3Mod", null, "With your current modifiers, converting algorithms no longer reduces your available Data. <strong>More Energy means better Devices. More Data means faster leveling.</strong>")
+          : t("tut.energyOrData.p3", null, "However, converting algorithms also reduces your available Data.");
         return `
           <div class="tes-mech-tutorial-body">
             <p>${t("tut.energyOrData.p1", null, "Machine Learning resets your Studies but makes your algorithms more powerful.")}</p>
-            <p>${t("tut.energyOrData.p2", { conv }, `Each ${conv} studies of one type can be converted into a higher tier study (or in other words, each higher-tier Study <em>costs</em> ${conv} algorithms from the previous tier). A higher tier study is way better for energy production. How much better, depends on your facility level (MLs).`)}</p>
-            <p>${t("tut.energyOrData.p3", null, "However, converting algorithms can reduce your available Data. <strong>More Energy means better Devices. More Data means faster leveling.</strong> Finding the right balance at each moment is up to you.")}</p>
-            <p>${t("tut.energyOrData.p4", null, "Use \"?\" icons to learn more.")}</p>
+            <p>${t("tut.energyOrData.p2", { conv }, `Each higher-tier Study consumes ${conv} algorithms from the previous tier but generates significantly more Energy. The higher your Facility Level, the greater this advantage becomes.`)}</p>
+            <p>${tradeOffNote}</p>
+            ${outData >= inData ? "" : `<p>${t("tut.energyOrData.p4b", null, "<strong>More Energy means better Devices. More Data means faster leveling.</strong>")}</p>`}
+            <p>${t("tut.energyOrData.p5", null, "Finding the right balance at each moment is up to you.")}</p>
+            <p>${t("tut.energyOrData.p4", null, "Use the \"?\" buttons or the Mechanics Guide to learn more.")}</p>
           </div>
           ${renderTutorialFooter(state)}
         `;
@@ -234,7 +236,7 @@ function createArticleDefinitions() {
           <p>${t("tut.infrastructure.p3", null, "<strong>Transistor Board</strong> — Allows you to install Transistors to accelerate specific Studies.")}</p>
           <p>${t("tut.infrastructure.p4", null, "<strong>Microprocessors</strong> — Amplify the effects of Transistors.")}</p>
           <p>${t("tut.infrastructure.p5", null, "<strong>Capacitors</strong> — Increase Energy production throughout the algorithm chain.")}</p>
-          <p>${t("tut.infrastructure.p6", null, "Experiment with different setups and use the <strong>?</strong> icons to learn more.")}</p>
+          <p>${t("tut.infrastructure.p6", null, "Experiment with different setups and use the \"?\" buttons or the Mechanics Guide to learn more.")}</p>
         </div>
         ${renderTutorialFooter(state)}
       `,

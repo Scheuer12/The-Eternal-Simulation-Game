@@ -240,6 +240,19 @@ export class GameEngine {
     this.autoSaveTimer = 0;
     this.heldHotkeys = new Set();
     this.continuousStudyTargets = new Set();
+    this.continuousStudySources = {
+      AImp: new Set(),
+      AUpg: new Set(),
+      ARec: new Set(),
+      ARed: new Set(),
+    };
+    this.studyButtonQueues = {
+      AImp: 0,
+      AUpg: 0,
+      ARec: 0,
+      ARed: 0,
+    };
+    this.pendingHotkeyHintTarget = null;
     this._synthesizing = false;
     this._synthesisSnapshot = null;
     this.chipTimers = {
@@ -579,9 +592,15 @@ export class GameEngine {
       let guard = 0;
       while (study.elapsed >= effectiveDur && guard < 10000) {
         guard += 1;
-        const success = this._executeSingleStudyCompletion(target);
+        const fromButtonQueue = (this.studyButtonQueues?.[target] ?? 0) > 0 && (this.state.studyQueues?.[target] ?? 0) > 0;
+        const fromPointerHold = Boolean(this.continuousStudySources?.[target]?.has("pointer"));
+        const fromManualStudyButton = fromButtonQueue || fromPointerHold;
+        const success = this._executeSingleStudyCompletion(target, { fromManualStudyButton });
         if (success) {
           study.elapsed -= effectiveDur;
+          if (fromButtonQueue) {
+            this.studyButtonQueues[target] = Math.max(0, (this.studyButtonQueues[target] ?? 0) - 1);
+          }
           if (this.state.studyQueues[target] > 0) {
             this.state.studyQueues[target] -= 1;
           }
@@ -678,10 +697,27 @@ export class GameEngine {
     }
   }
 
-  _executeSingleStudyCompletion(target) {
+  _recordManualButtonCompletion(target) {
+    if (!this.state.discovery) this.state.discovery = createInitialDiscoveryState();
+    const d = this.state.discovery;
+    if (d.hotkeyHintShown || d.holdToStudyUsed) return;
+    d.manualStudyClicks = (d.manualStudyClicks ?? 0) + 1;
+    if (d.manualStudyClicks >= 5) {
+      d.hotkeyHintShown = true;
+      this.pendingHotkeyHintTarget = target;
+      this._emitMilestone("fifth_manual_study", { target, count: d.manualStudyClicks });
+      this.save?.();
+    }
+  }
+
+  _executeSingleStudyCompletion(target, { fromManualStudyButton = false } = {}) {
     const factor = calculateEffectiveConversionFactor(this.state, this.config);
 
     if (target === "AImp") {
+      const wasFirstAImp = !this.state.discovery?.firstImprovementCompleted && (this.state.algorithms.AImp.produced ?? 0) === 0;
+      if (wasFirstAImp && this.state.narrative && this.state.narrative.firstAImpRate == null) {
+        this.state.narrative.firstAImpRate = this.config.economy?.algorithmBaseStrength ?? 1e-15;
+      }
       this.state.algorithms.AImp.owned += 1;
       this.state.algorithms.AImp.produced += 1;
       if (this.state.stats?.studiesCompleted) {
@@ -690,6 +726,9 @@ export class GameEngine {
       if (this.state.studyImproves?.AImp) {
         this.state.studyImproves.AImp.completions += 1;
       }
+      this._emitMilestone("first_aimp", { owned: this.state.algorithms.AImp.owned });
+      this._emitMilestone("first_manual_study", { target });
+      if (fromManualStudyButton) this._recordManualButtonCompletion(target);
       this.statResolver.invalidateCache();
       return true;
     }
@@ -714,6 +753,7 @@ export class GameEngine {
       this._emitMilestone("first_manual_study", { target });
       if (target === "AUpg") this._emitMilestone("first_aupg", { owned: this.state.algorithms.AUpg.owned });
       if (target === "ARec") this._emitMilestone("first_arec_study", { owned: this.state.algorithms.ARec.owned });
+      if (fromManualStudyButton) this._recordManualButtonCompletion(target);
       this.statResolver.invalidateCache();
       return true;
     }
@@ -782,8 +822,21 @@ export class GameEngine {
     }
     const firstImprovement = this.state.discovery.firstImprovementCompleted;
     const mlRevealed = this.state.discovery.machineLearningRevealed;
+    const aUpgWasUnlocked = Boolean(u.AUpg);
+    const aRecWasUnlocked = Boolean(u.ARec);
     syncOpeningDiscoveries(this.state);
+    if (!aUpgWasUnlocked && u.AUpg) {
+      this._emitMilestone("aupg_discovered", { ownedAImp: this.state.algorithms?.AImp?.owned ?? 0 });
+    }
+    if (!aRecWasUnlocked && u.ARec) {
+      this._emitMilestone("arec_discovered", { ownedAUpg: this.state.algorithms?.AUpg?.owned ?? 0 });
+    }
+    if (!mlRevealed && this.state.discovery.machineLearningRevealed) {
+      this._emitMilestone("ml_discovered", { ownedARec: this.state.algorithms?.ARec?.owned ?? 0 });
+    }
     if (firstImprovement !== this.state.discovery.firstImprovementCompleted ||
+        aUpgWasUnlocked !== Boolean(u.AUpg) ||
+        aRecWasUnlocked !== Boolean(u.ARec) ||
         mlRevealed !== this.state.discovery.machineLearningRevealed) this.save();
     if (!u.ARed && (this.state.facilityOptimizations ?? 0) >= 2) {
       u.ARed = true;
@@ -806,14 +859,21 @@ export class GameEngine {
   // COMMANDS & USER ACTIONS
   // ==========================================================================
 
-  startManualStudy(target, count = 1) {
+  startManualStudy(target, count = 1, { source = null } = {}) {
     if (!["AImp", "AUpg", "ARec", "ARed"].includes(target)) return false;
     if (target === "AUpg" && !this.state.unlocks.AUpg) return false;
     if (target === "ARec" && !this.state.unlocks.ARec) return false;
     if (target === "ARed" && !this.state.unlocks.ARed) return false;
 
     const k = Math.max(1, Math.floor(count ?? 1));
+    if (this.state.stats?.studiesCompleted?.[target] === 0) {
+      if (this.studyButtonQueues) this.studyButtonQueues[target] = 0;
+    }
     this.state.studyQueues[target] = (this.state.studyQueues[target] ?? 0) + k;
+    if (source === "button") {
+      if (!this.studyButtonQueues) this.studyButtonQueues = { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 };
+      this.studyButtonQueues[target] = Math.min(this.state.studyQueues[target], (this.studyButtonQueues[target] ?? 0) + k);
+    }
     if (!this.state.manualStudies) {
       this.state.manualStudies = {
         AImp: { active: false, elapsed: 0 },
@@ -837,7 +897,9 @@ export class GameEngine {
       if (this.state.manualStudies?.[target]) {
         this.state.manualStudies[target].active = false;
       }
+      this.continuousStudySources?.[target]?.clear?.();
       this.continuousStudyTargets.delete(target);
+      if (this.studyButtonQueues) this.studyButtonQueues[target] = 0;
       const anyActive = Object.values(this.state.manualStudies ?? {}).some((s) => s.active);
       this.state.manualStudy.active = anyActive;
     } else {
@@ -846,6 +908,8 @@ export class GameEngine {
           if (this.state.manualStudies[t]) {
             this.state.manualStudies[t].active = false;
           }
+          this.continuousStudySources?.[t]?.clear?.();
+          if (this.studyButtonQueues) this.studyButtonQueues[t] = 0;
         }
       }
       this.state.manualStudy.active = false;
@@ -854,12 +918,20 @@ export class GameEngine {
     this.notify();
   }
 
-  startContinuousStudy(target) {
+  startContinuousStudy(target, source = "direct") {
     if (!["AImp", "AUpg", "ARec", "ARed"].includes(target)) return false;
     if (target === "AUpg" && !this.state.unlocks?.AUpg) return false;
     if (target === "ARec" && !this.state.unlocks?.ARec) return false;
     if (target === "ARed" && !this.state.unlocks?.ARed) return false;
 
+    if (!this.continuousStudySources) {
+      this.continuousStudySources = { AImp: new Set(), AUpg: new Set(), ARec: new Set(), ARed: new Set() };
+    }
+    this.continuousStudySources[target] ??= new Set();
+    this.continuousStudySources[target].add(source);
+    if (source === "pointer") {
+      this._emitMilestone("first_pointer_continuous_study", { target });
+    }
     this.continuousStudyTargets.add(target);
     if (!this.state.manualStudies) {
       this.state.manualStudies = {
@@ -879,9 +951,16 @@ export class GameEngine {
     return true;
   }
 
-  stopContinuousStudy(target = null) {
+  stopContinuousStudy(target = null, source = null) {
     const targets = target ? [target] : Array.from(this.continuousStudyTargets);
     for (const t of targets) {
+      const sources = this.continuousStudySources?.[t];
+      if (source && sources) {
+        sources.delete(source);
+        if (sources.size > 0) continue;
+      } else if (sources) {
+        sources.clear();
+      }
       this.continuousStudyTargets.delete(t);
       if ((this.state.studyQueues[t] ?? 0) <= 0) {
         if (this.state.manualStudies?.[t]) {
@@ -897,59 +976,63 @@ export class GameEngine {
     }
   }
 
-  setHotkeyState(key, isHeld) {
+  setHotkeyState(key, isHeld, source = "keyboard") {
     const k = String(key).toUpperCase();
     if (isHeld) {
       this.heldHotkeys.add(k);
-      this._handleHotkeyPress(k);
+      this._handleHotkeyPress(k, source);
     } else {
       this.heldHotkeys.delete(k);
-      this._handleHotkeyRelease(k);
+      this._handleHotkeyRelease(k, source);
     }
   }
 
   clearAllHotkeys() {
     this.heldHotkeys.clear();
+    if (this.continuousStudySources) {
+      for (const s of Object.values(this.continuousStudySources)) s.clear();
+    }
     this.stopContinuousStudy();
   }
 
-  _handleHotkeyPress(k) {
+  _handleHotkeyPress(k, source = "keyboard") {
     if (k === "A") {
-      this._markHoldToStudyUsed("AImp");
-      this.startContinuousStudy("AImp");
+      this._markHoldToStudyUsed("AImp", source);
+      this.startContinuousStudy("AImp", source);
     } else if (k === "U" && this.state.unlocks?.AUpg) {
-      this._markHoldToStudyUsed("AUpg");
-      this.startContinuousStudy("AUpg");
+      this._markHoldToStudyUsed("AUpg", source);
+      this.startContinuousStudy("AUpg", source);
     } else if (k === "R" && this.state.unlocks?.ARec) {
-      this._markHoldToStudyUsed("ARec");
-      this.startContinuousStudy("ARec");
+      this._markHoldToStudyUsed("ARec", source);
+      this.startContinuousStudy("ARec", source);
     } else if (k === "G" && this.state.unlocks?.ARed) {
-      this._markHoldToStudyUsed("ARed");
-      this.startContinuousStudy("ARed");
+      this._markHoldToStudyUsed("ARed", source);
+      this.startContinuousStudy("ARed", source);
     } else if (k === "T") this.installTransistor("AImp");
     else if (k === "M") this.runMachineLearning();
   }
 
-  _markHoldToStudyUsed(target) {
+  _markHoldToStudyUsed(target, source = "keyboard") {
+    if (source === "pointer") return;
     if (!this.state.discovery) this.state.discovery = createInitialDiscoveryState();
     this.state.discovery.holdToStudyUsed = true;
-    this._emitMilestone("first_continuous_study", { target });
+    this._emitMilestone("first_continuous_study", { target, source });
   }
 
-  _handleHotkeyRelease(k) {
-    if (k === "A") this.stopContinuousStudy("AImp");
-    else if (k === "U") this.stopContinuousStudy("AUpg");
-    else if (k === "R") this.stopContinuousStudy("ARec");
-    else if (k === "G") this.stopContinuousStudy("ARed");
+  _handleHotkeyRelease(k, source = "keyboard") {
+    if (k === "A") this.stopContinuousStudy("AImp", source);
+    else if (k === "U") this.stopContinuousStudy("AUpg", source);
+    else if (k === "R") this.stopContinuousStudy("ARec", source);
+    else if (k === "G") this.stopContinuousStudy("ARed", source);
   }
 
   _tickHotkeys() {
     if (this.heldHotkeys.has("T")) this.installTransistor("AImp");
     if (this.heldHotkeys.has("M")) this.runMachineLearning();
-    if (this.heldHotkeys.has("A") && !this.state.manualStudies.AImp.active) this.startContinuousStudy("AImp");
-    if (this.heldHotkeys.has("U") && this.state.unlocks?.AUpg && !this.state.manualStudies.AUpg.active) this.startContinuousStudy("AUpg");
-    if (this.heldHotkeys.has("R") && this.state.unlocks?.ARec && !this.state.manualStudies.ARec.active) this.startContinuousStudy("ARec");
-    if (this.heldHotkeys.has("G") && this.state.unlocks?.ARed && !this.state.manualStudies.ARed.active) this.startContinuousStudy("ARed");
+    if (this.heldHotkeys.has("A") && !this.continuousStudySources?.AImp?.has("keyboard") && !this.continuousStudySources?.AImp?.has("mobile-hotkey")) this.startContinuousStudy("AImp", "keyboard");
+    if (this.heldHotkeys.has("U") && this.state.unlocks?.AUpg && !this.continuousStudySources?.AUpg?.has("keyboard") && !this.continuousStudySources?.AUpg?.has("mobile-hotkey")) this.startContinuousStudy("AUpg", "keyboard");
+    if (this.heldHotkeys.has("R") && this.state.unlocks?.ARec && !this.continuousStudySources?.ARec?.has("keyboard") && !this.continuousStudySources?.ARec?.has("mobile-hotkey")) this.startContinuousStudy("ARec", "keyboard");
+    if (this.heldHotkeys.has("G") && this.state.unlocks?.ARed && !this.continuousStudySources?.ARed?.has("keyboard") && !this.continuousStudySources?.ARed?.has("mobile-hotkey")) this.startContinuousStudy("ARed", "keyboard");
   }
 
   toggleAutoStudy(target) {
@@ -1315,6 +1398,7 @@ export class GameEngine {
       if (elementId === "machineLearning") {
         const lvl = this.state.computerLevel ?? 1;
         if (lvl >= 2) {
+          this._emitMilestone("first_ml", { level: lvl });
           this._emitMilestone("devices_unlocked", { trigger: "ml2" });
           this._emitMilestone("ml2_reached", { level: lvl });
         }
@@ -2785,6 +2869,11 @@ export class GameEngine {
     }
     this.chipTimers = { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 };
     this.continuousStudyTargets.clear();
+    if (this.continuousStudySources) {
+      for (const s of Object.values(this.continuousStudySources)) s.clear();
+    }
+    this.studyButtonQueues = { AImp: 0, AUpg: 0, ARec: 0, ARed: 0 };
+    this.pendingHotkeyHintTarget = null;
     this.heldHotkeys.clear();
     this._synthesisSnapshot = null;
     const result = this.save();
