@@ -8127,6 +8127,10 @@ const PT_BR_COPY = Object.freeze({
   "Advances Computer Level, strengthening Algorithm Features and conversion efficiency.": "Aumenta o nível da instalação, fortalece os algoritmos e melhora a eficiência das conversões.",
   "Affects:": "Afeta:",
   "after you click Accept, a random anonymous UUID is generated locally. Events are sent directly to the developer's private Supabase database protected by write-only Row-Level Security (other players cannot read any data).": "ao clicar em Aceitar, o jogo gera um UUID anônimo e aleatório no seu dispositivo. Os eventos são enviados diretamente ao banco privado do desenvolvedor no Supabase, com segurança em nível de linha que só permite gravação. Outros jogadores não conseguem ler esses dados.",
+  "A. Improvements produce more data.": "A. Improvements produzem mais dados.",
+  "Increases microprocessor power.": "Aumenta o poder do microprocessador.",
+  "Owned: {0}": "Unidades: {0}",
+  "Owned: 0": "Unidades: 0",
   "AImp Data": "Dados de AImp",
   "AImp Data: +{0}% / +{1}% (+{2} Data)": "Dados de AImp: +{0}% / +{1}% (+{2} Dados)",
   "AImp, AUpg, ARec, and ARed reset to zero.": "AImp, AUpg, ARec e ARed voltam a zero.",
@@ -13564,7 +13568,7 @@ registerElement({
   category: "computation",
   lane: "efficiency",
   icon: "processor",
-  description: "Improves the effectiveness of study speed-efficiency devices (+5% per unit).",
+  description: "Increases microprocessor power.",
   unique: false,
   getCost: (state, config, count = 1) =>
     calculateBulkDeviceCost("processor", state.devices?.processors ?? 0, count, config, state),
@@ -13612,7 +13616,7 @@ registerElement({
   category: "learning",
   lane: "resources",
   icon: "ram",
-  description: "Passively multiplies AImp Data contribution up to a cap scaled by Setup Optimizations (no energy drain).",
+  description: "A. Improvements produce more data.",
   unique: false,
   getCost: (state, config, count = 1) =>
     calculateBulkDeviceCost("ram", state.devices?.ram?.owned ?? 0, count, config, state),
@@ -28813,9 +28817,9 @@ function createRenderer(container, engine) {
                         <div class="tes-device-main-info">
                           <div class="tes-device-title-line">
                             <span data-i18n-text class="tes-device-name">Processor</span>
-                            <span data-i18n-text class="tes-device-data-pill" data-field="processor-data-pill">+5.0% Study Speed/ea</span>
+                            <span data-i18n-text class="tes-device-data-pill" data-field="processor-data-pill">Owned: 0</span>
                           </div>
-                          <span data-i18n-text class="tes-device-desc">Improves the effectiveness of connected devices.</span>
+                          <span data-i18n-text class="tes-device-desc">Increases microprocessor power.</span>
                         </div>
                       </div>
                       <div class="tes-device-row-right">
@@ -28926,7 +28930,7 @@ function createRenderer(container, engine) {
                             <span class="tes-device-name">RAM</span>
                             <span class="badge-status badge-status--off" data-field="ram-status-badge">0 / 0</span>
                           </div>
-                          <span data-i18n-text class="tes-device-desc" data-field="ram-desc">Passively boosts AImp Data (no energy drain).</span>
+                          <span data-i18n-text class="tes-device-desc" data-field="ram-desc">A. Improvements produce more data.</span>
                         </div>
                       </div>
                       <div class="tes-device-row-right">
@@ -31308,11 +31312,8 @@ function createRenderer(container, engine) {
           controls?.actionBtn ||
           row.querySelector('[data-field="processor-action-btn"]');
         const pOwned = state.devices?.processors ?? 0;
-        const pBonusUnit = (config.devices?.processor?.bonusPerUnit ?? 0.05) * 100;
         if (pill) {
-          const txt = pOwned > 0
-            ? translateCopy`+${(pOwned * pBonusUnit).toFixed(1)}% Study Speed (${formatInteger(pOwned)} owned)`
-            : translateCopy`+${pBonusUnit.toFixed(1)}% Study Speed/ea (0 owned)`;
+          const txt = translateCopy`Owned: ${formatInteger(pOwned)}`;
           if (pill.textContent !== txt) pill.textContent = txt;
         }
         if (btn) {
@@ -31515,19 +31516,16 @@ function createRenderer(container, engine) {
         const ramOwned = Math.max(0, Math.floor(state.devices?.ram?.owned ?? 0));
         const maxUseful = calculateRamMaxUsefulUnits(state, config);
         const isMaxed = maxUseful > 0 && ramOwned >= maxUseful;
-        const bonus = calculateRamAImpBonus(state, config);
-        const cap = calculateRamBonusCap(state, config);
-        const extraData = calculateRamExtraData(state, config);
         if (badge) {
           const cls = `badge-status badge-status--${isMaxed ? "active" : ramOwned > 0 ? "standby" : "off"}`;
           if (badge.className !== cls) badge.className = cls;
           const txt = isMaxed
             ? translateCopy`MAX (${ramOwned}/${maxUseful})`
-            : `${ramOwned} / ${maxUseful} (+${(bonus * 100).toFixed(0)}%)`;
+            : `${ramOwned} / ${maxUseful}`;
           if (badge.textContent !== txt) badge.textContent = txt;
         }
         if (desc) {
-          const txt = translateCopy`AImp Data: +${(bonus * 100).toFixed(1)}% / +${Math.round(cap * 100)}% (+${formatNumber(extraData, 1)} Data)`;
+          const txt = translateCopy("A. Improvements produce more data.");
           if (desc.textContent !== txt) desc.textContent = txt;
         }
         if (btn) {
