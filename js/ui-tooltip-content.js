@@ -571,24 +571,20 @@ export function getTooltipContent(topic, context = {}) {
     case "device-backpropagator":
     case "backpropagator": {
       const bp = calculateBackpropagatorDetails(state, config, resolver);
-      const revealARed = Math.max(0, Math.floor(Number(config.devices?.backpropagator?.revealARedThreshold ?? 3000) || 3000));
-      const nextCostARed = calculateBackpropagatorARedCost(bp.level, config);
-      const capStatus = bp.level <= 0
-        ? "Not built (Lv. 0)"
-        : bp.isCapped
-          ? `<span style="color: #fbbf24; font-weight: 600;">${translateCopy`CAPPED at ${formatNumber(bp.capMult, 0)}x (Lv. ${bp.level})`}</span>`
-          : `<span style="color: var(--tes-teal); font-weight: 600;">${translateCopy`Lv. ${bp.level} (Cap: ${formatNumber(bp.capMult, 0)}x)`}</span>`;
+      const maxLevel = Math.max(0, Math.floor(Number(config.devices?.backpropagator?.maxLevel ?? 0) || 0));
+      const isMaxed = maxLevel > 0 && bp.level >= maxLevel;
+      const currentCap = `${formatNumber(bp.capMult, 0)}x`;
+      const nextCap = isMaxed ? translateCopy("MAX") : `${formatNumber(bp.nextCapMult, 0)}x`;
 
       return {
         title: translateCopy("Backpropagation (Study)"),
         body: `
-          <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>${translateCopy("Study revealed at")} <strong>${translateCopy`${formatInteger(revealARed)} A.Red`}</strong>${translateCopy(". Each level raises the resonance capacity cap of your")} <strong>${translateCopy("A.Redesigns")}</strong>: <code>${translateCopy`M = min(${bp.resonanceBase}^&radic;R_eff, ${bp.capBase}^N)`}</code></div>
-            <div><strong>${translateCopy("Status:")}</strong> ${capStatus}</div>
-            <div><strong>${translateCopy("Next Level Cost:")}</strong> ${translateCopy`${formatInteger(nextCostARed)} A.Red (Cap &rarr; ${formatNumber(bp.nextCapMult, 0)}x)`}</div>
-            <div><strong>${translateCopy`R = max(0, A.Red &minus; ${formatInteger(bp.offset)}):`}</strong> ${translateCopy`${formatInteger(bp.rawR)} (A.Red: ${formatInteger(bp.aRed)}${bp.rawR > bp.softcapStart ? translateCopy`, R_eff: ${bp.effectiveR.toFixed(1)}` : ""})`}</div>
-            <div><strong>${translateCopy("Uncapped Potential:")}</strong> ${formatNumber(bp.uncappedMult, 2)}x</div>
-            <div><strong>${translateCopy("Active Multiplier:")}</strong> <span style="color: var(--tes-teal); font-weight: 600;">${bp.level > 0 ? `${formatNumber(bp.activeMult, 2)}x` : translateCopy("1.00x (Build Lv. 1)")}</span></div>
+          <div style="display: flex; flex-direction: column; gap: 8px; font-size: 12px; line-height: 1.45;">
+            <div>${translateCopy`Starting at ${bp.offset} accumulated A. Redesigns, further studies of this type greatly increase energy production, up to a cap that depends on your Backpropagation level.`}</div>
+            <div style="display: flex; flex-direction: column; gap: 2px;">
+              <div><strong>${translateCopy("Current cap:")}</strong> ${currentCap}</div>
+              <div><strong>${translateCopy("Next cap:")}</strong> ${nextCap}</div>
+            </div>
             ${infoFooter(topic)}
           </div>
         `,

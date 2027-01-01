@@ -310,10 +310,9 @@ export const PT_BR = Object.freeze({
     <p>"De alguma forma, eu realmente quero que isso dê certo."</p>
   `,
   "narr.backpropagation.page3": `
-    <p>"Aqui. Vou te ensinar a fazer a retropropagação do seu algoritmo. Esse truque matemático fará com que seus Algorithm Redesigns produzam MUITO mais Energia. Essa será sua chave para a próxima fase."</p>
-    <p>"Não posso interferir na simulação, por mais que eu queira que você tenha sucesso."</p>
-    <p>"Já fiz demais."</p>
-    <p>"Espero que você tenha aprendido o suficiente sobre Transistores e Microprocessadores para liberar o verdadeiro potencial da Retropropagação."</p>
+    <p>"Aqui. Vou lhe ensinar uma técnica matemática. Ela fará com que, depois de acumular 1000 Algorithm Redesigns (estudo 4), os próximos aumentem MUITO sua produção de energia."</p>
+    <p>"Não posso interferir mais na simulação. Já fiz demais."</p>
+    <p>"Espero que você tenha aprendido o suficiente sobre dispositivos para liberar o verdadeiro potencial da Retropropagação."</p>
     <p>"Boa sorte."</p>
     <p><em>Um novo Estudo se ilumina na sua tela.</em></p>
   `,

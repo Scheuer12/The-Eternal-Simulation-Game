@@ -299,10 +299,9 @@ const narratives = [
         <p>"Somehow, I really want this to work."</p>
       `),
       () => t("narr.backpropagation.page3", null, `
-        <p>"Here. I'll teach you how to backpropagate your algorithm. This mathematical trick will make your Algorithm Redesigns produce WAY more Energy. That will be your key to the next phase."</p>
-        <p>"I cannot interfere in the simulation, no matter how much I want you to succeed."</p>
-        <p>"I've done too much already."</p>
-        <p>"I hope you've learned enough about Transistors and Microprocessors to unleash the true potential of Backpropagation."</p>
+        <p>"Here. I'll teach you a mathematical technique. After you accumulate 1000 Algorithm Redesigns (study 4), the next ones will GREATLY increase your energy production."</p>
+        <p>"I cannot interfere in the simulation anymore. I've done too much already."</p>
+        <p>"I hope you've learned enough about devices to unleash the true potential of Backpropagation."</p>
         <p>"Good luck."</p>
         <p><em>A new Study lights up on your screen.</em></p>
       `),
