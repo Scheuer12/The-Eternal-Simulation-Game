@@ -224,7 +224,8 @@ test("§UI.8: formatNumber handles options objects, integer bounds, and prevents
   engine.state.devices.backpropagator = { owned: 1 };
   const tooltipOwned = getTooltipContent("device-backpropagator", { state: engine.state, config, statResolver: engine.statResolver });
   assert.ok(tooltipOwned.title.includes("Backpropagation"));
-  assert.ok(tooltipOwned.body.includes("Lv. 1"));
+  assert.ok(tooltipOwned.body.includes("Current cap:") && tooltipOwned.body.includes("10x"));
+  assert.ok(tooltipOwned.body.includes("Next cap:") && tooltipOwned.body.includes("100x"));
 
   // Microprocessor tooltip reflects Redundancy Elimination (root: 1.12 -> 1.21) and s8
   engine.state.devices.microprocessor = { owned: 1, target: "AImp" };

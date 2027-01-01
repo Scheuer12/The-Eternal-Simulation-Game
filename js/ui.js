@@ -1776,7 +1776,7 @@ export function createRenderer(container, engine) {
                         <div class="tes-study-title-line">
                           <div data-i18n-text class="tes-study-name" data-field="bp-study-title">Backpropagation (Lv. 0)</div>
                         </div>
-                        <span data-i18n-text class="tes-study-desc" data-field="bp-study-desc" style="font-size: 11px; color: var(--tes-text-secondary);">Boosts ARed-based energy production. Each level raises the cap.</span>
+                        <span data-i18n-text class="tes-study-desc" data-field="bp-study-desc" style="font-size: 11px; color: var(--tes-text-secondary);">Greatly increases energy production based on the amount of A. Redesigns above 1000. Each level raises the cap of this effect.</span>
                         <span data-i18n-text class="tes-study-cost-hint" data-field="bp-study-cost-hint">Req 1,024 A.Red</span>
                       </div>
                     </div>
@@ -3994,7 +3994,7 @@ export function createRenderer(container, engine) {
 
         setElText(dom.bpStudyTitle, translateCopy`Backpropagation (Lv. ${bp.level})`);
         if (dom.bpStudyDesc) {
-          setElText(dom.bpStudyDesc, translateCopy("Boosts ARed-based energy production. Each level raises the cap."));
+          setElText(dom.bpStudyDesc, translateCopy("Greatly increases energy production based on the amount of A. Redesigns above 1000. Each level raises the cap of this effect."));
         }
         setElText(
           dom.bpStudyCostHint,

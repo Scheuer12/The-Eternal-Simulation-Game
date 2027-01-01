@@ -7899,10 +7899,9 @@ const PT_BR = Object.freeze({
     <p>"De alguma forma, eu realmente quero que isso dê certo."</p>
   `,
   "narr.backpropagation.page3": `
-    <p>"Aqui. Vou te ensinar a fazer a retropropagação do seu algoritmo. Esse truque matemático fará com que seus Algorithm Redesigns produzam MUITO mais Energia. Essa será sua chave para a próxima fase."</p>
-    <p>"Não posso interferir na simulação, por mais que eu queira que você tenha sucesso."</p>
-    <p>"Já fiz demais."</p>
-    <p>"Espero que você tenha aprendido o suficiente sobre Transistores e Microprocessadores para liberar o verdadeiro potencial da Retropropagação."</p>
+    <p>"Aqui. Vou lhe ensinar uma técnica matemática. Ela fará com que, depois de acumular 1000 Algorithm Redesigns (estudo 4), os próximos aumentem MUITO sua produção de energia."</p>
+    <p>"Não posso interferir mais na simulação. Já fiz demais."</p>
+    <p>"Espero que você tenha aprendido o suficiente sobre dispositivos para liberar o verdadeiro potencial da Retropropagação."</p>
     <p>"Boa sorte."</p>
     <p><em>Um novo Estudo se ilumina na sua tela.</em></p>
   `,
@@ -8267,6 +8266,10 @@ const PT_BR_COPY = Object.freeze({
   "Benefit:": "Benefício:",
   "Best SP / Synthesis:": "Recorde de SP por Síntese:",
   "Beyond the heavy doors, a new chamber illuminates on the main terminal.": "Além das pesadas portas, uma nova câmara se ilumina no terminal principal.",
+  "Current cap:": "Limite atual:",
+  "Greatly increases energy production based on the amount of A. Redesigns above 1000. Each level raises the cap of this effect.": "Aumenta muito a produção de energia baseado na quantidade de A. Redesign acima de 1000. Cada nível aumenta o limite deste efeito.",
+  "Next cap:": "Próximo limite:",
+  "Starting at {0} accumulated A. Redesigns, further studies of this type greatly increase energy production, up to a cap that depends on your Backpropagation level.": "A partir de {0} A. Redesigns acumulados, os próximos estudos desse tipo aumentam muito a produção de energia, até um limite que depende do nível da Retropropagação.",
   "Boosts ARed-based energy production. Each level raises the cap.": "Aumenta a produção de Energia baseada em ARed. Cada nível eleva o limite.",
   "BOOT FAILURE": "FALHA NA INICIALIZAÇÃO",
   "Boot is taking longer than expected. Verify that all project files are present, then reload.": "A inicialização está demorando mais que o esperado. Verifique se todos os arquivos do projeto estão presentes e recarregue a página.",
@@ -16165,10 +16168,9 @@ const narratives = [
         <p>"Somehow, I really want this to work."</p>
       `),
       () => t("narr.backpropagation.page3", null, `
-        <p>"Here. I'll teach you how to backpropagate your algorithm. This mathematical trick will make your Algorithm Redesigns produce WAY more Energy. That will be your key to the next phase."</p>
-        <p>"I cannot interfere in the simulation, no matter how much I want you to succeed."</p>
-        <p>"I've done too much already."</p>
-        <p>"I hope you've learned enough about Transistors and Microprocessors to unleash the true potential of Backpropagation."</p>
+        <p>"Here. I'll teach you a mathematical technique. After you accumulate 1000 Algorithm Redesigns (study 4), the next ones will GREATLY increase your energy production."</p>
+        <p>"I cannot interfere in the simulation anymore. I've done too much already."</p>
+        <p>"I hope you've learned enough about devices to unleash the true potential of Backpropagation."</p>
         <p>"Good luck."</p>
         <p><em>A new Study lights up on your screen.</em></p>
       `),
@@ -23576,24 +23578,20 @@ function getTooltipContent(topic, context = {}) {
     case "device-backpropagator":
     case "backpropagator": {
       const bp = calculateBackpropagatorDetails(state, config, resolver);
-      const revealARed = Math.max(0, Math.floor(Number(config.devices?.backpropagator?.revealARedThreshold ?? 3000) || 3000));
-      const nextCostARed = calculateBackpropagatorARedCost(bp.level, config);
-      const capStatus = bp.level <= 0
-        ? "Not built (Lv. 0)"
-        : bp.isCapped
-          ? `<span style="color: #fbbf24; font-weight: 600;">${translateCopy`CAPPED at ${formatNumber(bp.capMult, 0)}x (Lv. ${bp.level})`}</span>`
-          : `<span style="color: var(--tes-teal); font-weight: 600;">${translateCopy`Lv. ${bp.level} (Cap: ${formatNumber(bp.capMult, 0)}x)`}</span>`;
+      const maxLevel = Math.max(0, Math.floor(Number(config.devices?.backpropagator?.maxLevel ?? 0) || 0));
+      const isMaxed = maxLevel > 0 && bp.level >= maxLevel;
+      const currentCap = `${formatNumber(bp.capMult, 0)}x`;
+      const nextCap = isMaxed ? translateCopy("MAX") : `${formatNumber(bp.nextCapMult, 0)}x`;
 
       return {
         title: translateCopy("Backpropagation (Study)"),
         body: `
-          <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px;">
-            <div>${translateCopy("Study revealed at")} <strong>${translateCopy`${formatInteger(revealARed)} A.Red`}</strong>${translateCopy(". Each level raises the resonance capacity cap of your")} <strong>${translateCopy("A.Redesigns")}</strong>: <code>${translateCopy`M = min(${bp.resonanceBase}^&radic;R_eff, ${bp.capBase}^N)`}</code></div>
-            <div><strong>${translateCopy("Status:")}</strong> ${capStatus}</div>
-            <div><strong>${translateCopy("Next Level Cost:")}</strong> ${translateCopy`${formatInteger(nextCostARed)} A.Red (Cap &rarr; ${formatNumber(bp.nextCapMult, 0)}x)`}</div>
-            <div><strong>${translateCopy`R = max(0, A.Red &minus; ${formatInteger(bp.offset)}):`}</strong> ${translateCopy`${formatInteger(bp.rawR)} (A.Red: ${formatInteger(bp.aRed)}${bp.rawR > bp.softcapStart ? translateCopy`, R_eff: ${bp.effectiveR.toFixed(1)}` : ""})`}</div>
-            <div><strong>${translateCopy("Uncapped Potential:")}</strong> ${formatNumber(bp.uncappedMult, 2)}x</div>
-            <div><strong>${translateCopy("Active Multiplier:")}</strong> <span style="color: var(--tes-teal); font-weight: 600;">${bp.level > 0 ? `${formatNumber(bp.activeMult, 2)}x` : translateCopy("1.00x (Build Lv. 1)")}</span></div>
+          <div style="display: flex; flex-direction: column; gap: 8px; font-size: 12px; line-height: 1.45;">
+            <div>${translateCopy`Starting at ${bp.offset} accumulated A. Redesigns, further studies of this type greatly increase energy production, up to a cap that depends on your Backpropagation level.`}</div>
+            <div style="display: flex; flex-direction: column; gap: 2px;">
+              <div><strong>${translateCopy("Current cap:")}</strong> ${currentCap}</div>
+              <div><strong>${translateCopy("Next cap:")}</strong> ${nextCap}</div>
+            </div>
             ${infoFooter(topic)}
           </div>
         `,
@@ -28517,7 +28515,7 @@ function createRenderer(container, engine) {
                         <div class="tes-study-title-line">
                           <div data-i18n-text class="tes-study-name" data-field="bp-study-title">Backpropagation (Lv. 0)</div>
                         </div>
-                        <span data-i18n-text class="tes-study-desc" data-field="bp-study-desc" style="font-size: 11px; color: var(--tes-text-secondary);">Boosts ARed-based energy production. Each level raises the cap.</span>
+                        <span data-i18n-text class="tes-study-desc" data-field="bp-study-desc" style="font-size: 11px; color: var(--tes-text-secondary);">Greatly increases energy production based on the amount of A. Redesigns above 1000. Each level raises the cap of this effect.</span>
                         <span data-i18n-text class="tes-study-cost-hint" data-field="bp-study-cost-hint">Req 1,024 A.Red</span>
                       </div>
                     </div>
@@ -30735,7 +30733,7 @@ function createRenderer(container, engine) {
 
         setElText(dom.bpStudyTitle, translateCopy`Backpropagation (Lv. ${bp.level})`);
         if (dom.bpStudyDesc) {
-          setElText(dom.bpStudyDesc, translateCopy("Boosts ARed-based energy production. Each level raises the cap."));
+          setElText(dom.bpStudyDesc, translateCopy("Greatly increases energy production based on the amount of A. Redesigns above 1000. Each level raises the cap of this effect."));
         }
         setElText(
           dom.bpStudyCostHint,
