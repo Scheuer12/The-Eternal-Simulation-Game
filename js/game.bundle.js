@@ -7209,7 +7209,7 @@ function formatExponent(exponent) {
   return `${trimFixed(mantissa)}e${group}`;
 }
 
-function formatEngineering(value, suffix = "", notation = currentNotation) {
+function formatEngineering(value, suffix = "", notation = currentNotation, fixedDecimals = null) {
   const amount = big(value);
   if (!amount.isFinite()) return "SIGNAL ERROR";
   if (amount.eq(0)) return `0${suffix}`;
@@ -7220,12 +7220,12 @@ function formatEngineering(value, suffix = "", notation = currentNotation) {
   if (absolute.gte(1) && absolute.lte(999)) {
     const native = absolute.toNumber();
     const digits = native < 10 ? 3 : native < 100 ? 2 : 1;
-    return `${sign}${trimFixed(native, digits)}${suffix}`;
+    return `${sign}${fixedDecimals != null ? native.toFixed(fixedDecimals) : trimFixed(native, digits)}${suffix}`;
   }
 
   const logarithm = absolute.log10();
   if (logarithm.layer > 0 || Math.abs(logarithm.toNumber()) > 1e15) {
-    return `${sign}e${formatEngineering(logarithm, "", notation)}${suffix}`;
+    return `${sign}e${formatEngineering(logarithm, "", notation, fixedDecimals)}${suffix}`;
   }
 
   if (Math.abs(logarithm.toNumber()) >= 1e9) {
@@ -7234,11 +7234,12 @@ function formatEngineering(value, suffix = "", notation = currentNotation) {
 
   let exponent = Math.floor(logarithm.toNumber() / 3) * 3;
   let mantissa = absolute.div(Decimal.pow(10, exponent)).toNumber();
-  if (Number(mantissa.toFixed(3)) >= 1000) {
+  const roundDigits = fixedDecimals != null ? fixedDecimals : 3;
+  if (Number(mantissa.toFixed(roundDigits)) >= 1000) {
     mantissa /= 1000;
     exponent += 3;
   }
-  const mantissaStr = trimFixed(mantissa);
+  const mantissaStr = fixedDecimals != null ? mantissa.toFixed(fixedDecimals) : trimFixed(mantissa);
 
   if (notation === "alpha") {
     if (exponent === 0) return `${sign}${mantissaStr}${suffix}`;
@@ -7326,13 +7327,13 @@ function formatRate(value, precision = 2, notation = currentNotation) {
   return `${prefix}${formatEnergy(d, precision, notation)}/s`;
 }
 
-function formatInteger(value, notation = currentNotation) {
+function formatInteger(value, notation = currentNotation, fixedDecimals = null) {
   const d = big(value);
   if (!d.isFinite()) return "SIGNAL ERROR";
   if (d.abs().lte(99999)) {
     return Math.trunc(d.toNumber()).toLocaleString("en-US");
   }
-  return formatEngineering(d, "", notation);
+  return formatEngineering(d, "", notation, fixedDecimals);
 }
 
 function formatNumber(value, decimals = 1, notation = currentNotation) {
@@ -30314,7 +30315,10 @@ function createRenderer(container, engine) {
         );
       }
       if (milestoneImprove) {
-        setElText(milestoneImprove, `${formatInteger(currentStudies)}/${formatInteger(nextMilestone)}`);
+        setElText(
+          milestoneImprove,
+          `${formatInteger(currentStudies, undefined, 2)}/${formatInteger(nextMilestone, undefined, 2)}`,
+        );
       }
       if (badgeImprove) {
         if (curImprove.claimed > 0) {
