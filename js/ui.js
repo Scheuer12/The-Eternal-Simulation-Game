@@ -3575,7 +3575,10 @@ export function createRenderer(container, engine) {
         );
       }
       if (milestoneImprove) {
-        setElText(milestoneImprove, `${formatInteger(currentStudies)}/${formatInteger(nextMilestone)}`);
+        setElText(
+          milestoneImprove,
+          `${formatInteger(currentStudies, undefined, 2)}/${formatInteger(nextMilestone, undefined, 2)}`,
+        );
       }
       if (badgeImprove) {
         if (curImprove.claimed > 0) {
